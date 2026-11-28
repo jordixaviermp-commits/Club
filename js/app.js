@@ -2871,11 +2871,13 @@ async function openChroPost(id) {
       <p class="muted small" id="cro-wait" aria-live="polite"></p></div>`}
     <label>Texto final<textarea name="final" rows="9" maxlength="4000" ${done ? 'readonly' : ''}>${esc(p.final_text || '')}</textarea></label>
     ${'post_url' in p ? `<label>Enlace del post en Instagram <small class="muted">(opcional: así los corredores lo pueden compartir)</small><input type="url" name="posturl" inputmode="url" maxlength="500" placeholder="https://www.instagram.com/p/…" value="${esc(p.post_url || '')}"></label>${done ? `<button type="button" class="btn block" data-cro="saveurl">Guardar el enlace</button>` : ''}` : ''}
-    ${sp.length ? `<fieldset class="chro-tags"><legend>Etiquetas</legend>${sp.map((h) => `<label class="check"><input type="checkbox" name="tag" value="${esc(h)}" checked> ${esc(h)}</label>`).join('')}</fieldset>` : '<p class="muted small">Sin patrocinadores guardados: añádelos en la lista de Crónicas.</p>'}
+    ${sp.length ? `<details class="chro-tags-det"><summary>${ico('users')}<span>Etiquetas</span><b class="tag-n">${sp.length} de ${sp.length}</b>${ico('chevd', 'tag-chev')}</summary>
+      <div class="chro-tags">${sp.map((h) => `<label class="check"><input type="checkbox" name="tag" value="${esc(h)}" checked> ${esc(h)}</label>`).join('')}</div></details>` : '<p class="muted small">Sin patrocinadores guardados: añádelos en la lista de Crónicas.</p>'}
     <div class="dlg-actions"><button type="button" class="btn primary" data-cro="copy">${ico('clip')} Copiar texto + etiquetas</button>
       ${done ? '' : `<button type="button" class="btn" data-cro="save">Guardar como lista</button><button type="button" class="btn" data-cro="pub">✅ Ya publicada</button>`}<button value="" class="btn ghost" formnovalidate>Cerrar</button></div></form>`;
   const final = () => dlg.querySelector('textarea[name="final"]').value.trim();
   const tags = () => [...dlg.querySelectorAll('input[name="tag"]:checked')].map((i) => i.value);
+  dlg.onchange = (ev) => { if (ev.target?.name === 'tag') { const n = dlg.querySelector('.tag-n'); if (n) n.textContent = `${tags().length} de ${sp.length}`; } };   // cuántas etiquetas van marcadas, con el desplegable cerrado
   const withTags = () => { const t = final() || p.body, hs = tags().filter((h) => !t.includes(h)); return hs.length ? `${t}\n\n${hs.join(' ')}` : t; };
   dlg.onclick = async (ev) => {
     const b = ev.target.closest('[data-cro]'); if (!b) return;

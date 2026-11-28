@@ -3309,3 +3309,12 @@ a.nt-btn { text-decoration: none; display: inline-flex; align-items: center; jus
 /* Formulario de carrera de varios días: botón de etapas */
 .stg-form-btn { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 54px; padding: .5rem .75rem; text-align: left; border-style: dashed; }
 .stg-form-btn > .ico:first-child { width: 22px; height: 22px; flex: none; color: var(--sec); } .stg-form-btn > span { flex: 1; min-width: 0; display: grid; } .stg-form-btn small { color: var(--muted); font-weight: 400; } .stg-form-btn > .ico:last-child { width: 18px; height: 18px; flex: none; color: var(--muted); }
+
+/* Crónicas (dirección): las etiquetas de los patrocinadores van en un desplegable cerrado, con cuántas van marcadas */
+.chro-tags-det { margin: .6rem 0; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.chro-tags-det > summary { list-style: none; display: flex; align-items: center; gap: .5rem; min-height: 44px; padding: 0 .75rem; cursor: pointer; font-weight: 700; }
+.chro-tags-det > summary::-webkit-details-marker { display: none; }
+.chro-tags-det > summary > .ico:first-child { width: 18px; height: 18px; color: var(--sec); flex: none; } .chro-tags-det > summary > span { flex: 1; min-width: 0; }
+.chro-tags-det .tag-n { font-size: var(--fs-2); font-weight: 700; color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, var(--card)); padding: .1rem .55rem; border-radius: 999px; }
+.chro-tags-det .tag-chev { width: 18px; height: 18px; flex: none; color: var(--muted); transition: transform .15s; } .chro-tags-det[open] .tag-chev { transform: rotate(180deg); }
+.chro-tags-det .chro-tags { border: 0; border-top: 1px dashed var(--line); border-radius: 0; margin: 0; padding: .5rem .75rem .65rem; }
