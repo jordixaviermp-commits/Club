@@ -3319,13 +3319,10 @@ a.nt-btn { text-decoration: none; display: inline-flex; align-items: center; jus
 .chro-tags-det .tag-chev { width: 18px; height: 18px; flex: none; color: var(--muted); transition: transform .15s; } .chro-tags-det[open] .tag-chev { transform: rotate(180deg); }
 .chro-tags-det .chro-tags { border: 0; border-top: 1px dashed var(--line); border-radius: 0; margin: 0; padding: .5rem .75rem .65rem; }
 
-/* Carreras: Carreras · Calendario · Movimientos, en páginas que se deslizan de lado */
-.pg-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; padding: 3px; margin: .1rem 0 .5rem; border-radius: 12px; background: var(--mt-soft, #f1f5f6); }
-.pg-tabs button { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 38px; padding: 4px 6px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: inherit; font-size: var(--fs-3); font-weight: 600; cursor: pointer; }
-.pg-tabs button .ico { width: 16px; height: 16px; flex: none; }
-.pg-tabs button.on { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.14); }
-.pg-tabs button b { font-size: 11px; padding: 0 6px; border-radius: 99px; background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
-.pager { display: flex; align-items: flex-start; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; transition: height .2s ease; margin: 0 -2px; }
+/* Carreras: Carreras · Calendario · Movimientos, en páginas que se deslizan de lado (sin fila de pestañas: una línea fina con la página, y la siguiente asoma) */
+.pg-bar { display: flex; gap: 4px; margin: 0 0 .15rem; }
+.pg-bar button { flex: 1; box-sizing: content-box; height: 3px; padding: 6px 0; border: 0; border-radius: 3px; background: var(--line); background-clip: content-box; cursor: pointer; }
+.pg-bar button.on { background: var(--kpi); }
+.pager { display: flex; gap: 8px; align-items: flex-start; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; transition: height .2s ease; }
 .pager::-webkit-scrollbar { display: none; }
-.pg-panel { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; padding: 0 2px; box-sizing: border-box; }
-@media (max-width: 400px) { .pg-tabs button { gap: 4px; padding: 4px 4px; font-size: var(--fs-2); } .pg-tabs button .ico { display: none; } }
+.pg-panel { flex: 0 0 92%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; box-sizing: border-box; }

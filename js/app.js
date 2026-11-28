@@ -768,15 +768,18 @@ function render() {
 /** Ajusta el alto del contenedor al de la página que se ve (cada página tiene el suyo) y marca su pestaña. */
 function fitPager() {
   const pg = $app.querySelector('#pager'); if (!pg || !pg.clientWidth) return;
-  const i = Math.min(pg.children.length - 1, Math.round(pg.scrollLeft / pg.clientWidth)), h = pg.children[i]?.offsetHeight;
-  if (h) pg.style.height = h + 'px';
-  $app.querySelectorAll('.pg-tabs [data-i]').forEach((t, k) => { t.classList.toggle('on', k === i); t.setAttribute('aria-selected', String(k === i)); });
+  const ps = [...pg.children], atEnd = pg.scrollLeft + pg.clientWidth >= pg.scrollWidth - 2;
+  let i = 0; ps.forEach((c, k) => { if (Math.abs(c.offsetLeft - pg.offsetLeft - pg.scrollLeft) < Math.abs(ps[i].offsetLeft - pg.offsetLeft - pg.scrollLeft)) i = k; });
+  if (atEnd) i = ps.length - 1;
+  const h = ps[i]?.offsetHeight; if (h) pg.style.height = h + 'px';
+  $app.querySelectorAll('.pg-bar [data-i]').forEach((t, k) => { t.classList.toggle('on', k === i); t.setAttribute('aria-selected', String(k === i)); });
   if (S.pg !== i) { S.pg = i; S.regView = i === 1 ? 'cal' : 'list'; store.set(VIEW_KEY, S.regView); }
 }
+const pagerGo = (pg, i, smooth = true) => { const c = pg.children[i]; if (c) pg.scrollTo({ left: c.offsetLeft - pg.offsetLeft, behavior: smooth ? 'smooth' : 'auto' }); };
 function initPager() {
   const pg = $app.querySelector('#pager'); if (!pg) return;
-  pg.scrollLeft = Number(pg.dataset.pg || 0) * pg.clientWidth; fitPager();
-  let t; pg.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(fitPager, 60); const i = Math.round(pg.scrollLeft / pg.clientWidth); $app.querySelectorAll('.pg-tabs [data-i]').forEach((b, k) => b.classList.toggle('on', k === i)); }, { passive: true });
+  pagerGo(pg, Number(pg.dataset.pg || 0), false); fitPager();
+  let t; pg.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(fitPager, 60); }, { passive: true });
   if (window.ResizeObserver) { const ro = new ResizeObserver(() => fitPager()); [...pg.children].forEach((c) => ro.observe(c)); }
 }
 
@@ -2239,8 +2242,8 @@ function viewRunnerHome() {
   // sin buscar: tres páginas que se deslizan de lado (Carreras · Calendario · Movimientos) con sus pestañas; buscando, el resultado de siempre
   const weekMoves = Array.isArray(S.moves) ? teamMoves(S.moves).list.filter((x) => x.ago <= 7).length : 0;
   const pg = Math.min(2, Math.max(0, S.pg ?? (S.regView === 'cal' ? 1 : 0)));
-  const body = searching ? (S.regView === 'cal' ? calHtml() : listHtml()) : `<div class="pg-tabs" role="tablist" aria-label="Carreras, calendario y movimientos">
-      ${[['Carreras', 'list'], ['Calendario', 'cal'], ['Movimientos', 'mov']].map(([l, k], i) => `<button type="button" role="tab" class="${i === pg ? 'on' : ''}" data-act="pg-go" data-i="${i}" aria-selected="${i === pg}">${ico(k === 'cal' ? 'cal' : k === 'mov' ? 'act' : 'route')}<span>${l}</span>${k === 'mov' && weekMoves ? `<b>${weekMoves}</b>` : ''}</button>`).join('')}</div>
+  const body = searching ? (S.regView === 'cal' ? calHtml() : listHtml()) : `<div class="pg-bar" role="tablist" aria-label="Carreras, calendario y movimientos">
+      ${['Carreras', 'Calendario', `Movimientos${weekMoves ? ` (${weekMoves} esta semana)` : ''}`].map((l, i) => `<button type="button" role="tab" class="${i === pg ? 'on' : ''}" data-act="pg-go" data-i="${i}" aria-selected="${i === pg}" aria-label="${esc(l)}" title="${esc(l)}"></button>`).join('')}</div>
     <div class="pager" id="pager" data-pg="${pg}"><section class="pg-panel" aria-label="Carreras">${listHtml()}</section><section class="pg-panel" aria-label="Calendario">${calHtml()}</section><section class="pg-panel" aria-label="Movimientos"><div id="pulse-box">${teamPulse(d) || '<p class="empty">Aún no hay movimientos del equipo.</p>'}</div></section></div>`;
   return frame(runnerTitle(), `
     ${previewBanner()}
@@ -6416,9 +6419,9 @@ const actions = {
     else if (c === 'week') go('#/semana');
     else if (c?.startsWith('link')) window.open(FED_CALENDARS[Number(c.slice(4))].url, '_blank', 'noopener,noreferrer');
   },
-  'pg-go'(el) { const pg = $app.querySelector('#pager'); if (pg) pg.scrollTo({ left: Number(el.dataset.i) * pg.clientWidth, behavior: 'smooth' }); },
+  'pg-go'(el) { const pg = $app.querySelector('#pager'); if (pg) pagerGo(pg, Number(el.dataset.i)); },
   'reg-view'(el) {
-    const pg0 = $app.querySelector('#pager'); if (pg0 && !el?.dataset?.v) { pg0.scrollTo({ left: (S.pg === 1 ? 0 : 1) * pg0.clientWidth, behavior: 'smooth' }); return; }   // con las páginas, el botón del calendario va a esa página (o vuelve)
+    const pg0 = $app.querySelector('#pager'); if (pg0 && !el?.dataset?.v) { pagerGo(pg0, S.pg === 1 ? 0 : 1); return; }   // con las páginas, el botón del calendario va a esa página (o vuelve)
     S.regView = el?.dataset?.v || (S.regView === 'cal' ? 'list' : 'cal'); S.calDay = null; store.set(VIEW_KEY, S.regView);
     if (S.regView === 'cal' && S.runnerData && !S.team && (S.code || S.previewCode)) loadTeam();
     render();
