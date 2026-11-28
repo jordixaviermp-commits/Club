@@ -3319,13 +3319,14 @@ a.nt-btn { text-decoration: none; display: inline-flex; align-items: center; jus
 .chro-tags-det .tag-chev { width: 18px; height: 18px; flex: none; color: var(--muted); transition: transform .15s; } .chro-tags-det[open] .tag-chev { transform: rotate(180deg); }
 .chro-tags-det .chro-tags { border: 0; border-top: 1px dashed var(--line); border-radius: 0; margin: 0; padding: .5rem .75rem .65rem; }
 
-/* Carreras: encima de la lista, dos páginas que se deslizan de lado (Movimientos · Calendario); la lista de carreras sale siempre debajo */
-.pg-wrap { position: relative; margin: 0 0 .95rem; }
-.pager { display: flex; gap: 8px; align-items: flex-start; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; transition: height .2s ease; }
+/* Carreras: encima de la lista, dos páginas que se deslizan de lado (Movimientos · Calendario); la lista de carreras sale siempre debajo.
+   Cada página ocupa todo el ancho (no asoma la otra); el hueco de los lados y de abajo es solo para que no se corte la sombra de las tarjetas. */
+.pg-wrap { position: relative; margin: 0 0 1.05rem; }
+.pager { display: flex; align-items: flex-start; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; transition: height .2s ease; margin: 0 -6px -8px; }
 .pager::-webkit-scrollbar { display: none; }
-.pg-panel { flex: 0 0 92%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; box-sizing: border-box; }
+.pg-panel { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; box-sizing: border-box; padding: 0 6px 8px; }
 .pg-panel > .card, .pg-panel > #pulse-box > .card { margin-bottom: 0; }
-/* indicador: dos puntos en el hueco entre la página y la lista, sin ocupar alto */
-.pg-dots { position: absolute; left: 50%; bottom: -.72rem; transform: translateX(-50%); display: flex; gap: 2px; }
-.pg-dots button { box-sizing: content-box; width: 7px; height: 7px; padding: 5px; border: 0; border-radius: 50%; background: var(--line); background-clip: content-box; cursor: pointer; }
+/* indicador: dos puntitos justo debajo de la tarjeta, en el hueco que ya hay antes de la lista (sin sumar alto) */
+.pg-dots { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); display: flex; gap: 0; }
+.pg-dots button { box-sizing: content-box; width: 6px; height: 6px; padding: 5px 5px 5px; border: 0; border-radius: 50%; background: var(--line); background-clip: content-box; cursor: pointer; }
 .pg-dots button.on { background: var(--kpi); }
