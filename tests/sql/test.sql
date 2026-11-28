@@ -1078,6 +1078,7 @@ reset role;
 select pg_temp.check((select ai_state = 'pendiente' and ai_req is not null and ai_tries = 1 from chronicle_posts where race_key = '2026-04-02|ia con clave'), 'ia: al enviar la crónica se manda a Claude');
 select pg_temp.check((select headers->>'x-api-key' = 'sk-test-123' and url = 'https://api.anthropic.com/v1/messages' and body->>'model' = 'claude-sonnet-5-5' and body::text like '%@patro_uno%' and body::text like '%Mi cronica con faltas%' from net.calls order by id desc limit 1), 'ia: petición con clave, modelo, texto y etiquetas');
 select pg_temp.check((select body::text not like '%Valorador Dos%' from net.calls order by id desc limit 1), 'ia: sin carrera en la base de datos solo viaja el nombre de pila');
+select pg_temp.check((select body->>'system' like '%CC Hinaco Prats%' and body->>'system' like '%Resultados del equipo%' and body->>'system' like '%➔ Xº cat.%' and body->>'system' like '%Gracias al apoyo de nuestros patrocinadores%' and body->>'system' like '%@patro_uno @patro_dos%' from net.calls order by id desc limit 1), 'guion: las instrucciones siguen el guion del club (titular, contexto, resultados, crónica, cierre y patrocinadores)');
 insert into net._http_response select ai_req, 200, '{"content":[{"type":"thinking","thinking":""},{"type":"text","text":"Mi crónica corregida.\n\n@patro_uno @patro_dos"}]}', null from chronicle_posts where race_key = '2026-04-02|ia con clave';
 set role anon;
 select pg_temp.expect_fail($q$select admin_chronicle_ai_collect()$q$, 'ia: el anónimo no recoge respuestas');
@@ -1368,6 +1369,14 @@ select admin_chronicle_ai_retry(:'post_pub');
 select set_config('request.jwt.claim.sub', '', false);
 reset role;
 select pg_temp.check((select count(*) = :n_ant from net.calls), 'publicada: volver a crear no llama a Claude (no gasta)');
+reset role;
+-- con la carrera en la base de datos llegan el día de la semana, la localidad y cuántos del club corrieron, del mejor puesto al peor
+insert into races (id, name, date, place, province, modality, subtype, km, elevation) values ('30000000-0000-0000-0000-0000000000c1', 'Prova del guion', '2026-05-03', 'Barbastro', 'Huesca', 'BTT', 'XCM', 60, 1500);
+insert into results (race_id, runner_id, runner_name, category, position, general_position, time_seconds) select '30000000-0000-0000-0000-0000000000c1', id, name, 'M40', 4, 20, 9000 from runners where code = 'codigo-valorador-dos-02';
+insert into results (race_id, runner_name, category, position, general_position, time_seconds, runner_id) select '30000000-0000-0000-0000-0000000000c1', name, 'M50', 1, 9, 8400, id from runners where code = 'codigo-valorador-uno-01';
 set role anon;
+select runner_chronicle_send('codigo-valorador-dos-02', '2026-05-03|prova del guion', 'Prova del guion', '2026-05-03', 'Mucho barro y una buena remontada', 'AAAA', null);
+reset role;
+select pg_temp.check((select c like '%Día de la semana: domingo%' and c like '%Localidad: Barbastro%' and c like '%Corredores del club que participaron: 2%' and position('M50' in c) < position('M40' in c) from (select body->'messages'->0->>'content' as c from net.calls order by id desc limit 1) q), 'guion: llegan el día de la semana, la localidad y cuántos del club corrieron, por la general');
 set role anon;
 \echo TODAS LAS PRUEBAS SQL OK

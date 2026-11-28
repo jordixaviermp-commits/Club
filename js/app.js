@@ -2828,16 +2828,18 @@ function viewChronicles() {
 }
 
 function chroPrompt(p, handles) {
-  return `Eres el responsable de comunicación del Club Ciclista Monzón. Redacta el post de Instagram de esta carrera con tono serio, sobrio y profesional (sin exclamaciones ni coloquialismos), con estas partes en este orden:
-1) Titular: una línea con 🏁, el nombre de la carrera, el lugar y la fecha.
-2) Ficha: disciplina, distancia y desnivel (solo los datos que consten).
-3) «🏆 Resultados»: una línea por corredor, «Nombre (categoría) · Xº categoría · Yº general · tiempo», ordenados por la general.
-4) Crónica: un resumen breve y bien escrito de 3 a 4 frases (60-80 palabras). Redáctalo tú: no cites literalmente al corredor ni enumeres frases sueltas.
-5) Cierre: ${handles.length ? 'las etiquetas ' + handles.join(' ') + ' y ' : ''}3 o 4 hashtags (incluye #CCMonzón).
-Usa SOLO los datos que te doy; si falta alguno, omítelo. Mantén el idioma de la crónica. Máximo 1.800 caracteres. Devuelve solo el texto del post.
+  const tags = handles.length ? handles.join(' ') : '@hinacoinmobiliaria @huescalamagia @pratsadvocats @logicinca @pedal_strore_ @fuentesyrossellomonzon @renaultmonzon @superaltoaragon @alumbraenergia';
+  return `Eres el responsable de comunicación del CC Hinaco Prats. Redacta el post de Instagram de esta carrera siguiendo SIEMPRE este guion, con estas partes en este orden y separadas por una línea en blanco:
+1) TITULAR: una línea «[emoji] [titular con gancho: el hito del día o el carácter de la prueba] — [Nombre de la prueba] ([Localidad])».
+2) PÁRRAFO 1, contexto y dureza (máximo 2-3 líneas): «El pasado [día de la semana], [número] corredores del CC Hinaco Prats nos enfrentamos a [prueba]: [distancia] km y [desnivel]+ m de [modalidad: MTB / carretera / gravel / ciclocross]. Un trazado marcado por [1 detalle concreto del recorrido: el barro, el ritmo altísimo de salida, las rampas técnicas, el calor…].»
+3) RESULTADOS: «🏆 Resultados del equipo:» y una línea por corredor «• Nombre y Apellido (Categoría) ➔ Xº cat. | Yº gen. (tiempo)». Si hay podio o top, arriba; ordena del mejor puesto al peor. Si abandonó o hubo incidencia: «• Nombre y Apellido (Categoría) ➔ Abandono [causa breve si consta]».
+4) PÁRRAFO 2, la crónica humana (máximo 3 líneas): estrategia, remontadas, trabajo en equipo, pinchazos superados o mención a la organización. Sin tópicos vacíos; redáctalo tú, sin citar literalmente al corredor.
+5) CIERRE + LLAMADA A LA ACCIÓN (1 línea): frase corta de balance o próxima cita + pregunta o invitación breve para generar comentarios.
+6) PATROCINADORES: una línea «—», «Gracias al apoyo de nuestros patrocinadores:» y en la línea siguiente: ${tags}
+Usa SOLO los datos que te doy; si falta alguno, omítelo y no lo inventes. Castellano (catalán si la crónica está en catalán). Máximo 1.800 caracteres. Devuelve solo el texto del post.
 
 Carrera: ${p.race_name}${p.race_date ? ' (' + formatDate(p.race_date, false) + ')' : ''}
-Autor: ${runnerById(p.runner_id)?.name || 'un corredor del club'}${p.admin_notes ? `\nDatos adicionales de la dirección (incorpóralos al resumen, con rigor y sin inventar):\n${p.admin_notes}` : ''}
+Autor: ${runnerById(p.runner_id)?.name || 'un corredor del club'}${p.admin_notes ? `\nDatos adicionales de la dirección (incorpóralos con rigor, sin inventar):\n${p.admin_notes}` : ''}
 (Añade aquí los datos y resultados de la carrera si los tienes.)
 Lo que cuenta el corredor (material para el resumen, no para citar):
 """
