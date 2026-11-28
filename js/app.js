@@ -766,7 +766,15 @@ function render() {
 
 // ---------- Carreras: páginas que se deslizan de lado ----------
 /** Ajusta el alto del contenedor al de la página que se ve (cada página tiene el suyo) y marca su pestaña. */
+/** Marca de posición sobre la barra de la izquierda de «Últimos movimientos»: un trazo que sube y baja con el scroll (y avisa de que la lista se desliza). */
+function thumbSync(l) {
+  const th = l.nextElementSibling; if (!th?.classList.contains('ta-thumb')) return;
+  const ch = l.clientHeight, sh = l.scrollHeight; if (!ch || sh <= ch + 1) { th.style.display = 'none'; return; }
+  const h = Math.max(18, Math.round(ch * ch / sh));
+  th.style.display = ''; th.style.height = h + 'px'; th.style.transform = `translateY(${Math.round((l.scrollTop / (sh - ch)) * (ch - h))}px)`;
+}
 function fitPager() {
+  $app.querySelectorAll('.ta-scroll').forEach(thumbSync);
   const pg = $app.querySelector('#pager'); if (!pg || !pg.clientWidth) return;
   const ps = [...pg.children], atEnd = pg.scrollLeft + pg.clientWidth >= pg.scrollWidth - 2;
   let i = 0; ps.forEach((c, k) => { if (Math.abs(c.offsetLeft - pg.offsetLeft - pg.scrollLeft) < Math.abs(ps[i].offsetLeft - pg.offsetLeft - pg.scrollLeft)) i = k; });
@@ -780,7 +788,7 @@ function initPager() {
   const pg = $app.querySelector('#pager'); if (!pg) return;
   pagerGo(pg, Number(pg.dataset.pg || 0), false); fitPager();
   let t; pg.addEventListener('scroll', (e) => {
-    const l = e.target; if (l !== pg && l.classList?.contains('ta-scroll')) { l.classList.toggle('end', l.scrollTop + l.clientHeight >= l.scrollHeight - 4); return; }   // la lista de movimientos: sin degradado al llegar al final
+    const l = e.target; if (l !== pg && l.classList?.contains('ta-scroll')) { l.classList.toggle('end', l.scrollTop + l.clientHeight >= l.scrollHeight - 4); thumbSync(l); return; }   // la lista de movimientos: sin degradado al llegar al final
     clearTimeout(t); t = setTimeout(fitPager, 60);
   }, { passive: true, capture: true });
   if (window.ResizeObserver) { const ro = new ResizeObserver(() => fitPager()); [...pg.children].forEach((c) => ro.observe(c)); }
@@ -2190,7 +2198,7 @@ function teamPulse(d, part = 'all') {   // part: 'all' (todo en una tarjeta) · 
       <ul class="mv-list ta-list" aria-label="Últimos movimientos del equipo">${mv.head}</ul>` : '';
   if (part === 'charts') return months ? `<section class="card team-act team-charts" id="sec-charts"><div class="ta-top"><span class="pulse-t">${ico('bars')}Carreras del equipo por mes</span></div>${months}</section>` : '';
   if (part === 'moves') return `<section class="card team-act" id="sec-moves">${top}${mv ? `<div class="mv-top"><h3>${ico('clock')}Últimos movimientos</h3>${mv.tr ? `<span class="mv-trw" title="Inscripciones de las últimas 4 semanas respecto a las 4 anteriores">${mv.tr} esta semana</span>` : ''}</div>
-      <ul class="mv-list ta-list ta-scroll${mv.nRest ? ' more' : ''}" tabindex="0" aria-label="Últimos movimientos del equipo (desliza hacia arriba para ver más)">${mv.head}${mv.rest}</ul>` : ''}</section>`;
+      <div class="ta-sw"><ul class="mv-list ta-list ta-scroll${mv.nRest ? ' more' : ''}" tabindex="0" aria-label="Últimos movimientos del equipo (desliza hacia arriba para ver más)">${mv.head}${mv.rest}</ul>${mv.nRest ? '<i class="ta-thumb" aria-hidden="true"></i>' : ''}</div>` : ''}</section>`;
   // una sola tarjeta: cifras del equipo, los últimos movimientos siempre abiertos (en una caja de alto fijo) y los gráficos a un toque
   return `<section class="card team-act" id="sec-moves">${top}${last}${restBtn(true)}</section>`;
 }
