@@ -3330,3 +3330,9 @@ a.nt-btn { text-decoration: none; display: inline-flex; align-items: center; jus
 .pg-dots { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); display: flex; gap: 0; }
 .pg-dots button { box-sizing: content-box; width: 6px; height: 6px; padding: 5px 5px 5px; border: 0; border-radius: 50%; background: var(--line); background-clip: content-box; cursor: pointer; }
 .pg-dots button.on { background: var(--kpi); }
+
+/* Últimos movimientos en la página de Movimientos: tres filas a la vista y la lista se desliza con el dedo por dentro (sin desplegable) */
+.team-act .ta-list.ta-scroll { max-height: 6.3rem; overflow-y: auto; overscroll-behavior: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.team-act .ta-list.ta-scroll::-webkit-scrollbar { display: none; }
+.team-act .ta-list.ta-scroll.more { -webkit-mask-image: linear-gradient(#000 78%, transparent); mask-image: linear-gradient(#000 78%, transparent); }
+.team-act .ta-list.ta-scroll.more.end { -webkit-mask-image: none; mask-image: none; }

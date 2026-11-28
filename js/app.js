@@ -779,7 +779,10 @@ const pagerGo = (pg, i, smooth = true) => { const c = pg.children[i]; if (c) pg.
 function initPager() {
   const pg = $app.querySelector('#pager'); if (!pg) return;
   pagerGo(pg, Number(pg.dataset.pg || 0), false); fitPager();
-  let t; pg.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(fitPager, 60); }, { passive: true });
+  let t; pg.addEventListener('scroll', (e) => {
+    const l = e.target; if (l !== pg && l.classList?.contains('ta-scroll')) { l.classList.toggle('end', l.scrollTop + l.clientHeight >= l.scrollHeight - 4); return; }   // la lista de movimientos: sin degradado al llegar al final
+    clearTimeout(t); t = setTimeout(fitPager, 60);
+  }, { passive: true, capture: true });
   if (window.ResizeObserver) { const ro = new ResizeObserver(() => fitPager()); [...pg.children].forEach((c) => ro.observe(c)); }
 }
 
@@ -2186,7 +2189,8 @@ function teamPulse(d, part = 'all') {   // part: 'all' (todo en una tarjeta) · 
   const last = mv ? `<div class="mv-top"><h3>${ico('clock')}Últimos movimientos</h3>${mv.tr ? `<span class="mv-trw" title="Inscripciones de las últimas 4 semanas respecto a las 4 anteriores">${mv.tr} esta semana</span>` : ''}</div>
       <ul class="mv-list ta-list" aria-label="Últimos movimientos del equipo">${mv.head}</ul>` : '';
   if (part === 'charts') return months ? `<section class="card team-act team-charts" id="sec-charts"><div class="ta-top"><span class="pulse-t">${ico('bars')}Carreras del equipo por mes</span></div>${months}</section>` : '';
-  if (part === 'moves') return `<section class="card team-act" id="sec-moves">${top}${last}${mv && mv.nRest ? restBtn(false) : ''}</section>`;
+  if (part === 'moves') return `<section class="card team-act" id="sec-moves">${top}${mv ? `<div class="mv-top"><h3>${ico('clock')}Últimos movimientos</h3>${mv.tr ? `<span class="mv-trw" title="Inscripciones de las últimas 4 semanas respecto a las 4 anteriores">${mv.tr} esta semana</span>` : ''}</div>
+      <ul class="mv-list ta-list ta-scroll${mv.nRest ? ' more' : ''}" tabindex="0" aria-label="Últimos movimientos del equipo (desliza hacia arriba para ver más)">${mv.head}${mv.rest}</ul>` : ''}</section>`;
   // una sola tarjeta: cifras del equipo, los últimos movimientos siempre abiertos (en una caja de alto fijo) y los gráficos a un toque
   return `<section class="card team-act" id="sec-moves">${top}${last}${restBtn(true)}</section>`;
 }
