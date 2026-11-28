@@ -2138,19 +2138,18 @@ async function ensureMoves() {
   try { S.moves = (await api.runnerTeamMoves(S.code || S.previewCode)) || null; } catch { S.moves = null; }
   if (prefetching) return;
   const box = $app.querySelector('#pulse-box');
-  if (box && S.runnerData && !searchActive()) { box.innerHTML = teamPulse(S.runnerData, 'moves') || '<p class="empty">Aún no hay movimientos del equipo.</p>'; const cb = $app.querySelector('#charts-box'); if (cb) cb.innerHTML = teamPulse(S.runnerData, 'charts') || '<p class="empty">Aún no hay inscripciones que mostrar.</p>'; fitPager(); }
+  if (box && S.runnerData && !searchActive()) { box.innerHTML = teamPulse(S.runnerData, 'moves') || '<p class="empty">Aún no hay movimientos del equipo.</p>'; const cb = $app.querySelector('#charts-box'); if (cb) cb.innerHTML = teamPulse(S.runnerData, 'charts') || '<p class="empty">Aún no hay carreras con inscritos.</p>'; fitPager(); }
 }
 /** Los movimientos del equipo (quién se apunta a qué), listos para pintar: filas, tendencia y gráfico por semanas. null si no hay. */
 function movesData() {
   if (!Array.isArray(S.moves) || !S.moves.length) return null;
   const m = teamMoves(S.moves), MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-  const mx = Math.max(1, ...m.bars.map((b) => b.n)), items = m.list.slice(0, 30);
+  const items = m.list.slice(0, 30);
   const ago = (n) => (n === 0 ? 'hoy' : n === 1 ? 'ayer' : n < 14 ? `hace ${n} días` : `hace ${Math.round(n / 7)} sem.`);
   const row = (x) => `<li class="mv-i" title="${esc(`${x.name.split(' ')[0]} se apuntó a ${x.race} · ${dayMon(x.date)} · ${x.subtype || x.modality}`)}"><i class="mv-dot ${discClass(x.modality, x.subtype)}"></i><span class="mv-tx"><b>${esc(x.name.split(' ')[0])}</b> se apuntó a <b>${esc(x.race)}</b></span><span class="mv-ago">${ago(x.ago)}</span></li>`;
   const trend = m.trend > 0 ? `<span class="up">▲ ${m.trend} más que las 4 semanas previas</span>` : m.trend < 0 ? `<span class="down">▼ ${-m.trend} menos que las 4 semanas previas</span>` : '<span>= igual que las 4 semanas previas</span>';
   const tr = m.trend > 0 ? `<span class="mv-tr up">▲ ${m.trend}</span>` : m.trend < 0 ? `<span class="mv-tr down">▼ ${-m.trend}</span>` : '';
-  const bars = `<h4 class="ta-h4">Inscripciones por semana</h4><div class="mv-bars" role="img" aria-label="Inscripciones por semana, últimas 8 semanas">${m.bars.map((b, i) => { const d = new Date(b.start); return `<div class="mv-b${i === m.bars.length - 1 ? ' now' : ''}"><em>${b.n || ''}</em><span style="height:${Math.max(b.n ? 8 : 2, (b.n / mx) * 100)}%"></span><small>${d.getUTCDate()} ${MES[d.getUTCMonth()]}</small></div>`; }).join('')}</div><p class="mv-trend">${trend}</p>`;
-  return { head: items.slice(0, 3).map(row).join(''), rest: items.slice(3).map(row).join(''), nRest: Math.max(0, items.length - 3), tr, bars };
+  return { head: items.slice(0, 3).map(row).join(''), rest: items.slice(3).map(row).join(''), nRest: Math.max(0, items.length - 3), tr };
 }
 function teamPulse(d, part = 'all') {   // part: 'all' (todo en una tarjeta) · 'moves' (cifras + últimos movimientos) · 'charts' (gráficas)
   ensureMoves();
@@ -2166,27 +2165,27 @@ function teamPulse(d, part = 'all') {   // part: 'all' (todo en una tarjeta) · 
     const byMonth = new Map();
     for (const g of up) {
       const ym = g.date.slice(0, 7), m = byMonth.get(ym) || { total: 0, races: 0, discs: {} }, dk = disciplineKey(g.modality, g.subtype);
-      m.total += g.entries.length; m.races++; m.discs[dk] = (m.discs[dk] || 0) + g.entries.length; byMonth.set(ym, m);
+      m.total += g.entries.length; m.races++; m.discs[dk] = (m.discs[dk] || 0) + 1; byMonth.set(ym, m);   // alto y leyenda = carreras con inscritos; las inscripciones, en el texto
     }
     const cols = [...byMonth].sort(([a], [b]) => a.localeCompare(b)).slice(0, 7);
-    const mx = Math.max(1, ...cols.map(([, m]) => m.total));
+    const mx = Math.max(1, ...cols.map(([, m]) => m.races));
     const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
     const tot = {};
     for (const [, m] of cols) for (const [k, n] of Object.entries(m.discs)) tot[k] = (tot[k] || 0) + n;
     const discs = Object.keys(tot).sort((a, b) => tot[b] - tot[a] || a.localeCompare(b, 'es'));
     chips = `<span class="pulse-chips"><span><b>${up.length}</b> carrera${up.length === 1 ? '' : 's'}</span><span><b>${people}</b> corredor${people === 1 ? '' : 'es'}</span>${mine ? `<span class="me">Tú en <b>${mine}</b></span>` : ''}</span>`;
-    months = `<h4 class="ta-h4">Inscripciones por mes · ${parts} en ${up.length} carrera${up.length === 1 ? '' : 's'}</h4>
-    <div class="months pulse-months" role="group" aria-label="Inscripciones del equipo por mes">${cols.map(([ym, m]) => `<button type="button" class="mcol pulse-col" data-act="pulse-month" data-m="${ym}" aria-label="${MES[Number(ym.slice(5)) - 1]}: ${m.total} inscripciones en ${m.races} carreras">
-      <em>${m.total}</em><div class="mstack" style="height:${(m.total / mx) * 100}%">${discs.filter((k) => m.discs[k]).reverse().map((k) => { const [dm, ds] = k.split('|');
-        return `<span class="${discClass(dm, ds)}" style="flex:${m.discs[k]}" title="${esc(discLabel(dm, ds))}: ${m.discs[k]}"></span>`; }).join('')}</div>
+    months = `<h4 class="ta-h4">Carreras con inscritos por mes · ${up.length} carrera${up.length === 1 ? '' : 's'}, ${parts} inscripciones</h4>
+    <div class="months pulse-months" role="group" aria-label="Carreras con inscritos por mes">${cols.map(([ym, m]) => `<button type="button" class="mcol pulse-col" data-act="pulse-month" data-m="${ym}" aria-label="${MES[Number(ym.slice(5)) - 1]}: ${m.races} carreras con ${m.total} inscripciones" title="${m.races} carrera${m.races === 1 ? '' : 's'} · ${m.total} inscripcion${m.total === 1 ? '' : 'es'}">
+      <em>${m.races}</em><div class="mstack" style="height:${(m.races / mx) * 100}%">${discs.filter((k) => m.discs[k]).reverse().map((k) => { const [dm, ds] = k.split('|');
+        return `<span class="${discClass(dm, ds)}" style="flex:${m.discs[k]}" title="${esc(discLabel(dm, ds))}: ${m.discs[k]} carrera${m.discs[k] === 1 ? '' : 's'}"></span>`; }).join('')}</div>
       <b>${MES[Number(ym.slice(5)) - 1]}</b></button>`).join('')}</div>
     <p class="pulse-legend">${discs.map((k) => { const [dm, ds] = k.split('|'); return `<span class="${discClass(dm, ds)}"><i></i>${esc(discLabel(dm, ds))} <b>${tot[k]}</b></span>`; }).join('')}</p>`;
   }
-  const restBtn = (all) => `<details class="ta-more" data-open-key="pulse"${S.open?.pulse ? ' open' : ''}><summary>${mv && mv.nRest ? `Ver ${mv.nRest} más${all ? ' y los gráficos' : ''}` : 'Ver los gráficos'}${ico('chevd', 'mv-chev')}</summary>${mv && mv.nRest ? `<ul class="mv-list ta-list ta-rest">${mv.rest}</ul>` : ''}${all ? months + (mv ? mv.bars : '') : ''}</details>`;
+  const restBtn = (all) => `<details class="ta-more" data-open-key="pulse"${S.open?.pulse ? ' open' : ''}><summary>${mv && mv.nRest ? `Ver ${mv.nRest} más${all ? ' y los gráficos' : ''}` : 'Ver los gráficos'}${ico('chevd', 'mv-chev')}</summary>${mv && mv.nRest ? `<ul class="mv-list ta-list ta-rest">${mv.rest}</ul>` : ''}${all ? months : ''}</details>`;
   const top = `<div class="ta-top"><span class="pulse-t">${ico('users')}El equipo ya está apuntado</span>${chips}</div>`;
   const last = mv ? `<div class="mv-top"><h3>${ico('clock')}Últimos movimientos</h3>${mv.tr ? `<span class="mv-trw" title="Inscripciones de las últimas 4 semanas respecto a las 4 anteriores">${mv.tr} esta semana</span>` : ''}</div>
       <ul class="mv-list ta-list" aria-label="Últimos movimientos del equipo">${mv.head}</ul>` : '';
-  if (part === 'charts') return months || mv ? `<section class="card team-act team-charts" id="sec-charts"><div class="ta-top"><span class="pulse-t">${ico('bars')}Inscripciones del equipo</span></div>${months}${mv ? mv.bars : ''}</section>` : '';
+  if (part === 'charts') return months ? `<section class="card team-act team-charts" id="sec-charts"><div class="ta-top"><span class="pulse-t">${ico('bars')}Carreras del equipo por mes</span></div>${months}</section>` : '';
   if (part === 'moves') return `<section class="card team-act" id="sec-moves">${top}${last}${mv && mv.nRest ? restBtn(false) : ''}</section>`;
   // una sola tarjeta: cifras del equipo, los últimos movimientos siempre abiertos (en una caja de alto fijo) y los gráficos a un toque
   return `<section class="card team-act" id="sec-moves">${top}${last}${restBtn(true)}</section>`;
@@ -2244,7 +2243,7 @@ function viewRunnerHome() {
   const searching = normalize(S.q.runner || '').length >= 2;
   // sin buscar: encima de las carreras, DOS páginas que se deslizan de lado (Movimientos · Calendario); las carreras salen siempre debajo, sea cual sea la página
   const pg = Math.min(2, Math.max(0, S.pg ?? (S.regView === 'cal' ? 1 : 0)));
-  const body = searching ? (S.regView === 'cal' ? calHtml() : listHtml()) : `<div class="pg-wrap"><div class="pager" id="pager" data-pg="${pg}"><section class="pg-panel" aria-label="Movimientos del equipo"><div id="pulse-box">${teamPulse(d, 'moves') || '<p class="empty">Aún no hay movimientos del equipo.</p>'}</div></section><section class="pg-panel" aria-label="Calendario">${calHtml(true)}</section><section class="pg-panel" aria-label="Gráficas de inscripciones"><div id="charts-box">${teamPulse(d, 'charts') || '<p class="empty">Aún no hay inscripciones que mostrar.</p>'}</div></section></div>
+  const body = searching ? (S.regView === 'cal' ? calHtml() : listHtml()) : `<div class="pg-wrap"><div class="pager" id="pager" data-pg="${pg}"><section class="pg-panel" aria-label="Movimientos del equipo"><div id="pulse-box">${teamPulse(d, 'moves') || '<p class="empty">Aún no hay movimientos del equipo.</p>'}</div></section><section class="pg-panel" aria-label="Calendario">${calHtml(true)}</section><section class="pg-panel" aria-label="Gráficas de inscripciones"><div id="charts-box">${teamPulse(d, 'charts') || '<p class="empty">Aún no hay carreras con inscritos.</p>'}</div></section></div>
     <div class="pg-dots" role="tablist" aria-label="Movimientos, calendario y gráficas">${['Movimientos del equipo', 'Calendario', 'Gráficas de inscripciones'].map((l, i) => `<button type="button" role="tab" class="${i === pg ? 'on' : ''}" data-act="pg-go" data-i="${i}" aria-selected="${i === pg}" aria-label="${l}" title="${l}"></button>`).join('')}</div></div>
     ${listHtml()}`;
   return frame(runnerTitle(), `
