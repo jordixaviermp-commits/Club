@@ -3319,10 +3319,13 @@ a.nt-btn { text-decoration: none; display: inline-flex; align-items: center; jus
 .chro-tags-det .tag-chev { width: 18px; height: 18px; flex: none; color: var(--muted); transition: transform .15s; } .chro-tags-det[open] .tag-chev { transform: rotate(180deg); }
 .chro-tags-det .chro-tags { border: 0; border-top: 1px dashed var(--line); border-radius: 0; margin: 0; padding: .5rem .75rem .65rem; }
 
-/* Carreras: Carreras · Calendario · Movimientos, en páginas que se deslizan de lado (sin fila de pestañas: una línea fina con la página, y la siguiente asoma) */
-.pg-bar { display: flex; gap: 4px; margin: 0 0 .15rem; }
-.pg-bar button { flex: 1; box-sizing: content-box; height: 3px; padding: 6px 0; border: 0; border-radius: 3px; background: var(--line); background-clip: content-box; cursor: pointer; }
-.pg-bar button.on { background: var(--kpi); }
+/* Carreras: encima de la lista, dos páginas que se deslizan de lado (Movimientos · Calendario); la lista de carreras sale siempre debajo */
+.pg-wrap { position: relative; margin: 0 0 .95rem; }
 .pager { display: flex; gap: 8px; align-items: flex-start; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; transition: height .2s ease; }
 .pager::-webkit-scrollbar { display: none; }
 .pg-panel { flex: 0 0 92%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; box-sizing: border-box; }
+.pg-panel > .card, .pg-panel > #pulse-box > .card { margin-bottom: 0; }
+/* indicador: dos puntos en el hueco entre la página y la lista, sin ocupar alto */
+.pg-dots { position: absolute; left: 50%; bottom: -.72rem; transform: translateX(-50%); display: flex; gap: 2px; }
+.pg-dots button { box-sizing: content-box; width: 7px; height: 7px; padding: 5px; border: 0; border-radius: 50%; background: var(--line); background-clip: content-box; cursor: pointer; }
+.pg-dots button.on { background: var(--kpi); }

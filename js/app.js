@@ -772,7 +772,7 @@ function fitPager() {
   let i = 0; ps.forEach((c, k) => { if (Math.abs(c.offsetLeft - pg.offsetLeft - pg.scrollLeft) < Math.abs(ps[i].offsetLeft - pg.offsetLeft - pg.scrollLeft)) i = k; });
   if (atEnd) i = ps.length - 1;
   const h = ps[i]?.offsetHeight; if (h) pg.style.height = h + 'px';
-  $app.querySelectorAll('.pg-bar [data-i]').forEach((t, k) => { t.classList.toggle('on', k === i); t.setAttribute('aria-selected', String(k === i)); });
+  $app.querySelectorAll('.pg-dots [data-i]').forEach((t, k) => { t.classList.toggle('on', k === i); t.setAttribute('aria-selected', String(k === i)); });
   if (S.pg !== i) { S.pg = i; S.regView = i === 1 ? 'cal' : 'list'; store.set(VIEW_KEY, S.regView); }
 }
 const pagerGo = (pg, i, smooth = true) => { const c = pg.children[i]; if (c) pg.scrollTo({ left: c.offsetLeft - pg.offsetLeft, behavior: smooth ? 'smooth' : 'auto' }); };
@@ -991,7 +991,7 @@ const viewToggle = () => S.regView === 'cal'
  * Mes con las carreras marcadas y, debajo, las tarjetas de ese mes (o del día pulsado).
  * `isMine(g)` marca los días en que el corredor ya está apuntado.
  */
-function calendarView(regs, card, isMine = () => false, { done = [], doneCard = null, isPosted = null, shiftGroup = null } = {}) {
+function calendarView(regs, card, isMine = () => false, { done = [], doneCard = null, isPosted = null, shiftGroup = null, gridOnly = false } = {}) {
   const today = todayISO();
   // Elementos del calendario: inscripciones (próximas o ya disputadas sin resultado) y carreras con resultados.
   const items = [
@@ -1049,9 +1049,9 @@ function calendarView(regs, card, isMine = () => false, { done = [], doneCard = 
       ${monthDiscs.length ? `<div class="cal-legend">${monthDiscs.map(([k, g]) => `<span class="${discClass(g.modality, g.subtype)}"><i></i>${esc(discLabel(g.modality, g.subtype))}</span>`).join('')}</div>` : ''}
     </section>
     ${S.calDay ? `<h2 class="section">${formatDate(S.calDay)} <button class="link small" data-act="cal-day" data-d="${S.calDay}">Ver todo el mes</button></h2>` : ''}
-    ${shownUp.length ? `<h2 class="section">📅 Próximas (${shownUp.length})</h2>${shownUp.map(cardOf).join('')}` : ''}
+    ${gridOnly && !S.calDay ? '' : `${shownUp.length ? `<h2 class="section">📅 Próximas (${shownUp.length})</h2>${shownUp.map(cardOf).join('')}` : ''}
     ${shownPast.length ? `<h2 class="section past-head">🏁 Ya disputadas (${shownPast.length})</h2>${shownPast.map(cardOf).join('')}` : ''}
-    ${!shown.length ? `<p class="empty">No hay carreras ${S.calDay ? 'este día' : 'este mes'}.</p>` : ''}`;
+    ${!shown.length ? `<p class="empty">No hay carreras ${S.calDay ? 'este día' : 'este mes'}.</p>` : ''}`}`;
 }
 
 // ======================================================================
@@ -2232,19 +2232,18 @@ function viewRunnerHome() {
   modFilterBar(d.registrations, me); // calcula S.fd (botón y ventana de filtros)
   const isMine = (g) => (g.entries || []).some((e) => e.runner_id === me.id) || (g.results || []).some((x) => x.runner_id === me.id);
   const done = byMod((S.team?.races || []).filter((r) => (r.results || []).length));
-  const calHtml = () => calendarView(regs, card, isMine, { done, doneCard: (r) => doneRaceCard(r, { meId: me.id }), shiftGroup: S.myShift });
+  const calHtml = (gridOnly = false) => calendarView(regs, card, isMine, { done, doneCard: (r) => doneRaceCard(r, { meId: me.id }), shiftGroup: S.myShift, gridOnly });
   const listHtml = () => {
     // las carreras de la semana de arriba (pila de «Próximas carreras») no se repiten aquí: solo el resto
     const stackOn = normalize(S.q.runner || '').length < 2, inStack = stackOn ? new Set(proxWeek(regs, today).races.map((g) => g.id)) : new Set(), rest = upcoming.filter((g) => !inStack.has(g.id));
     return `${upcoming.length ? monthList(rest, card) : `<p class="empty">${filtersOn(me) ? 'Ninguna carrera próxima con estos filtros. <button class="link" data-act="filters-clear">Quitar filtros</button>' : 'Todavía no hay carreras abiertas.'}</p>`}`;
   };
   const searching = normalize(S.q.runner || '').length >= 2;
-  // sin buscar: tres páginas que se deslizan de lado (Carreras · Calendario · Movimientos) con sus pestañas; buscando, el resultado de siempre
-  const weekMoves = Array.isArray(S.moves) ? teamMoves(S.moves).list.filter((x) => x.ago <= 7).length : 0;
-  const pg = Math.min(2, Math.max(0, S.pg ?? (S.regView === 'cal' ? 1 : 0)));
-  const body = searching ? (S.regView === 'cal' ? calHtml() : listHtml()) : `<div class="pg-bar" role="tablist" aria-label="Carreras, calendario y movimientos">
-      ${['Carreras', 'Calendario', `Movimientos${weekMoves ? ` (${weekMoves} esta semana)` : ''}`].map((l, i) => `<button type="button" role="tab" class="${i === pg ? 'on' : ''}" data-act="pg-go" data-i="${i}" aria-selected="${i === pg}" aria-label="${esc(l)}" title="${esc(l)}"></button>`).join('')}</div>
-    <div class="pager" id="pager" data-pg="${pg}"><section class="pg-panel" aria-label="Carreras">${listHtml()}</section><section class="pg-panel" aria-label="Calendario">${calHtml()}</section><section class="pg-panel" aria-label="Movimientos"><div id="pulse-box">${teamPulse(d) || '<p class="empty">Aún no hay movimientos del equipo.</p>'}</div></section></div>`;
+  // sin buscar: encima de las carreras, DOS páginas que se deslizan de lado (Movimientos · Calendario); las carreras salen siempre debajo, sea cual sea la página
+  const pg = Math.min(1, Math.max(0, S.pg ?? (S.regView === 'cal' ? 1 : 0)));
+  const body = searching ? (S.regView === 'cal' ? calHtml() : listHtml()) : `<div class="pg-wrap"><div class="pager" id="pager" data-pg="${pg}"><section class="pg-panel" aria-label="Movimientos del equipo"><div id="pulse-box">${teamPulse(d) || '<p class="empty">Aún no hay movimientos del equipo.</p>'}</div></section><section class="pg-panel" aria-label="Calendario">${calHtml(true)}</section></div>
+    <div class="pg-dots" role="tablist" aria-label="Movimientos y calendario">${['Movimientos del equipo', 'Calendario'].map((l, i) => `<button type="button" role="tab" class="${i === pg ? 'on' : ''}" data-act="pg-go" data-i="${i}" aria-selected="${i === pg}" aria-label="${l}" title="${l}"></button>`).join('')}</div></div>
+    ${listHtml()}`;
   return frame(runnerTitle(), `
     ${previewBanner()}
     <div class="ds2">
