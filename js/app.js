@@ -754,6 +754,7 @@ function render() {
   else if (S.code && S.runnerData) html = runnerScreen(view);
   else html = viewWelcome();
   $app.innerHTML = html;
+  initPager();
   fitGreeting();
   syncSearchMode();
   if ($app.querySelector('#app-ver')) checkVersion();
@@ -761,6 +762,22 @@ function render() {
   // color de la sección: cada pestaña tiene el suyo
   document.body.dataset.sec = admin && view !== 'vista' ? ({ hoy: 'hoy', inscripciones: 'car', corredores: 'eq', resumen: 'res', redes: 'red' }[ADMIN_GROUP[view] || 'hoy'])
     : (SEC_OF[admin ? (parseRoute().id || '') : view] || 'car');
+}
+
+// ---------- Carreras: páginas que se deslizan de lado ----------
+/** Ajusta el alto del contenedor al de la página que se ve (cada página tiene el suyo) y marca su pestaña. */
+function fitPager() {
+  const pg = $app.querySelector('#pager'); if (!pg || !pg.clientWidth) return;
+  const i = Math.min(pg.children.length - 1, Math.round(pg.scrollLeft / pg.clientWidth)), h = pg.children[i]?.offsetHeight;
+  if (h) pg.style.height = h + 'px';
+  $app.querySelectorAll('.pg-tabs [data-i]').forEach((t, k) => { t.classList.toggle('on', k === i); t.setAttribute('aria-selected', String(k === i)); });
+  if (S.pg !== i) { S.pg = i; S.regView = i === 1 ? 'cal' : 'list'; store.set(VIEW_KEY, S.regView); }
+}
+function initPager() {
+  const pg = $app.querySelector('#pager'); if (!pg) return;
+  pg.scrollLeft = Number(pg.dataset.pg || 0) * pg.clientWidth; fitPager();
+  let t; pg.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(fitPager, 60); const i = Math.round(pg.scrollLeft / pg.clientWidth); $app.querySelectorAll('.pg-tabs [data-i]').forEach((b, k) => b.classList.toggle('on', k === i)); }, { passive: true });
+  if (window.ResizeObserver) { const ro = new ResizeObserver(() => fitPager()); [...pg.children].forEach((c) => ro.observe(c)); }
 }
 
 // ---------- En caso de accidente ----------
@@ -2118,7 +2135,7 @@ async function ensureMoves() {
   try { S.moves = (await api.runnerTeamMoves(S.code || S.previewCode)) || null; } catch { S.moves = null; }
   if (prefetching) return;
   const box = $app.querySelector('#pulse-box');
-  if (box && S.runnerData && !searchActive()) box.innerHTML = S.regView === 'cal' ? '' : teamPulse(S.runnerData);
+  if (box && S.runnerData && !searchActive()) { box.innerHTML = teamPulse(S.runnerData) || '<p class="empty">Aún no hay movimientos del equipo.</p>'; fitPager(); }
 }
 /** Los movimientos del equipo (quién se apunta a qué), listos para pintar: filas, tendencia y gráfico por semanas. null si no hay. */
 function movesData() {
@@ -2212,13 +2229,19 @@ function viewRunnerHome() {
   modFilterBar(d.registrations, me); // calcula S.fd (botón y ventana de filtros)
   const isMine = (g) => (g.entries || []).some((e) => e.runner_id === me.id) || (g.results || []).some((x) => x.runner_id === me.id);
   const done = byMod((S.team?.races || []).filter((r) => (r.results || []).length));
-  const body = S.regView === 'cal'
-    ? calendarView(regs, card, isMine, { done, doneCard: (r) => doneRaceCard(r, { meId: me.id }), shiftGroup: S.myShift })
-    : (() => {
-      // las carreras de la semana de arriba (pila de «Próximas carreras») no se repiten aquí: solo el resto
-      const stackOn = normalize(S.q.runner || '').length < 2, inStack = stackOn ? new Set(proxWeek(regs, today).races.map((g) => g.id)) : new Set(), rest = upcoming.filter((g) => !inStack.has(g.id));
-      return `${upcoming.length ? monthList(rest, card) : `<p class="empty">${filtersOn(me) ? 'Ninguna carrera próxima con estos filtros. <button class="link" data-act="filters-clear">Quitar filtros</button>' : 'Todavía no hay carreras abiertas.'}</p>`}`;
-    })();
+  const calHtml = () => calendarView(regs, card, isMine, { done, doneCard: (r) => doneRaceCard(r, { meId: me.id }), shiftGroup: S.myShift });
+  const listHtml = () => {
+    // las carreras de la semana de arriba (pila de «Próximas carreras») no se repiten aquí: solo el resto
+    const stackOn = normalize(S.q.runner || '').length < 2, inStack = stackOn ? new Set(proxWeek(regs, today).races.map((g) => g.id)) : new Set(), rest = upcoming.filter((g) => !inStack.has(g.id));
+    return `${upcoming.length ? monthList(rest, card) : `<p class="empty">${filtersOn(me) ? 'Ninguna carrera próxima con estos filtros. <button class="link" data-act="filters-clear">Quitar filtros</button>' : 'Todavía no hay carreras abiertas.'}</p>`}`;
+  };
+  const searching = normalize(S.q.runner || '').length >= 2;
+  // sin buscar: tres páginas que se deslizan de lado (Carreras · Calendario · Movimientos) con sus pestañas; buscando, el resultado de siempre
+  const weekMoves = Array.isArray(S.moves) ? teamMoves(S.moves).list.filter((x) => x.ago <= 7).length : 0;
+  const pg = Math.min(2, Math.max(0, S.pg ?? (S.regView === 'cal' ? 1 : 0)));
+  const body = searching ? (S.regView === 'cal' ? calHtml() : listHtml()) : `<div class="pg-tabs" role="tablist" aria-label="Carreras, calendario y movimientos">
+      ${[['Carreras', 'list'], ['Calendario', 'cal'], ['Movimientos', 'mov']].map(([l, k], i) => `<button type="button" role="tab" class="${i === pg ? 'on' : ''}" data-act="pg-go" data-i="${i}" aria-selected="${i === pg}">${ico(k === 'cal' ? 'cal' : k === 'mov' ? 'act' : 'route')}<span>${l}</span>${k === 'mov' && weekMoves ? `<b>${weekMoves}</b>` : ''}</button>`).join('')}</div>
+    <div class="pager" id="pager" data-pg="${pg}"><section class="pg-panel" aria-label="Carreras">${listHtml()}</section><section class="pg-panel" aria-label="Calendario">${calHtml()}</section><section class="pg-panel" aria-label="Movimientos"><div id="pulse-box">${teamPulse(d) || '<p class="empty">Aún no hay movimientos del equipo.</p>'}</div></section></div>`;
   return frame(runnerTitle(), `
     ${previewBanner()}
     <div class="ds2">
@@ -2229,7 +2252,6 @@ function viewRunnerHome() {
       <button type="button" class="icon-btn fbtn view-btn${S.regView === 'cal' ? ' on' : ''}" data-act="reg-view" aria-label="${S.regView === 'cal' ? 'Ver como lista' : 'Ver calendario'}" title="${S.regView === 'cal' ? 'Ver como lista' : 'Ver calendario'}">${icon(S.regView === 'cal' ? ICON_LIST : ICON_CAL)}</button>
     </div>
     ${normalize(S.q.runner || '').length >= 2 ? '' : nextRacesBanner(d, regs)}
-    <div id="pulse-box">${S.regView === 'cal' || normalize(S.q.runner || '').length >= 2 ? '' : teamPulse(d)}</div>
     <div id="search-results">${runnerSearchResults(S.q.runner)}</div>
     ${body}</div>`,
   { rtab: '', head: S.preview ? null : `<a class="hdr-pacing" href="ruta/" aria-label="Pacing y planificar ruta: viento, tiempo, vatios y nutrición" title="Pacing y planificar ruta"><i aria-hidden="true">⚡</i>Pacing${ico('go', 'hp-go')}</a>` });
@@ -6394,7 +6416,9 @@ const actions = {
     else if (c === 'week') go('#/semana');
     else if (c?.startsWith('link')) window.open(FED_CALENDARS[Number(c.slice(4))].url, '_blank', 'noopener,noreferrer');
   },
+  'pg-go'(el) { const pg = $app.querySelector('#pager'); if (pg) pg.scrollTo({ left: Number(el.dataset.i) * pg.clientWidth, behavior: 'smooth' }); },
   'reg-view'(el) {
+    const pg0 = $app.querySelector('#pager'); if (pg0 && !el?.dataset?.v) { pg0.scrollTo({ left: (S.pg === 1 ? 0 : 1) * pg0.clientWidth, behavior: 'smooth' }); return; }   // con las páginas, el botón del calendario va a esa página (o vuelve)
     S.regView = el?.dataset?.v || (S.regView === 'cal' ? 'list' : 'cal'); S.calDay = null; store.set(VIEW_KEY, S.regView);
     if (S.regView === 'cal' && S.runnerData && !S.team && (S.code || S.previewCode)) loadTeam();
     render();
