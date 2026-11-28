@@ -3318,3 +3318,21 @@ a.nt-btn { text-decoration: none; display: inline-flex; align-items: center; jus
 .chro-tags-det .tag-n { font-size: var(--fs-2); font-weight: 700; color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, var(--card)); padding: .1rem .55rem; border-radius: 999px; }
 .chro-tags-det .tag-chev { width: 18px; height: 18px; flex: none; color: var(--muted); transition: transform .15s; } .chro-tags-det[open] .tag-chev { transform: rotate(180deg); }
 .chro-tags-det .chro-tags { border: 0; border-top: 1px dashed var(--line); border-radius: 0; margin: 0; padding: .5rem .75rem .65rem; }
+
+/* Carreras: encima de la lista, dos páginas que se deslizan de lado (Movimientos · Calendario); la lista de carreras sale siempre debajo.
+   Cada página ocupa todo el ancho (no asoma la otra); el hueco de los lados y de abajo es solo para que no se corte la sombra de las tarjetas. */
+.pg-wrap { position: relative; margin: 0 0 1.05rem; }
+.pager { display: flex; align-items: flex-start; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; transition: height .2s ease; margin: 0 -6px -8px; }
+.pager::-webkit-scrollbar { display: none; }
+.pg-panel { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; box-sizing: border-box; padding: 0 6px 8px; }
+.pg-panel > .card, .pg-panel > #pulse-box > .card { margin-bottom: 0; }
+/* indicador: dos puntitos justo debajo de la tarjeta, en el hueco que ya hay antes de la lista (sin sumar alto) */
+.pg-dots { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); display: flex; gap: 0; }
+.pg-dots button { box-sizing: content-box; width: 6px; height: 6px; padding: 5px 5px 5px; border: 0; border-radius: 50%; background: var(--line); background-clip: content-box; cursor: pointer; }
+.pg-dots button.on { background: var(--kpi); }
+
+/* Últimos movimientos en la página de Movimientos: tres filas a la vista y la lista se desliza con el dedo por dentro (sin desplegable) */
+.team-act .ta-list.ta-scroll { max-height: 6.3rem; overflow-y: auto; overscroll-behavior: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.team-act .ta-list.ta-scroll::-webkit-scrollbar { display: none; }
+.team-act .ta-list.ta-scroll.more { -webkit-mask-image: linear-gradient(#000 78%, transparent); mask-image: linear-gradient(#000 78%, transparent); }
+.team-act .ta-list.ta-scroll.more.end { -webkit-mask-image: none; mask-image: none; }
