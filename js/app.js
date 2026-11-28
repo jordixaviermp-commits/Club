@@ -370,6 +370,7 @@ async function loadStories() {
     try { const r = await fetch(url, { cache: 'no-cache' }); if (r.ok) { log = parseStoryLog(await r.json()); break; } } catch { /* sin conexión o sin registro todavía */ }
   }
   S.stories = log || { desde: null, byKey: new Map(), none: true };
+  if (prefetching) return;
   if (S.runnerData && !S.session?.isAdmin && ['', 'mi'].includes(parseRoute().view) && !S.draft && !searchActive()) render();
   if ((['inscripciones', 'carreras', 'publicaciones', 'avisos', 'redes', ''].includes(parseRoute().view) && S.session?.isAdmin && !S.draft) || (S.runnerData && S.eqTab === 'imp' && !S.draft)) render();
 }
@@ -391,6 +392,8 @@ function parseRoute() {
 }
 const go = (hash) => { if (location.hash === hash) onRoute(); else location.hash = hash; };
 
+/** Mientras se precargan los datos de la primera pantalla, las funciones de carga no repintan (así no hay saltos al abrir la app). */
+let prefetching = false;
 let landed = false;
 async function onRoute() {
   const { view, id } = parseRoute();
@@ -422,10 +425,10 @@ async function onRoute() {
   { // pantallas del corredor (o de la vista previa): cargar lo que necesitan
     const sub = S.session?.isAdmin ? (view === 'vista' ? (id || '') : null) : (S.code ? view : null);
     if (sub !== null) {
-      if (sub === 'equipo' || (sub === '' && S.regView === 'cal' && !S.team)) loadTeam();
+      if ((sub === 'equipo' || (sub === '' && S.regView === 'cal')) && !S.team) loadTeam();
       if (sub === 'federaciones' && !S.fed) loadFed();
       if (sub === 'contrato') loadMyDocs();
-      if (sub === 'mi' && !S.preview) loadWatch().then(() => { if (parseRoute().view === 'mi' && !S.rdraft?.wk) render(); });
+      if (sub === 'mi' && !S.preview && S.watch === undefined) loadWatch().then(() => { if (parseRoute().view === 'mi' && !S.rdraft?.wk) render(); });
       if (sub === 'noticias') enterNews();
       if (sub === 'nueva' && !S.team) loadTeam();
       if (sub === 'carrera' && !S.team) loadTeam();
@@ -460,10 +463,10 @@ async function loadChron() {
 }
 /** Clasificación de la racha «al día» de todo el club (null = falta el SQL). */
 async function loadStreaks() {
-  if (S.preview || !S.code) return;
+  if (S.preview || !S.code || S.streaks !== undefined) return;   // ya cargada (la trae la precarga al abrir)
   let r = null; try { r = await api.runnerStreaks(S.code); } catch { r = null; }
   S.streaks = Array.isArray(r) ? r : null;
-  if (S.runnerData && ['mi', 'equipo'].includes(parseRoute().view) && !S.draft) render();
+  if (S.runnerData && !prefetching && ['mi', 'equipo'].includes(parseRoute().view) && !S.draft) render();
 }
 /** Posición en la clasificación (los empates comparten puesto). */
 const streakRows = () => { let pos = 0, last = null; return (Array.isArray(S.streaks) ? S.streaks : []).map((x, i) => { if (x.streak !== last) { pos = i + 1; last = x.streak; } return { ...x, pos }; }); };
@@ -500,7 +503,7 @@ async function loadImpact() {
   if (S.stories === undefined) loadStories();
   let r = null; try { r = await api.runnerSocialImpact(S.code || S.previewCode); } catch { r = null; }
   S.impact = r && Array.isArray(r.posted) ? { posted: new Set(r.posted), ig: r.ig_rows ? igHeadline(r.ig_rows) : null } : null;
-  if (S.runnerData) render();
+  if (S.runnerData && !prefetching) render();
 }
 /** Coches compartidos de las próximas carreras (lo ven todos los corredores). null = falta el SQL. */
 async function loadCars() { try { S.cars = await api.runnerCars(S.code || S.previewCode); } catch { S.cars = null; } }
@@ -523,9 +526,19 @@ async function loadStageResults() {
 }
 async function loadRunner() {
   if (!S.session?.isAdmin) api.runnerPing?.(S.code).catch(() => {});   // actividad: última vez que abrió la app
-  try { S.moves = undefined; S.runnerData = await api.runnerView(S.code); await loadNews(); await loadCorrections(); await loadChron(); await loadWatch(); await loadNotes(); await loadShift(); await loadKit(); await loadCars(); await loadStageResults(); }
+  try {
+    S.moves = undefined; S.runnerData = await api.runnerView(S.code);
+    // lo de cada corredor se pide a la vez (antes, una cosa detrás de otra)
+    await Promise.all([loadNews(), loadCorrections(), loadChron(), loadWatch(), loadNotes(), loadShift(), loadKit(), loadCars(), loadStageResults()]);
+    if (!S.prefetched && !S.preview) {   // al abrir la app se precarga también lo de las pantallas, para que salgan ya completas y no «den un salto» al terminar de cargar
+      S.prefetched = true; prefetching = true;
+      const late = new Promise((r) => setTimeout(r, 1500));   // si algo tarda (p. ej. el registro de historias), no se espera más: se pintará al llegar
+      try { await Promise.race([Promise.all([ensureMoves(), loadImpact(), loadStreaks(), loadMyDocs(), S.team ? null : loadTeam()]), late]); } catch { /* lo que falle se carga luego como antes */ }
+      prefetching = false;
+    }
+  }
   catch (e) {
-    S.runnerData = null;
+    prefetching = false; S.runnerData = null;
     if (/enlace_no_valido/.test(String(e?.message))) { store.del(CODE_KEY); S.code = null; }
     toast(friendlyError(e), true);
   }
@@ -2103,6 +2116,7 @@ async function ensureMoves() {
   if (S.moves !== undefined || !(S.code || S.previewCode)) return;
   S.moves = 'loading';
   try { S.moves = (await api.runnerTeamMoves(S.code || S.previewCode)) || null; } catch { S.moves = null; }
+  if (prefetching) return;
   const box = $app.querySelector('#pulse-box');
   if (box && S.runnerData && !searchActive()) box.innerHTML = S.regView === 'cal' ? '' : teamPulse(S.runnerData);
 }
@@ -5101,7 +5115,7 @@ async function loadTeam() {
     S.team = { failed: /runner_team|PGRST202|function/i.test(String(e?.message))
       ? 'El resumen del equipo aún no está activado: la dirección tiene que ejecutar un cambio en la base de datos.' : friendlyError(e) };
   }
-  if (S.runnerData) render();
+  if (S.runnerData && !prefetching) render();
 }
 
 // ======================================================================
@@ -5361,14 +5375,16 @@ function viewDocs(runnerId) {
       : '<p class="empty">Todavía no hay documentos.</p>'}`, { back: '#/corredores' });
 }
 
-async function loadMyDocs() {
+async function loadMyDocs(force = false) {
+  if (S.myDocs !== undefined && !force) return;   // ya cargados (los trae la precarga al abrir)
   try { S.myDocs = await api.runnerDocuments(S.code || S.previewCode); } catch { S.myDocs = null; }
   try { S.myTpl = await api.runnerContractTemplate(S.code || S.previewCode); } catch { S.myTpl = null; }
-  if (S.runnerData) render();
+  if (S.runnerData && !prefetching) render();
 }
 
 function myDocsCard() {
   const docs = S.myDocs, tpl = S.myTpl;
+  if (docs === undefined && !S.preview) return `<section class="card docs-block"><h2>${ico('folder')}Mi contrato y documentos</h2><p class="empty small">Cargando…</p></section>`;   // se reserva el sitio mientras llega, para que no salte lo de debajo
   if (!docs) return '';
   const row = (x, kind, act, idAttr) => `<li class="file-row"><span class="file-ic ${/pdf/.test(x.mime) ? 'pdf' : 'img'}">${ico('file')}</span>
     <span class="file-tx"><b>${esc(x.title)}</b><small class="muted">(${kind} · ${fmtSize(x.size)})</small></span>
