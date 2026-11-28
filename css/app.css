@@ -3336,3 +3336,9 @@ a.nt-btn { text-decoration: none; display: inline-flex; align-items: center; jus
 .team-act .ta-list.ta-scroll::-webkit-scrollbar { display: none; }
 .team-act .ta-list.ta-scroll.more { -webkit-mask-image: linear-gradient(#000 78%, transparent); mask-image: linear-gradient(#000 78%, transparent); }
 .team-act .ta-list.ta-scroll.more.end { -webkit-mask-image: none; mask-image: none; }
+
+/* Próximas carreras (Carreras): el número del calendario toma el tono del semáforo, igual que en Mi temporada */
+.next-team.lt-red .rc-date { background: #ff5a4f; border-color: #ff5a4f; color: #fff; }
+.next-team.lt-red .rc-date i, .next-team.lt-red .rc-date small { color: #fff; }
+.next-team.lt-amber .rc-date { background: #ffd37a; border-color: #ffd37a; color: #6b3f00; }
+.next-team.lt-amber .rc-date i, .next-team.lt-amber .rc-date small { color: #6b3f00; }
