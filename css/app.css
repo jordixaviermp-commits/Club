@@ -3342,3 +3342,7 @@ a.nt-btn { text-decoration: none; display: inline-flex; align-items: center; jus
 .next-team.lt-red .rc-date i, .next-team.lt-red .rc-date small { color: #fff; }
 .next-team.lt-amber .rc-date { background: #ffd37a; border-color: #ffd37a; color: #6b3f00; }
 .next-team.lt-amber .rc-date i, .next-team.lt-amber .rc-date small { color: #6b3f00; }
+
+/* Últimos movimientos: un trazo sobre la barra de la izquierda marca por dónde vas al deslizar la lista */
+.team-act .ta-sw { position: relative; }
+.team-act .ta-thumb { position: absolute; left: calc(.35rem - 1px); top: 0; width: 4px; border-radius: 2px; background: var(--kpi); pointer-events: none; will-change: transform; }
