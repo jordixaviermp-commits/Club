@@ -1511,6 +1511,19 @@ function nextHero(g, { dleft, myCat, due }) {
     <div class="nx-chips"><span class="nx-chip">${ico('users')}${mates ? `Con ${mates} del club` : 'Solo tú del club'}</span>
       ${e ? (e.paid ? `<span class="nx-chip ok">${ico('euro')}Pagada</span>` : S.preview ? `<span class="nx-chip todo">${ico('euro')}Sin pagar</span>` : `<button type="button" class="nx-chip todo${due ? ' due' : ''}" data-act="r-paid" data-id="${g.id}">${ico('euro')}${due ? 'Marcar pago' : 'Sin pagar'}</button>`) : ''}</div></div>`;
 }
+/** La temporada en una franja fina: una casilla por mes (enero a diciembre) con un puntito de color por carrera (así no se pisan aunque haya varias seguidas).
+ *  Si un mes tiene más de 6, sale el número. `marks`: [{ date, cls, tip }]; `legend`: [[cls, texto] | null]; `extra`: texto a la derecha de la leyenda. */
+function seasonStrip(marks, year, legend = [], { label = 'Tu temporada', extra = '' } = {}) {
+  const ms = marks.filter((x) => x.date && yearOf(x.date) === year).sort((a, b) => a.date.localeCompare(b.date));
+  if (!ms.length) return '';
+  const by = Array.from({ length: 12 }, () => []); for (const x of ms) by[Number(x.date.slice(5, 7)) - 1].push(x);
+  const curM = yearOf(todayISO()) === year ? Number(todayISO().slice(5, 7)) - 1 : -1, MAX = 6;
+  const col = (list, i) => `<div class="ss-c${i === curM ? ' now' : ''}${list.length ? ' has' : ''}" title="${esc(list.map((x) => x.tip).join('\n'))}">${list.length > MAX ? `<b class="ss-n">${list.length}</b>` : `<div class="ss-dots">${list.map((x) => `<i class="ss-m ${x.cls}"></i>`).join('')}</div>`}</div>`;
+  const leg = legend.filter(Boolean).filter(([k]) => ms.some((x) => x.cls === k) || ['m1', 'up'].includes(k));
+  return `<div class="ss" role="img" aria-label="${esc(label)} ${year}: ${ms.length} carrera${ms.length === 1 ? '' : 's'} por meses">
+    <div class="ss-cols">${by.map(col).join('')}</div><div class="ss-ms">${'EFMAMJJASOND'.split('').map((m, i) => `<span${i === curM ? ' class="now"' : ''}>${m}</span>`).join('')}</div>
+    ${leg.length || extra ? `<p class="ss-leg">${leg.map(([k, t]) => `<span><i class="ss-m ${k}"></i>${esc(t)}</span>`).join('')}${extra ? `<b class="ss-next">${esc(extra)}</b>` : ''}</p>` : ''}</div>`;
+}
 /** «Mis números»: la temporada de un vistazo (cifras grandes, cómo voy en el club, comparación con el año pasado y la temporada en una línea) y, debajo, todas las casillas. */
 function numbersGrid({ d, year, list, sent, ad, upN, upcoming = [], top = '' }) {
   const me = d.me, sentY = sent.filter((g) => yearOf(g.date) === year);
@@ -1546,15 +1559,10 @@ function numbersGrid({ d, year, list, sent, ad, upN, upcoming = [], top = '' }) 
     ${ranks.length ? `<div class="nh-ranks"><small class="nh-of">${ico('users')}En el club (${n} corredores este año)</small>${ranks.map((x) => `<span class="nh-rk">${x.r <= 3 ? `<i class="medal m${x.r}">${x.r}</i>` : `<b>${x.r}</b>`}<span>${x.r}º en ${esc(x.l)}</span></span>`).join('')}</div>` : ''}
   </div>`;
   // la temporada en una línea: cada carrera en su fecha (medalla si fue podio; hueco si aún no se ha corrido)
-  const doy = (iso) => { const t = new Date(iso + 'T12:00:00Z'), s = Date.UTC(year, 0, 1), e = Date.UTC(year + 1, 0, 1); return Math.max(0, Math.min(100, ((t - s) / (e - s)) * 100)); };
   const marks = [...all.map((x) => ({ date: x.date, name: x.name, cls: x.dnf ? 'dnf' : x.position >= 1 && x.position <= 3 ? `m${x.position}` : x.position <= 10 && x.position > 0 ? 't10' : 'run', tip: `${x.name} · ${formatDate(x.date, false)} · ${x.dnf ? 'abandono' : x.position ? x.position + 'º' : 'sin puesto'}` })),
     ...upcoming.filter((g) => yearOf(g.date) === year).map((g) => ({ date: g.date, name: g.name, cls: 'up', tip: `${g.name} · ${formatDate(g.date, false)} · por correr` }))]
     .filter((x) => x.date && yearOf(x.date) === year).sort((a, b) => a.date.localeCompare(b.date));
-  const nowP = yearOf(todayISO()) === year ? doy(todayISO()) : null;
-  const line = marks.length ? `<div class="nm-line" role="img" aria-label="Tu temporada ${year} en una línea: ${marks.length} carreras">
-    <div class="nl-track">${nowP !== null ? `<i class="nl-now" style="left:${nowP}%" title="Hoy"></i>` : ''}${marks.map((x) => `<i class="nl-m ${x.cls}" style="left:${doy(x.date)}%" title="${esc(x.tip)}"></i>`).join('')}</div>
-    <div class="nl-months">${'EFMAMJJASOND'.split('').map((m) => `<span>${m}</span>`).join('')}</div>
-    <p class="nl-leg">${pods ? `<span><i class="nl-m m1"></i>podio</span>` : ''}${top10 - pods > 0 ? `<span><i class="nl-m t10"></i>top 10</span>` : ''}<span><i class="nl-m run"></i>corrida</span>${marks.some((x) => x.cls === 'up') ? `<span><i class="nl-m up"></i>por correr</span>` : ''}${dnf ? `<span><i class="nl-m dnf"></i>abandono</span>` : ''}</p></div>` : '';
+  const line = seasonStrip(marks, year, [pods ? ['m1', 'podio'] : null, top10 - pods > 0 ? ['t10', 'top 10'] : null, ['run', 'corrida'], marks.some((x) => x.cls === 'up') ? ['up', 'por correr'] : null, dnf ? ['dnf', 'abandono'] : null]);
   // los hitos (carreras, km, Everest) no se enseñan como retos: cuando se consiguen, salen en «Logros»
   const elevN = (x) => (Number(x?.elevation) > 0 ? Number(x.elevation) : 0), EV = 8849;
   const topStep = (v, steps) => steps.filter((s) => v >= s).pop();
@@ -1653,7 +1661,8 @@ function myRacesCard(d) {
   const upYears = (() => { const by = new Map(); for (const g of upcoming) by.set(yearOf(g.date), (by.get(yearOf(g.date)) || 0) + 1); return by.size > 1 || (by.size === 1 && !by.has(S.myYear)) ? [...by].sort((x, y) => x[0] - y[0]).map(([y, n]) => `${n} de ${y}`).join(' + ') : ''; })();
   const calendar = `<section class="card cal-card" id="sec-cal"><details class="chro-det" data-open-key="cal"${S.open?.cal ? ' open' : ''}>
     <summary class="mt-h"><h2>Mi calendario</h2><small class="mt-hs peek">${[asis.length ? `${asis.length} asistiré` : '', insc.length ? `${insc.length} inscrito` : '', `${hechas.length} hecha${hechas.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}</small><button type="button" class="mt-info" data-act="mt-info" data-k="cal" aria-label="Cómo funciona «Mi calendario»" title="Cómo funciona">${ico('info')}</button>${ico('chevd', 'mt-chev')}</summary>
-    <div class="mt-seg sm cal3" role="tablist">${[['asis', 'check', 'Asistiré', asis.length, 'Apuntado y pagada: seguro que vas'], ['insc', 'pen', 'Inscrito', insc.length, 'Apuntado, falta pagar'], ['hechas', 'flag', 'Hechas', hechas.length, 'Ya corridas, con resultado']].map(([k, ic, l, n, tip]) => `<button type="button" role="tab" aria-selected="${calTab === k}" class="t-${k}${calTab === k ? ' on' : ''}" data-act="cal-tab" data-t="${k}" title="${tip}">${ico(ic)}${l} <b>${n}</b></button>`).join('')}</div>
+    ${seasonStrip([...hechas.map((r) => ({ date: r.date, cls: 'run', tip: `${r.name} · ${formatDate(r.date, false)} · hecha` })), ...asis.map((g) => ({ date: g.date, cls: 'asis', tip: `${g.name} · ${formatDate(g.date, false)} · asistiré` })), ...insc.map((g) => ({ date: g.date, cls: 'insc', tip: `${g.name} · ${formatDate(g.date, false)} · inscrito, falta pagar` }))], S.myYear, [['asis', 'asistiré'], ['insc', 'inscrito'], ['run', 'hecha']], { label: 'Mi calendario', extra: (() => { const nx = upcoming.filter((g) => yearOf(g.date) > S.myYear).length; return nx ? `+${nx} en ${S.myYear + 1}` : ''; })() })}
+    <div class="mt-seg sm cal3" role="tablist">${[['asis', 'check', 'Asistiré', asis.length, 'Apuntado y pagada: seguro que vas'], ['insc', 'pen', 'Inscrito', insc.length, 'Apuntado, falta pagar'], ['hechas', 'flag', 'Hechas', hechas.length, 'Ya corridas, con resultado']].map(([k, ic, l, n, tip]) => `<button type="button" role="tab" aria-selected="${calTab === k}" class="t-${k}${calTab === k ? ' on' : ''}" data-act="cal-tab" data-t="${k}" title="${tip}"><i class="ss-m ${k === 'hechas' ? 'run' : k}"></i>${l}<b>${n}</b></button>`).join('')}</div>
     ${calTab === 'hechas'
       ? `${hechas.length ? `<ul class="mt-list">${hechas.map((r) => ar.rowHtml(r, 'hechas')).join('')}</ul>` : `<p class="empty small">Todavía no hay carreras tuyas con resultado en ${S.myYear}.</p>`}`
       : (() => { const L = calTab === 'asis' ? asis : insc;
