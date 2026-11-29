@@ -1560,11 +1560,14 @@ function numbersGrid({ d, year, list, sent, ad, upN, upcoming = [], top = '' }) 
   const nextStep = (v, steps) => steps.find((s) => s > v);
   const goal = (ic, cur, tgt, txt, plan = 0, unit = (x) => x) => { const pct = Math.max(3, Math.min(100, (cur / tgt) * 100)), withPlan = plan > 0 && cur + plan >= tgt;
     return `<li class="rt">${ico(ic)}<span class="rt-tx"><b>${txt}</b><small>${unit(Math.round(tgt - cur))} para conseguirlo${withPlan ? ' · <em>con lo que ya tienes apuntado, lo logras</em>' : ''}</small><span class="rt-bar"><i style="width:${pct}%"></i>${plan > 0 ? `<i class="pl" style="width:${Math.max(0, Math.min(100 - pct, (plan / tgt) * 100))}%"></i>` : ''}</span></span></li>`; };
-  const kmGoal = nextStep(st.km, [100, 250, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 7500, 10000]);
-  const elevGoal = nextStep(st.elev, [1000, 2500, 5000, 8849, 12000, 17698, 25000, 26547, 35000, 50000]);
-  const elevName = (g) => (g === 8849 ? 'Un Everest de desnivel' : g === 17698 ? 'Dos Everest de desnivel' : g === 26547 ? 'Tres Everest de desnivel' : `${elevText(g)} de desnivel`);
+  // umbrales de equipo máster de competición (10-20 carreras al año, maratones de 80-100 km y 2.000-3.000 m, ultras de 200 km)
+  const kmGoal = nextStep(st.km, [500, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6000, 8000, 10000]);
+  const EV = 8849, elevGoal = nextStep(st.elev, Array.from({ length: 12 }, (_, i) => EV * (i + 1)));
+  const elevName = (g) => { const k = Math.round(g / EV); return `${k === 1 ? 'Un Everest' : `${k} Everest`} de desnivel (${elevText(g)})`; };
+  const racesGoal = nextStep(st.races, [10, 15, 20, 25, 30]);
   const goals = [
-    prev && st.races < prev.races ? goal('flag', st.races, prev.races, `Igualar tus ${prev.races} carreras de ${year - 1}`, upY.length, (x) => `${x} carrera${x === 1 ? '' : 's'}`) : '',
+    prev && st.races < prev.races ? goal('flag', st.races, prev.races, `Igualar tus ${prev.races} carreras de ${year - 1}`, upY.length, (x) => `${x} carrera${x === 1 ? '' : 's'}`)
+      : racesGoal ? goal('flag', st.races, racesGoal, `${racesGoal} carreras en la temporada`, upY.length, (x) => `${x} carrera${x === 1 ? '' : 's'}`) : '',
     kmGoal ? goal('ruler', st.km, kmGoal, `${kmText(kmGoal)} en carrera`, planKm, (x) => kmText(x)) : '',
     elevGoal && st.elev ? goal('mountain', st.elev, elevGoal, elevName(elevGoal), planElev, (x) => elevText(x)) : '',
   ].filter(Boolean).slice(0, 3);
@@ -1577,18 +1580,22 @@ function numbersGrid({ d, year, list, sent, ad, upN, upcoming = [], top = '' }) 
   const records = recs.length ? `<div class="nm-box"><h4 class="nm-h">${ico('trophy')}Tus récords de ${year}</h4><ul class="rec-list">${recs.join('')}</ul></div>` : '';
   // logros conseguidos (solo los que ya tienes: suman, nunca restan)
   const nMods = Object.keys(st.mods).filter((m) => m !== 'Otra').length;
+  const wins = pos.filter((x) => x === 1).length, maxKm = longest ? Number(longest.km) || 0 : 0, maxElev = steepest ? elevN(steepest) : 0;
   const badges = [
-    pods ? ['🏆', pods === 1 ? 'Primer podio' : `${pods} podios`] : '',
-    top10 >= 3 ? ['⭐', `${top10} veces top 10`] : '',
-    longest && Number(longest.km) >= 100 ? ['🛣️', 'Más de 100 km en una carrera'] : '',
-    steepest && elevN(steepest) >= 2000 ? ['⛰️', 'Más de 2.000 m en una carrera'] : '',
-    st.elev >= 8849 ? ['🏔️', 'Un Everest de desnivel'] : '',
-    nMods >= 2 ? ['🔀', `${nMods} modalidades`] : '',
-    st.provinces.length >= 3 ? ['🗺️', `${st.provinces.length} provincias`] : '',
-    stagesRun ? ['🗓️', 'Carrera por etapas'] : '',
-    ad.streak >= 3 ? ['🔥', `Racha de ${ad.streak} al día`] : '',
-    !dnf && st.races >= 3 ? ['💪', 'Sin abandonos'] : '',
-    prev && (st.races > prev.races || st.km > prev.km) ? ['📈', `Mejor que ${year - 1}`] : '',
+    wins ? ['🥇', wins === 1 ? 'Victoria' : `${wins} victorias`] : '',
+    pods >= 10 ? ['🏆', `${pods} podios`] : pods >= 5 ? ['🏆', '5 podios o más'] : pods ? ['🏆', pods === 1 ? 'Primer podio' : `${pods} podios`] : '',
+    top10 >= 10 ? ['⭐', `${top10} veces top 10`] : top10 >= 5 ? ['⭐', `${top10} veces top 10`] : '',
+    st.races >= 20 ? ['📅', '20 carreras o más'] : st.races >= 15 ? ['📅', '15 carreras o más'] : '',
+    maxKm >= 200 ? ['🛣️', 'Ultra: 200 km o más en una carrera'] : maxKm >= 150 ? ['🛣️', 'Más de 150 km en una carrera'] : '',
+    maxElev >= 4000 ? ['⛰️', 'Más de 4.000 m en una carrera'] : maxElev >= 3000 ? ['⛰️', 'Más de 3.000 m en una carrera'] : '',
+    st.elev >= EV * 2 ? ['🏔️', `${Math.floor(st.elev / EV)} Everest de desnivel`] : '',
+    st.km >= 2000 ? ['🚀', `${kmText(Math.floor(st.km / 1000) * 1000)} o más en carrera`] : st.km >= 1000 ? ['🚀', '1.000 km en carrera'] : '',
+    stagesRun ? ['🗓️', 'Carrera por etapas acabada'] : '',
+    nMods >= 3 ? ['🔀', `${nMods} modalidades`] : '',
+    st.countries.length >= 2 ? ['🌍', 'Internacional'] : st.provinces.length >= 6 ? ['🗺️', `${st.provinces.length} provincias`] : '',
+    ad.streak >= 5 ? ['🔥', `Racha de ${ad.streak} al día`] : '',
+    !dnf && st.races >= 10 ? ['💪', 'Ni un abandono en 10 o más'] : '',
+    prev && (st.races > prev.races || st.km > prev.km || st.elev > prev.elev) ? ['📈', `Mejor que ${year - 1}`] : '',
   ].filter(Boolean);
   const logros = badges.length ? `<div class="nm-box"><h4 class="nm-h">${ico('star')}Logros de ${year}</h4><div class="lg-list">${badges.map(([e, t]) => `<span class="lg"><i>${e}</i>${esc(t)}</span>`).join('')}</div></div>` : '';
   const T = (ic, v, l, tip = '', dl = '') => `<div class="nm-t"${tip ? ` title="${esc(tip)}"` : ''}>${ico(ic)}<b>${v}</b><small>${l}</small>${dl}</div>`;
