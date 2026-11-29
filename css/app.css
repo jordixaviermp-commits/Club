@@ -3428,7 +3428,7 @@ a.cal-cell { text-decoration: none; }
 .mt2 .mt-seg.cal3 button .ss-m { width: 8px; height: 8px; }
 .mt2 .mt-seg.cal3 button b { padding: 0 6px; font-size: 11px; }
 .mt2 .mt-seg.cal3 button.on { color: var(--text); font-weight: 800; }
-.mt2 .mt-seg.cal3 .t-asis.on b { background: var(--ok); color: #fff; } .mt2 .mt-seg.cal3 .t-insc.on b { background: #e08a00; color: #fff; } .mt2 .mt-seg.cal3 .t-hechas.on b { background: var(--kpi); color: #fff; }
+.mt2 .mt-seg.cal3 .t-asis.on b { background: var(--ok); color: #fff; } .mt2 .mt-seg.cal3 .t-insc.on b { background: #e08a00; color: #fff; } .mt2 .mt-seg.cal3 .t-hechas.on b { background: #7a55d6; color: #fff; }
 
 /* Franja de la temporada (Mis números y Mi calendario): fina, una casilla por mes con sus carreras en puntitos de color (no se pisan) */
 .mt2 .ss { margin: 8px 0 6px; }
@@ -3438,7 +3438,7 @@ a.cal-cell { text-decoration: none; }
 .mt2 .ss-dots { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 2px; max-width: 22px; }
 .mt2 .ss-n { font-size: .68rem; font-weight: 800; color: var(--text); line-height: 1; }
 .mt2 .ss-ms { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; margin-top: 2px; text-align: center; font-size: .58rem; font-weight: 700; color: var(--muted); } .mt2 .ss-ms .now { color: var(--kpi); font-weight: 800; }
-.mt2 .ss-m { display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--kpi); flex: none; }
+.mt2 .ss-m { display: block; width: 6px; height: 6px; border-radius: 50%; background: #7a55d6; flex: none; }   /* corrida / hecha: violeta, que no se confunde con el verde (asistiré, top 10) ni con el azul de la app */
 .mt2 .ss-m.m1 { background: #f2c230; } .mt2 .ss-m.m2 { background: #b9c2c9; } .mt2 .ss-m.m3 { background: #d99a5b; } .mt2 .ss-m.t10 { background: #2f9e6f; } .mt2 .ss-m.dnf { background: var(--bad-2); }
 .mt2 .ss-m.up { background: var(--card); border: 1.5px solid var(--kpi); box-sizing: border-box; }
 .mt2 .ss-m.asis { background: var(--ok); } .mt2 .ss-m.insc { background: var(--card); border: 1.5px solid #f0a020; box-sizing: border-box; }
