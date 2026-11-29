@@ -1037,10 +1037,13 @@ function calendarView(regs, card, isMine = () => false, { done = [], doneCard = 
       list.some((it) => it.g.end_date) ? 'stage' : '', list.length ? (discs.size === 1 ? discOf(list[0]) : 'multi-mod') : '']
       .filter(Boolean).join(' ');
     const label = `${Number(d.slice(8))} de ${MONTH_NAMES[Number(d.slice(5, 7)) - 1]}${sh ? ` (turno ${USPAC_NAMES[sh.code] || sh.code})` : ''}${list.length ? `: ${list.map((it) => `${it.g.name} (${modText(it.g)}${it.past ? ', ya disputada' : ''}, ${it.people} del club)`).join(', ')}` : ''}`;
-    return list.length
-      ? `<button class="${cls}" data-act="cal-day" data-d="${d}" aria-label="${esc(label)}"><b>${Number(d.slice(8))}</b>${shTag}
+    const inner = `<b>${Number(d.slice(8))}</b>${shTag}
           ${people ? `<i class="cnt">${people}</i>` : ''}
-          <span class="dots">${list.slice(0, 4).map((it) => `<i class="${discOf(it)}"></i>`).join('')}</span></button>`
+          <span class="dots">${list.slice(0, 4).map((it) => `<i class="${discOf(it)}"></i>`).join('')}</span>`;
+    // un día con una sola carrera: un toque la abre directamente; con varias, se elige entre ellas (lista de abajo)
+    if (list.length === 1) return `<a class="${cls}" href="${runnerHref('carrera')}/${list[0].done ? 'race_' : ''}${esc(list[0].g.id)}" aria-label="Abrir ${esc(label)}">${inner}</a>`;
+    return list.length
+      ? `<button class="${cls}" data-act="cal-day" data-d="${d}" aria-label="${esc(label)}">${inner}</button>`
       : `<span class="${cls}" aria-label="${esc(label)}"><b>${Number(d.slice(8))}</b>${shTag}</span>`;
   };
   const monthItems = items.filter((it) => touches(it.g, ym));

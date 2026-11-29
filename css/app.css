@@ -3369,3 +3369,6 @@ a.nt-btn { text-decoration: none; display: inline-flex; align-items: center; jus
 .star-btn { justify-content: center; width: 36px; height: 36px; padding: 0; gap: 0; }
 .star-btn .ico { width: 18px; height: 18px; }
 .rc-tools .star-btn { width: 44px; }
+
+/* Calendario: un día con una sola carrera es un enlace que la abre */
+a.cal-cell { text-decoration: none; }
