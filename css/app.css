@@ -3364,3 +3364,8 @@ a.nt-btn { text-decoration: none; display: inline-flex; align-items: center; jus
 .pg-panel .cal-cell .dots { bottom: 1px; } .pg-panel .cal-cell .dots i { width: 4px; height: 4px; }
 .pg-panel .cal-cell .cnt { top: -5px; right: -3px; min-width: 13px; height: 13px; font-size: .58rem; padding: 0 2px; }
 .pg-panel .cal-legend { margin-top: .3rem; }
+
+/* Estrella de «Por valorar»: solo el icono, en un botón redondo (sin texto) */
+.star-btn { justify-content: center; width: 36px; height: 36px; padding: 0; gap: 0; }
+.star-btn .ico { width: 18px; height: 18px; }
+.rc-tools .star-btn { width: 44px; }
