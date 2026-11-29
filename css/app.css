@@ -3465,3 +3465,4 @@ a.cal-cell { text-decoration: none; }
 .mt2 .sum-card .tile.t-pend.alert small { color: var(--mt-todo); font-weight: 700; } .mt2 .sum-card .tile.t-pend.alert.urgent small { color: var(--lt-red); }
 .mt2 .sum-card .tile.t-pend:not(.alert) small { color: var(--ok); font-weight: 700; }
 .mt2 .sum-card .tile small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mt2 + .wtool { margin-top: .6rem; }
