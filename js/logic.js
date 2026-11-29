@@ -851,6 +851,19 @@ export function monthGrid(ym) {
   return weeks;
 }
 
+/** Semanas completas (lunes a domingo) que tocan el mes «AAAA-MM»: los huecos de antes del día 1 y después del último día se rellenan con los días del mes vecino (fechas «AAAA-MM-DD»), para ver la semana entera sin cambiar de mes. */
+export function monthGridFull(ym) {
+  const [y, m] = ym.split('-').map(Number);
+  const first = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7, days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const n = Math.ceil((first + days) / 7) * 7, weeks = [];
+  for (let i = 0; i < n; i++) {
+    const d = new Date(Date.UTC(y, m - 1, 1 - first + i)).toISOString().slice(0, 10);
+    if (i % 7 === 0) weeks.push([]);
+    weeks[weeks.length - 1].push(d);
+  }
+  return weeks;
+}
+
 /** Suma `n` meses a «AAAA-MM». */
 export function addMonths(ym, n) {
   const [y, m] = ym.split('-').map(Number);
