@@ -135,3 +135,10 @@ test('Open Maxxis Marathon 2027 es la Copa Catalana de Marathon: 9 pruebas que s
   assert.ok(names('copa catalana marathon').slice(0, 9).every((n) => /Open Maxxis Marathon/.test(n)));
   assert.equal(mx.find((r) => r.place === "Castell d'Aro").date, '2027-09-26');   // el cartel pone 26 de septiembre (domingo)
 });
+
+test('BTT Transvelillense 2027: sale al buscar por nombre o pueblo', () => {
+  const names = (q) => searchRaces(q, data.races).map((r) => r.name);
+  assert.ok(names('transvelillense').includes('BTT Transvelillense') && names('velilla').includes('BTT Transvelillense'));
+  const r = data.races.find((x) => x.name === 'BTT Transvelillense');
+  assert.deepEqual([r.date, r.province, r.modality], ['2027-03-20', 'Huesca', 'BTT']);
+});
