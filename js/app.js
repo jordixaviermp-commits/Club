@@ -1550,6 +1550,20 @@ function seasonStrip(marks, year, legend = [], { label = 'Tu temporada', extra =
     <div class="ss-cols">${by.map(col).join('')}</div><div class="ss-ms">${'EFMAMJJASOND'.split('').map((m, i) => `<span${i === curM ? ' class="now"' : ''}>${m}</span>`).join('')}</div>
     ${leg.length || extra ? `<p class="ss-leg">${leg.map(([k, t]) => `<span><i class="ss-m ${k}"></i>${esc(t)}</span>`).join('')}${extra ? `<b class="ss-next">${esc(extra)}</b>` : ''}</p>` : ''}</div>`;
 }
+/** La temporada en barritas (arriba de Mi temporada): una columna por mes, apilando una pieza por carrera (hecha, asistiré, inscrito). Ocupa poco y se lee de un vistazo. */
+function seasonBars(marks, year) {
+  const ms = marks.filter((x) => x.date && yearOf(x.date) === year);
+  if (!ms.length) return '';
+  const by = Array.from({ length: 12 }, () => []); for (const x of ms) by[Number(x.date.slice(5, 7)) - 1].push(x);
+  const ORDER = { run: 0, asis: 1, insc: 2 }, curM = yearOf(todayISO()) === year ? Number(todayISO().slice(5, 7)) - 1 : -1, MAXH = 4;
+  const col = (list, i) => { const s = [...list].sort((a, b) => (ORDER[a.cls] ?? 3) - (ORDER[b.cls] ?? 3));
+    return `<div class="sb-c${i === curM ? ' now' : ''}" title="${esc(s.map((x) => x.tip).join('\n'))}"><div class="sb-stack">${s.slice(0, MAXH).map((x) => `<i class="sb-p ${x.cls}"></i>`).join('')}${s.length > MAXH ? `<b class="sb-n">+${s.length - MAXH}</b>` : ''}</div></div>`; };
+  const n = (k) => ms.filter((x) => x.cls === k).length;
+  return `<div class="sb" role="img" aria-label="Tu temporada ${year} por meses: ${n('run')} hechas, ${n('asis')} asistiré, ${n('insc')} inscritas">
+    <div class="sb-cols">${by.map(col).join('')}</div>
+    <div class="sb-ms">${'EFMAMJJASOND'.split('').map((m, i) => `<span${i === curM ? ' class="now"' : ''}>${m}</span>`).join('')}</div>
+    <p class="sb-leg"><span><i class="sb-p run"></i>${n('run')} hechas</span><span><i class="sb-p asis"></i>${n('asis')} asistiré</span><span><i class="sb-p insc"></i>${n('insc')} inscrito</span></p></div>`;
+}
 /** «Mis números»: la temporada de un vistazo (cifras grandes, cómo voy en el club, comparación con el año pasado y la temporada en una línea) y, debajo, todas las casillas. */
 function numbersGrid({ d, year, list, sent, ad, upN, upcoming = [], top = '' }) {
   const me = d.me, sentY = sent.filter((g) => yearOf(g.date) === year);
@@ -1661,6 +1675,9 @@ function myRacesCard(d) {
   const upTile = [...upcomingYear, ...upOther], upOtherYears = [...new Set(upOther.map((g) => yearOf(g.date)))].sort();
   const upSub = upOther.length ? `${upcomingYear.length} de ${S.myYear} + ${upOther.length} de ${upOtherYears.length === 1 ? upOtherYears[0] : 'enero'}` : 'inscrito';
   const list = results.filter((r) => yearOf(r.date) === S.myYear);
+  const doneSub = (() => { const ps = [...list.map((r) => r.position), ...sent.filter((g) => yearOf(g.date) === S.myYear).map((g) => g.my_result.position)].filter((x) => isPodium(x)).length,
+      km = Math.round([...list.map((r) => Number(r.km) || 0), ...sent.filter((g) => yearOf(g.date) === S.myYear).map((g) => Number(g.km) || 0)].reduce((a, b) => a + b, 0));
+    return [ps ? `${ps} podio${ps === 1 ? '' : 's'}` : '', km ? kmText(km) : ''].filter(Boolean).join(' · ') || 'con resultado'; })();
   const days = list.reduce((n, r) => n + numDays(r.date, r.end_date), 0);
   const row = (r) => {
     const stagePods = (r.stage_positions || []).slice(0, (r.stages || []).length).map((p, i) => ({ p, n: stageName(r, i) })).filter((x) => isPodium(x.p));
@@ -1685,9 +1702,10 @@ function myRacesCard(d) {
     const pod = [1, 2, 3].map((k) => all.filter((x) => x.position === k).length), km = all.reduce((n, x) => n + (Number(x.km) || 0), 0), N = [['oro', 'oros'], ['plata', 'platas'], ['bronce', 'bronces']];
     return [...pod.map((n, i) => (n ? `${n} ${N[i][n === 1 ? 0 : 1]}` : '')), km ? kmText(Math.round(km)) : ''].filter(Boolean).join(' · '); })();
   const upYears = (() => { const by = new Map(); for (const g of upcoming) by.set(yearOf(g.date), (by.get(yearOf(g.date)) || 0) + 1); return by.size > 1 || (by.size === 1 && !by.has(S.myYear)) ? [...by].sort((x, y) => x[0] - y[0]).map(([y, n]) => `${n} de ${y}`).join(' + ') : ''; })();
+  const seasonMarks = [...hechas.map((r) => ({ date: r.date, cls: 'run', tip: `${r.name} · ${formatDate(r.date, false)} · hecha` })), ...asis.map((g) => ({ date: g.date, cls: 'asis', tip: `${g.name} · ${formatDate(g.date, false)} · asistiré` })), ...insc.map((g) => ({ date: g.date, cls: 'insc', tip: `${g.name} · ${formatDate(g.date, false)} · inscrito, falta pagar` }))];   // hechas · asistiré · inscrito, para la franja de Mi calendario y las barritas de arriba
   const calendar = `<section class="card cal-card" id="sec-cal"><details class="chro-det" data-open-key="cal"${S.open?.cal ? ' open' : ''}>
     <summary class="mt-h">${ico('cal')}<h2>Mi calendario</h2><small class="mt-hs peek">${[asis.length ? `${asis.length} asistiré` : '', insc.length ? `${insc.length} inscrito` : '', `${hechas.length} hecha${hechas.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}</small><button type="button" class="mt-info" data-act="mt-info" data-k="cal" aria-label="Cómo funciona «Mi calendario»" title="Cómo funciona">${ico('info')}</button>${ico('chevd', 'mt-chev')}</summary>
-    ${seasonStrip([...hechas.map((r) => ({ date: r.date, cls: 'run', tip: `${r.name} · ${formatDate(r.date, false)} · hecha` })), ...asis.map((g) => ({ date: g.date, cls: 'asis', tip: `${g.name} · ${formatDate(g.date, false)} · asistiré` })), ...insc.map((g) => ({ date: g.date, cls: 'insc', tip: `${g.name} · ${formatDate(g.date, false)} · inscrito, falta pagar` }))], S.myYear, [['asis', 'asistiré'], ['insc', 'inscrito'], ['run', 'hecha']], { label: 'Mi calendario', extra: (() => { const nx = upcoming.filter((g) => yearOf(g.date) > S.myYear).length; return nx ? `+${nx} en ${S.myYear + 1}` : ''; })() })}
+    ${seasonStrip(seasonMarks, S.myYear, [['asis', 'asistiré'], ['insc', 'inscrito'], ['run', 'hecha']], { label: 'Mi calendario', extra: (() => { const nx = upcoming.filter((g) => yearOf(g.date) > S.myYear).length; return nx ? `+${nx} en ${S.myYear + 1}` : ''; })() })}
     <div class="mt-seg sm cal3" role="tablist">${[['asis', 'check', 'Asistiré', asis.length, 'Apuntado y pagada: seguro que vas'], ['insc', 'pen', 'Inscrito', insc.length, 'Apuntado, falta pagar'], ['hechas', 'flag', 'Hechas', hechas.length, 'Ya corridas, con resultado']].map(([k, ic, l, n, tip]) => `<button type="button" role="tab" aria-selected="${calTab === k}" class="t-${k}${calTab === k ? ' on' : ''}" data-act="cal-tab" data-t="${k}" title="${tip}"><i class="ss-m ${k === 'hechas' ? 'run' : k}"></i>${l}<b>${n}</b></button>`).join('')}</div>
     ${calTab === 'hechas'
       ? `${hechas.length ? `<ul class="mt-list">${hechas.map((r) => ar.rowHtml(r, 'hechas')).join('')}</ul>` : `<p class="empty small">Todavía no hay carreras tuyas con resultado en ${S.myYear}.</p>`}`
@@ -1699,10 +1717,11 @@ function myRacesCard(d) {
   return `
   <section class="card sum-card"><div class="sum-head"><h2>${years.length > 1 ? 'Temporada' : `Temporada ${S.myYear}`}</h2>${years.length > 1 ? `<div class="mt-seg sm years" role="tablist">${years.slice(0, 3).map((y) => `<button type="button" role="tab" aria-selected="${y === S.myYear}" class="${y === S.myYear ? 'on' : ''}" data-act="my-year" data-y="${y}">${y}</button>`).join('')}</div>` : ''}</div>
     <div class="tiles">
-      <a href="#" class="tile t-next" data-act="goto-sec" data-to="sec-cal" data-tab="${asis.length || !insc.length ? 'asis' : 'insc'}"><span class="t-n">${upcoming.length}</span><span class="t-l">Próximas</span>${ico('cal', 't-ico')}<small>${upSub}</small></a>
-      <a href="#" class="tile t-done" data-act="goto-sec" data-to="sec-cal" data-tab="hechas"><span class="t-n">${hechas.length}</span><span class="t-l">Hechas</span>${ico('ok', 't-ico')}<small>${days !== list.length ? `${days} días de competición` : 'con resultado'}</small></a>
-      <a href="#" class="tile t-pend${todoN ? ' alert' : ''}${ar.urgentN ? ' urgent' : ''}" data-act="goto-sec" data-to="${todoTo}"><span class="t-n">${todoN}</span><span class="t-l">Pendiente</span>${ico('flag', 't-ico')}<small>${todoTxt}</small></a>
+      <a href="#" class="tile t-pend${todoN ? ' alert' : ''}${ar.urgentN ? ' urgent' : ''}" data-act="goto-sec" data-to="${todoTo}"><span class="t-n">${todoN || '✓'}</span><span class="t-l">Pendiente</span>${ico('flag', 't-ico')}<small>${todoN ? esc((() => { const n0 = parseInt(parts[0], 10) || 0, rest = Math.max(0, todoN - n0); return `${parts[0]}${rest ? ` y ${rest} más` : ''}`; })()) : 'todo al día'}</small></a>
+      <a href="#" class="tile t-next" data-act="goto-sec" data-to="sec-cal" data-tab="${asis.length || !insc.length ? 'asis' : 'insc'}"><span class="t-n">${upcoming.length}</span><span class="t-l">Próximas</span>${ico('cal', 't-ico')}<small>${upcoming.length ? [asis.length ? `${asis.length} asistiré` : '', insc.length ? `${insc.length} sin pagar` : ''].filter(Boolean).join(' · ') : 'ninguna apuntada'}</small></a>
+      <a href="#" class="tile t-done" data-act="goto-sec" data-to="sec-nums"><span class="t-n">${hechas.length}</span><span class="t-l">Hechas</span>${ico('ok', 't-ico')}<small>${doneSub}</small></a>
     </div>
+    ${seasonBars(seasonMarks, S.myYear)}
     ${nextHero(upcoming[0], { dleft, myCat, due: upcoming[0] && S.payDue.has(upcoming[0].id) })}
     ${(() => { const n = (() => { const its = ad.items || [], rank = { result: 0, cron: 1 };
         const near = its.filter((x) => x.type !== 'pay' && x.age <= 7).sort((a, b) => rank[a.type] - rank[b.type] || b.age - a.age)[0];
