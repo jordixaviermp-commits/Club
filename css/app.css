@@ -2976,7 +2976,7 @@ details.rcard { margin: 0 0 .8rem; border-radius: 16px; border-top: 1px solid va
 .mt2 .mt-leave { margin: 0; padding: 0 2px; min-height: 0; }
 .mt2 .nums-block > summary.mt-h { flex-wrap: wrap; row-gap: 0; }
 .mt2 .nums-block > summary.mt-h h2 { flex: 1; }
-.mt2 .nums-block .mt-hs { order: 5; flex-basis: 100%; padding-left: 28px; margin-top: -4px; }
+.mt2 .nums-block .mt-hs { order: 5; flex-basis: 100%; padding-left: 28px; margin-top: -2px; }
 .mt2 .cal-card .mini-list > li { border-radius: 0; box-shadow: none; background: none; overflow: visible; }
 .mt2 .cal-pay .due { color: var(--mt-todo); }
 .mt2 details > summary.mt-h { padding: 0; min-height: 36px; }
@@ -3444,3 +3444,4 @@ a.cal-cell { text-decoration: none; }
 .mt2 .ss-m.asis { background: var(--ok); } .mt2 .ss-m.insc { background: var(--card); border: 1.5px solid #f0a020; box-sizing: border-box; }
 .mt2 .ss-leg { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin: 4px 2px 0; font-size: .66rem; color: var(--muted); } .mt2 .ss-leg span { display: inline-flex; align-items: center; gap: 4px; } .mt2 .ss-leg .ss-m { width: 7px; height: 7px; }
 .mt2 .ss-next { margin-left: auto; font-size: .66rem; font-weight: 700; color: var(--muted); }
+.mt2 details > summary.mt-h .mt-hs.peek { padding-left: 28px; }   /* el resumen queda alineado bajo el título, no bajo el icono */
