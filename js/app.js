@@ -1958,7 +1958,7 @@ function pairBlock(g, kind, { admin = false, mine = false } = {}) {
 const soloPairs = (g, kind, o) => (g?.end_date && g.end_date > g.date ? '' : pairBlock(g, kind, o));
 function stagesBlock(g, kind = 'reg', { admin = false, mine = false } = {}) {
   if (!g?.end_date || g.end_date <= g.date) return '';
-  const st = Array.isArray(g.stage_info) ? g.stage_info : [], tot = stageTotals(st), canEdit = admin || !S.preview;
+  const st = Array.isArray(g.stage_info) ? g.stage_info : [], tot = stageTotals(st), canEdit = admin;   // las etapas se ponen al crear/editar la carrera, no desde la tarjeta
   const dayName = (iso) => `${new Date(iso + 'T12:00:00Z').toLocaleDateString('es-ES', { weekday: 'short', timeZone: 'UTC' }).replace('.', '')} ${dayMon(iso)}`;
   const today = todayISO(), canRes = mine && !admin && !S.preview, pairLine = pairBlock(g, kind, { admin, mine });
   const adminRes = (n) => !admin ? '' : (S.stageAll?.results || []).filter((x) => x.race_key === postKeyOf(g) && x.stage === n).map((x) => `<button type="button" class="stg-ar" data-act="stage-res-admin" data-kind="${kind}" data-id="${g.id}" data-n="${n}" data-r="${esc(x.runner_id)}"><span><b>${esc(runnerNameOf(x.runner_id))}</b>: ${esc(stageResText({ position: x.position, general: x.general_position, time: x.time_seconds }))}</span>${ico('pen')}</button>`).join('')
@@ -1969,6 +1969,7 @@ function stagesBlock(g, kind = 'reg', { admin = false, mine = false } = {}) {
     const chip = canRes && done ? `<button type="button" class="stg-res${r ? ' set' : ''}" data-act="stage-res" data-kind="${kind}" data-id="${g.id}" data-n="${i + 1}">${ico(r ? 'check' : 'plus')}${r ? esc(txt) : 'Mi resultado'}</button>` : (mine && r ? `<span class="stg-res set">${esc(txt)}</span>` : '');
     return `<li><span class="stg-n"><b>${esc(x.name)}</b><small>${esc(dayName(x.date))}</small></span><span class="stg-d">${x.km ? esc(kmText(x.km)) : '—'}${x.elevation ? ` · ${esc(elevText(x.elevation))}` : ''}</span>${chip}${adminRes(i + 1)}</li>`;
   };
+  if (!st.length && !admin) return pairLine ? `<div class="stg">${pairLine}</div>` : '';   // sin etapas: ni aviso ni botón (solo las parejas, si las hay)
   return `<div class="stg"><div class="stg-h">${ico('layers')}<b>Etapas</b><small>${st.length ? `${st.length} etapa${st.length === 1 ? '' : 's'}${tot.km ? ` · ${esc(kmText(tot.km))}` : ''}${tot.elevation ? ` · ${esc(elevText(tot.elevation))}` : ''}` : `${numDays(g.date, g.end_date)} días`}</small>
     ${canEdit ? `<button type="button" class="btn small ghost" data-act="stages-edit" data-kind="${kind}" data-id="${g.id}"${admin ? ' data-admin="1"' : ''}>${ico('pen')}${st.length ? 'Cambiar' : 'Poner las etapas'}</button>` : ''}</div>
     ${pairLine}
@@ -2486,8 +2487,8 @@ function watchDupSuggestions(name) {
 function starBtn(r, kind, ref) {
   if (S.preview || !Array.isArray(S.watch)) return '';
   const saved = watchSaved(r);
-  return saved ? `<a class="star-btn on" href="#/mi/valorar" title="Guardada en «Por valorar»" aria-label="Guardada en Por valorar: abrir la lista">${ico('star')}<span>Guardada</span></a>`
-    : `<button type="button" class="star-btn" data-act="${kind}" data-${ref[0]}="${esc(ref[1])}" title="Guardar para valorar más adelante" aria-label="Guardar ${esc(r.name)} en Por valorar">${ico('star')}<span>Valorar</span></button>`;
+  return saved ? `<a class="star-btn on" href="#/mi/valorar" title="Guardada en «Por valorar»" aria-label="Guardada en Por valorar: abrir la lista">${ico('star')}</a>`
+    : `<button type="button" class="star-btn" data-act="${kind}" data-${ref[0]}="${esc(ref[1])}" title="Guardar para valorar más adelante" aria-label="Guardar ${esc(r.name)} en Por valorar">${ico('star')}</button>`;
 }
 /** Lo que se guarda al marcar una carrera con la estrella. */
 const watchFrom = (r, note = '') => ({ name: r.name, date: r.date, end_date: r.end_date || '', place: r.place || '', province: r.province || '', country: r.country || DEFAULT_COUNTRY, modality: r.modality, subtype: r.subtype || '', km: r.km ?? '',
