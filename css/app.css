@@ -3445,3 +3445,11 @@ a.cal-cell { text-decoration: none; }
 .mt2 .ss-leg { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin: 4px 2px 0; font-size: .66rem; color: var(--muted); } .mt2 .ss-leg span { display: inline-flex; align-items: center; gap: 4px; } .mt2 .ss-leg .ss-m { width: 7px; height: 7px; }
 .mt2 .ss-next { margin-left: auto; font-size: .66rem; font-weight: 700; color: var(--muted); }
 .mt2 details > summary.mt-h .mt-hs.peek { padding-left: 28px; }   /* el resumen queda alineado bajo el título, no bajo el icono */
+
+/* Menú de perfil: «Tu próxima» en una línea tocable, bajo las cifras */
+.prof-next { display: flex; align-items: center; gap: .55rem; margin: -.3rem 0 .9rem; padding: .55rem .7rem; border-radius: var(--r-md); background: color-mix(in srgb, var(--accent) 10%, var(--bg)); border: 1.5px solid color-mix(in srgb, var(--accent) 35%, var(--line)); color: var(--text); text-decoration: none; }
+.prof-next > .ico:first-child { width: 20px; height: 20px; flex: none; color: var(--accent); }
+.prof-next span { display: grid; min-width: 0; flex: 1; } .prof-next small { font-size: var(--fs-1); color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.prof-next b { font-size: var(--fs-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prof-next em { font-style: normal; font-weight: 800; font-size: var(--fs-2); color: var(--accent); white-space: nowrap; }
+.prof-next .pg { width: 16px; height: 16px; color: var(--muted); flex: none; }

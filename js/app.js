@@ -43,10 +43,16 @@ const themeSeg = () => `<div class="prof-seg" role="group" aria-label="Aspecto d
 function profileStats() {
   const d = S.runnerData; if (!d) return [];
   const y = new Date().getFullYear(), mine = (d.my_results || []).filter((r) => yearOf(r.date) === y), sent = (d.registrations || []).filter((g) => g.my_result && yearOf(g.date) === y);
-  const all = [...mine, ...sent.map((g) => ({ position: g.my_result.position }))], pods = all.filter((r) => isPodium(r.position)).length;
+  const all = [...mine, ...sent.map((g) => ({ position: g.my_result.position, km: g.km }))], pods = all.filter((r) => isPodium(r.position)).length, km = Math.round(all.reduce((n, r) => n + (Number(r.km) || 0), 0));
   let streak = 0; try { if (S.chron instanceof Set) streak = alDia(d, S.chron, d.today || todayISO(), y).streak || 0; } catch { streak = 0; }
-  const next = (d.registrations || []).filter((g) => !g.suspended && g.date >= (d.today || todayISO()) && (g.entries || []).some((e) => e.runner_id === d.me.id)).length;
-  return [['flag', all.length, 'carreras'], ['trophy', pods, 'podios'], ['cal', next, 'próximas'], ...(streak ? [['act', streak, 'racha']] : [])];
+  return [['flag', all.length, all.length === 1 ? 'carrera' : 'carreras'], ['trophy', pods, pods === 1 ? 'podio' : 'podios'], ...(km ? [['ruler', km.toLocaleString('de-DE'), 'km']] : []), ...(streak ? [['act', streak, 'al día']] : [])];
+}
+/** «Tu próxima» para el menú: la carrera a la que estoy apuntado que primero se celebra (o null). */
+function profileNext() {
+  const d = S.runnerData; if (!d) return null;
+  const today = d.today || todayISO();
+  const g = (d.registrations || []).filter((x) => !x.suspended && (x.end_date || x.date) >= today && (x.entries || []).some((e) => e.runner_id === d.me.id)).sort((a, b) => a.date.localeCompare(b.date))[0];
+  return g ? { g, left: g.date <= today ? 'en curso' : daysToText(daysTo(g.date)) } : null;
 }
 /** Tallas de ropa del corredor (solo lectura, las pone la dirección): «Maillot M · Culot L · Calcetines XL». */
 const KIT_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
@@ -66,6 +72,7 @@ function profileHtml() {
   return `<form method="dialog" class="dlg profile"><button value="" class="prof-x" aria-label="Cerrar">${icon('M18 6L6 18M6 6l12 12')}</button>
     <header class="prof-head">${avatar(me?.name || '', 'lg')}<div><h2>${esc(me?.name || 'Mi perfil')}</h2>${me?.category ? `<span class="prof-cat">${esc(me.category)}</span>` : ''}</div></header>
     ${st.length ? `<div class="prof-stats">${st.map(([ic, n, l]) => `<span title="${l}">${ico(ic)}<b>${n}</b><small>${l}</small></span>`).join('')}</div>` : ''}
+    ${(() => { const nx = profileNext(); return nx ? `<a class="prof-next" href="${runnerHref('carrera')}/${esc(nx.g.id)}">${ico('cal')}<span><small>Tu próxima</small><b>${esc(nx.g.name)}</b></span><em>${esc(nx.left)}</em>${ico('go', 'pg')}</a>` : ''; })()}
     <ul class="prof-list">
       ${row('sun', 'Aspecto', '')}<li class="prof-seg-row">${themeSeg()}</li>
       ${S.shiftOn && S.preview ? row('clock', 'Turnos', `<span class="muted">${S.myShift ? 'Escamot ' + S.myShift.slice(1) : 'Sin turnos'}</span>`, 'en su calendario') : S.shiftOn ? row('clock', 'Mis turnos', `<select data-prof="shift" aria-label="Mi escamot"><option value="">Sin turnos</option>${USPAC_GROUPS.map((g) => `<option value="${g}"${S.myShift === g ? ' selected' : ''}>Escamot ${g.slice(1)}</option>`).join('')}</select>`, 'en tu calendario') : ''}
