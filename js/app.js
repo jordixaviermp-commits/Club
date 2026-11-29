@@ -2545,16 +2545,6 @@ function watchCard(w, i) {
   return raceFold(w, { key: `wv-${w.id}`, today: watchToday(), mine: !!mine, side, body, cls: `wcard${i.urgent ? ' urgent' : ''}` });
 }
 
-/** Cabecera visual de «Por valorar»: cuántas hay por decidir, el plazo de inscripción que vence antes y la carrera más cercana (cada casilla ordena la lista por lo que cuenta). */
-function watchTiles(live, next, first) {
-  const dl = next ? (next.i.toDeadline === 0 ? 'hoy' : `${next.i.toDeadline} d`) : '—';
-  const fd = first ? new Date(first.w.date + 'T12:00:00Z') : null, MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-  return `<section class="card sum-card wtiles"><div class="tiles">
-    <a href="#" class="tile t-next" data-act="w-sort" data-m="date"><span class="t-n">${live.length}</span><span class="t-l">Por valorar</span>${ico('star', 't-ico')}<small>por decidir</small></a>
-    <a href="#" class="tile t-pend${next ? ' alert' : ''}${next?.i.urgent ? ' urgent' : ''}" data-act="w-sort" data-m="deadline"><span class="t-n">${dl}</span><span class="t-l">Plazo</span>${ico('clock', 't-ico')}<small>${next ? esc(next.w.name) : 'sin plazos puestos'}</small></a>
-    <a href="#" class="tile t-done" data-act="w-sort" data-m="date"><span class="t-n">${fd ? `${fd.getUTCDate()}<small class="t-mes">${MES[fd.getUTCMonth()]}</small>` : '—'}</span><span class="t-l">Próxima</span>${ico('cal', 't-ico')}<small>${first ? esc(first.w.name) : 'ninguna próxima'}</small></a>
-  </div></section>`;
-}
 function viewWatch() {
   const w = S.watch, today = watchToday();
   let body;
@@ -2569,12 +2559,12 @@ function viewWatch() {
         <p>Guarda aquí las carreras que te gustan pero en las que aún <b>no</b> te inscribes: con su fecha, su web, el precio, el plazo de inscripción y tus notas. Cuando te decidas, un toque y te apuntas.</p>
         <p class="hint">La lista es solo tuya: tu precio, plazo y notas no los ve nadie. La carrera (con su web, sin tu nombre) se crea también en Carreras para que otros la encuentren y no se duplique.</p><a class="btn primary" href="#/valorar/nueva">${ico('plus')}Guardar una carrera</a>
         <p class="hint">Desde <a href="#/federaciones">Federaciones</a> también puedes guardarlas con la estrella ☆.</p></section>`
-      : `${watchTiles(live, next, first)}<div class="wrow"><p class="wline"><b>${live.length}</b> por valorar${next ? ` · <span class="${next.i.urgent ? 'bad' : ''}">${ico('clock')}plazo <b>${next.i.toDeadline === 0 ? 'hoy' : `en ${next.i.toDeadline} d`}</b></span>` : ''}</p>${live.length > 1 ? `<button type="button" class="chip wsort-b" data-act="w-sort" data-m="${mode === 'date' ? 'deadline' : 'date'}" title="Cambiar el orden">⇅ ${mode === 'date' ? 'Por fecha' : 'Por plazo'}</button>` : ''}</div>
+      : `<div class="wrow"><p class="wline"><b>${live.length}</b> por valorar${next ? ` · <span class="${next.i.urgent ? 'bad' : ''}">${ico('clock')}plazo <b>${next.i.toDeadline === 0 ? 'hoy' : `en ${next.i.toDeadline} d`}</b></span>` : ''}</p>${live.length > 1 ? `<button type="button" class="chip wsort-b" data-act="w-sort" data-m="${mode === 'date' ? 'deadline' : 'date'}" title="Cambiar el orden">⇅ ${mode === 'date' ? 'Por fecha' : 'Por plazo'}</button>` : ''}</div>
         <div class="wlist">${live.map((x) => watchCard(x.w, x.i)).join('') || '<p class="empty small">Nada próximo: todo lo guardado ya pasó.</p>'}</div>
         ${old.length ? `<details class="card wold"><summary><b>Ya pasaron (${old.length})</b> <span class="muted">· quítalas cuando quieras</span></summary>${old.map((x) => watchCard(x.w, x.i)).join('')}</details>` : ''}
         <p class="hint center">La lista es solo tuya. La carrera (sin tu nombre) está también en Carreras para que otros la encuentren.</p>`;
   }
-  return frame(runnerTitle(), `${miTabs('valorar')}
+  return frame(runnerTitle(), `<div class="mt2">${miTabs('valorar')}</div>
     <div class="toolbar wtool"><h2 class="wtitle">${ico('star')}Por valorar</h2>${Array.isArray(w) ? `<a class="btn primary" href="#/valorar/nueva">${ico('plus')}Guardar carrera</a>` : ''}</div>
     ${body}`, { rtab: 'mi' });
 }
