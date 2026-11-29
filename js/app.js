@@ -398,7 +398,7 @@ let landed = false;
 async function onRoute() {
   const { view, id } = parseRoute();
   if (S.lastHash !== location.hash) {      // al entrar en otra pantalla, las secciones plegables de los formularios vuelven a salir plegadas
-    S.lastHash = location.hash;
+    S.lastHash = location.hash; S.ntIdx = 0;   // la pila de «Próximas carreras» vuelve a empezar por la primera en celebrarse
     if (S.open) for (const k of Object.keys(S.open)) if (/^(wf|rf|af)\d$/.test(k)) delete S.open[k];
   }
   if (view === 'c' && id) {               // llegada desde el enlace personal
@@ -2316,6 +2316,7 @@ function nextRacesBanner(d, list) {
       <span class="nt-pill nt-when">${dot}${when}</span></div>
     <div class="nt-foot"><span class="nt-me${going ? ' on' : ''}">${going ? `${ico('check')}Tú vas` : 'Tú no estás'} · ${club ? `${club} del club` : 'nadie del club aún'}</span><a class="btn nt-btn" href="${runnerHref('carrera')}/${esc(g.id)}/carreras">${going ? 'Ver carrera' : 'Apuntarme'}</a></div></section>`;
   };
+  const sig = week.map((g) => g.id).join(','); if (S.ntSig !== sig) { S.ntSig = sig; S.ntIdx = 0; }   // si cambian las carreras de la semana, también empieza por la primera
   const n = week.length, idx = (S.ntIdx || 0) % n;
   const head = `<p class="nt-deck-k">${ico('flag')}<span>Próximas carreras</span>${n > 1 ? `<small class="nt-cnt" title="Desliza la tarjeta de arriba para ver la siguiente"><b class="nt-idx">${idx + 1}</b> de ${n}</small>` : ''}</p>`;
   if (n < 2) return `<div class="nt-deck" role="region" aria-label="Próximas carreras">${head}${card(week[0])}</div>`;
@@ -7266,6 +7267,10 @@ const fileHandlers = {
 
 // Al volver a la app (desde el fondo), se mira si hay noticias nuevas y se actualiza solo la campanita.
 let lastNewsCheck = 0;
+document.addEventListener('visibilitychange', () => {   // al volver a la app tras un rato, la pila de próximas carreras empieza otra vez por la primera
+  if (document.visibilityState === 'hidden') S.ntHidden = Date.now();
+  else if (S.ntHidden && Date.now() - S.ntHidden > 60000 && S.ntIdx) { S.ntIdx = 0; S.ntHidden = 0; const st = $app.querySelector('.nt-stack'); if (st) { [...st.children].forEach((c, i, a) => { c.dataset.pos = String(i % a.length); }); const k = st.parentElement.querySelector('.nt-idx'); if (k) k.textContent = '1'; } }
+});
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || S.session?.isAdmin || !S.code || !S.runnerData || Date.now() - lastNewsCheck < 60000) return;
   lastNewsCheck = Date.now();
