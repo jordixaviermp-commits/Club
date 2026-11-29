@@ -3369,3 +3369,16 @@ a.nt-btn { text-decoration: none; display: inline-flex; align-items: center; jus
 .star-btn { justify-content: center; width: 36px; height: 36px; padding: 0; gap: 0; }
 .star-btn .ico { width: 18px; height: 18px; }
 .rc-tools .star-btn { width: 44px; }
+
+/* Calendario: un día con una sola carrera es un enlace que la abre */
+a.cal-cell { text-decoration: none; }
+
+/* Las tres páginas deslizables miden lo mismo (el alto de la más alta): las tarjetas se estiran y su contenido reparte el espacio */
+.pager { transition: none; }
+.pg-panel > .card, .pg-panel > #pulse-box > .card, .pg-panel > #charts-box > .card { box-sizing: border-box; height: var(--pg-h, auto); display: flex; flex-direction: column; }
+.pg-panel > .card.cal .cal-grid { flex: 1 1 auto; grid-template-rows: auto; grid-auto-rows: minmax(26px, 1fr); }
+.pg-panel > .card.cal .cal-cell { height: auto; min-height: 26px; }
+.pg-panel .team-act .ta-sw { flex: 1 1 6.3rem; min-height: 6.3rem; display: flex; flex-direction: column; }
+.pg-panel .team-act .ta-list.ta-scroll { flex: 1 1 6.3rem; min-height: 6.3rem; max-height: none; }
+.pg-panel .team-charts .pulse-months { flex: 1 1 96px; height: auto; min-height: 96px; }
+.pg-rest[hidden] { display: none; }

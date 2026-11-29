@@ -774,12 +774,16 @@ function thumbSync(l) {
   th.style.display = ''; th.style.height = h + 'px'; th.style.transform = `translateY(${Math.round((l.scrollTop / (sh - ch)) * (ch - h))}px)`;
 }
 function fitPager() {
-  $app.querySelectorAll('.ta-scroll').forEach(thumbSync);
-  const pg = $app.querySelector('#pager'); if (!pg || !pg.clientWidth) return;
+  const pg = $app.querySelector('#pager'); if (!pg || !pg.clientWidth) { $app.querySelectorAll('.ta-scroll').forEach(thumbSync); return; }
   const ps = [...pg.children], atEnd = pg.scrollLeft + pg.clientWidth >= pg.scrollWidth - 2;
   let i = 0; ps.forEach((c, k) => { if (Math.abs(c.offsetLeft - pg.offsetLeft - pg.scrollLeft) < Math.abs(ps[i].offsetLeft - pg.offsetLeft - pg.scrollLeft)) i = k; });
   if (atEnd) i = ps.length - 1;
-  const h = ps[i]?.offsetHeight; if (h) pg.style.height = h + 'px';
+  // todas las páginas, del mismo alto (el de la más alta): se mide el contenido natural y las tarjetas se estiran a ese alto
+  pg.style.removeProperty('--pg-h'); pg.style.height = '';
+  const H = Math.max(0, ...ps.map((x) => x.firstElementChild?.offsetHeight || 0));
+  if (H) { pg.style.setProperty('--pg-h', H + 'px'); pg.style.height = (H + 8) + 'px'; }
+  const rest = $app.querySelector('#pg-rest'); if (rest) rest.hidden = i !== 1;
+  $app.querySelectorAll('.ta-scroll').forEach(thumbSync);
   $app.querySelectorAll('.pg-dots [data-i]').forEach((t, k) => { t.classList.toggle('on', k === i); t.setAttribute('aria-selected', String(k === i)); });
   if (S.pg !== i) { S.pg = i; S.regView = i === 1 ? 'cal' : 'list'; store.set(VIEW_KEY, S.regView); }
 }
@@ -1002,7 +1006,7 @@ const viewToggle = () => S.regView === 'cal'
  * Mes con las carreras marcadas y, debajo, las tarjetas de ese mes (o del día pulsado).
  * `isMine(g)` marca los días en que el corredor ya está apuntado.
  */
-function calendarView(regs, card, isMine = () => false, { done = [], doneCard = null, isPosted = null, shiftGroup = null, gridOnly = false } = {}) {
+function calendarView(regs, card, isMine = () => false, { done = [], doneCard = null, isPosted = null, shiftGroup = null, gridOnly = false, split = false } = {}) {
   const today = todayISO();
   // Elementos del calendario: inscripciones (próximas o ya disputadas sin resultado) y carreras con resultados.
   const items = [
@@ -1037,17 +1041,20 @@ function calendarView(regs, card, isMine = () => false, { done = [], doneCard = 
       list.some((it) => it.g.end_date) ? 'stage' : '', list.length ? (discs.size === 1 ? discOf(list[0]) : 'multi-mod') : '']
       .filter(Boolean).join(' ');
     const label = `${Number(d.slice(8))} de ${MONTH_NAMES[Number(d.slice(5, 7)) - 1]}${sh ? ` (turno ${USPAC_NAMES[sh.code] || sh.code})` : ''}${list.length ? `: ${list.map((it) => `${it.g.name} (${modText(it.g)}${it.past ? ', ya disputada' : ''}, ${it.people} del club)`).join(', ')}` : ''}`;
-    return list.length
-      ? `<button class="${cls}" data-act="cal-day" data-d="${d}" aria-label="${esc(label)}"><b>${Number(d.slice(8))}</b>${shTag}
+    const inner = `<b>${Number(d.slice(8))}</b>${shTag}
           ${people ? `<i class="cnt">${people}</i>` : ''}
-          <span class="dots">${list.slice(0, 4).map((it) => `<i class="${discOf(it)}"></i>`).join('')}</span></button>`
+          <span class="dots">${list.slice(0, 4).map((it) => `<i class="${discOf(it)}"></i>`).join('')}</span>`;
+    // un día con una sola carrera: un toque la abre directamente; con varias, se elige entre ellas (lista de abajo)
+    if (list.length === 1) return `<a class="${cls}" href="${runnerHref('carrera')}/${list[0].done ? 'race_' : ''}${esc(list[0].g.id)}" aria-label="Abrir ${esc(label)}">${inner}</a>`;
+    return list.length
+      ? `<button class="${cls}" data-act="cal-day" data-d="${d}" aria-label="${esc(label)}">${inner}</button>`
       : `<span class="${cls}" aria-label="${esc(label)}"><b>${Number(d.slice(8))}</b>${shTag}</span>`;
   };
   const monthItems = items.filter((it) => touches(it.g, ym));
   const mineN = monthItems.filter((it) => isMine(it.g)).length;
   const monthDiscs = [...new Map(monthItems.map((it) => [discOf(it), it.g])).entries()];
   const cardOf = (it) => (it.done ? (doneCard ? doneCard(it.g) : '') : card(it.g));
-  return `
+  const calCard = `
     <section class="card cal">
       <div class="cal-head">
         <button class="icon-btn cal-nav" data-act="cal-month" data-n="-1" aria-label="Mes anterior">‹</button>
@@ -1060,11 +1067,13 @@ function calendarView(regs, card, isMine = () => false, { done = [], doneCard = 
         ${calWeeks.flat().map(cell).join('')}
       </div>
       ${monthDiscs.length ? `<div class="cal-legend">${monthDiscs.map(([k, g]) => `<span class="${discClass(g.modality, g.subtype)}"><i></i>${esc(discLabel(g.modality, g.subtype))}</span>`).join('')}</div>` : ''}
-    </section>
+    </section>`;
+  const calRest = `
     ${S.calDay ? `<h2 class="section">${formatDate(S.calDay)} <button class="link small" data-act="cal-day" data-d="${S.calDay}">Ver todo el mes</button></h2>` : ''}
     ${gridOnly && !S.calDay ? '' : `${shownUp.length ? `<h2 class="section">📅 Próximas (${shownUp.length})</h2>${shownUp.map(cardOf).join('')}` : ''}
     ${shownPast.length ? `<h2 class="section past-head">🏁 Ya disputadas (${shownPast.length})</h2>${shownPast.map(cardOf).join('')}` : ''}
     ${!shown.length ? `<p class="empty">No hay carreras ${S.calDay ? 'este día' : 'este mes'}.</p>` : ''}`}`;
+  return split ? { card: calCard, rest: calRest } : calCard + calRest;   // split: el calendario va en la página deslizable y la lista del día queda debajo
 }
 
 // ======================================================================
@@ -2249,7 +2258,7 @@ function viewRunnerHome() {
   modFilterBar(d.registrations, me); // calcula S.fd (botón y ventana de filtros)
   const isMine = (g) => (g.entries || []).some((e) => e.runner_id === me.id) || (g.results || []).some((x) => x.runner_id === me.id);
   const done = byMod((S.team?.races || []).filter((r) => (r.results || []).length));
-  const calHtml = (gridOnly = false) => calendarView(regs, card, isMine, { done, doneCard: (r) => doneRaceCard(r, { meId: me.id }), shiftGroup: S.myShift, gridOnly });
+  const calHtml = (gridOnly = false) => calendarView(regs, card, isMine, { done, doneCard: (r) => doneRaceCard(r, { meId: me.id }), shiftGroup: S.myShift, gridOnly, split: gridOnly });
   const listHtml = () => {
     // las carreras de la semana de arriba (pila de «Próximas carreras») no se repiten aquí: solo el resto
     const stackOn = normalize(S.q.runner || '').length < 2, inStack = stackOn ? new Set(proxWeek(regs, today).races.map((g) => g.id)) : new Set(), rest = upcoming.filter((g) => !inStack.has(g.id));
@@ -2257,9 +2266,10 @@ function viewRunnerHome() {
   };
   const searching = normalize(S.q.runner || '').length >= 2;
   // sin buscar: encima de las carreras, DOS páginas que se deslizan de lado (Movimientos · Calendario); las carreras salen siempre debajo, sea cual sea la página
-  const pg = Math.min(2, Math.max(0, S.pg ?? (S.regView === 'cal' ? 1 : 0)));
-  const body = searching ? (S.regView === 'cal' ? calHtml() : listHtml()) : `<div class="pg-wrap"><div class="pager" id="pager" data-pg="${pg}"><section class="pg-panel" aria-label="Movimientos del equipo"><div id="pulse-box">${teamPulse(d, 'moves') || '<p class="empty">Aún no hay movimientos del equipo.</p>'}</div></section><section class="pg-panel" aria-label="Calendario">${calHtml(true)}</section><section class="pg-panel" aria-label="Gráficas de inscripciones"><div id="charts-box">${teamPulse(d, 'charts') || '<p class="empty">Aún no hay carreras con inscritos.</p>'}</div></section></div>
+  const pg = Math.min(2, Math.max(0, S.pg ?? (S.regView === 'cal' ? 1 : 0))), cal = searching ? { card: '', rest: '' } : calHtml(true);
+  const body = searching ? (S.regView === 'cal' ? calHtml() : listHtml()) : `<div class="pg-wrap"><div class="pager" id="pager" data-pg="${pg}"><section class="pg-panel" aria-label="Movimientos del equipo"><div id="pulse-box">${teamPulse(d, 'moves') || '<p class="empty">Aún no hay movimientos del equipo.</p>'}</div></section><section class="pg-panel" aria-label="Calendario">${cal.card}</section><section class="pg-panel" aria-label="Gráficas de inscripciones"><div id="charts-box">${teamPulse(d, 'charts') || '<p class="empty">Aún no hay carreras con inscritos.</p>'}</div></section></div>
     <div class="pg-dots" role="tablist" aria-label="Movimientos, calendario y gráficas">${['Movimientos del equipo', 'Calendario', 'Gráficas de inscripciones'].map((l, i) => `<button type="button" role="tab" class="${i === pg ? 'on' : ''}" data-act="pg-go" data-i="${i}" aria-selected="${i === pg}" aria-label="${l}" title="${l}"></button>`).join('')}</div></div>
+    <div class="pg-rest" id="pg-rest"${pg === 1 ? '' : ' hidden'}>${cal.rest}</div>
     ${listHtml()}`;
   return frame(runnerTitle(), `
     ${previewBanner()}
