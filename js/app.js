@@ -1045,7 +1045,7 @@ function calendarView(regs, card, isMine = () => false, { done = [], doneCard = 
           ${people ? `<i class="cnt">${people}</i>` : ''}
           <span class="dots">${list.slice(0, 4).map((it) => `<i class="${discOf(it)}"></i>`).join('')}</span>`;
     // un día con una sola carrera: un toque la abre directamente; con varias, se elige entre ellas (lista de abajo)
-    if (list.length === 1) return `<a class="${cls}" href="${runnerHref('carrera')}/${list[0].done ? 'race_' : ''}${esc(list[0].g.id)}" aria-label="Abrir ${esc(label)}">${inner}</a>`;
+    if (list.length === 1) return `<a class="${cls}" href="${runnerHref('carrera')}/${list[0].done ? 'race_' : ''}${esc(list[0].g.id)}/carreras" aria-label="Abrir ${esc(label)}">${inner}</a>`;
     return list.length
       ? `<button class="${cls}" data-act="cal-day" data-d="${d}" aria-label="${esc(label)}">${inner}</button>`
       : `<span class="${cls}" aria-label="${esc(label)}"><b>${Number(d.slice(8))}</b>${shTag}</span>`;
@@ -2234,7 +2234,7 @@ function movesData() {
   const m = teamMoves(S.moves), MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   const items = m.list.slice(0, 30);
   const ago = (n) => (n === 0 ? 'hoy' : n === 1 ? 'ayer' : n < 14 ? `hace ${n} días` : `hace ${Math.round(n / 7)} sem.`);
-  const row = (x) => `<li class="mv-i" title="${esc(`${x.name.split(' ')[0]} se apuntó a ${x.race} · ${dayMon(x.date)} · ${x.subtype || x.modality}`)}"><i class="mv-dot ${discClass(x.modality, x.subtype)}"></i><span class="mv-tx"><b>${esc(x.name.split(' ')[0])}</b> se apuntó a ${x.race_id ? `<a class="mv-race" href="${runnerHref('carrera')}/${esc(x.race_id)}" aria-label="Abrir la carrera ${esc(x.race)}">${esc(x.race)}</a>` : `<b>${esc(x.race)}</b>`}</span><span class="mv-ago">${ago(x.ago)}</span></li>`;
+  const row = (x) => `<li class="mv-i" title="${esc(`${x.name.split(' ')[0]} se apuntó a ${x.race} · ${dayMon(x.date)} · ${x.subtype || x.modality}`)}"><i class="mv-dot ${discClass(x.modality, x.subtype)}"></i><span class="mv-tx"><b>${esc(x.name.split(' ')[0])}</b> se apuntó a ${x.race_id ? `<a class="mv-race" href="${runnerHref('carrera')}/${esc(x.race_id)}/carreras" aria-label="Abrir la carrera ${esc(x.race)}">${esc(x.race)}</a>` : `<b>${esc(x.race)}</b>`}</span><span class="mv-ago">${ago(x.ago)}</span></li>`;
   const trend = m.trend > 0 ? `<span class="up">▲ ${m.trend} más que las 4 semanas previas</span>` : m.trend < 0 ? `<span class="down">▼ ${-m.trend} menos que las 4 semanas previas</span>` : '<span>= igual que las 4 semanas previas</span>';
   const tr = m.trend > 0 ? `<span class="mv-tr up">▲ ${m.trend}</span>` : m.trend < 0 ? `<span class="mv-tr down">▼ ${-m.trend}</span>` : '';
   return { head: items.slice(0, 3).map(row).join(''), rest: items.slice(3).map(row).join(''), nRest: Math.max(0, items.length - 3), tr };
@@ -2369,8 +2369,10 @@ function completeBox(x, kind, id) {
 }
 
 /** Una carrera ya disputada (con resultados), abierta desde «Mi temporada»: datos, mi puesto, quién más corrió y completar datos. */
+/** A dónde vuelve la ficha de una carrera al cerrarla: a Carreras si se abrió desde allí (el enlace acaba en «/carreras»; también en la vista previa de la dirección), si no a Mi temporada. */
+const raceBack = () => (location.hash.split('/').filter(Boolean).pop() === 'carreras' ? runnerHref('') : runnerHref('mi'));
 function viewRunnerDoneRace(raceId) {
-  const back = runnerHref('mi');
+  const back = raceBack();
   const my = (S.runnerData.my_results || []).find((x) => x.race_id === raceId);
   const team = Array.isArray(S.team?.races) ? S.team.races.find((x) => x.id === raceId) : null;
   const r = team ? { ...my, ...team } : my;
@@ -2394,7 +2396,7 @@ function viewRunnerDoneRace(raceId) {
 function viewRunnerRace(id) {
   if (String(id || '').startsWith('race_')) return viewRunnerDoneRace(String(id).slice(5));
   const g = S.runnerData.registrations.find((x) => x.id === id);
-  const back = !(S.session?.isAdmin && S.preview) && parseRoute().rest === 'carreras' ? runnerHref('') : runnerHref('mi');   // se vuelve a donde se vino
+  const back = raceBack();   // se vuelve a donde se vino
   if (!g) return frame('Carrera', `${previewBanner()}<p class="empty">Esta carrera ya no está entre las inscripciones: puede que la dirección ya la haya pasado a resultados. Mírala en «Carreras hechas».</p>`, { back });
   return frame(cleanName(g.name), `${previewBanner()}${runnerRegCard(g, { open: true, notes: true, noPast: true, clubOpen: true })}
 `, { back });
