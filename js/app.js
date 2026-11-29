@@ -2531,15 +2531,15 @@ function watchCard(w, i) {
 function watchTiles(live, next, first) {
   const dl = next ? (next.i.toDeadline === 0 ? 'hoy' : `${next.i.toDeadline} d`) : '—';
   const fd = first ? new Date(first.w.date + 'T12:00:00Z') : null, MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-  return `<section class="card sum-card wtiles"><div class="tiles">
+  return `<section class="card sum-card wtiles"><div class="sum-head"><h2>Por valorar</h2><a class="btn small primary" href="#/valorar/nueva">${ico('plus')}Guardar carrera</a></div><div class="tiles">
     <a href="#" class="tile t-next" data-act="w-sort" data-m="date"><span class="t-n">${live.length}</span><span class="t-l">Por valorar</span>${ico('star', 't-ico')}<small>por decidir</small></a>
     <a href="#" class="tile t-pend${next ? ' alert' : ''}${next?.i.urgent ? ' urgent' : ''}" data-act="w-sort" data-m="deadline"><span class="t-n">${dl}</span><span class="t-l">Plazo</span>${ico('clock', 't-ico')}<small>${next ? esc(next.w.name) : 'sin plazos puestos'}</small></a>
-    <a href="#" class="tile t-done" data-act="w-sort" data-m="date"><span class="t-n">${fd ? `${fd.getUTCDate()}<small class="t-mes">${MES[fd.getUTCMonth()]}</small>` : '—'}</span><span class="t-l">Próxima</span>${ico('cal', 't-ico')}<small>${first ? esc(first.w.name) : 'ninguna próxima'}</small></a>
+    <a href="#" class="tile t-done" data-act="w-sort" data-m="date"><span class="t-n">${fd ? fd.getUTCDate() : '—'}</span><span class="t-l">Próxima${fd ? ` · ${MES[fd.getUTCMonth()]}` : ''}</span>${ico('cal', 't-ico')}<small>${first ? esc(first.w.name) : 'ninguna próxima'}</small></a>
   </div></section>`;
 }
 function viewWatch() {
   const w = S.watch, today = watchToday();
-  let body;
+  let body, tiles = '';
   if (w === undefined) body = '<p class="empty">Cargando…</p>';
   else if (w === null) body = '<p class="card warn">Esta función aún no está activada: avisa a la dirección del club.</p>';
   else {
@@ -2547,17 +2547,18 @@ function viewWatch() {
     const list = sortWatch(w, mode, today), live = list.filter((x) => !x.i.past), old = list.filter((x) => x.i.past);
     const next = live.filter((x) => x.i.toDeadline !== null && x.i.toDeadline >= 0).sort((a, b) => a.i.toDeadline - b.i.toDeadline)[0];
     const first = [...live].sort((a, b) => a.w.date.localeCompare(b.w.date))[0];
+    if (w.length) tiles = watchTiles(live, next, first);
     body = !w.length ? `<section class="card wempty"><div class="we-ic">${ico('star')}</div><h2>Tu lista para decidir con calma</h2>
         <p>Guarda aquí las carreras que te gustan pero en las que aún <b>no</b> te inscribes: con su fecha, su web, el precio, el plazo de inscripción y tus notas. Cuando te decidas, un toque y te apuntas.</p>
         <p class="hint">La lista es solo tuya: tu precio, plazo y notas no los ve nadie. La carrera (con su web, sin tu nombre) se crea también en Carreras para que otros la encuentren y no se duplique.</p><a class="btn primary" href="#/valorar/nueva">${ico('plus')}Guardar una carrera</a>
         <p class="hint">Desde <a href="#/federaciones">Federaciones</a> también puedes guardarlas con la estrella ☆.</p></section>`
-      : `${watchTiles(live, next, first)}<div class="wrow"><p class="wline"><b>${live.length}</b> por valorar${next ? ` · <span class="${next.i.urgent ? 'bad' : ''}">${ico('clock')}plazo <b>${next.i.toDeadline === 0 ? 'hoy' : `en ${next.i.toDeadline} d`}</b></span>` : ''}</p>${live.length > 1 ? `<button type="button" class="chip wsort-b" data-act="w-sort" data-m="${mode === 'date' ? 'deadline' : 'date'}" title="Cambiar el orden">⇅ ${mode === 'date' ? 'Por fecha' : 'Por plazo'}</button>` : ''}</div>
+      : `<div class="wrow"><p class="wline"><b>${live.length}</b> por valorar${next ? ` · <span class="${next.i.urgent ? 'bad' : ''}">${ico('clock')}plazo <b>${next.i.toDeadline === 0 ? 'hoy' : `en ${next.i.toDeadline} d`}</b></span>` : ''}</p>${live.length > 1 ? `<button type="button" class="chip wsort-b" data-act="w-sort" data-m="${mode === 'date' ? 'deadline' : 'date'}" title="Cambiar el orden">⇅ ${mode === 'date' ? 'Por fecha' : 'Por plazo'}</button>` : ''}</div>
         <div class="wlist">${live.map((x) => watchCard(x.w, x.i)).join('') || '<p class="empty small">Nada próximo: todo lo guardado ya pasó.</p>'}</div>
         ${old.length ? `<details class="card wold"><summary><b>Ya pasaron (${old.length})</b> <span class="muted">· quítalas cuando quieras</span></summary>${old.map((x) => watchCard(x.w, x.i)).join('')}</details>` : ''}
         <p class="hint center">La lista es solo tuya. La carrera (sin tu nombre) está también en Carreras para que otros la encuentren.</p>`;
   }
-  return frame(runnerTitle(), `${miTabs('valorar')}
-    <div class="toolbar wtool"><h2 class="wtitle">${ico('star')}Por valorar</h2>${Array.isArray(w) ? `<a class="btn primary" href="#/valorar/nueva">${ico('plus')}Guardar carrera</a>` : ''}</div>
+  return frame(runnerTitle(), `<div class="mt2">${miTabs('valorar')}${tiles}</div>
+    ${tiles ? '' : `<div class="toolbar wtool"><h2 class="wtitle">${ico('star')}Por valorar</h2>${Array.isArray(w) ? `<a class="btn primary" href="#/valorar/nueva">${ico('plus')}Guardar carrera</a>` : ''}</div>`}
     ${body}`, { rtab: 'mi' });
 }
 
