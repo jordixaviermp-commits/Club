@@ -3382,3 +3382,8 @@ a.cal-cell { text-decoration: none; }
 .pg-panel .team-act .ta-list.ta-scroll { flex: 1 1 6.3rem; min-height: 6.3rem; max-height: none; }
 .pg-panel .team-charts .pulse-months { flex: 1 1 96px; height: auto; min-height: 96px; }
 .pg-rest[hidden] { display: none; }
+
+/* Últimos movimientos: el nombre de la carrera abre esa carrera (toda la fila es tocable) */
+.team-act .mv-i { position: relative; }
+.team-act .mv-race { font-weight: 800; color: var(--kpi); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--kpi) 45%, transparent); text-underline-offset: 2px; }
+.team-act .mv-race::after { content: ""; position: absolute; inset: 0; }
