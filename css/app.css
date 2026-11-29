@@ -3428,21 +3428,26 @@ a.cal-cell { text-decoration: none; }
 .mt2 .mt-seg.cal3 button .ss-m { width: 8px; height: 8px; }
 .mt2 .mt-seg.cal3 button b { padding: 0 6px; font-size: 11px; }
 .mt2 .mt-seg.cal3 button.on { color: var(--text); font-weight: 800; }
-.mt2 .mt-seg.cal3 .t-asis.on b { background: var(--ok); color: #fff; } .mt2 .mt-seg.cal3 .t-insc.on b { background: #e08a00; color: #fff; } .mt2 .mt-seg.cal3 .t-hechas.on b { background: #7a55d6; color: #fff; }
+.mt2 .mt-seg.cal3 .t-asis.on b { background: var(--st-sure); color: #fff; } .mt2 .mt-seg.cal3 .t-insc.on b { background: var(--st-pend); color: #3a2600; } .mt2 .mt-seg.cal3 .t-hechas.on b { background: var(--st-done); color: #fff; }
 
-/* Franja de la temporada (Mis números y Mi calendario): fina, una casilla por mes con sus carreras en puntitos de color (no se pisan) */
+.mt2 { --st-done: #1d3557; --st-sure: #12a150; --st-pend: #f5a300; }
+:root[data-theme="dark"] .mt2 { --st-done: #a9c1e8; --st-sure: #3ddc84; --st-pend: #ffc633; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mt2 { --st-done: #a9c1e8; --st-sure: #3ddc84; --st-pend: #ffc633; } }
+/* Estados con color Y forma distintos (se ven aunque sean pequeños): hecha = círculo oscuro · asistiré = cuadrado verde · inscrito = aro amarillo */
+/* Franja de la temporada (Mi calendario y Mis números): fina, una casilla por mes con sus carreras en puntitos (no se pisan) */
 .mt2 .ss { margin: 8px 0 6px; }
 .mt2 .ss-cols { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; }
-.mt2 .ss-c { display: grid; place-items: center; height: 18px; border-radius: 4px; background: var(--mt-soft); }
+.mt2 .ss-c { display: grid; place-items: center; height: 20px; border-radius: 4px; background: var(--mt-soft); }
 .mt2 .ss-c.now { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--kpi) 60%, transparent); }
-.mt2 .ss-dots { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 2px; max-width: 22px; }
+.mt2 .ss-dots { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 2px; max-width: 24px; }
 .mt2 .ss-n { font-size: .68rem; font-weight: 800; color: var(--text); line-height: 1; }
 .mt2 .ss-ms { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; margin-top: 2px; text-align: center; font-size: .58rem; font-weight: 700; color: var(--muted); } .mt2 .ss-ms .now { color: var(--kpi); font-weight: 800; }
-.mt2 .ss-m { display: block; width: 6px; height: 6px; border-radius: 50%; background: #7a55d6; flex: none; }   /* corrida / hecha: violeta, que no se confunde con el verde (asistiré, top 10) ni con el azul de la app */
-.mt2 .ss-m.m1 { background: #f2c230; } .mt2 .ss-m.m2 { background: #b9c2c9; } .mt2 .ss-m.m3 { background: #d99a5b; } .mt2 .ss-m.t10 { background: #2f9e6f; } .mt2 .ss-m.dnf { background: var(--bad-2); }
-.mt2 .ss-m.up { background: var(--card); border: 1.5px solid var(--kpi); box-sizing: border-box; }
-.mt2 .ss-m.asis { background: var(--ok); } .mt2 .ss-m.insc { background: var(--card); border: 1.5px solid #f0a020; box-sizing: border-box; }
-.mt2 .ss-leg { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin: 4px 2px 0; font-size: .66rem; color: var(--muted); } .mt2 .ss-leg span { display: inline-flex; align-items: center; gap: 4px; } .mt2 .ss-leg .ss-m { width: 7px; height: 7px; }
+.mt2 .ss-m, .mt2 .sb-p { display: block; width: 7px; height: 7px; border-radius: 50%; background: var(--st-done); flex: none; box-sizing: border-box; }
+.mt2 .ss-m.asis, .mt2 .sb-p.asis { background: var(--st-sure); border-radius: 2px; }
+.mt2 .ss-m.insc, .mt2 .sb-p.insc { background: transparent; border: 2px solid var(--st-pend); }
+.mt2 .ss-m.m1 { background: #f2c230; } .mt2 .ss-m.m2 { background: #b9c2c9; } .mt2 .ss-m.m3 { background: #d99a5b; } .mt2 .ss-m.t10 { background: #14a3a8; } .mt2 .ss-m.dnf { background: var(--bad-2); }
+.mt2 .ss-m.up { background: transparent; border: 2px solid var(--kpi); }
+.mt2 .ss-leg { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin: 4px 2px 0; font-size: .66rem; color: var(--muted); } .mt2 .ss-leg span { display: inline-flex; align-items: center; gap: 4px; } .mt2 .ss-leg .ss-m { width: 8px; height: 8px; }
 .mt2 .ss-next { margin-left: auto; font-size: .66rem; font-weight: 700; color: var(--muted); }
 .mt2 details > summary.mt-h .mt-hs.peek { padding-left: 28px; }   /* el resumen queda alineado bajo el título, no bajo el icono */
 
@@ -3452,3 +3457,16 @@ a.cal-cell { text-decoration: none; }
 .mt2 .sum-card .tile.t-pend.alert small { color: var(--mt-todo); font-weight: 700; } .mt2 .sum-card .tile.t-pend.alert.urgent small { color: var(--lt-red); }
 .mt2 .sum-card .tile.t-pend:not(.alert) small { color: var(--ok); font-weight: 700; }
 .mt2 .sum-card .tile small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Arriba de Mi temporada: barritas por mes (apilan una pieza por carrera), muy compactas */
+.mt2 .sb { margin: 0 0 10px; padding: 8px 10px 6px; border-radius: 12px; background: var(--mt-soft); }
+.mt2 .sb-cols { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; align-items: end; height: 40px; }
+.mt2 .sb-c { display: flex; align-items: flex-end; justify-content: center; height: 100%; border-radius: 3px; }
+.mt2 .sb-c.now { background: color-mix(in srgb, var(--kpi) 12%, transparent); box-shadow: inset 0 -2px 0 var(--kpi); }
+.mt2 .sb-stack { display: flex; flex-direction: column-reverse; align-items: center; gap: 2px; padding-bottom: 3px; }
+.mt2 .sb-stack .sb-p { width: 13px; height: 7px; border-radius: 2px; }
+.mt2 .sb-stack .sb-p.run { background: var(--st-done); } .mt2 .sb-stack .sb-p.asis { background: var(--st-sure); border-radius: 2px; } .mt2 .sb-stack .sb-p.insc { height: 7px; border: 1.5px solid var(--st-pend); background: color-mix(in srgb, var(--st-pend) 22%, transparent); }
+.mt2 .sb-n { font-size: .55rem; font-weight: 800; color: var(--muted); line-height: 1; }
+.mt2 .sb-ms { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; margin-top: 2px; text-align: center; font-size: .56rem; font-weight: 700; color: var(--muted); } .mt2 .sb-ms .now { color: var(--kpi); font-weight: 800; }
+.mt2 .sb-leg { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 5px 0 0; font-size: .66rem; color: var(--muted); } .mt2 .sb-leg span { display: inline-flex; align-items: center; gap: 4px; }
+.mt2 .sb-leg .sb-p { width: 10px; height: 7px; border-radius: 2px; } .mt2 .sb-leg .sb-p.insc { border: 1.5px solid var(--st-pend); background: color-mix(in srgb, var(--st-pend) 22%, transparent); }
