@@ -1706,7 +1706,7 @@ function myRacesCard(d) {
   </section>` : ''}
 
   <details class="card season-block nums-block desp" id="sec-nums" data-open-key="nums"${S.open?.nums ? ' open' : ''}>
-    <summary class="mt-h">${ico('bars')}<h2>Mis números ${S.myYear}</h2><small class="mt-hs">${numsPeek}</small>${ico('chevd', 'mt-chev')}</summary>
+    <summary class="mt-h"><h2>Mis números ${S.myYear}</h2><small class="mt-hs">${numsPeek}</small>${ico('chevd', 'mt-chev')}</summary>
     ${(() => { const sentYear = sent.filter((g) => yearOf(g.date) === S.myYear).map((g) => ({ position: g.my_result.position, time_seconds: g.my_result.time_seconds, general_position: g.my_result.general_position, race_type: g.race_type, podium_type: g.my_result.podium_type })), allMine = [...list, ...sentYear];   // los enviados también cuentan
       const pod = [1, 2, 3].map((k) => allMine.filter((x) => x.position === k).length), NAMES = [['Oro', 'Oros'], ['Plata', 'Platas'], ['Bronce', 'Bronces']];
       // una sola línea pequeña: tiempo en carrera y, al lado, km de viaje (ida y vuelta, aprox.)
