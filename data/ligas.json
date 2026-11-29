@@ -1,6 +1,6 @@
 {
  "_nota": "Ligas y circuitos que se corren cada año y a los que suele ir gente del club. Se escribe a mano (no lo toca el lector de las federaciones). El campo «subtype» (opcional) rellena el formato. «url» es opcional. Para añadir otra liga, copia un bloque de carrera y cambia source/league/fechas. Comprobar siempre las fechas en la web de la liga. El campo «circuit» (opcional) marca la carrera como puntuable de un circuito con ese nombre: se usa para el podio en la general final (cláusula 9). Escríbelo igual en todas las pruebas de la liga.",
- "updated_at": "2026-11-23",
+ "updated_at": "2026-11-29",
  "races": [
   {
    "source": "LIGA",
@@ -131,6 +131,19 @@
    "info": "Xallenger BTT Terres de l'Ebre 2027",
    "url": "https://www.xallengerbtt.net",
    "circuit": "Xallenger BTT Terres de l'Ebre"
+  },
+  {
+   "source": "LIGA",
+   "league": "Transvelillense BTT 2027",
+   "date": "2027-03-20",
+   "name": "BTT Transvelillense",
+   "place": "Velilla de Cinca",
+   "province": "Huesca",
+   "country": "España",
+   "modality": "BTT",
+   "discipline": "BTT",
+   "kind": "Competición",
+   "info": "Transvelillense 2027 · Fruta del Bajo Cinca · 20 de marzo · con la Federación Aragonesa de Ciclismo · Save the date"
   },
   {
    "source": "LIGA",
