@@ -29,6 +29,7 @@ const store = {
 
 /** Aspecto: automático (el del sistema), claro u oscuro. Lo elige cada persona en su móvil. */
 const THEME_KEY = 'monzon-theme';
+const CAT_KEY = 'monzon-cat', FAVMOD_KEY = 'monzon-favmod';   // preferencias de este móvil: categoría al apuntarme y modalidad con la que se abre Carreras
 const getTheme = () => (['light', 'dark'].includes(store.get(THEME_KEY)) ? store.get(THEME_KEY) : 'auto');
 function applyTheme(t) {
   if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
@@ -39,14 +40,11 @@ applyTheme(getTheme());
 /** Menú de perfil (toca el logo de arriba a la izquierda): tarjeta con mis cifras, aspecto, turnos (si la dirección lo habilitó), copiar mi enlace y «No soy…». */
 const THEMES = [['auto', 'Auto', 'auto'], ['light', 'Claro', 'sun'], ['dark', 'Oscuro', 'moon']];
 const themeSeg = () => `<div class="prof-seg" role="group" aria-label="Aspecto de la app">${THEMES.map(([v, l, ic]) => `<button type="button" class="${getTheme() === v ? 'on' : ''}" data-prof="theme" data-t="${v}" aria-pressed="${getTheme() === v}">${ico(ic)}<span>${l}</span></button>`).join('')}</div>`;
-/** Cifras de la temporada del corredor para la tarjeta del menú: carreras hechas, podios y racha. */
-function profileStats() {
-  const d = S.runnerData; if (!d) return [];
-  const y = new Date().getFullYear(), mine = (d.my_results || []).filter((r) => yearOf(r.date) === y), sent = (d.registrations || []).filter((g) => g.my_result && yearOf(g.date) === y);
-  const all = [...mine, ...sent.map((g) => ({ position: g.my_result.position }))], pods = all.filter((r) => isPodium(r.position)).length;
-  let streak = 0; try { if (S.chron instanceof Set) streak = alDia(d, S.chron, d.today || todayISO(), y).streak || 0; } catch { streak = 0; }
-  const next = (d.registrations || []).filter((g) => !g.suspended && g.date >= (d.today || todayISO()) && (g.entries || []).some((e) => e.runner_id === d.me.id)).length;
-  return [['flag', all.length, 'carreras'], ['trophy', pods, 'podios'], ['cal', next, 'próximas'], ...(streak ? [['act', streak, 'racha']] : [])];
+/** ¿Hay una versión más nueva de la app publicada? Lee js/version.js sin caché y compara el número (null = no se pudo mirar). */
+async function checkUpdate() {
+  try { const t = await (await fetch(`js/version.js?t=${Date.now()}`, { cache: 'no-store' })).text(); const m = t.match(/VERSION\s*=\s*'v(\d+)'/);
+    S.newVersion = m && Number(m[1]) > Number(VERSION.slice(1)) ? `v${m[1]}` : ''; } catch { S.newVersion = null; }
+  return S.newVersion;
 }
 /** Tallas de ropa del corredor (solo lectura, las pone la dirección): «Maillot M · Culot L · Calcetines XL». */
 const KIT_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
@@ -61,20 +59,39 @@ function kitStrip() {
   return `<div class="kit-strip">${ico('shirt')}<b>Mi ropa</b><span class="kit-chips">${KIT_FIELDS.filter(([f]) => k[f]).map(([f, , l]) => `<span class="kit-chip" title="${l}"><small>${l}</small><b>${esc(k[f])}</b></span>`).join('')}</span></div>`;
 }
 function profileHtml() {
-  const me = S.runnerData?.me, st = profileStats();
+  const me = S.runnerData?.me;
   const row = (ic, title, ctrl, sub = '') => `<li class="prof-row"><span class="pi">${ico(ic)}</span><span class="pt"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span>${ctrl}</li>`;
+  const h = (t) => `<li class="prof-h">${t}</li>`;
+  // la app: versión (y si hay una nueva, actualizar) e instalarla en el móvil si aún no está
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone, ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const ver = S.newVersion ? `<button type="button" class="btn small primary" data-prof="update">${ico('refresh')}Actualizar</button>`
+    : `<span class="prof-ok">${S.newVersion === '' ? `${ico('check')}Al día` : 'Comprobando…'}</span>`;
+  const install = standalone ? '' : S.installEvt ? row('download', 'Instalar la app', '<button type="button" class="btn small" data-prof="install">Instalar</button>', 'como una app más del móvil')
+    : ios ? row('download', 'Instalar la app', '', 'Compartir → Añadir a pantalla de inicio') : '';
+  const fed = `<select data-prof="fed" aria-label="Federación de mi licencia"><option value="">Sin elegir</option>${ORDEN_FEDERACIONES.map((id) => `<option value="${id}"${S.fedSeguro === id ? ' selected' : ''}>${esc(FEDERACIONES[id].corto)}</option>`).join('')}</select>`;
+  const favmod = S.preview ? '' : row('flag', 'Carreras se abre en', `<select data-prof="favmod" aria-label="Modalidad con la que se abre Carreras"><option value="">Todas</option>${MODALITIES.map((m) => `<option value="${m}"${store.get(FAVMOD_KEY) === m ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select>`, 'la modalidad que ves al abrir');
+  const mycat = S.preview ? '' : row('trophy', 'Categoría', `<select data-prof="cat" aria-label="Categoría que se propone al apuntarme"><option value="">${me?.category ? `La de la dirección (${esc(me.category)})` : 'Sin elegir'}</option>${CATEGORIES.map((k) => `<option value="${k}"${store.get(CAT_KEY) === k ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select>`, 'la que se propone al apuntarme');
+  const shift = S.shiftOn && S.preview ? row('clock', 'Turnos', `<span class="muted">${S.myShift ? 'Escamot ' + S.myShift.slice(1) : 'Sin turnos'}</span>`, 'en su calendario')
+    : S.shiftOn ? row('clock', 'Mis turnos', `<select data-prof="shift" aria-label="Mi escamot"><option value="">Sin turnos</option>${USPAC_GROUPS.map((g) => `<option value="${g}"${S.myShift === g ? ' selected' : ''}>Escamot ${g.slice(1)}</option>`).join('')}</select>`, 'en tu calendario') : '';
   return `<form method="dialog" class="dlg profile"><button value="" class="prof-x" aria-label="Cerrar">${icon('M18 6L6 18M6 6l12 12')}</button>
     <header class="prof-head">${avatar(me?.name || '', 'lg')}<div><h2>${esc(me?.name || 'Mi perfil')}</h2>${me?.category ? `<span class="prof-cat">${esc(me.category)}</span>` : ''}</div></header>
-    ${st.length ? `<div class="prof-stats">${st.map(([ic, n, l]) => `<span title="${l}">${ico(ic)}<b>${n}</b><small>${l}</small></span>`).join('')}</div>` : ''}
     <ul class="prof-list">
+      ${h('Mi app')}
       ${row('sun', 'Aspecto', '')}<li class="prof-seg-row">${themeSeg()}</li>
-      ${S.shiftOn && S.preview ? row('clock', 'Turnos', `<span class="muted">${S.myShift ? 'Escamot ' + S.myShift.slice(1) : 'Sin turnos'}</span>`, 'en su calendario') : S.shiftOn ? row('clock', 'Mis turnos', `<select data-prof="shift" aria-label="Mi escamot"><option value="">Sin turnos</option>${USPAC_GROUPS.map((g) => `<option value="${g}"${S.myShift === g ? ' selected' : ''}>Escamot ${g.slice(1)}</option>`).join('')}</select>`, 'en tu calendario') : ''}
+      ${row('refresh', 'Versión', ver, S.newVersion ? `${esc(VERSION)} · hay ${esc(S.newVersion)}` : esc(VERSION))}
+      ${favmod}
+      ${install}
+      ${h('Lo mío en el club')}
+      ${mycat}
       ${kitRow()}
-      ${S.preview ? '' : `<li class="prof-row tap"><button type="button" data-prof="link"><span class="pi">${ico('link')}</span><span class="pt"><b>Copiar mi enlace</b><small>para entrar desde otro móvil</small></span>${ico('go', 'pg')}</button></li>`}
+      ${shift}
+      ${row('idcard', 'Licencia', fed, 'para el aviso de accidente')}
+      ${S.preview ? '' : `${h('Mi acceso')}<li class="prof-row tap"><button type="button" data-prof="link"><span class="pi">${ico('link')}</span><span class="pt"><b>Copiar mi enlace</b><small>para entrar desde otro móvil</small></span>${ico('go', 'pg')}</button></li>`}
     </ul>
-    <footer class="prof-foot"><small class="muted">v${esc(VERSION.slice(1))}</small>${S.preview ? '<small class="muted">Vista previa: solo lectura</small>' : `<button type="button" class="prof-out" data-prof="forget">${ico('logout')}No soy ${esc((me?.name || 'esta persona').split(' ')[0])}</button>`}</footer></form>`;
+    ${S.preview ? '<footer class="prof-foot"><small class="muted">Vista previa: solo lectura</small></footer>' : `<footer class="prof-foot"><button type="button" class="prof-out" data-prof="forget">${ico('logout')}No soy ${esc((me?.name || 'esta persona').split(' ')[0])}</button></footer>`}</form>`;
 }
-function openProfile() { const dlg = document.getElementById('dialog'); dlg.innerHTML = profileHtml(); if (!dlg.open) dlg.showModal(); }
+function openProfile() { const dlg = document.getElementById('dialog'); dlg.innerHTML = profileHtml(); if (!dlg.open) dlg.showModal();
+  checkUpdate().then(() => { if (dlg.open && dlg.querySelector('.profile')) dlg.innerHTML = profileHtml(); }); }
 {
   const dlg = document.getElementById('dialog');
   dlg.addEventListener('click', async (ev) => {
@@ -82,8 +99,16 @@ function openProfile() { const dlg = document.getElementById('dialog'); dlg.inne
     if (b.dataset.prof === 'theme') { ev.preventDefault(); store.set(THEME_KEY, b.dataset.t); applyTheme(b.dataset.t); dlg.innerHTML = profileHtml(); render(); }
     else if (b.dataset.prof === 'link') { ev.preventDefault(); const link = linkFor(S.code); try { await navigator.clipboard.writeText(link); toast('🔗 Enlace copiado: es solo tuyo, no lo compartas'); } catch { download('mi-enlace.txt', link, 'text/plain;charset=utf-8'); } }
     else if (b.dataset.prof === 'forget') { ev.preventDefault(); dlg.close(); await actions['r-forget'](); }
+    else if (b.dataset.prof === 'update') { ev.preventDefault(); b.disabled = true; try { const r = await navigator.serviceWorker?.getRegistration(); await r?.update(); } catch { /* sin service worker: basta con recargar */ } location.reload(); }
+    else if (b.dataset.prof === 'install') { ev.preventDefault(); S.installEvt?.prompt(); S.installEvt = null; dlg.innerHTML = profileHtml(); }
   });
   dlg.addEventListener('change', async (ev) => {
+    const fm = ev.target.closest('.profile select[data-prof="favmod"]');
+    if (fm) { store.set(FAVMOD_KEY, fm.value); S.mod = fm.value || 'all'; S.sub = 'all'; store.set(MOD_KEY, S.mod); toast(fm.value ? `Carreras se abrirá en ${fm.value}` : 'Carreras se abrirá con todas'); render(); return; }
+    const ct = ev.target.closest('.profile select[data-prof="cat"]');
+    if (ct) { store.set(CAT_KEY, ct.value); toast(ct.value ? `Categoría al apuntarme: ${ct.value}` : 'Categoría: la de la dirección'); return; }
+    const f = ev.target.closest('.profile select[data-prof="fed"]');
+    if (f) { S.fedSeguro = f.value || null; store.set(FED_KEY, S.fedSeguro || ''); toast(f.value ? `Licencia: ${FEDERACIONES[f.value].corto}` : 'Licencia sin elegir'); render(); return; }
     const t = ev.target.closest('.profile select[data-prof="shift"]'); if (!t) return;
     await run(async () => { await api.runnerSetMyShift(S.code, t.value); S.myShift = t.value || null; }, t.value ? 'Escamot guardado' : 'Turnos quitados');
     dlg.innerHTML = profileHtml(); render();
@@ -105,7 +130,7 @@ const S = {
   session: null, code: store.get(CODE_KEY), news: null, newsFresh: new Set(),
   data: null, runnerData: null,
   year: new Date().getFullYear(), draft: null, busy: false, showPast: false, installEvt: null,
-  fedSeguro: FEDERACIONES[store.get(FED_KEY)] ? store.get(FED_KEY) : null, mod: store.get(MOD_KEY) || 'all', sub: 'all', who: 'all', fsub: 'all', kind: 'all', fold: new Set(), regView: store.get(VIEW_KEY) === 'cal' ? 'cal' : 'list', calMonth: null, calDay: null,
+  fedSeguro: FEDERACIONES[store.get(FED_KEY)] ? store.get(FED_KEY) : null, mod: store.get(FAVMOD_KEY) || store.get(MOD_KEY) || 'all', sub: 'all', who: 'all', fsub: 'all', kind: 'all', fold: new Set(), regView: store.get(VIEW_KEY) === 'cal' ? 'cal' : 'list', calMonth: null, calDay: null,
   q: { runner: '', admin: '', rlist: '' }, rdraft: null,
 };
 
@@ -270,6 +295,7 @@ const typeFields = (d, attr, { compact = false } = {}) => `
 const scopeLabel = (id) => (CIRCUIT_SCOPES.find((x) => x.id === id) || CIRCUIT_SCOPES[0]).label.toLowerCase();
 const contractSelect = (attrs, sel) =>
   `<select ${attrs}>${opt('', 'Contrato: sin indicar', sel || '')}${CONTRACTS.map((c) => opt(c.id, c.label, sel)).join('')}</select>`;
+const myCatDefault = () => { const k = store.get(CAT_KEY); return (CATEGORIES.includes(k) ? k : '') || S.runnerData?.me?.category || ''; };   // la que elijo en mi perfil o, si no, la que puso la dirección
 const catSelect = (attrs, sel, emptyLabel = 'Sin categoría') =>
   `<select ${attrs}>${opt('', emptyLabel, sel || '')}${CATEGORIES.map((c) => opt(c, c, sel)).join('')}</select>`;
 const byName = (a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' });
@@ -1247,7 +1273,7 @@ function viewRunnerReport(key) {
       <div class="rr-fields stack"${cur?.dnf ? ' hidden' : ''}>
       <div class="grid2">
         <label>Tu puesto<input type="number" name="position" inputmode="numeric" min="1" max="999" required${cur?.dnf ? ' disabled' : ''} autofocus value="${esc(cur?.position ?? '')}"></label>
-        <label>Categoría${catSelect('name="category"', cat || d.me.category || '', 'Categoría')}</label>
+        <label>Categoría${catSelect('name="category"', cat || myCatDefault(), 'Categoría')}</label>
       </div>
       <label>Puesto en la general<input type="number" name="general" inputmode="numeric" min="1" max="9999" required${cur?.dnf ? ' disabled' : ''} placeholder="—" value="${esc(cur?.general_position ?? '')}"></label>
       <div class="tf-row"><span class="flabel">⏱️ Tu tiempo</span>${timeFields(cur?.time_seconds, 'name="time"')}</div>
@@ -2224,7 +2250,7 @@ function runnerRegCard(g, opts = {}) {
         ${mine && !S.preview && !g.my_result ? (g.my_result ? ''
           : `<p class="row"><a class="btn primary small" href="#/resultado/reg_${g.id}">Poner mi resultado</a>
              <button class="btn ghost small" data-act="r-leave" data-id="${g.id}">No fui: borrarme</button></p>`) : ''}
-        ${!mine && g.date >= pastLimit() ? `<div class="row">${catSelect(`data-cat="${g.id}" aria-label="Tu categoría"`, me.category || '', 'Elige tu categoría')}
+        ${!mine && g.date >= pastLimit() ? `<div class="row">${catSelect(`data-cat="${g.id}" aria-label="Tu categoría"`, myCatDefault(), 'Elige tu categoría')}
            <button class="btn primary" data-act="r-join" data-id="${g.id}">La hice: apuntarme</button></div>` : ''}`}
       ${g.notes ? `<p class="notes">${esc(g.notes)}</p>` : ''}
       ${mine || open ? stagesBlock(g, 'reg', { mine: !!mine }) : ''}
@@ -2240,7 +2266,7 @@ function runnerRegCard(g, opts = {}) {
              <button class="btn ghost small" data-act="r-ics" data-id="${g.id}" aria-label="Añadir al calendario del móvil" title="Añadir al calendario del móvil">${ico('calplus')}<span class="lab">Calendario</span></button>
              ${notesInRow ? `<button class="btn ghost small${noteOf(g) ? ' has-note' : ''}" data-act="note-edit" data-id="${g.id}" title="${noteOf(g) ? 'Editar mis notas' : 'Añadir una nota personal (hotel, coche…)'}" aria-label="${noteOf(g) ? 'Editar mis notas' : 'Añadir una nota personal (hotel, coche…)'}">${ico('book')}<span class="lab">Notas</span></button>` : ''}</div>
            ${notesInRow && noteOf(g) ? `<button type="button" class="rc-note-line" data-act="note-edit" data-id="${g.id}">${ico('book')}<span>${esc(noteOf(g))}</span></button>` : ''}`
-        : `<div class="row join-row">${catSelect(`data-cat="${g.id}" aria-label="Tu categoría"`, me.category || '', 'Elige tu categoría')}
+        : `<div class="row join-row">${catSelect(`data-cat="${g.id}" aria-label="Tu categoría"`, myCatDefault(), 'Elige tu categoría')}
            <button class="btn primary" data-act="r-join" data-id="${g.id}">Apuntarme</button></div>`}
     `;
     return raceFold(g, { key, id: key, mine: !!(mine && !g.suspended), open: !!opts.open, cls: opts.cls || '', noPast: !!opts.noPast, side: `${myPubChip(g)}${state}${payBadge(g, opts)}${carBadge(g)}<span class="rc-n" title="Inscritos del club" aria-label="${g.entries.length} del club inscrito${g.entries.length === 1 ? '' : 's'}">${ico('users')}${g.entries.length}</span>`, body, today });
@@ -6377,7 +6403,7 @@ const actions = {
     if (!cat) { // la categoría es obligatoria: se elige aquí o en una ventana (si se apunta desde el buscador)
       if (sel) { sel.classList.add('needs'); sel.focus(); return toast('Elige tu categoría para apuntarte.', true); }
       const g = S.runnerData.registrations.find((x) => x.id === el.dataset.id);
-      cat = await askCategory(g?.name, 'Apuntarme', S.runnerData?.me?.category || ''); if (!cat) return;
+      cat = await askCategory(g?.name, 'Apuntarme', myCatDefault()); if (!cat) return;
     }
     const gname = S.runnerData.registrations.find((x) => x.id === el.dataset.id)?.name;
     const ok = await run(async () => { await api.runnerJoin(S.code, el.dataset.id, cat); await loadRunner(); return true; }, '¡Apuntado!');
@@ -6393,7 +6419,7 @@ const actions = {
   },
   // «La hice y no salgo»: añadirse a una carrera que ya está en resultados y poner el puesto
   async 'r-join-race'(el) {
-    const ok = await run(async () => { await api.runnerJoinRace(S.code, el.dataset.id, S.rdraft?.category || S.runnerData.me.category || null); await loadRunner(); return true; }, 'Añadido: ahora pon tu resultado');
+    const ok = await run(async () => { await api.runnerJoinRace(S.code, el.dataset.id, S.rdraft?.category || myCatDefault() || null); await loadRunner(); return true; }, 'Añadido: ahora pon tu resultado');
     if (!ok) return;
     S.rdraft = null; S.team = null; await chronicleReminder(S.runnerData.my_results?.find((x) => x.race_id === el.dataset.id)?.name); go(resultHref(el.dataset.id));
   },

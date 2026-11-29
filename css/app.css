@@ -3451,6 +3451,14 @@ a.cal-cell { text-decoration: none; }
 .mt2 .ss-next { margin-left: auto; font-size: .66rem; font-weight: 700; color: var(--muted); }
 .mt2 details > summary.mt-h .mt-hs.peek { padding-left: 28px; }   /* el resumen queda alineado bajo el título, no bajo el icono */
 
+/* Menú de perfil personal: grupos (Mi app · Lo mío en el club · Mi acceso) */
+.profile .prof-h { margin: .7rem 0 .15rem; padding: 0 .1rem; font-size: var(--fs-1); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); list-style: none; }
+.profile .prof-h:first-child { margin-top: .2rem; }
+.profile .prof-ok { display: inline-flex; align-items: center; gap: .3rem; font-size: var(--fs-2); font-weight: 700; color: var(--ok); white-space: nowrap; } .profile .prof-ok .ico { width: 15px; height: 15px; }
+.profile .prof-row .btn.small { white-space: nowrap; } .profile .prof-row .btn .ico { width: 15px; height: 15px; }
+.profile .prof-foot { justify-content: flex-end; }
+.profile .prof-row select { width: auto; max-width: 9.5rem; } .profile .prof-row .pt { min-width: 0; }
+
 /* Temporada (Mi temporada): cada casilla dice algo, además del número (qué falta, qué viene, cómo voy) */
 .mt2 .sum-card .tile small { display: block; font-size: .7rem; line-height: 1.2; color: var(--muted); }
 .mt2 .sum-card .tile { align-content: start; }
