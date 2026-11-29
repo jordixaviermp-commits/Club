@@ -1602,7 +1602,7 @@ function numbersGrid({ d, year, list, sent, ad, upN, upcoming = [], top = '' }) 
   const MODE = (m) => (m === 'BTT' ? '🚵' : m === 'Otra' ? '' : '🚴');
   const mods = Object.entries(st.mods).sort((a, b) => b[1] - a[1]);
   const sec = (title, tiles) => (tiles.filter(Boolean).length ? `<h4 class="nm-h">${title}</h4><div class="nm-grid">${tiles.filter(Boolean).join('')}</div>` : '');
-  return `${hero}${top}${line}${retos}${records}${logros}<div class="nm">
+  return `${hero}${top}${line}${records}${logros}${retos}<div class="nm">
     ${sec('Carreras', [st.days !== st.races ? T('cal', st.days, 'días de competición') : '', upN ? T('calplus', upN, 'por correr') : '', dnf ? T('ban', dnf, dnf === 1 ? 'abandono' : 'abandonos') : ''])}
     ${sec('Puestos', [best ? T('trophy', `${best}º`, 'mejor puesto') : '', avg ? T('bars', `${String(avg).replace('.', ',')}º`, 'puesto medio') : '', top10 ? T('star', top10, top10 === 1 ? 'vez en el top 10' : 'veces en el top 10') : '', stageBest !== Infinity ? T('medal', `${stageBest}º`, 'mejor etapa') : '', stagesRun ? T('layers', stagesRun, stagesRun === 1 ? 'etapa corrida' : 'etapas corridas') : ''])}
     ${sec('Esfuerzo', [speed.pace ? T('route', paceText(speed.pace), 'de media por km', `${kmText(Math.round(speed.km))} en ${formatTime(speed.sec, true)}`) : '', st.trip ? T('car', kmText(Math.round(st.trip)), 'de viaje (aprox.)', 'Ida y vuelta desde Monzón, en línea recta por carretera aproximada') : ''])}
