@@ -1554,24 +1554,9 @@ function numbersGrid({ d, year, list, sent, ad, upN, upcoming = [], top = '' }) 
     <div class="nl-track">${nowP !== null ? `<i class="nl-now" style="left:${nowP}%" title="Hoy"></i>` : ''}${marks.map((x) => `<i class="nl-m ${x.cls}" style="left:${doy(x.date)}%" title="${esc(x.tip)}"></i>`).join('')}</div>
     <div class="nl-months">${'EFMAMJJASOND'.split('').map((m) => `<span>${m}</span>`).join('')}</div>
     <p class="nl-leg">${pods ? `<span><i class="nl-m m1"></i>podio</span>` : ''}${top10 - pods > 0 ? `<span><i class="nl-m t10"></i>top 10</span>` : ''}<span><i class="nl-m run"></i>corrida</span>${marks.some((x) => x.cls === 'up') ? `<span><i class="nl-m up"></i>por correr</span>` : ''}${dnf ? `<span><i class="nl-m dnf"></i>abandono</span>` : ''}</p></div>` : '';
-  // retos: el siguiente hito redondo de km y desnivel, e igualar el año pasado (con lo que ya tengo apuntado, si llega)
-  const elevN = (x) => (Number(x?.elevation) > 0 ? Number(x.elevation) : 0), upY = upcoming.filter((g) => yearOf(g.date) === year);
-  const planKm = upY.reduce((s, g) => s + (Number(g.km) || 0), 0), planElev = upY.reduce((s, g) => s + elevN(g), 0);
-  const nextStep = (v, steps) => steps.find((s) => s > v);
-  const goal = (ic, cur, tgt, txt, plan = 0, unit = (x) => x) => { const pct = Math.max(3, Math.min(100, (cur / tgt) * 100)), withPlan = plan > 0 && cur + plan >= tgt;
-    return `<li class="rt">${ico(ic)}<span class="rt-tx"><b>${txt}</b><small>${unit(Math.round(tgt - cur))} para conseguirlo${withPlan ? ' · <em>con lo que ya tienes apuntado, lo logras</em>' : ''}</small><span class="rt-bar"><i style="width:${pct}%"></i>${plan > 0 ? `<i class="pl" style="width:${Math.max(0, Math.min(100 - pct, (plan / tgt) * 100))}%"></i>` : ''}</span></span></li>`; };
-  // umbrales de equipo máster de competición (10-20 carreras al año, maratones de 80-100 km y 2.000-3.000 m, ultras de 200 km)
-  const kmGoal = nextStep(st.km, [500, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6000, 8000, 10000]);
-  const EV = 8849, elevGoal = nextStep(st.elev, Array.from({ length: 12 }, (_, i) => EV * (i + 1)));
-  const elevName = (g) => { const k = Math.round(g / EV); return `${k === 1 ? 'Un Everest' : `${k} Everest`} de desnivel (${elevText(g)})`; };
-  const racesGoal = nextStep(st.races, [10, 15, 20, 25, 30]);
-  const goals = [
-    prev && st.races < prev.races ? goal('flag', st.races, prev.races, `Igualar tus ${prev.races} carreras de ${year - 1}`, upY.length, (x) => `${x} carrera${x === 1 ? '' : 's'}`)
-      : racesGoal ? goal('flag', st.races, racesGoal, `${racesGoal} carreras en la temporada`, upY.length, (x) => `${x} carrera${x === 1 ? '' : 's'}`) : '',
-    kmGoal ? goal('ruler', st.km, kmGoal, `${kmText(kmGoal)} en carrera`, planKm, (x) => kmText(x)) : '',
-    elevGoal && st.elev ? goal('mountain', st.elev, elevGoal, elevName(elevGoal), planElev, (x) => elevText(x)) : '',
-  ].filter(Boolean).slice(0, 3);
-  const retos = goals.length ? `<div class="nm-box"><h4 class="nm-h">${ico('flag')}Tus próximos retos</h4><ul class="rt-list">${goals.join('')}</ul>${upY.length ? '<p class="rt-leg"><i></i>lo que sumarán las carreras que ya tienes apuntadas</p>' : ''}</div>` : '';
+  // los hitos (carreras, km, Everest) no se enseñan como retos: cuando se consiguen, salen en «Logros»
+  const elevN = (x) => (Number(x?.elevation) > 0 ? Number(x.elevation) : 0), EV = 8849;
+  const topStep = (v, steps) => steps.filter((s) => v >= s).pop();
   // récords de la temporada: la más larga, la de más desnivel y el mejor puesto (con el nombre de la carrera)
   const maxBy = (arr, f) => arr.reduce((m, x) => (f(x) > (m ? f(m) : 0) ? x : m), null);
   const longest = maxBy(all, (x) => Number(x.km) || 0), steepest = maxBy(all, elevN), bestR = pos.length ? all.filter((x) => x.position === best && !x.dnf).sort((a, b) => a.date.localeCompare(b.date))[0] : null;
@@ -1585,11 +1570,11 @@ function numbersGrid({ d, year, list, sent, ad, upN, upcoming = [], top = '' }) 
     wins ? ['🥇', wins === 1 ? 'Victoria' : `${wins} victorias`] : '',
     pods >= 10 ? ['🏆', `${pods} podios`] : pods >= 5 ? ['🏆', '5 podios o más'] : pods ? ['🏆', pods === 1 ? 'Primer podio' : `${pods} podios`] : '',
     top10 >= 10 ? ['⭐', `${top10} veces top 10`] : top10 >= 5 ? ['⭐', `${top10} veces top 10`] : '',
-    st.races >= 20 ? ['📅', '20 carreras o más'] : st.races >= 15 ? ['📅', '15 carreras o más'] : '',
+    topStep(st.races, [10, 15, 20, 25, 30]) ? ['📅', `${topStep(st.races, [10, 15, 20, 25, 30])} carreras o más`] : '',
     maxKm >= 200 ? ['🛣️', 'Ultra: 200 km o más en una carrera'] : maxKm >= 150 ? ['🛣️', 'Más de 150 km en una carrera'] : '',
     maxElev >= 4000 ? ['⛰️', 'Más de 4.000 m en una carrera'] : maxElev >= 3000 ? ['⛰️', 'Más de 3.000 m en una carrera'] : '',
     st.elev >= EV * 2 ? ['🏔️', `${Math.floor(st.elev / EV)} Everest de desnivel`] : '',
-    st.km >= 2000 ? ['🚀', `${kmText(Math.floor(st.km / 1000) * 1000)} o más en carrera`] : st.km >= 1000 ? ['🚀', '1.000 km en carrera'] : '',
+    topStep(st.km, [1000, 1500, 2000, 2500, 3000, 4000, 5000, 6000, 8000, 10000]) ? ['🚀', `${kmText(topStep(st.km, [1000, 1500, 2000, 2500, 3000, 4000, 5000, 6000, 8000, 10000]))} o más en carrera`] : '',
     stagesRun ? ['🗓️', 'Carrera por etapas acabada'] : '',
     nMods >= 3 ? ['🔀', `${nMods} modalidades`] : '',
     st.countries.length >= 2 ? ['🌍', 'Internacional'] : st.provinces.length >= 6 ? ['🗺️', `${st.provinces.length} provincias`] : '',
@@ -1602,7 +1587,7 @@ function numbersGrid({ d, year, list, sent, ad, upN, upcoming = [], top = '' }) 
   const MODE = (m) => (m === 'BTT' ? '🚵' : m === 'Otra' ? '' : '🚴');
   const mods = Object.entries(st.mods).sort((a, b) => b[1] - a[1]);
   const sec = (title, tiles) => (tiles.filter(Boolean).length ? `<h4 class="nm-h">${title}</h4><div class="nm-grid">${tiles.filter(Boolean).join('')}</div>` : '');
-  return `${hero}${top}${line}${retos}${records}${logros}<div class="nm">
+  return `${hero}${top}${line}${records}${logros}<div class="nm">
     ${sec('Carreras', [st.days !== st.races ? T('cal', st.days, 'días de competición') : '', upN ? T('calplus', upN, 'por correr') : '', dnf ? T('ban', dnf, dnf === 1 ? 'abandono' : 'abandonos') : ''])}
     ${sec('Puestos', [best ? T('trophy', `${best}º`, 'mejor puesto') : '', avg ? T('bars', `${String(avg).replace('.', ',')}º`, 'puesto medio') : '', top10 ? T('star', top10, top10 === 1 ? 'vez en el top 10' : 'veces en el top 10') : '', stageBest !== Infinity ? T('medal', `${stageBest}º`, 'mejor etapa') : '', stagesRun ? T('layers', stagesRun, stagesRun === 1 ? 'etapa corrida' : 'etapas corridas') : ''])}
     ${sec('Esfuerzo', [speed.pace ? T('route', paceText(speed.pace), 'de media por km', `${kmText(Math.round(speed.km))} en ${formatTime(speed.sec, true)}`) : '', st.trip ? T('car', kmText(Math.round(st.trip)), 'de viaje (aprox.)', 'Ida y vuelta desde Monzón, en línea recta por carretera aproximada') : ''])}
