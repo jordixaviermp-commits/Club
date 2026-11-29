@@ -2169,7 +2169,7 @@ function movesData() {
   const m = teamMoves(S.moves), MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   const items = m.list.slice(0, 30);
   const ago = (n) => (n === 0 ? 'hoy' : n === 1 ? 'ayer' : n < 14 ? `hace ${n} días` : `hace ${Math.round(n / 7)} sem.`);
-  const row = (x) => `<li class="mv-i" title="${esc(`${x.name.split(' ')[0]} se apuntó a ${x.race} · ${dayMon(x.date)} · ${x.subtype || x.modality}`)}"><i class="mv-dot ${discClass(x.modality, x.subtype)}"></i><span class="mv-tx"><b>${esc(x.name.split(' ')[0])}</b> se apuntó a <b>${esc(x.race)}</b></span><span class="mv-ago">${ago(x.ago)}</span></li>`;
+  const row = (x) => `<li class="mv-i" title="${esc(`${x.name.split(' ')[0]} se apuntó a ${x.race} · ${dayMon(x.date)} · ${x.subtype || x.modality}`)}"><i class="mv-dot ${discClass(x.modality, x.subtype)}"></i><span class="mv-tx"><b>${esc(x.name.split(' ')[0])}</b> se apuntó a ${x.race_id ? `<a class="mv-race" href="${runnerHref('carrera')}/${esc(x.race_id)}" aria-label="Abrir la carrera ${esc(x.race)}">${esc(x.race)}</a>` : `<b>${esc(x.race)}</b>`}</span><span class="mv-ago">${ago(x.ago)}</span></li>`;
   const trend = m.trend > 0 ? `<span class="up">▲ ${m.trend} más que las 4 semanas previas</span>` : m.trend < 0 ? `<span class="down">▼ ${-m.trend} menos que las 4 semanas previas</span>` : '<span>= igual que las 4 semanas previas</span>';
   const tr = m.trend > 0 ? `<span class="mv-tr up">▲ ${m.trend}</span>` : m.trend < 0 ? `<span class="mv-tr down">▼ ${-m.trend}</span>` : '';
   return { head: items.slice(0, 3).map(row).join(''), rest: items.slice(3).map(row).join(''), nRest: Math.max(0, items.length - 3), tr };
