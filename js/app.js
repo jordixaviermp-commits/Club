@@ -29,6 +29,7 @@ const store = {
 
 /** Aspecto: automático (el del sistema), claro u oscuro. Lo elige cada persona en su móvil. */
 const THEME_KEY = 'monzon-theme';
+const CAT_KEY = 'monzon-cat', FAVMOD_KEY = 'monzon-favmod';   // preferencias de este móvil: categoría al apuntarme y modalidad con la que se abre Carreras
 const getTheme = () => (['light', 'dark'].includes(store.get(THEME_KEY)) ? store.get(THEME_KEY) : 'auto');
 function applyTheme(t) {
   if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
@@ -68,6 +69,8 @@ function profileHtml() {
   const install = standalone ? '' : S.installEvt ? row('download', 'Instalar la app', '<button type="button" class="btn small" data-prof="install">Instalar</button>', 'como una app más del móvil')
     : ios ? row('download', 'Instalar la app', '', 'Compartir → Añadir a pantalla de inicio') : '';
   const fed = `<select data-prof="fed" aria-label="Federación de mi licencia"><option value="">Sin elegir</option>${ORDEN_FEDERACIONES.map((id) => `<option value="${id}"${S.fedSeguro === id ? ' selected' : ''}>${esc(FEDERACIONES[id].corto)}</option>`).join('')}</select>`;
+  const favmod = S.preview ? '' : row('flag', 'Carreras se abre en', `<select data-prof="favmod" aria-label="Modalidad con la que se abre Carreras"><option value="">Todas</option>${MODALITIES.map((m) => `<option value="${m}"${store.get(FAVMOD_KEY) === m ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select>`, 'la modalidad que ves al abrir');
+  const mycat = S.preview ? '' : row('trophy', 'Categoría', `<select data-prof="cat" aria-label="Categoría que se propone al apuntarme"><option value="">${me?.category ? `La de la dirección (${esc(me.category)})` : 'Sin elegir'}</option>${CATEGORIES.map((k) => `<option value="${k}"${store.get(CAT_KEY) === k ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select>`, 'la que se propone al apuntarme');
   const shift = S.shiftOn && S.preview ? row('clock', 'Turnos', `<span class="muted">${S.myShift ? 'Escamot ' + S.myShift.slice(1) : 'Sin turnos'}</span>`, 'en su calendario')
     : S.shiftOn ? row('clock', 'Mis turnos', `<select data-prof="shift" aria-label="Mi escamot"><option value="">Sin turnos</option>${USPAC_GROUPS.map((g) => `<option value="${g}"${S.myShift === g ? ' selected' : ''}>Escamot ${g.slice(1)}</option>`).join('')}</select>`, 'en tu calendario') : '';
   return `<form method="dialog" class="dlg profile"><button value="" class="prof-x" aria-label="Cerrar">${icon('M18 6L6 18M6 6l12 12')}</button>
@@ -76,8 +79,10 @@ function profileHtml() {
       ${h('Mi app')}
       ${row('sun', 'Aspecto', '')}<li class="prof-seg-row">${themeSeg()}</li>
       ${row('refresh', 'Versión', ver, S.newVersion ? `${esc(VERSION)} · hay ${esc(S.newVersion)}` : esc(VERSION))}
+      ${favmod}
       ${install}
       ${h('Lo mío en el club')}
+      ${mycat}
       ${kitRow()}
       ${shift}
       ${row('idcard', 'Licencia', fed, 'para el aviso de accidente')}
@@ -98,6 +103,10 @@ function openProfile() { const dlg = document.getElementById('dialog'); dlg.inne
     else if (b.dataset.prof === 'install') { ev.preventDefault(); S.installEvt?.prompt(); S.installEvt = null; dlg.innerHTML = profileHtml(); }
   });
   dlg.addEventListener('change', async (ev) => {
+    const fm = ev.target.closest('.profile select[data-prof="favmod"]');
+    if (fm) { store.set(FAVMOD_KEY, fm.value); S.mod = fm.value || 'all'; S.sub = 'all'; store.set(MOD_KEY, S.mod); toast(fm.value ? `Carreras se abrirá en ${fm.value}` : 'Carreras se abrirá con todas'); render(); return; }
+    const ct = ev.target.closest('.profile select[data-prof="cat"]');
+    if (ct) { store.set(CAT_KEY, ct.value); toast(ct.value ? `Categoría al apuntarme: ${ct.value}` : 'Categoría: la de la dirección'); return; }
     const f = ev.target.closest('.profile select[data-prof="fed"]');
     if (f) { S.fedSeguro = f.value || null; store.set(FED_KEY, S.fedSeguro || ''); toast(f.value ? `Licencia: ${FEDERACIONES[f.value].corto}` : 'Licencia sin elegir'); render(); return; }
     const t = ev.target.closest('.profile select[data-prof="shift"]'); if (!t) return;
@@ -121,7 +130,7 @@ const S = {
   session: null, code: store.get(CODE_KEY), news: null, newsFresh: new Set(),
   data: null, runnerData: null,
   year: new Date().getFullYear(), draft: null, busy: false, showPast: false, installEvt: null,
-  fedSeguro: FEDERACIONES[store.get(FED_KEY)] ? store.get(FED_KEY) : null, mod: store.get(MOD_KEY) || 'all', sub: 'all', who: 'all', fsub: 'all', kind: 'all', fold: new Set(), regView: store.get(VIEW_KEY) === 'cal' ? 'cal' : 'list', calMonth: null, calDay: null,
+  fedSeguro: FEDERACIONES[store.get(FED_KEY)] ? store.get(FED_KEY) : null, mod: store.get(FAVMOD_KEY) || store.get(MOD_KEY) || 'all', sub: 'all', who: 'all', fsub: 'all', kind: 'all', fold: new Set(), regView: store.get(VIEW_KEY) === 'cal' ? 'cal' : 'list', calMonth: null, calDay: null,
   q: { runner: '', admin: '', rlist: '' }, rdraft: null,
 };
 
@@ -286,6 +295,7 @@ const typeFields = (d, attr, { compact = false } = {}) => `
 const scopeLabel = (id) => (CIRCUIT_SCOPES.find((x) => x.id === id) || CIRCUIT_SCOPES[0]).label.toLowerCase();
 const contractSelect = (attrs, sel) =>
   `<select ${attrs}>${opt('', 'Contrato: sin indicar', sel || '')}${CONTRACTS.map((c) => opt(c.id, c.label, sel)).join('')}</select>`;
+const myCatDefault = () => { const k = store.get(CAT_KEY); return (CATEGORIES.includes(k) ? k : '') || S.runnerData?.me?.category || ''; };   // la que elijo en mi perfil o, si no, la que puso la dirección
 const catSelect = (attrs, sel, emptyLabel = 'Sin categoría') =>
   `<select ${attrs}>${opt('', emptyLabel, sel || '')}${CATEGORIES.map((c) => opt(c, c, sel)).join('')}</select>`;
 const byName = (a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' });
@@ -1263,7 +1273,7 @@ function viewRunnerReport(key) {
       <div class="rr-fields stack"${cur?.dnf ? ' hidden' : ''}>
       <div class="grid2">
         <label>Tu puesto<input type="number" name="position" inputmode="numeric" min="1" max="999" required${cur?.dnf ? ' disabled' : ''} autofocus value="${esc(cur?.position ?? '')}"></label>
-        <label>Categoría${catSelect('name="category"', cat || d.me.category || '', 'Categoría')}</label>
+        <label>Categoría${catSelect('name="category"', cat || myCatDefault(), 'Categoría')}</label>
       </div>
       <label>Puesto en la general<input type="number" name="general" inputmode="numeric" min="1" max="9999" required${cur?.dnf ? ' disabled' : ''} placeholder="—" value="${esc(cur?.general_position ?? '')}"></label>
       <div class="tf-row"><span class="flabel">⏱️ Tu tiempo</span>${timeFields(cur?.time_seconds, 'name="time"')}</div>
@@ -2221,7 +2231,7 @@ function runnerRegCard(g, opts = {}) {
         ${mine && !S.preview && !g.my_result ? (g.my_result ? ''
           : `<p class="row"><a class="btn primary small" href="#/resultado/reg_${g.id}">Poner mi resultado</a>
              <button class="btn ghost small" data-act="r-leave" data-id="${g.id}">No fui: borrarme</button></p>`) : ''}
-        ${!mine && g.date >= pastLimit() ? `<div class="row">${catSelect(`data-cat="${g.id}" aria-label="Tu categoría"`, me.category || '', 'Elige tu categoría')}
+        ${!mine && g.date >= pastLimit() ? `<div class="row">${catSelect(`data-cat="${g.id}" aria-label="Tu categoría"`, myCatDefault(), 'Elige tu categoría')}
            <button class="btn primary" data-act="r-join" data-id="${g.id}">La hice: apuntarme</button></div>` : ''}`}
       ${g.notes ? `<p class="notes">${esc(g.notes)}</p>` : ''}
       ${mine || open ? stagesBlock(g, 'reg', { mine: !!mine }) : ''}
@@ -2237,7 +2247,7 @@ function runnerRegCard(g, opts = {}) {
              <button class="btn ghost small" data-act="r-ics" data-id="${g.id}" aria-label="Añadir al calendario del móvil" title="Añadir al calendario del móvil">${ico('calplus')}<span class="lab">Calendario</span></button>
              ${notesInRow ? `<button class="btn ghost small${noteOf(g) ? ' has-note' : ''}" data-act="note-edit" data-id="${g.id}" title="${noteOf(g) ? 'Editar mis notas' : 'Añadir una nota personal (hotel, coche…)'}" aria-label="${noteOf(g) ? 'Editar mis notas' : 'Añadir una nota personal (hotel, coche…)'}">${ico('book')}<span class="lab">Notas</span></button>` : ''}</div>
            ${notesInRow && noteOf(g) ? `<button type="button" class="rc-note-line" data-act="note-edit" data-id="${g.id}">${ico('book')}<span>${esc(noteOf(g))}</span></button>` : ''}`
-        : `<div class="row join-row">${catSelect(`data-cat="${g.id}" aria-label="Tu categoría"`, me.category || '', 'Elige tu categoría')}
+        : `<div class="row join-row">${catSelect(`data-cat="${g.id}" aria-label="Tu categoría"`, myCatDefault(), 'Elige tu categoría')}
            <button class="btn primary" data-act="r-join" data-id="${g.id}">Apuntarme</button></div>`}
     `;
     return raceFold(g, { key, id: key, mine: !!(mine && !g.suspended), open: !!opts.open, cls: opts.cls || '', noPast: !!opts.noPast, side: `${myPubChip(g)}${state}${payBadge(g, opts)}${carBadge(g)}<span class="rc-n" title="Inscritos del club" aria-label="${g.entries.length} del club inscrito${g.entries.length === 1 ? '' : 's'}">${ico('users')}${g.entries.length}</span>`, body, today });
@@ -6374,7 +6384,7 @@ const actions = {
     if (!cat) { // la categoría es obligatoria: se elige aquí o en una ventana (si se apunta desde el buscador)
       if (sel) { sel.classList.add('needs'); sel.focus(); return toast('Elige tu categoría para apuntarte.', true); }
       const g = S.runnerData.registrations.find((x) => x.id === el.dataset.id);
-      cat = await askCategory(g?.name, 'Apuntarme', S.runnerData?.me?.category || ''); if (!cat) return;
+      cat = await askCategory(g?.name, 'Apuntarme', myCatDefault()); if (!cat) return;
     }
     const gname = S.runnerData.registrations.find((x) => x.id === el.dataset.id)?.name;
     const ok = await run(async () => { await api.runnerJoin(S.code, el.dataset.id, cat); await loadRunner(); return true; }, '¡Apuntado!');
@@ -6390,7 +6400,7 @@ const actions = {
   },
   // «La hice y no salgo»: añadirse a una carrera que ya está en resultados y poner el puesto
   async 'r-join-race'(el) {
-    const ok = await run(async () => { await api.runnerJoinRace(S.code, el.dataset.id, S.rdraft?.category || S.runnerData.me.category || null); await loadRunner(); return true; }, 'Añadido: ahora pon tu resultado');
+    const ok = await run(async () => { await api.runnerJoinRace(S.code, el.dataset.id, S.rdraft?.category || myCatDefault() || null); await loadRunner(); return true; }, 'Añadido: ahora pon tu resultado');
     if (!ok) return;
     S.rdraft = null; S.team = null; await chronicleReminder(S.runnerData.my_results?.find((x) => x.race_id === el.dataset.id)?.name); go(resultHref(el.dataset.id));
   },
