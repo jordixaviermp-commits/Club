@@ -3420,3 +3420,22 @@ a.cal-cell { text-decoration: none; }
 /* casillas: la última, si queda sola, ocupa la fila entera; comparación con el año pasado */
 .mt2 .nm-grid > .nm-t:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .mt2 .nm-t .nm-d { font-style: normal; font-size: .7rem; font-weight: 800; color: var(--muted); } .mt2 .nm-t .nm-d.up { color: var(--ok); }
+
+/* Mis números: retos, récords y logros */
+.mt2 .nm-box { margin-top: 12px; }
+.mt2 .nm-box > .nm-h { display: flex; align-items: center; gap: 6px; } .mt2 .nm-box > .nm-h .ico { width: 14px; height: 14px; color: var(--kpi); }
+.mt2 .rt-list, .mt2 .rec-list { display: grid; gap: 8px; margin: 6px 0 0; padding: 0; list-style: none; }
+.mt2 .rt { display: grid; grid-template-columns: 18px 1fr; gap: 8px; align-items: start; padding: 8px 10px; border-radius: 12px; background: var(--mt-soft); }
+.mt2 .rt > .ico { width: 18px; height: 18px; margin-top: 1px; color: var(--kpi); }
+.mt2 .rt-tx { display: grid; gap: 2px; min-width: 0; } .mt2 .rt-tx b { font-size: var(--fs-3); } .mt2 .rt-tx small { font-size: var(--fs-2); color: var(--muted); } .mt2 .rt-tx em { font-style: normal; font-weight: 700; color: var(--ok); }
+.mt2 .rt-bar { display: flex; height: 8px; margin-top: 4px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.mt2 .rt-bar i { display: block; height: 100%; background: linear-gradient(90deg, #0a7fa6, #2fbf71); } .mt2 .rt-bar i.pl { background: repeating-linear-gradient(45deg, color-mix(in srgb, #2fbf71 55%, transparent) 0 4px, transparent 4px 7px); }
+.mt2 .rt-leg { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: .7rem; color: var(--muted); } .mt2 .rt-leg i { width: 14px; height: 8px; border-radius: 2px; background: repeating-linear-gradient(45deg, color-mix(in srgb, #2fbf71 55%, transparent) 0 4px, transparent 4px 7px); border: 1px solid color-mix(in srgb, #2fbf71 40%, transparent); }
+.mt2 .rec-list li { display: grid; grid-template-columns: 18px auto 1fr; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: var(--mt-soft); }
+.mt2 .rec-list .ico { width: 18px; height: 18px; color: #c99400; } .mt2 .rec-list b { font-size: 1.1rem; font-weight: 800; white-space: nowrap; }
+.mt2 .rec-list span { display: grid; min-width: 0; font-size: var(--fs-2); font-weight: 600; } .mt2 .rec-list span small { color: var(--muted); font-weight: 500; }
+.mt2 .lg-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.mt2 .lg { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px 5px 6px; border-radius: 99px; background: linear-gradient(135deg, #fff5d6, #ffe7a8); border: 1px solid #f0cf6a; color: #5a4100; font-size: var(--fs-2); font-weight: 700; }
+.mt2 .lg i { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #fff; font-style: normal; font-size: .85rem; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mt2 .lg { background: #3b3214; border-color: #6b5a1e; color: #ffe7a8; } :root:not([data-theme="light"]) .mt2 .lg i { background: #2a2410; } }
+:root[data-theme="dark"] .mt2 .lg { background: #3b3214; border-color: #6b5a1e; color: #ffe7a8; } :root[data-theme="dark"] .mt2 .lg i { background: #2a2410; }
