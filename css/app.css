@@ -3387,3 +3387,36 @@ a.cal-cell { text-decoration: none; }
 .team-act .mv-i { position: relative; }
 .team-act .mv-race { font-weight: 800; color: var(--kpi); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--kpi) 45%, transparent); text-underline-offset: 2px; }
 .team-act .mv-race::after { content: ""; position: absolute; inset: 0; }
+
+/* Mis números: la temporada de un vistazo */
+.mt2 .nm-hero { margin-top: 10px; padding: 12px 14px 12px; border-radius: 16px; background: linear-gradient(135deg, #1d4a63, #0a7fa6); color: #fff; box-shadow: 0 4px 14px rgba(10,127,166,.25); }
+.mt2 .nm-hero .nh-k { white-space: nowrap; display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: var(--fs-2); font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: rgba(255,255,255,.85); }
+.mt2 .nm-hero .nh-k .ico { width: 15px; height: 15px; } .mt2 .nm-hero .nh-k small { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 600; font-size: .7rem; color: rgba(255,255,255,.7); white-space: nowrap; }
+.mt2 .nm-hero .nh-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.mt2 .nm-hero .nh-n { display: grid; align-content: start; min-width: 0; }
+.mt2 .nm-hero .nh-n b { font-size: 1.9rem; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.mt2 .nm-hero .nh-n small { margin-top: 2px; font-size: var(--fs-2); color: rgba(255,255,255,.8); }
+.mt2 .nm-hero .nm-d { justify-self: start; margin-top: 4px; padding: 1px 7px; border-radius: 99px; background: rgba(255,255,255,.16); font-style: normal; font-size: .7rem; font-weight: 800; }
+.mt2 .nm-hero .nm-d.up { background: #2fbf71; color: #fff; } .mt2 .nm-hero .nm-d.down { background: rgba(255,255,255,.18); color: #ffd2cd; }
+.mt2 .nm-hero .nh-eq { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 10px 0 0; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.18); font-size: var(--fs-2); color: rgba(255,255,255,.92); }
+.mt2 .nm-hero .nh-eq .ico { width: 14px; height: 14px; opacity: .85; }
+.mt2 .nm-hero .nh-ranks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.mt2 .nm-hero .nh-rk { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px 3px 4px; border-radius: 99px; background: #fff; color: #1d4a63; font-size: var(--fs-2); font-weight: 700; }
+.mt2 .nm-hero .nh-rk b { display: inline-grid; place-items: center; min-width: 1.45em; height: 1.45em; border-radius: 50%; background: #d6e9f2; font-size: .72rem; }
+.mt2 .nm-hero .nh-rk .medal { font-size: .72rem; }
+.mt2 .nm-hero .nh-ranks { padding-top: 8px; border-top: 1px solid rgba(255,255,255,.18); }
+.mt2 .nm-hero .nh-of { display: flex; align-items: center; gap: 5px; width: 100%; font-size: .7rem; font-weight: 600; color: rgba(255,255,255,.8); } .mt2 .nm-hero .nh-of .ico { width: 13px; height: 13px; }
+/* la temporada en una línea */
+.mt2 .nm-line { margin: 12px 2px 2px; }
+.mt2 .nl-track { position: relative; height: 22px; margin: 0 6px; }
+.mt2 .nl-track::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--line); }
+.mt2 .nl-now { position: absolute; top: 1px; bottom: 1px; width: 2px; margin-left: -1px; background: var(--kpi); border-radius: 1px; }
+.mt2 .nl-m { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--kpi); box-shadow: 0 0 0 2px var(--card); }
+.mt2 .nl-m.m1 { background: #f2c230; width: 16px; height: 16px; margin: -8px 0 0 -8px; } .mt2 .nl-m.m2 { background: #b9c2c9; width: 16px; height: 16px; margin: -8px 0 0 -8px; } .mt2 .nl-m.m3 { background: #d99a5b; width: 16px; height: 16px; margin: -8px 0 0 -8px; }
+.mt2 .nl-m.t10 { background: #2f9e6f; } .mt2 .nl-m.up { background: var(--card); border: 2px dashed var(--kpi); box-sizing: border-box; } .mt2 .nl-m.dnf { background: var(--bad-2); width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; }
+.mt2 .nl-months { display: grid; grid-template-columns: repeat(12, 1fr); margin: 2px 6px 0; font-size: .62rem; font-weight: 700; color: var(--muted); text-align: center; }
+.mt2 .nl-leg { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 0; font-size: .7rem; color: var(--muted); }
+.mt2 .nl-leg span { display: inline-flex; align-items: center; gap: 5px; } .mt2 .nl-leg .nl-m { position: static; margin: 0; width: 10px; height: 10px; }
+/* casillas: la última, si queda sola, ocupa la fila entera; comparación con el año pasado */
+.mt2 .nm-grid > .nm-t:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.mt2 .nm-t .nm-d { font-style: normal; font-size: .7rem; font-weight: 800; color: var(--muted); } .mt2 .nm-t .nm-d.up { color: var(--ok); }
