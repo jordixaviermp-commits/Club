@@ -3350,3 +3350,17 @@ a.nt-btn { text-decoration: none; display: inline-flex; align-items: center; jus
 /* Calendario: las semanas salen enteras; los días del mes anterior/siguiente se ven más suaves (con sus carreras y turnos) */
 .cal-cell.adj { opacity: .62; }
 .cal-cell.adj.has { opacity: .85; }
+
+/* Calendario de Carreras todavía más compacto: celdas, cabecera y márgenes más bajos (la lista de carreras sube) */
+.pg-panel .cal { padding: .4rem .5rem .35rem; border-width: 1.5px; }
+.pg-panel .cal-head { margin-bottom: .2rem; padding: .1rem; gap: .2rem; grid-template-columns: 28px 1fr 28px; }
+.pg-panel .cal-nav { width: 28px; height: 28px; font-size: var(--fs-5); }
+.pg-panel .cal-title h2 { font-size: var(--fs-4); line-height: 1.1; }
+.pg-panel .cal-sub { font-size: .68rem; line-height: 1.1; }
+.pg-panel .cal-grid { gap: 1px 2px; }
+.pg-panel .cal-dow { font-size: .62rem; line-height: 1.1; }
+.pg-panel .cal-cell { height: 26px; font-size: var(--fs-2); }
+.pg-panel .cal-cell .sh { font-size: .55rem; top: 1px; left: 3px; }
+.pg-panel .cal-cell .dots { bottom: 1px; } .pg-panel .cal-cell .dots i { width: 4px; height: 4px; }
+.pg-panel .cal-cell .cnt { top: -5px; right: -3px; min-width: 13px; height: 13px; font-size: .58rem; padding: 0 2px; }
+.pg-panel .cal-legend { margin-top: .3rem; }
