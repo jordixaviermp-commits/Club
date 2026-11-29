@@ -851,6 +851,14 @@ export function monthGrid(ym) {
   return weeks;
 }
 
+/** Como monthGrid pero con 5 filas como máximo: los días de una sexta fila (1-2 a final de mes) pasan a los huecos vacíos de la primera, en su misma columna. Devuelve { weeks, folded } (folded = los días movidos). */
+export function monthGrid5(ym) {
+  const weeks = monthGrid(ym).map((w) => w.slice()), folded = new Set();
+  if (weeks.length <= 5) return { weeks, folded };
+  for (const w of weeks.slice(5)) w.forEach((d, i) => { if (d && !weeks[0][i]) { weeks[0][i] = d; folded.add(d); } });
+  return { weeks: weeks.slice(0, 5), folded };
+}
+
 /** Suma `n` meses a «AAAA-MM». */
 export function addMonths(ym, n) {
   const [y, m] = ym.split('-').map(Number);
