@@ -3347,5 +3347,6 @@ a.nt-btn { text-decoration: none; display: inline-flex; align-items: center; jus
 .team-act .ta-sw { position: relative; }
 .team-act .ta-thumb { position: absolute; left: calc(.35rem - 1px); top: 0; width: 4px; border-radius: 2px; background: var(--kpi); pointer-events: none; will-change: transform; }
 
-/* Calendario: los últimos días del mes que no caben en 5 filas van en los huecos de la primera, marcados con un borde discontinuo */
-.cal-cell.fold { outline: 2px dashed color-mix(in srgb, var(--muted) 70%, transparent); outline-offset: -3px; }
+/* Calendario: las semanas salen enteras; los días del mes anterior/siguiente se ven más suaves (con sus carreras y turnos) */
+.cal-cell.adj { opacity: .62; }
+.cal-cell.adj.has { opacity: .85; }

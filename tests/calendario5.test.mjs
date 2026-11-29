@@ -1,28 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { monthGrid, monthGrid5 } from '../js/logic.js';
+import { monthGrid, monthGridFull } from '../js/logic.js';
 
-test('monthGrid5: nunca más de 5 filas y salen todos los días del mes una sola vez', () => {
+test('monthGridFull: semanas completas de lunes a domingo, con los días del mes vecino', () => {
   for (let y = 2025; y <= 2030; y++) for (let m = 1; m <= 12; m++) {
-    const ym = `${y}-${String(m).padStart(2, '0')}`, { weeks } = monthGrid5(ym);
-    const days = new Date(Date.UTC(y, m, 0)).getUTCDate(), got = weeks.flat().filter(Boolean).sort();
-    assert.ok(weeks.length <= 5, ym);
-    assert.equal(got.length, days, ym);
-    assert.equal(new Set(got).size, days, ym);
-    weeks.forEach((w) => assert.equal(w.length, 7));
+    const ym = `${y}-${String(m).padStart(2, '0')}`, w = monthGridFull(ym), flat = w.flat();
+    w.forEach((r) => assert.equal(r.length, 7, ym));
+    assert.equal(w.length, monthGrid(ym).length, ym);              // las mismas filas que el calendario de siempre
+    assert.equal(new Set(flat).size, flat.length, ym);
+    assert.equal(new Date(flat[0] + 'T12:00:00Z').getUTCDay(), 1, ym);   // empieza en lunes
+    const own = flat.filter((d) => d.startsWith(ym));
+    assert.equal(own.length, new Date(Date.UTC(y, m, 0)).getUTCDate(), ym);
   }
 });
 
-test('monthGrid5: mayo de 2027 (empieza en sábado, 6 filas) lleva el 31 al hueco del lunes de la primera fila', () => {
-  assert.equal(monthGrid('2027-05').length, 6);
-  const { weeks, folded } = monthGrid5('2027-05');
-  assert.equal(weeks.length, 5);
-  assert.equal(weeks[0][0], '2027-05-31');
-  assert.deepEqual([...folded], ['2027-05-31']);
-  assert.equal(weeks[0][5], '2027-05-01');
-});
-
-test('monthGrid5: un mes que ya cabe en 5 filas no cambia', () => {
-  const a = monthGrid('2026-12'), b = monthGrid5('2026-12');
-  assert.deepEqual(b.weeks, a); assert.equal(b.folded.size, 0);
+test('monthGridFull: mayo de 2027 empieza el 26 de abril y acaba el 6 de junio', () => {
+  const w = monthGridFull('2027-05');
+  assert.equal(w.length, 6);
+  assert.deepEqual(w[0], ['2027-04-26', '2027-04-27', '2027-04-28', '2027-04-29', '2027-04-30', '2027-05-01', '2027-05-02']);
+  assert.deepEqual(w[5], ['2027-05-31', '2027-06-01', '2027-06-02', '2027-06-03', '2027-06-04', '2027-06-05', '2027-06-06']);
 });

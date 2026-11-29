@@ -851,12 +851,17 @@ export function monthGrid(ym) {
   return weeks;
 }
 
-/** Como monthGrid pero con 5 filas como máximo: los días de una sexta fila (1-2 a final de mes) pasan a los huecos vacíos de la primera, en su misma columna. Devuelve { weeks, folded } (folded = los días movidos). */
-export function monthGrid5(ym) {
-  const weeks = monthGrid(ym).map((w) => w.slice()), folded = new Set();
-  if (weeks.length <= 5) return { weeks, folded };
-  for (const w of weeks.slice(5)) w.forEach((d, i) => { if (d && !weeks[0][i]) { weeks[0][i] = d; folded.add(d); } });
-  return { weeks: weeks.slice(0, 5), folded };
+/** Semanas completas (lunes a domingo) que tocan el mes «AAAA-MM»: los huecos de antes del día 1 y después del último día se rellenan con los días del mes vecino (fechas «AAAA-MM-DD»), para ver la semana entera sin cambiar de mes. */
+export function monthGridFull(ym) {
+  const [y, m] = ym.split('-').map(Number);
+  const first = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7, days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const n = Math.ceil((first + days) / 7) * 7, weeks = [];
+  for (let i = 0; i < n; i++) {
+    const d = new Date(Date.UTC(y, m - 1, 1 - first + i)).toISOString().slice(0, 10);
+    if (i % 7 === 0) weeks.push([]);
+    weeks[weeks.length - 1].push(d);
+  }
+  return weeks;
 }
 
 /** Suma `n` meses a «AAAA-MM». */
