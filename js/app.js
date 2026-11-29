@@ -1550,20 +1550,6 @@ function seasonStrip(marks, year, legend = [], { label = 'Tu temporada', extra =
     <div class="ss-cols">${by.map(col).join('')}</div><div class="ss-ms">${'EFMAMJJASOND'.split('').map((m, i) => `<span${i === curM ? ' class="now"' : ''}>${m}</span>`).join('')}</div>
     ${leg.length || extra ? `<p class="ss-leg">${leg.map(([k, t]) => `<span><i class="ss-m ${k}"></i>${esc(t)}</span>`).join('')}${extra ? `<b class="ss-next">${esc(extra)}</b>` : ''}</p>` : ''}</div>`;
 }
-/** La temporada en barritas (arriba de Mi temporada): una columna por mes, apilando una pieza por carrera (hecha, asistiré, inscrito). Ocupa poco y se lee de un vistazo. */
-function seasonBars(marks, year) {
-  const ms = marks.filter((x) => x.date && yearOf(x.date) === year);
-  if (!ms.length) return '';
-  const by = Array.from({ length: 12 }, () => []); for (const x of ms) by[Number(x.date.slice(5, 7)) - 1].push(x);
-  const ORDER = { run: 0, asis: 1, insc: 2 }, curM = yearOf(todayISO()) === year ? Number(todayISO().slice(5, 7)) - 1 : -1, MAXH = 4;
-  const col = (list, i) => { const s = [...list].sort((a, b) => (ORDER[a.cls] ?? 3) - (ORDER[b.cls] ?? 3));
-    return `<div class="sb-c${i === curM ? ' now' : ''}" title="${esc(s.map((x) => x.tip).join('\n'))}"><div class="sb-stack">${s.slice(0, MAXH).map((x) => `<i class="sb-p ${x.cls}"></i>`).join('')}${s.length > MAXH ? `<b class="sb-n">+${s.length - MAXH}</b>` : ''}</div></div>`; };
-  const n = (k) => ms.filter((x) => x.cls === k).length;
-  return `<div class="sb" role="img" aria-label="Tu temporada ${year} por meses: ${n('run')} hechas, ${n('asis')} asistiré, ${n('insc')} inscritas">
-    <div class="sb-cols">${by.map(col).join('')}</div>
-    <div class="sb-ms">${'EFMAMJJASOND'.split('').map((m, i) => `<span${i === curM ? ' class="now"' : ''}>${m}</span>`).join('')}</div>
-    <p class="sb-leg"><span><i class="sb-p run"></i>${n('run')} hechas</span><span><i class="sb-p asis"></i>${n('asis')} asistiré</span><span><i class="sb-p insc"></i>${n('insc')} inscrito</span></p></div>`;
-}
 /** «Mis números»: la temporada de un vistazo (cifras grandes, cómo voy en el club, comparación con el año pasado y la temporada en una línea) y, debajo, todas las casillas. */
 function numbersGrid({ d, year, list, sent, ad, upN, upcoming = [], top = '' }) {
   const me = d.me, sentY = sent.filter((g) => yearOf(g.date) === year);
@@ -1721,7 +1707,6 @@ function myRacesCard(d) {
       <a href="#" class="tile t-next" data-act="goto-sec" data-to="sec-cal" data-tab="${asis.length || !insc.length ? 'asis' : 'insc'}"><span class="t-n">${upcoming.length}</span><span class="t-l">Próximas</span>${ico('cal', 't-ico')}<small>${upcoming.length ? [asis.length ? `${asis.length} asistiré` : '', insc.length ? `${insc.length} sin pagar` : ''].filter(Boolean).join(' · ') : 'ninguna apuntada'}</small></a>
       <a href="#" class="tile t-done" data-act="goto-sec" data-to="sec-nums"><span class="t-n">${hechas.length}</span><span class="t-l">Hechas</span>${ico('ok', 't-ico')}<small>${doneSub}</small></a>
     </div>
-    ${seasonBars(seasonMarks, S.myYear)}
     ${nextHero(upcoming[0], { dleft, myCat, due: upcoming[0] && S.payDue.has(upcoming[0].id) })}
     ${(() => { const n = (() => { const its = ad.items || [], rank = { result: 0, cron: 1 };
         const near = its.filter((x) => x.type !== 'pay' && x.age <= 7).sort((a, b) => rank[a.type] - rank[b.type] || b.age - a.age)[0];
@@ -2542,6 +2527,16 @@ function watchCard(w, i) {
   return raceFold(w, { key: `wv-${w.id}`, today: watchToday(), mine: !!mine, side, body, cls: `wcard${i.urgent ? ' urgent' : ''}` });
 }
 
+/** Cabecera visual de «Por valorar»: cuántas hay por decidir, el plazo de inscripción que vence antes y la carrera más cercana (cada casilla ordena la lista por lo que cuenta). */
+function watchTiles(live, next, first) {
+  const dl = next ? (next.i.toDeadline === 0 ? 'hoy' : `${next.i.toDeadline} d`) : '—';
+  const fd = first ? new Date(first.w.date + 'T12:00:00Z') : null, MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  return `<section class="card sum-card wtiles"><div class="tiles">
+    <a href="#" class="tile t-next" data-act="w-sort" data-m="date"><span class="t-n">${live.length}</span><span class="t-l">Por valorar</span>${ico('star', 't-ico')}<small>por decidir</small></a>
+    <a href="#" class="tile t-pend${next ? ' alert' : ''}${next?.i.urgent ? ' urgent' : ''}" data-act="w-sort" data-m="deadline"><span class="t-n">${dl}</span><span class="t-l">Plazo</span>${ico('clock', 't-ico')}<small>${next ? esc(next.w.name) : 'sin plazos puestos'}</small></a>
+    <a href="#" class="tile t-done" data-act="w-sort" data-m="date"><span class="t-n">${fd ? `${fd.getUTCDate()}<small class="t-mes">${MES[fd.getUTCMonth()]}</small>` : '—'}</span><span class="t-l">Próxima</span>${ico('cal', 't-ico')}<small>${first ? esc(first.w.name) : 'ninguna próxima'}</small></a>
+  </div></section>`;
+}
 function viewWatch() {
   const w = S.watch, today = watchToday();
   let body;
@@ -2556,7 +2551,7 @@ function viewWatch() {
         <p>Guarda aquí las carreras que te gustan pero en las que aún <b>no</b> te inscribes: con su fecha, su web, el precio, el plazo de inscripción y tus notas. Cuando te decidas, un toque y te apuntas.</p>
         <p class="hint">La lista es solo tuya: tu precio, plazo y notas no los ve nadie. La carrera (con su web, sin tu nombre) se crea también en Carreras para que otros la encuentren y no se duplique.</p><a class="btn primary" href="#/valorar/nueva">${ico('plus')}Guardar una carrera</a>
         <p class="hint">Desde <a href="#/federaciones">Federaciones</a> también puedes guardarlas con la estrella ☆.</p></section>`
-      : `<div class="wrow"><p class="wline"><b>${live.length}</b> por valorar${next ? ` · <span class="${next.i.urgent ? 'bad' : ''}">${ico('clock')}plazo <b>${next.i.toDeadline === 0 ? 'hoy' : `en ${next.i.toDeadline} d`}</b></span>` : ''}</p>${live.length > 1 ? `<button type="button" class="chip wsort-b" data-act="w-sort" data-m="${mode === 'date' ? 'deadline' : 'date'}" title="Cambiar el orden">⇅ ${mode === 'date' ? 'Por fecha' : 'Por plazo'}</button>` : ''}</div>
+      : `${watchTiles(live, next, first)}<div class="wrow"><p class="wline"><b>${live.length}</b> por valorar${next ? ` · <span class="${next.i.urgent ? 'bad' : ''}">${ico('clock')}plazo <b>${next.i.toDeadline === 0 ? 'hoy' : `en ${next.i.toDeadline} d`}</b></span>` : ''}</p>${live.length > 1 ? `<button type="button" class="chip wsort-b" data-act="w-sort" data-m="${mode === 'date' ? 'deadline' : 'date'}" title="Cambiar el orden">⇅ ${mode === 'date' ? 'Por fecha' : 'Por plazo'}</button>` : ''}</div>
         <div class="wlist">${live.map((x) => watchCard(x.w, x.i)).join('') || '<p class="empty small">Nada próximo: todo lo guardado ya pasó.</p>'}</div>
         ${old.length ? `<details class="card wold"><summary><b>Ya pasaron (${old.length})</b> <span class="muted">· quítalas cuando quieras</span></summary>${old.map((x) => watchCard(x.w, x.i)).join('')}</details>` : ''}
         <p class="hint center">La lista es solo tuya. La carrera (sin tu nombre) está también en Carreras para que otros la encuentren.</p>`;
