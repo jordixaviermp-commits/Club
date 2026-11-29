@@ -1635,6 +1635,9 @@ function myRacesCard(d) {
   const upTile = [...upcomingYear, ...upOther], upOtherYears = [...new Set(upOther.map((g) => yearOf(g.date)))].sort();
   const upSub = upOther.length ? `${upcomingYear.length} de ${S.myYear} + ${upOther.length} de ${upOtherYears.length === 1 ? upOtherYears[0] : 'enero'}` : 'inscrito';
   const list = results.filter((r) => yearOf(r.date) === S.myYear);
+  const doneSub = (() => { const ps = [...list.map((r) => r.position), ...sent.filter((g) => yearOf(g.date) === S.myYear).map((g) => g.my_result.position)].filter((x) => isPodium(x)).length,
+      km = Math.round([...list.map((r) => Number(r.km) || 0), ...sent.filter((g) => yearOf(g.date) === S.myYear).map((g) => Number(g.km) || 0)].reduce((a, b) => a + b, 0));
+    return [ps ? `${ps} podio${ps === 1 ? '' : 's'}` : '', km ? kmText(km) : ''].filter(Boolean).join(' · ') || 'con resultado'; })();
   const days = list.reduce((n, r) => n + numDays(r.date, r.end_date), 0);
   const row = (r) => {
     const stagePods = (r.stage_positions || []).slice(0, (r.stages || []).length).map((p, i) => ({ p, n: stageName(r, i) })).filter((x) => isPodium(x.p));
@@ -1673,9 +1676,9 @@ function myRacesCard(d) {
   return `
   <section class="card sum-card"><div class="sum-head"><h2>${years.length > 1 ? 'Temporada' : `Temporada ${S.myYear}`}</h2>${years.length > 1 ? `<div class="mt-seg sm years" role="tablist">${years.slice(0, 3).map((y) => `<button type="button" role="tab" aria-selected="${y === S.myYear}" class="${y === S.myYear ? 'on' : ''}" data-act="my-year" data-y="${y}">${y}</button>`).join('')}</div>` : ''}</div>
     <div class="tiles">
-      <a href="#" class="tile t-next" data-act="goto-sec" data-to="sec-cal" data-tab="${asis.length || !insc.length ? 'asis' : 'insc'}"><span class="t-n">${upcoming.length}</span><span class="t-l">Próximas</span>${ico('cal', 't-ico')}<small>${upSub}</small></a>
-      <a href="#" class="tile t-done" data-act="goto-sec" data-to="sec-cal" data-tab="hechas"><span class="t-n">${hechas.length}</span><span class="t-l">Hechas</span>${ico('ok', 't-ico')}<small>${days !== list.length ? `${days} días de competición` : 'con resultado'}</small></a>
-      <a href="#" class="tile t-pend${todoN ? ' alert' : ''}${ar.urgentN ? ' urgent' : ''}" data-act="goto-sec" data-to="${todoTo}"><span class="t-n">${todoN}</span><span class="t-l">Pendiente</span>${ico('flag', 't-ico')}<small>${todoTxt}</small></a>
+      <a href="#" class="tile t-pend${todoN ? ' alert' : ''}${ar.urgentN ? ' urgent' : ''}" data-act="goto-sec" data-to="${todoTo}"><span class="t-n">${todoN || '✓'}</span><span class="t-l">Pendiente</span>${ico('flag', 't-ico')}<small>${todoN ? esc((() => { const n0 = parseInt(parts[0], 10) || 0, rest = Math.max(0, todoN - n0); return `${parts[0]}${rest ? ` y ${rest} más` : ''}`; })()) : 'todo al día'}</small></a>
+      <a href="#" class="tile t-next" data-act="goto-sec" data-to="sec-cal" data-tab="${asis.length || !insc.length ? 'asis' : 'insc'}"><span class="t-n">${upcoming.length}</span><span class="t-l">Próximas</span>${ico('cal', 't-ico')}<small>${upcoming.length ? [asis.length ? `${asis.length} asistiré` : '', insc.length ? `${insc.length} sin pagar` : ''].filter(Boolean).join(' · ') : 'ninguna apuntada'}</small></a>
+      <a href="#" class="tile t-done" data-act="goto-sec" data-to="sec-nums"><span class="t-n">${hechas.length}</span><span class="t-l">Hechas</span>${ico('ok', 't-ico')}<small>${doneSub}</small></a>
     </div>
     ${nextHero(upcoming[0], { dleft, myCat, due: upcoming[0] && S.payDue.has(upcoming[0].id) })}
     ${(() => { const n = (() => { const its = ad.items || [], rank = { result: 0, cron: 1 };
