@@ -1550,6 +1550,23 @@ function seasonStrip(marks, year, legend = [], { label = 'Tu temporada', extra =
     <div class="ss-cols">${by.map(col).join('')}</div><div class="ss-ms">${'EFMAMJJASOND'.split('').map((m, i) => `<span${i === curM ? ' class="now"' : ''}>${m}</span>`).join('')}</div>
     ${leg.length || extra ? `<p class="ss-leg">${leg.map(([k, t]) => `<span><i class="ss-m ${k}"></i>${esc(t)}</span>`).join('')}${extra ? `<b class="ss-next">${esc(extra)}</b>` : ''}</p>` : ''}</div>`;
 }
+/** La temporada que viene en una sola línea (enero a diciembre): solo lo que aún no he corrido (asistiré = cuadrado verde, inscrito = aro amarillo), con «hoy» marcado.
+ *  Las carreras muy juntas se agrupan en una pastilla con su número. Fina a propósito: ocupa unos 30 px. */
+function seasonLine(marks, year, more = 0) {
+  const ms = marks.filter((x) => x.date && yearOf(x.date) === year && (x.cls === 'asis' || x.cls === 'insc')).sort((a, b) => a.date.localeCompare(b.date));
+  if (!ms.length && !more) return '';
+  const s = Date.UTC(year, 0, 1), e = Date.UTC(year + 1, 0, 1), pct = (iso) => ((new Date(iso + 'T12:00:00Z') - s) / (e - s)) * 100;
+  const groups = []; for (const x of ms) { const q = pct(x.date), g = groups[groups.length - 1]; if (g && q - g.p0 < 3.4) g.items.push(x); else groups.push({ p0: q, items: [x] }); }
+  const now = yearOf(todayISO()) === year ? pct(todayISO()) : null, curM = now !== null ? Number(todayISO().slice(5, 7)) - 1 : -1;
+  const mk = (g) => { const it = g.items, left = Math.max(2, Math.min(98, g.p0 + (it.length > 1 ? 1.2 : 0))), tip = esc(it.map((x) => x.tip).join('\n'));
+    if (it.length === 1) return `<i class="sl-m ${it[0].cls}" style="left:${left}%" title="${tip}"></i>`;
+    const kind = it.every((x) => x.cls === 'asis') ? 'asis' : it.every((x) => x.cls === 'insc') ? 'insc' : 'mix';
+    return `<b class="sl-g ${kind}" style="left:${left}%" title="${tip}">${it.length}</b>`; };
+  const nA = ms.filter((x) => x.cls === 'asis').length, nI = ms.length - nA;
+  return `<div class="sl${more ? ' has-more' : ''}" role="img" aria-label="Lo que queda de ${year}: ${nA} asistiré y ${nI} inscrito${more ? `, y ${more} más el año siguiente` : ''}">
+    <div class="sl-track">${now !== null ? `<i class="sl-past" style="width:${now}%"></i><i class="sl-now" style="left:${now}%" title="Hoy"></i>` : ''}${groups.map(mk).join('')}</div>
+    <div class="sl-ms">${'EFMAMJJASOND'.split('').map((m, i) => `<span${i === curM ? ' class="now"' : ''}>${m}</span>`).join('')}</div>${more ? `<em class="sl-more" title="Carreras del año siguiente">+${more}</em>` : ''}</div>`;
+}
 /** «Mis números»: la temporada de un vistazo (cifras grandes, cómo voy en el club, comparación con el año pasado y la temporada en una línea) y, debajo, todas las casillas. */
 function numbersGrid({ d, year, list, sent, ad, upN, upcoming = [], top = '' }) {
   const me = d.me, sentY = sent.filter((g) => yearOf(g.date) === year);
@@ -1707,6 +1724,7 @@ function myRacesCard(d) {
       <a href="#" class="tile t-next" data-act="goto-sec" data-to="sec-cal" data-tab="${asis.length || !insc.length ? 'asis' : 'insc'}"><span class="t-n">${upcoming.length}</span><span class="t-l">Próximas</span>${ico('cal', 't-ico')}<small>${upcoming.length ? [asis.length ? `${asis.length} asistiré` : '', insc.length ? `${insc.length} sin pagar` : ''].filter(Boolean).join(' · ') : 'ninguna apuntada'}</small></a>
       <a href="#" class="tile t-done" data-act="goto-sec" data-to="sec-nums"><span class="t-n">${hechas.length}</span><span class="t-l">Hechas</span>${ico('ok', 't-ico')}<small>${doneSub}</small></a>
     </div>
+    ${seasonLine(seasonMarks, S.myYear, upcoming.filter((g) => yearOf(g.date) > S.myYear).length)}
     ${nextHero(upcoming[0], { dleft, myCat, due: upcoming[0] && S.payDue.has(upcoming[0].id) })}
     ${(() => { const n = (() => { const its = ad.items || [], rank = { result: 0, cron: 1 };
         const near = its.filter((x) => x.type !== 'pay' && x.age <= 7).sort((a, b) => rank[a.type] - rank[b.type] || b.age - a.age)[0];
@@ -2527,16 +2545,6 @@ function watchCard(w, i) {
   return raceFold(w, { key: `wv-${w.id}`, today: watchToday(), mine: !!mine, side, body, cls: `wcard${i.urgent ? ' urgent' : ''}` });
 }
 
-/** Cabecera visual de «Por valorar»: cuántas hay por decidir, el plazo de inscripción que vence antes y la carrera más cercana (cada casilla ordena la lista por lo que cuenta). */
-function watchTiles(live, next, first) {
-  const dl = next ? (next.i.toDeadline === 0 ? 'hoy' : `${next.i.toDeadline} d`) : '—';
-  const fd = first ? new Date(first.w.date + 'T12:00:00Z') : null, MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-  return `<section class="card sum-card wtiles"><div class="tiles">
-    <a href="#" class="tile t-next" data-act="w-sort" data-m="date"><span class="t-n">${live.length}</span><span class="t-l">Por valorar</span>${ico('star', 't-ico')}<small>por decidir</small></a>
-    <a href="#" class="tile t-pend${next ? ' alert' : ''}${next?.i.urgent ? ' urgent' : ''}" data-act="w-sort" data-m="deadline"><span class="t-n">${dl}</span><span class="t-l">Plazo</span>${ico('clock', 't-ico')}<small>${next ? esc(next.w.name) : 'sin plazos puestos'}</small></a>
-    <a href="#" class="tile t-done" data-act="w-sort" data-m="date"><span class="t-n">${fd ? `${fd.getUTCDate()}<small class="t-mes">${MES[fd.getUTCMonth()]}</small>` : '—'}</span><span class="t-l">Próxima</span>${ico('cal', 't-ico')}<small>${first ? esc(first.w.name) : 'ninguna próxima'}</small></a>
-  </div></section>`;
-}
 function viewWatch() {
   const w = S.watch, today = watchToday();
   let body;
@@ -2551,12 +2559,12 @@ function viewWatch() {
         <p>Guarda aquí las carreras que te gustan pero en las que aún <b>no</b> te inscribes: con su fecha, su web, el precio, el plazo de inscripción y tus notas. Cuando te decidas, un toque y te apuntas.</p>
         <p class="hint">La lista es solo tuya: tu precio, plazo y notas no los ve nadie. La carrera (con su web, sin tu nombre) se crea también en Carreras para que otros la encuentren y no se duplique.</p><a class="btn primary" href="#/valorar/nueva">${ico('plus')}Guardar una carrera</a>
         <p class="hint">Desde <a href="#/federaciones">Federaciones</a> también puedes guardarlas con la estrella ☆.</p></section>`
-      : `${watchTiles(live, next, first)}<div class="wrow"><p class="wline"><b>${live.length}</b> por valorar${next ? ` · <span class="${next.i.urgent ? 'bad' : ''}">${ico('clock')}plazo <b>${next.i.toDeadline === 0 ? 'hoy' : `en ${next.i.toDeadline} d`}</b></span>` : ''}</p>${live.length > 1 ? `<button type="button" class="chip wsort-b" data-act="w-sort" data-m="${mode === 'date' ? 'deadline' : 'date'}" title="Cambiar el orden">⇅ ${mode === 'date' ? 'Por fecha' : 'Por plazo'}</button>` : ''}</div>
+      : `<div class="wrow"><p class="wline"><b>${live.length}</b> por valorar${next ? ` · <span class="${next.i.urgent ? 'bad' : ''}">${ico('clock')}plazo <b>${next.i.toDeadline === 0 ? 'hoy' : `en ${next.i.toDeadline} d`}</b></span>` : ''}</p>${live.length > 1 ? `<button type="button" class="chip wsort-b" data-act="w-sort" data-m="${mode === 'date' ? 'deadline' : 'date'}" title="Cambiar el orden">⇅ ${mode === 'date' ? 'Por fecha' : 'Por plazo'}</button>` : ''}</div>
         <div class="wlist">${live.map((x) => watchCard(x.w, x.i)).join('') || '<p class="empty small">Nada próximo: todo lo guardado ya pasó.</p>'}</div>
         ${old.length ? `<details class="card wold"><summary><b>Ya pasaron (${old.length})</b> <span class="muted">· quítalas cuando quieras</span></summary>${old.map((x) => watchCard(x.w, x.i)).join('')}</details>` : ''}
         <p class="hint center">La lista es solo tuya. La carrera (sin tu nombre) está también en Carreras para que otros la encuentren.</p>`;
   }
-  return frame(runnerTitle(), `${miTabs('valorar')}
+  return frame(runnerTitle(), `<div class="mt2">${miTabs('valorar')}</div>
     <div class="toolbar wtool"><h2 class="wtitle">${ico('star')}Por valorar</h2>${Array.isArray(w) ? `<a class="btn primary" href="#/valorar/nueva">${ico('plus')}Guardar carrera</a>` : ''}</div>
     ${body}`, { rtab: 'mi' });
 }
