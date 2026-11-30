@@ -363,6 +363,15 @@ create table if not exists public.media_mentions (
 );
 create index if not exists media_mentions_race_idx on public.media_mentions (race_key);
 alter table public.media_mentions enable row level security;
+-- Foto de una aparición en medios (captura de la noticia, poca calidad): tabla aparte para no cargarla con la lista
+alter table public.media_mentions add column if not exists has_photo boolean not null default false;
+create table if not exists public.media_photos (
+  mention_id uuid primary key references public.media_mentions(id) on delete cascade,
+  data text not null check (data like 'data:image/jpeg;base64,%' and length(data) <= 400000),
+  created_at timestamptz not null default now()
+);
+alter table public.media_photos enable row level security;
+
 alter table public.chronicle_posts enable row level security;
 alter table public.chronicle_photos enable row level security;
 
@@ -443,16 +452,16 @@ $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['runners','registrations','registration_entries','races','results','settings','runner_documents','contract_templates','ig_snapshots','chronicles','stage_results', 'race_pairs','circuit_podiums','announcements','change_log','announcement_replies','correction_requests','social_posts','chronicle_posts','chronicle_photos','media_mentions'] loop
+  foreach t in array array['runners','registrations','registration_entries','races','results','settings','runner_documents','contract_templates','ig_snapshots','chronicles','stage_results', 'race_pairs','circuit_podiums','announcements','change_log','announcement_replies','correction_requests','social_posts','chronicle_posts','chronicle_photos','media_mentions','media_photos'] loop
     execute format('drop policy if exists admin_all on public.%I', t);
     execute format('create policy admin_all on public.%I for all to authenticated using (public.is_admin()) with check (public.is_admin())', t);
   end loop;
 end $$;
 
 revoke all on public.runners, public.registrations, public.registration_entries,
-              public.races, public.results, public.admins, public.settings, public.runner_documents, public.contract_templates, public.ig_snapshots, public.chronicles, public.circuit_podiums, public.announcements, public.change_log, public.announcement_replies, public.correction_requests, public.social_posts, public.chronicle_posts, public.chronicle_photos, public.media_mentions from anon, public;
+              public.races, public.results, public.admins, public.settings, public.runner_documents, public.contract_templates, public.ig_snapshots, public.chronicles, public.circuit_podiums, public.announcements, public.change_log, public.announcement_replies, public.correction_requests, public.social_posts, public.chronicle_posts, public.chronicle_photos, public.media_mentions, public.media_photos from anon, public;
 grant select, insert, update, delete on public.runners, public.registrations,
-              public.registration_entries, public.races, public.results, public.settings, public.runner_documents, public.contract_templates, public.ig_snapshots, public.chronicles, public.circuit_podiums, public.announcements, public.change_log, public.announcement_replies, public.correction_requests, public.social_posts, public.chronicle_posts, public.chronicle_photos, public.media_mentions to authenticated;
+              public.registration_entries, public.races, public.results, public.settings, public.runner_documents, public.contract_templates, public.ig_snapshots, public.chronicles, public.circuit_podiums, public.announcements, public.change_log, public.announcement_replies, public.correction_requests, public.social_posts, public.chronicle_posts, public.chronicle_photos, public.media_mentions, public.media_photos to authenticated;
 revoke all on public.admins from authenticated;
 
 -- ---------- Funciones de dirección (respetan la seguridad de arriba) ---

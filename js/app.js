@@ -1705,19 +1705,17 @@ function myRacesCard(d) {
   // tres listas: «Asistiré» (apuntado y pagada, o gratis: seguro que va), «Inscrito» (apuntado, falta pagar) y «Hechas»
   const sure = (g) => !!myEntry(g)?.paid || (g.price !== null && g.price !== undefined && g.price !== '' && Number(g.price) === 0);
   const asis = upcoming.filter(sure), insc = upcoming.filter((g) => !sure(g));
-  const calTab = ['asis', 'insc', 'hechas'].includes(S.calTab) ? S.calTab : asis.length || !insc.length ? 'asis' : 'insc';
+  const calTab = ['asis', 'insc'].includes(S.calTab) ? S.calTab : asis.length || !insc.length ? 'asis' : 'insc';
   const numsPeek = (() => { const all = [...list, ...sent.filter((g) => yearOf(g.date) === S.myYear).map((g) => ({ position: g.my_result.position, km: g.km }))];
     const pod = [1, 2, 3].map((k) => all.filter((x) => x.position === k).length), km = all.reduce((n, x) => n + (Number(x.km) || 0), 0), N = [['oro', 'oros'], ['plata', 'platas'], ['bronce', 'bronces']];
     return [...pod.map((n, i) => (n ? `${n} ${N[i][n === 1 ? 0 : 1]}` : '')), km ? kmText(Math.round(km)) : ''].filter(Boolean).join(' · '); })();
   const upYears = (() => { const by = new Map(); for (const g of upcoming) by.set(yearOf(g.date), (by.get(yearOf(g.date)) || 0) + 1); return by.size > 1 || (by.size === 1 && !by.has(S.myYear)) ? [...by].sort((x, y) => x[0] - y[0]).map(([y, n]) => `${n} de ${y}`).join(' + ') : ''; })();
   const seasonMarks = [...hechas.map((r) => ({ date: r.date, cls: 'run', tip: `${r.name} · ${formatDate(r.date, false)} · hecha` })), ...asis.map((g) => ({ date: g.date, cls: 'asis', tip: `${g.name} · ${formatDate(g.date, false)} · asistiré` })), ...insc.map((g) => ({ date: g.date, cls: 'insc', tip: `${g.name} · ${formatDate(g.date, false)} · inscrito, falta pagar` }))];   // hechas · asistiré · inscrito, para la franja de Mi calendario y las barritas de arriba
   const calendar = `<section class="card cal-card" id="sec-cal"><details class="chro-det" data-open-key="cal"${S.open?.cal ? ' open' : ''}>
-    <summary class="mt-h">${ico('cal')}<h2>Mi calendario</h2><small class="mt-hs peek">${[asis.length ? `${asis.length} asistiré` : '', insc.length ? `${insc.length} inscrito` : '', `${hechas.length} hecha${hechas.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}</small><button type="button" class="mt-info" data-act="mt-info" data-k="cal" aria-label="Cómo funciona «Mi calendario»" title="Cómo funciona">${ico('info')}</button>${ico('chevd', 'mt-chev')}</summary>
+    <summary class="mt-h">${ico('cal')}<h2>Mi calendario</h2><small class="mt-hs peek">${[asis.length ? `${asis.length} asistiré` : '', insc.length ? `${insc.length} inscrito` : '', ].filter(Boolean).join(' · ') || 'ninguna próxima'}</small><button type="button" class="mt-info" data-act="mt-info" data-k="cal" aria-label="Cómo funciona «Mi calendario»" title="Cómo funciona">${ico('info')}</button>${ico('chevd', 'mt-chev')}</summary>
     ${seasonStrip(seasonMarks, S.myYear, [['asis', 'asistiré'], ['insc', 'inscrito'], ['run', 'hecha']], { label: 'Mi calendario', extra: (() => { const nx = upcoming.filter((g) => yearOf(g.date) > S.myYear).length; return nx ? `+${nx} en ${S.myYear + 1}` : ''; })() })}
-    <div class="mt-seg sm cal3" role="tablist">${[['asis', 'check', 'Asistiré', asis.length, 'Apuntado y pagada: seguro que vas'], ['insc', 'pen', 'Inscrito', insc.length, 'Apuntado, falta pagar'], ['hechas', 'flag', 'Hechas', hechas.length, 'Ya corridas, con resultado']].map(([k, ic, l, n, tip]) => `<button type="button" role="tab" aria-selected="${calTab === k}" class="t-${k}${calTab === k ? ' on' : ''}" data-act="cal-tab" data-t="${k}" title="${tip}"><i class="ss-m ${k === 'hechas' ? 'run' : k}"></i>${l}<b>${n}</b></button>`).join('')}</div>
-    ${calTab === 'hechas'
-      ? `${hechas.length ? `<ul class="mt-list">${hechas.map((r) => ar.rowHtml(r, 'hechas')).join('')}</ul>` : `<p class="empty small">Todavía no hay carreras tuyas con resultado en ${S.myYear}.</p>`}`
-      : (() => { const L = calTab === 'asis' ? asis : insc;
+    <div class="mt-seg sm cal3" role="tablist">${[['asis', 'check', 'Asistiré', asis.length, 'Apuntado y pagada: seguro que vas'], ['insc', 'pen', 'Inscrito', insc.length, 'Apuntado, falta pagar']].map(([k, ic, l, n, tip]) => `<button type="button" role="tab" aria-selected="${calTab === k}" class="t-${k}${calTab === k ? ' on' : ''}" data-act="cal-tab" data-t="${k}" title="${tip}"><i class="ss-m ${k}"></i>${l}<b>${n}</b></button>`).join('')}</div>
+    ${(() => { const L = calTab === 'asis' ? asis : insc;
         return L.length ? `${calTab === 'insc' ? `<p class="cal-pay"><span class="desp-sub">${L.length === 1 ? 'Te falta pagarla' : `Te falta pagar ${L.length}`}${L.some((g) => S.payDue.has(g.id)) ? `<span class="due">${L.filter((g) => S.payDue.has(g.id)).length} por pagar ya</span>` : ''}</span></p>` : ''}
         <ul class="mini-list">${L.map((g) => mrow(g, { link: true, href: `${runnerHref('carrera')}/${g.id}`, pill: `${dleft(g)}${myCat(g) ? ` · ${esc(myCat(g))}` : ''}`, edit: editMine(g), below: payChips(g) })).join('')}</ul>`
           : `<p class="empty small">${calTab === 'asis' ? (insc.length ? 'Aún no has pagado ninguna: cuando marques el pago, pasará aquí.' : 'No estás apuntado a ninguna. Búscalas en la pestaña Carreras.') : 'Nada pendiente de pagar: todas las que tienes están en «Asistiré».'}</p>`; })()}
@@ -1735,7 +1733,7 @@ function myRacesCard(d) {
 
   </section>
 
-  ${afterRaceCard({ ...ar, peek: todoTxt, heroId: upcoming[0]?.id })}
+  ${afterRaceCard({ ...ar, peek: todoTxt, heroId: upcoming[0]?.id, hechas })}
 
 
   ${calendar}
@@ -1904,7 +1902,7 @@ function afterRaceModel(d, { pending, noPos, sent, today, ad, results, upcoming,
     const leave = r.res === 'pend' && r.leave && !S.preview ? `<button type="button" class="mt-leave" data-act="r-leave" data-id="${r.leave}">No fui</button>` : '';
     return `<li class="mt-row lt-${lt}"><div class="mt-rt"><a class="mt-name" href="${runnerHref('carrera')}/${r.kind === 'race' ? 'race_' + r.id : r.id}" aria-label="Abrir la carrera ${esc(r.name)}">${esc(r.name)}</a>${when ? `<small class="mt-when${urgent ? ' urg' : ''}">${when}</small>` : ''}<span class="mt-go" aria-hidden="true">${ico('go')}</span></div>
       <div class="mt-sub"><span>${esc(formatDate(r.date, false))}${r.place ? ' · ' + esc(r.place) : ''}</span>${leave}</div>
-      ${(() => { if (r.res === 'none' || r.cron === null || r.pay) return `<div class="mt-chips">${r.res === 'none' ? '' : resTask(r)}${cronTask(r)}${r.pay ? payTask(r) : ''}${r.miss ? datosTask(r) : ''}</div>`;
+      ${(() => { if (view !== 'todo' || r.res === 'none' || r.cron === null || r.pay) return `<div class="mt-chips">${r.res === 'none' ? '' : resTask(r)}${cronTask(r)}${r.pay ? payTask(r) : ''}${r.miss ? datosTask(r) : ''}</div>`;
         // resultado → crónica: dos pasos seguidos; el actual va resaltado y lo ya hecho, en verde con su consecuencia
         stepN = 1; stepCur = false; const s1 = resTask(r); stepN = 2; const s2 = cronTask(r); stepN = 0;
         const done1 = !(r.res === 'pend' || r.res === 'incomp'), note = view !== 'todo' ? '' : !done1 ? 'Paso 1 de 2 · pon tu resultado; después se abre la crónica.' : r.cron === false ? '✓ Resultado puesto. Queda el paso 2: la crónica (2 líneas y 1-2 fotos).' : '';
@@ -1920,17 +1918,29 @@ function afterRaceModel(d, { pending, noPos, sent, today, ad, results, upcoming,
     return chips.length ? `<div class="ar-pubs">${chips.join('')}</div>` : '';
   };
   const todo = [...todo0].sort((a, b) => lightRank(rowLight(a)) - lightRank(rowLight(b)));   // lo más urgente primero
-  return { list, todo, ok, tasksN, rowHtml, urgentN: todo0.filter((r) => rowLight(r) === 'red').length };
+  return { list, todo, ok, tasksN, rowHtml, rowLight, urgentN: todo0.filter((r) => rowLight(r) === 'red').length };
 }
 /** «Pendiente»: la única lista de tareas (resultados, crónicas, pagos y datos). Abierta si hay algo por hacer. */
 function afterRaceCard(m) {
   if (!m.list.length) return '';
-  const { tasksN, rowHtml } = m;
+  const { tasksN, rowHtml } = m, hechas = (m.hechas || []).filter((r) => !r.todo);   // lo ya terminado; lo que aún tiene un paso pendiente está en «Por hacer» (con sus pasos hechos en verde)
   const todo = m.todo.filter((r) => !(r.pay && r.id === m.heroId));   // el pago de la próxima carrera ya está en su tarjeta de arriba
   const heroOnly = m.todo.length > 0 && todo.length === 0;
+  const tab = S.arTab === 'hechas' ? 'hechas' : 'todo';
+  // «Por hacer» manda (2/3 de la barra) y lleva el color del semáforo de lo más urgente; «Hechas» (1/3) es solo el registro
+  const lt = m.todo.length ? ({ red: 'red', amber: 'amber' }[m.rowLight(m.todo[0])] || 'green') : 'green';
+  const tabs = `<div class="mt-seg sm cal3 ar-tabs" role="tablist">${[['todo', 'Por hacer', todo.length, 'Lo que falta: resultados, crónicas, pagos y datos'], ['hechas', 'Hechas', hechas.length, 'Registro de lo que ya has hecho: resultado, crónica y su estado']].map(([k, l, n, tip]) =>
+    `<button type="button" role="tab" aria-selected="${tab === k}" class="t-${k}${k === 'todo' ? ` lt-${lt}` : ''}${tab === k ? ' on' : ''}" data-act="ar-tab" data-t="${k}" title="${tip}"><i class="ss-m ${k === 'hechas' ? 'run' : 'dot'}"></i>${l}<b>${n}</b></button>`).join('')}</div>`;
+  // lo último que has hecho se queda a la vista debajo de lo pendiente (no desaparece al terminar): las 3 más recientes y el resto, en la pestaña «Hechas»
+  const recent = hechas.slice(0, 3);
+  const body = tab === 'hechas'
+    ? (hechas.length ? `<ul class="mt-list ar-hechas">${hechas.map((r) => rowHtml(r, 'hechas')).join('')}</ul>` : `<p class="empty small">Aquí irán las carreras de ${S.myYear} cuando termines su resultado y su crónica.</p>`)
+    : `${todo.length ? `<ul class="mt-list">${todo.map((r) => rowHtml(r, 'todo')).join('')}</ul>` : heroOnly ? '<p class="empty small">Solo falta marcar el pago de tu próxima carrera: lo tienes arriba, en su tarjeta.</p>' : '<p class="empty small">No te falta nada. 🎉</p>'}
+      ${recent.length ? `<h3 class="ar-recent-h">${ico('check')}Lo último que has hecho</h3><ul class="mt-list ar-hechas ar-recent">${recent.map((r) => rowHtml(r, 'hechas')).join('')}</ul>${hechas.length > recent.length ? `<button type="button" class="btn small ghost ar-more" data-act="ar-tab" data-t="hechas">Ver las ${hechas.length} hechas</button>` : ''}` : ''}`;
   return `<section class="card ar-card ${m.urgentN ? 'st-red' : tasksN ? 'st-todo' : 'st-ok'}" id="sec-after"><details class="chro-det" data-open-key="after"${(S.open?.after ?? true) ? ' open' : ''}>
     <summary class="mt-h">${ico('flag')}<h2>Pendiente</h2><span class="mt-cnt ${tasksN ? 'todo' : 'ok'}">${tasksN || 'Al día'}</span>${m.peek && tasksN ? `<small class="mt-hs peek">${esc(m.peek.replace(/<[^>]+>/g, ''))}</small>` : ''}<button type="button" class="mt-info" data-act="mt-info" data-k="todo" aria-label="Cómo funciona «Pendiente»" title="Cómo funciona">${ico('info')}</button>${ico('chevd', 'mt-chev')}</summary>
-    ${todo.length ? `<ul class="mt-list">${todo.map((r) => rowHtml(r, 'todo')).join('')}</ul>` : heroOnly ? '<p class="empty small">Solo falta marcar el pago de tu próxima carrera: lo tienes arriba, en su tarjeta.</p>' : '<p class="empty small">No te falta nada. 🎉</p>'}
+    ${tabs}
+    ${body}
   </details></section>`;
 }
 
@@ -3161,28 +3171,44 @@ const MEDIA_LABEL = Object.fromEntries(MEDIA_KINDS);
 const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 function mediaCsv(year) {
   const rows = (S.data.media || []).filter((m) => yearOf(m.race_date) === year).sort((a, b) => a.race_date.localeCompare(b.race_date) || a.published_on.localeCompare(b.published_on));
-  return toCsv(rows.map((m) => [m.race_name, m.race_date, m.medium, MEDIA_LABEL[m.kind] || m.kind, m.published_on, m.url || '', m.notes || '']), ['Carrera', 'Fecha de la carrera', 'Medio', 'Tipo', 'Fecha de publicación', 'Enlace', 'Notas']);
+  return toCsv(rows.map((m) => [m.race_name, m.race_date, m.medium, MEDIA_LABEL[m.kind] || m.kind, m.published_on, m.url || '', m.has_photo ? 'Sí' : '', m.notes || '']), ['Carrera', 'Fecha de la carrera', 'Medio', 'Tipo', 'Fecha de publicación', 'Enlace', 'Foto', 'Notas']);
 }
-/** Ventana para anotar (o cambiar) una aparición en medios. Devuelve los datos, 'del' para borrarla o null si cancela. */
+/** Ventana para anotar (o cambiar) una aparición en medios. Devuelve los datos (con `photo`: undefined = sin cambios, texto «data:image…» = foto nueva, null = quitarla), 'del' para borrarla o null si cancela. */
 function askMedia(race, cur) {
   return new Promise((resolve) => {
     const dlg = document.getElementById('dialog'), known = [...new Set((S.data.media || []).map((m) => m.medium.trim()))].sort((a, b) => a.localeCompare(b, 'es'));
-    dlg.innerHTML = `<form method="dialog" class="dlg"><h2>${ico('share')} ${cur ? 'Cambiar la aparición' : 'Salió en medios'}</h2><p><b>${esc(race.name)}</b> · ${esc(formatDate(race.date, false))}</p>
+    let photo, shown = null;   // photo: lo que se devolverá; shown: la que se ve ahora (la ya guardada o la nueva)
+    dlg.innerHTML = `<form method="dialog" class="dlg dlg-media"><h2>${ico('share')} ${cur ? 'Cambiar la aparición' : 'Salió en medios'}</h2><p><b>${esc(race.name)}</b> · ${esc(formatDate(race.date, false))}</p>
       <label>Medio<input name="medium" required maxlength="120" list="media-known" autocomplete="off" placeholder="Diario del Alto Aragón, Radio Monzón…" value="${esc(cur?.medium || '')}"><datalist id="media-known">${known.map((k) => `<option value="${esc(k)}">`).join('')}</datalist></label>
       <div class="grid2"><label>Tipo<select name="kind">${MEDIA_KINDS.map(([k, l]) => `<option value="${k}"${(cur?.kind || 'prensa') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
         <label>Día de publicación<input type="date" name="day" required min="${esc(race.date)}" value="${esc(cur?.published_on || (todayISO() >= race.date ? todayISO() : race.date))}"></label></div>
-      <label>Enlace <small class="muted">(opcional)</small><input name="url" type="text" inputmode="url" maxlength="500" placeholder="https://…" value="${esc(cur?.url || '')}"></label>
+      <fieldset class="md-proof"><legend>Prueba <small class="muted">(enlace, foto o las dos)</small></legend>
+        <label>Enlace<input name="url" type="text" inputmode="url" maxlength="500" placeholder="https://…" value="${esc(cur?.url || '')}"></label>
+        <div class="md-photo"><label class="md-ph" data-empty="1">${ico('camera')}<span>Foto de la noticia<small>se guarda con poca calidad</small></span><img alt="" hidden><input type="file" accept="image/*" name="photo" hidden></label>
+          <button type="button" class="md-ph-x" data-md-del aria-label="Quitar la foto" title="Quitar la foto" hidden>${icon('M18 6L6 18M6 6l12 12')}</button></div>
+        <p class="muted small md-ph-note">La foto sale en la memoria de la temporada como prueba. Una captura de la noticia basta.</p></fieldset>
       <label>Nota <small class="muted">(opcional)</small><input name="notes" maxlength="500" placeholder="Foto grande, entrevista, mención en portada…" value="${esc(cur?.notes || '')}"></label>
       <div class="dlg-actions"><button value="ok" class="btn primary">Guardar</button>${cur ? '<button value="del" class="btn danger ghost" formnovalidate>Borrar</button>' : ''}<button value="" class="btn ghost" formnovalidate>Cancelar</button></div></form>`;
+    const lab = dlg.querySelector('.md-ph'), img = lab.querySelector('img'), x = dlg.querySelector('[data-md-del]');
+    const paint = (src) => { shown = src; img.hidden = !src; if (src) img.src = src; else img.removeAttribute('src'); lab.classList.toggle('has', !!src); lab.dataset.empty = src ? '' : '1'; x.hidden = !src; };
+    if (cur?.has_photo) api.getMediaPhoto(cur.id).then((d) => { if (d && photo === undefined && dlg.open) paint(d); }).catch(() => {});
+    dlg.onchange = async (ev) => { const f = ev.target.closest('input[name="photo"]')?.files?.[0]; if (!f) return;
+      try { photo = await photoToJpeg(f, 1000, { limit: 300000, q0: 0.55, qMin: 0.35, tries: 7 }); paint(photo); } catch (e) { toast(e?.message || 'No se pudo leer la foto', true); } };
+    dlg.onclick = (ev) => { if (!ev.target.closest('[data-md-del]')) return; ev.preventDefault(); photo = null; lab.querySelector('input').value = ''; paint(null); };   // quitar la foto (la ya guardada o la recién elegida)
     dlg.onclose = () => {
+      dlg.onchange = null; dlg.onclick = null;
       const v = dlg.returnValue; if (v === 'del') return resolve('del'); if (v !== 'ok') return resolve(null);
       const f = (n) => dlg.querySelector(`[name="${n}"]`).value.trim();
-      resolve({ medium: f('medium'), kind: f('kind'), published_on: f('day'), url: cleanWebUrl(f('url')) || null, notes: f('notes') || null });
+      resolve({ medium: f('medium'), kind: f('kind'), published_on: f('day'), url: cleanWebUrl(f('url')) || null, notes: f('notes') || null, photo });
     };
     dlg.returnValue = '';
     dlg.showModal(); dlg.querySelector('input[name="medium"]')?.focus();
   });
 }
+/** Guarda (o quita) la foto de una aparición; si falta el SQL de las fotos, avisa sin perder la aparición. */
+async function saveMediaPhotoSafe(id, photo) { try { await api.saveMediaPhoto(id, photo); } catch (e) { toast('La aparición se guardó, pero falta activar las fotos: ejecuta 2026-12-17-medios-foto.sql en Supabase.', true); } }
+/** Carga las fotos de las apariciones para la memoria (una vez) y repinta. */
+async function loadMediaPhotos(ids) { S.mediaPhotos = {}; try { S.mediaPhotos = await api.listMediaPhotos(ids); } catch { S.mediaPhotos = {}; } if (parseRoute().view === 'memoria') render(); }
 const cleanWebUrl = (u) => { const t = String(u || '').trim(); if (!t) return ''; return /^https?:\/\//i.test(t) ? t : `https://${t}`; };
 
 function viewMedia() {
@@ -3193,7 +3219,7 @@ function viewMedia() {
   const f = S.mediaF || 'all', by = new Map(); for (const m of st.rows) (by.get(m.race_key) || by.set(m.race_key, []).get(m.race_key)).push(m);
   const list = races.filter((r) => (f === 'with' ? by.has(r.key) : f === 'without' ? !by.has(r.key) : true)).sort((a, b) => b.date.localeCompare(a.date));
   const tile = (ic, label, val, sub = '') => `<div class="md-tile">${ico(ic)}<b>${val}</b><span>${label}</span>${sub ? `<em>${sub}</em>` : ''}</div>`;
-  const row = (m) => `<li><span class="md-k ${esc(m.kind)}">${esc(MEDIA_LABEL[m.kind] || m.kind)}</span><span class="md-n"><b>${esc(m.medium)}</b><small class="muted">${esc(formatDate(m.published_on, false))}${m.notes ? ' · ' + esc(m.notes) : ''}</small></span>${m.url ? `<a class="icon-btn" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir la noticia en ${esc(hostOf(m.url) || 'la web')}" title="${esc(hostOf(m.url))}">${ico('ext')}</a>` : ''}<button type="button" class="icon-btn" data-act="media-edit" data-id="${esc(m.id)}" aria-label="Cambiar">${ico('pen')}</button></li>`;
+  const row = (m) => `<li><span class="md-k ${esc(m.kind)}">${esc(MEDIA_LABEL[m.kind] || m.kind)}</span><span class="md-n"><b>${esc(m.medium)}</b><small class="muted">${esc(formatDate(m.published_on, false))}${m.notes ? ' · ' + esc(m.notes) : ''}</small></span>${m.has_photo ? `<button type="button" class="icon-btn" data-act="media-photo" data-id="${esc(m.id)}" aria-label="Ver la foto de la noticia" title="Ver la foto">${ico('camera')}</button>` : ''}${m.url ? `<a class="icon-btn" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir la noticia en ${esc(hostOf(m.url) || 'la web')}" title="${esc(hostOf(m.url))}">${ico('ext')}</a>` : ''}<button type="button" class="icon-btn" data-act="media-edit" data-id="${esc(m.id)}" aria-label="Cambiar">${ico('pen')}</button></li>`;
   const card = (r) => { const ms = by.get(r.key) || [];
     return `<article class="card md-race${ms.length ? ' has' : ''}"><div class="md-h"><span class="md-ck">${ms.length ? ico('check') : ico('ban')}</span><span class="md-t"><b>${esc(r.name)}</b><small class="muted">${esc(formatDate(r.date, false))}${r.place ? ' · ' + esc(r.place) : ''}</small></span>
       <button type="button" class="btn small${ms.length ? '' : ' primary'}" data-act="media-add" data-key="${esc(r.key)}">${ico('plus')}${ms.length ? 'Otra' : 'Salió en medios'}</button></div>
@@ -4741,6 +4767,8 @@ function viewMemoria() {
   if (mst && mst.total) ch('medios', 'share', 'Presencia en medios', `<b>${plural(mst.total, 'aparición', 'apariciones')}</b> en <b>${plural(mst.media, 'medio')}</b>; ${mst.coveredN} de las ${mst.racesN} carreras (${mst.pct} %) tuvieron eco en los medios de comunicación.`,
     `<div class="rp-kpis"><div class="rp-kpi"><b>${nfEs(mst.total)}</b><span>apariciones</span></div><div class="rp-kpi"><b>${nfEs(mst.media)}</b><span>medios</span></div><div class="rp-kpi"><b>${mst.coveredN}/${mst.racesN}</b><span>carreras con eco</span></div></div>
     ${box('Por medio', `<ol class="rs-rank">${mst.byMedium.slice(0, 8).map((x, k) => `<li><span class="pos">${k + 1}</span><div><b>${esc(x.name)}</b></div><span class="rk-m">${x.n}</span></li>`).join('')}</ol>${MEDIA_KINDS.some(([k]) => mst.byKind[k]) ? `<p class="rp-note">${MEDIA_KINDS.filter(([k]) => mst.byKind[k]).map(([k, l]) => `${l}: ${mst.byKind[k]}`).join(' · ')}</p>` : ''}`)}
+    ${(() => { const withPh = mst.rows.filter((m) => m.has_photo); if (!withPh.length) return ''; if (S.mediaPhotos === undefined) loadMediaPhotos(withPh.map((m) => m.id)); const ph = S.mediaPhotos || {};
+      return box('Pruebas', `<div class="md-proofs">${[...withPh].reverse().map((m) => `<figure>${ph[m.id] ? `<img src="${esc(ph[m.id])}" alt="Noticia en ${esc(m.medium)}">` : '<div class="md-proof-load">Cargando…</div>'}<figcaption><b>${esc(m.medium)}</b><span>${esc(formatDate(m.published_on, false))} · ${esc(m.race_name)}</span></figcaption></figure>`).join('')}</div>`); })()}
     ${box('Una a una', `<div class="tp-scroll"><table class="tp-table"><thead><tr><th class="l">Día</th><th class="l">Medio</th><th class="l">Carrera</th></tr></thead><tbody>${[...mst.rows].reverse().map((m) => `<tr><td class="l nw">${Number(m.published_on.slice(8))} ${MES3[Number(m.published_on.slice(5, 7)) - 1]}</td><td class="l"><b>${esc(m.medium)}</b><br><small class="muted">${esc(MEDIA_LABEL[m.kind] || m.kind)}${m.url ? ' · ' + esc(hostOf(m.url)) : ''}</small></td><td class="l">${esc(m.race_name)}</td></tr>`).join('')}</tbody></table></div>`)}`);
 
   const num = (k) => String(k + 1).padStart(2, '0');
@@ -5723,15 +5751,15 @@ function askNote(name, current = '') {
 }
 
 /** Foto a JPEG reducido (máx. 1280 px) como data-URL: unos 150–250 KB, para no gastar espacio. */
-async function photoToJpeg(file, max = 1280) {
+async function photoToJpeg(file, max = 1280, { limit = 800000, q0 = 0.8, qMin = 0.6, tries = 4 } = {}) {   // limit: tamaño máximo del texto de la foto; q0/qMin: calidad JPEG
   const img = await createImageBitmap(file);
-  let k = Math.min(1, max / Math.max(img.width, img.height)), q = 0.8, out = '';
-  for (let i = 0; i < 4; i++) {
+  let k = Math.min(1, max / Math.max(img.width, img.height)), q = q0, out = '';
+  for (let i = 0; i < tries; i++) {
     const c = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * k), height: Math.round(img.height * k) });
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
     out = c.toDataURL('image/jpeg', q);
-    if (out.length <= 800000) return out;
-    k *= 0.8; q = Math.max(0.6, q - 0.05);
+    if (out.length <= limit) return out;
+    k *= 0.8; q = Math.max(qMin, q - 0.05);
   }
   throw new Error('La foto es demasiado grande: prueba con otra.');
 }
@@ -6485,15 +6513,21 @@ const actions = {
   async 'media-add'(el) {
     const r = seasonRaces(S.data.races, S.data.registrations, S.year, todayISO()).find((x) => x.key === el.dataset.key); if (!r) return;
     const v = await askMedia(r, null); if (!v || v === 'del') return;
-    await run(async () => { await api.saveMedia({ race_key: r.key, race_name: r.name, race_date: r.date, ...v }); await reload(); }, '📰 Aparición anotada');
+    const { photo, ...row } = v;
+    await run(async () => { const id = await api.saveMedia({ race_key: r.key, race_name: r.name, race_date: r.date, ...row }); if (photo) await saveMediaPhotoSafe(id, photo); await reload(); }, '📰 Aparición anotada');
     render();
   },
   async 'media-edit'(el) {
     const m = (S.data.media || []).find((x) => x.id === el.dataset.id); if (!m) return;
     const v = await askMedia({ name: m.race_name, date: m.race_date }, m); if (!v) return;
     if (v === 'del') { if (!await confirmAction('Borrar la aparición', `Se quitará <b>${esc(m.medium)}</b> de «${esc(m.race_name)}».`, 'Sí, borrar')) return; await run(async () => { await api.deleteMedia(m.id); await reload(); }, 'Aparición borrada'); }
-    else await run(async () => { await api.saveMedia({ id: m.id, ...v }); await reload(); }, 'Aparición guardada');
+    else { const { photo, ...row } = v; await run(async () => { await api.saveMedia({ id: m.id, ...row }); if (photo !== undefined && (photo || m.has_photo)) await saveMediaPhotoSafe(m.id, photo); S.mediaPhotos = undefined; await reload(); }, 'Aparición guardada'); }
     render();
+  },
+  async 'media-photo'(el) {   // la foto de una aparición, en grande
+    const m = (S.data.media || []).find((x) => x.id === el.dataset.id); if (!m) return;
+    const d = await api.getMediaPhoto(m.id).catch(() => null); if (!d) return toast('No se pudo cargar la foto', true);
+    await infoDialog(m.medium, `<p class="muted small">${esc(m.race_name)} · ${esc(formatDate(m.published_on, false))}</p><img class="md-big" src="${esc(d)}" alt="Foto de la noticia en ${esc(m.medium)}">${m.url ? `<p><a href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">${ico('link')} Abrir el enlace</a></p>` : ''}`);
   },
   async 'cro-refresh'() { await loadChroPosts(true); render(); },
   async 'cro-open'(el) { await openChroPost(el.dataset.id); },
@@ -6767,8 +6801,8 @@ const actions = {
   },
   'eq-tab'(el) { S.eqTab = el.dataset.t === 'imp' ? 'imp' : 'res'; render(); },
   async 'mt-info'(el) {
-    if (el.dataset.k === 'cal') return choose('Mi calendario', '<b>Asistiré</b>: las carreras a las que estás apuntado y ya has pagado (o que son gratis): seguro que vas.<br><br><b>Inscrito</b>: estás apuntado pero falta marcar el pago; al marcarlo, pasa a «Asistiré».<br><br>Toca una para abrirla: ves quién va, marcas el pago, añades una nota o te borras.<br><br><b>Hechas</b>: las de esta temporada con tu resultado. Toca «ver» para ver tu resultado o la crónica, y el nombre para la ficha completa. Si falta alguna carrera o un puesto, díselo a la dirección.', [{ label: 'Entendido', value: true, kind: 'primary' }]);
-    return choose('Pendiente', `Todo lo que te falta, carrera a carrera: <b>naranja</b> = por hacer, <b>verde</b> = hecho, <b>punteado</b> = espera a lo anterior.<br><br><b>Semáforo:</b> 🔴 <b>urgente</b> = la carrera es dentro de 2 días o menos (o el pago sin marcar y faltan 3), o quedan 2 días o menos del plazo de una semana para el resultado y la crónica; 🟠 <b>pronto</b> = de 3 a 7 días; 🟢 <b>tranquilo</b> = más de 7 días o ya hecho.<br><br>${WEEK_RULE}<br><br>${CHRONICLE_RULE} Para la crónica <b>basta con 2 líneas y una foto</b>: los datos ya los tenemos y el resumen y la publicación los hacemos nosotros.`, [{ label: 'Entendido', value: true, kind: 'primary' }]);
+    if (el.dataset.k === 'cal') return choose('Mi calendario', '<b>Asistiré</b>: las carreras a las que estás apuntado y ya has pagado (o que son gratis): seguro que vas.<br><br><b>Inscrito</b>: estás apuntado pero falta marcar el pago; al marcarlo, pasa a «Asistiré».<br><br>Toca una para abrirla: ves quién va, marcas el pago, añades una nota o te borras.<br><br>Lo que ya has corrido (resultado, crónica…) está en <b>Pendiente → Hechas</b>.', [{ label: 'Entendido', value: true, kind: 'primary' }]);
+    return choose('Pendiente', `En <b>Por hacer</b>, todo lo que te falta, carrera a carrera (y debajo, lo último que has hecho; en <b>Hechas</b> está todo): <b>naranja</b> = por hacer, <b>verde</b> = hecho, <b>punteado</b> = espera a lo anterior.<br><br><b>Semáforo:</b> 🔴 <b>urgente</b> = la carrera es dentro de 2 días o menos (o el pago sin marcar y faltan 3), o quedan 2 días o menos del plazo de una semana para el resultado y la crónica; 🟠 <b>pronto</b> = de 3 a 7 días; 🟢 <b>tranquilo</b> = más de 7 días o ya hecho.<br><br>${WEEK_RULE}<br><br>${CHRONICLE_RULE} Para la crónica <b>basta con 2 líneas y una foto</b>: los datos ya los tenemos y el resumen y la publicación los hacemos nosotros.`, [{ label: 'Entendido', value: true, kind: 'primary' }]);
   },
   async 'stages-edit'(el) {
     const kind = el.dataset.kind, id = el.dataset.id, admin = el.dataset.admin === '1';
@@ -6822,7 +6856,8 @@ const actions = {
     const ok = await run(async () => { await api.runnerAnswerPair(S.code, el.dataset.key, el.dataset.from, accept); await loadStageResults(); return true; }, accept ? 'Pareja confirmada: resultados copiados' : 'Hecho: no era tu pareja');
     if (ok) render();
   },
-  'cal-tab'(el) { S.calTab = ['asis', 'insc', 'hechas'].includes(el.dataset.t) ? el.dataset.t : 'asis'; render(); },
+  'cal-tab'(el) { S.calTab = ['asis', 'insc'].includes(el.dataset.t) ? el.dataset.t : 'asis'; render(); },
+  'ar-tab'(el) { S.arTab = el.dataset.t === 'hechas' ? 'hechas' : 'todo'; render(); },
   async 'r-suspend'(el) {
     const susp = el.dataset.v === '1', g = (S.runnerData?.registrations || []).find((x) => x.id === el.dataset.id);
     if (!await confirmAction(susp ? 'Carrera suspendida' : 'Se vuelve a celebrar',
@@ -7341,7 +7376,7 @@ document.addEventListener('visibilitychange', async () => {
 
 // ---------- eventos (delegados) ----------
 
-const RUNNER_ACTIONS = new Set(['stages-edit', 'stage-res', 'pair-edit', 'pair-answer', 'chro-write', 'ar-open', 'cal-tab', 'eq-tab', 'circuit-pick', 'r-web', 'note-edit', 'car-open', 'w-sign', 'w-del', 'w-repeat', 'w-add-fed', 'w-add-reg', 'r-join', 'r-leave', 'r-new', 'r-new-fed', 'r-forget', 'r-refresh', 'r-joined', 'r-paid', 'r-join-go', 'r-delete-mine', 'r-join-race', 'circ-cancel', 'news-reply']);
+const RUNNER_ACTIONS = new Set(['stages-edit', 'stage-res', 'pair-edit', 'pair-answer', 'chro-write', 'ar-open', 'cal-tab', 'ar-tab', 'eq-tab', 'circuit-pick', 'r-web', 'note-edit', 'car-open', 'w-sign', 'w-del', 'w-repeat', 'w-add-fed', 'w-add-reg', 'r-join', 'r-leave', 'r-new', 'r-new-fed', 'r-forget', 'r-refresh', 'r-joined', 'r-paid', 'r-join-go', 'r-delete-mine', 'r-join-race', 'circ-cancel', 'news-reply']);
 // los enlaces de la ventana emergente (p. ej. las carreras de un compañero) cierran la ventana al navegar
 document.getElementById('dialog').addEventListener('click', (ev) => { if (ev.target.closest('a[href^="#/"]')) ev.currentTarget.close(); });
 $app.addEventListener('click', (ev) => {

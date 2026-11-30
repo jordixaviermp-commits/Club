@@ -130,8 +130,12 @@ export function supabaseApi(url, key) {
         ...(r.contract ? { contract: r.contract } : {}) }))));
     },
     async updateRunner(id, patch) { ok(await sb.from('runners').update(patch).eq('id', id)); },
-    async saveMedia(row) { const { id, ...r } = row; if (id) ok(await sb.from('media_mentions').update(r).eq('id', id)); else ok(await sb.from('media_mentions').insert(r)); },
+    async saveMedia(row) { const { id, ...r } = row; if (id) { ok(await sb.from('media_mentions').update(r).eq('id', id)); return id; } const res = await sb.from('media_mentions').insert(r).select('id').single(); ok(res); return res.data?.id; },
     async deleteMedia(id) { ok(await sb.from('media_mentions').delete().eq('id', id)); },
+    /** Foto de una aparición (poca calidad): tabla aparte. data = «data:image/jpeg…» o null para quitarla. */
+    async saveMediaPhoto(id, data) { if (data) { ok(await sb.from('media_photos').upsert({ mention_id: id, data })); ok(await sb.from('media_mentions').update({ has_photo: true }).eq('id', id)); } else { ok(await sb.from('media_photos').delete().eq('mention_id', id)); ok(await sb.from('media_mentions').update({ has_photo: false }).eq('id', id)); } },
+    async getMediaPhoto(id) { const r = await sb.from('media_photos').select('data').eq('mention_id', id).maybeSingle(); return r.error ? null : r.data?.data || null; },
+    async listMediaPhotos(ids) { if (!ids.length) return {}; const r = await sb.from('media_photos').select('mention_id,data').in('mention_id', ids); return r.error ? {} : Object.fromEntries((r.data || []).map((x) => [x.mention_id, x.data])); },
     async saveSetting(key, value) { ok(await sb.from('settings').upsert({ key, value })); },
     async listDocuments() {
       return ok(await sb.from('runner_documents').select('id,runner_id,year,title,filename,mime,size,created_at').order('year', { ascending: false }));
@@ -533,8 +537,11 @@ export function demoApi(storage = globalThis.localStorage) {
       save();
     },
     async updateRunner(id, patch) { requireAdmin(); Object.assign(load().runners.find((r) => r.id === id), patch); save(); },
-    async saveMedia(row) { requireAdmin(); const d = load(); d.media_mentions = d.media_mentions || []; if (row.id) { const m = d.media_mentions.find((x) => x.id === row.id); if (m) Object.assign(m, row); } else d.media_mentions.push({ ...row, id: 'mm-' + Math.random().toString(36).slice(2, 10), created_at: new Date().toISOString() }); save(); },
-    async deleteMedia(id) { requireAdmin(); const d = load(); d.media_mentions = (d.media_mentions || []).filter((x) => x.id !== id); save(); },
+    async saveMedia(row) { requireAdmin(); const d = load(); d.media_mentions = d.media_mentions || []; let id = row.id; if (id) { const m = d.media_mentions.find((x) => x.id === id); if (m) Object.assign(m, row); } else { id = 'mm-' + Math.random().toString(36).slice(2, 10); d.media_mentions.push({ ...row, id, has_photo: false, created_at: new Date().toISOString() }); } save(); return id; },
+    async deleteMedia(id) { requireAdmin(); const d = load(); d.media_mentions = (d.media_mentions || []).filter((x) => x.id !== id); d.media_photos = (d.media_photos || []).filter((x) => x.mention_id !== id); save(); },
+    async saveMediaPhoto(id, data) { requireAdmin(); const d = load(); d.media_photos = (d.media_photos || []).filter((x) => x.mention_id !== id); if (data) d.media_photos.push({ mention_id: id, data }); const m = (d.media_mentions || []).find((x) => x.id === id); if (m) m.has_photo = !!data; save(); },
+    async getMediaPhoto(id) { requireAdmin(); return (load().media_photos || []).find((x) => x.mention_id === id)?.data || null; },
+    async listMediaPhotos(ids) { requireAdmin(); return Object.fromEntries((load().media_photos || []).filter((x) => ids.includes(x.mention_id)).map((x) => [x.mention_id, x.data])); },
     async listDocuments() { requireAdmin(); return clone((load().documents || []).map(({ b64, ...m }) => m)); },
     async uploadDocument(runnerId, year, title, filename, mime, b64) {
       requireAdmin(); const d = load(); d.documents = d.documents || [];
