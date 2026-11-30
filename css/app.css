@@ -3601,3 +3601,4 @@ main { will-change: auto; }
 .mt2 .ar-older > summary::-webkit-details-marker { display: none; } .mt2 .ar-older > summary > span { flex: 1; } .mt2 .ar-older > summary .ico { width: 15px; height: 15px; }
 .mt2 .ar-older[open] > summary .mt-chev { transform: rotate(180deg); }
 .mt2 .ar-older > .mt-list { padding: 0 8px 8px; }
+.mt2 .ss-ms .yr { color: var(--text); font-weight: 800; } .mt2 .ss-ms .yr small { font-size: .55rem; font-weight: 800; }

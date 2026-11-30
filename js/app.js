@@ -1555,18 +1555,24 @@ function nextHero(g, { dleft, myCat, due }) {
 }
 /** La temporada en una franja fina: una casilla por mes (enero a diciembre) con un puntito de color por carrera (así no se pisan aunque haya varias seguidas).
  *  Si un mes tiene más de 6, sale el número. `marks`: [{ date, cls, tip }]; `legend`: [[cls, texto] | null]; `extra`: texto a la derecha de la leyenda. */
-function seasonStrip(marks, year, legend = [], { label = 'Tu temporada', extra = '', peak = false } = {}) {
-  const ms = marks.filter((x) => x.date && yearOf(x.date) === year).sort((a, b) => a.date.localeCompare(b.date));
-  if (!ms.length) return '';
-  const by = Array.from({ length: 12 }, () => []); for (const x of ms) by[Number(x.date.slice(5, 7)) - 1].push(x);
-  const curM = yearOf(todayISO()) === year ? Number(todayISO().slice(5, 7)) - 1 : -1, MAX = 6;
+function seasonStrip(marks, year, legend = [], { label = 'Tu temporada', extra = '', peak = false, rolling = false } = {}) {
+  // rolling: los PRÓXIMOS 12 MESES desde el mes actual (en vez del año natural), para que salgan también las carreras del año que viene
+  const today = todayISO(), y0 = Number(today.slice(0, 4)), m0 = Number(today.slice(5, 7)) - 1, base = y0 * 12 + m0;
+  const slot = (iso) => (rolling ? Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1 - base : (yearOf(iso) === year ? Number(iso.slice(5, 7)) - 1 : -1));
+  const ms = marks.filter((x) => x.date && slot(x.date) >= 0 && slot(x.date) < 12 && (!rolling || x.date >= today.slice(0, 7) + '-01')).sort((a, b) => a.date.localeCompare(b.date));
+  const beyond = rolling ? marks.filter((x) => x.date && slot(x.date) >= 12).length : 0;
+  if (!ms.length && !beyond) return '';
+  if (rolling && beyond) extra = `${extra ? extra + ' · ' : ''}+${beyond} más adelante`;
+  const by = Array.from({ length: 12 }, () => []); for (const x of ms) by[slot(x.date)].push(x);
+  const curM = rolling ? 0 : (yearOf(today) === year ? m0 : -1), MAX = 6;
+  const MESN = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'], monthOf = (i) => (rolling ? (m0 + i) % 12 : i);
   const mxN = Math.max(...by.map((l) => l.length)), isPeak = (i) => peak && mxN >= 2 && by[i].length === mxN;   // el mes (o meses) con más carreras
-  const MESN = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-  if (peak && mxN >= 2) extra = `${extra ? extra + ' · ' : ''}Más: ${by.map((l, i) => (l.length === mxN ? MESN[i] : '')).filter(Boolean).join(' y ')} (${mxN})`;
+  if (peak && mxN >= 2) extra = `${extra ? extra + ' · ' : ''}Más: ${by.map((l, i) => (l.length === mxN ? MESN[monthOf(i)] : '')).filter(Boolean).join(' y ')} (${mxN})`;
   const col = (list, i) => `<div class="ss-c${i === curM ? ' now' : ''}${list.length ? ' has' : ''}${isPeak(i) ? ' peak' : ''}" title="${esc(list.map((x) => x.tip).join('\n'))}">${list.length > MAX ? `<b class="ss-n">${list.length}</b>` : `<div class="ss-dots">${list.map((x) => `<i class="ss-m ${x.cls}"></i>`).join('')}</div>`}</div>`;
+  const letter = (i) => { const m = monthOf(i); return rolling && m === 0 && i > 0 ? `<small>'${String(y0 + 1).slice(2)}</small>` : 'EFMAMJJASOND'[m]; };   // en enero del año siguiente, la marca del año
   const leg = legend.filter(Boolean).filter(([k]) => ms.some((x) => x.cls === k) || ['m1', 'up'].includes(k));
-  return `<div class="ss" role="img" aria-label="${esc(label)} ${year}: ${ms.length} carrera${ms.length === 1 ? '' : 's'} por meses">
-    <div class="ss-cols">${by.map(col).join('')}</div><div class="ss-ms">${'EFMAMJJASOND'.split('').map((m, i) => `<span class="${i === curM ? 'now' : ''}${isPeak(i) ? ' peak' : ''}">${m}</span>`).join('')}</div>
+  return `<div class="ss" role="img" aria-label="${esc(label)}${rolling ? ': próximos 12 meses' : ' ' + year}: ${ms.length} carrera${ms.length === 1 ? '' : 's'} por meses">
+    <div class="ss-cols">${by.map(col).join('')}</div><div class="ss-ms">${Array.from({ length: 12 }, (_, i) => `<span class="${i === curM ? 'now' : ''}${isPeak(i) ? ' peak' : ''}${rolling && monthOf(i) === 0 && i > 0 ? ' yr' : ''}">${letter(i)}</span>`).join('')}</div>
     ${leg.length || extra ? `<p class="ss-leg">${leg.map(([k, t]) => `<span><i class="ss-m ${k}"></i>${esc(t)}</span>`).join('')}${extra ? `<b class="ss-next">${esc(extra)}</b>` : ''}</p>` : ''}</div>`;
 }
 /** Lo que queda en una sola línea: los próximos 12 meses desde el mes actual (así salen también las carreras del año que viene), solo lo que aún no he corrido
@@ -1731,7 +1737,7 @@ function myRacesCard(d) {
   const seasonMarks = [...hechas.map((r) => ({ date: r.date, cls: 'run', tip: `${r.name} · ${formatDate(r.date, false)} · hecha` })), ...asis.map((g) => ({ date: g.date, cls: 'asis', tip: `${g.name} · ${formatDate(g.date, false)} · asistiré` })), ...insc.map((g) => ({ date: g.date, cls: 'insc', tip: `${g.name} · ${formatDate(g.date, false)} · inscrito, falta pagar` }))];   // hechas · asistiré · inscrito, para la franja de Mi calendario y las barritas de arriba
   const calendar = `<section class="card cal-card" id="sec-cal"><details class="chro-det" data-open-key="cal"${S.open?.cal ? ' open' : ''}>
     <summary class="mt-h">${ico('cal')}<h2>Mi calendario</h2><small class="mt-hs peek">${[asis.length ? `${asis.length} asistiré` : '', insc.length ? `${insc.length} inscrito` : '', ].filter(Boolean).join(' · ') || 'ninguna próxima'}</small><button type="button" class="mt-info" data-act="mt-info" data-k="cal" aria-label="Cómo funciona «Mi calendario»" title="Cómo funciona">${ico('info')}</button>${ico('chevd', 'mt-chev')}</summary>
-    ${seasonStrip(seasonMarks.filter((x) => x.cls !== 'run'), S.myYear, [['asis', 'asistiré'], ['insc', 'inscrito']], { label: 'Mi calendario', extra: (() => { const nx = upcoming.filter((g) => yearOf(g.date) > S.myYear).length; return nx ? `+${nx} en ${S.myYear + 1}` : ''; })() })}
+    ${seasonStrip(seasonMarks.filter((x) => x.cls !== 'run'), S.myYear, [['asis', 'asistiré'], ['insc', 'inscrito']], { label: 'Mi calendario', rolling: true })}
     <div class="mt-seg sm cal3" role="tablist">${[['asis', 'check', 'Asistiré', asis.length, 'Apuntado y pagada: seguro que vas'], ['insc', 'pen', 'Inscrito', insc.length, 'Apuntado, falta pagar']].map(([k, ic, l, n, tip]) => `<button type="button" role="tab" aria-selected="${calTab === k}" class="t-${k}${calTab === k ? ' on' : ''}" data-act="cal-tab" data-t="${k}" title="${tip}"><i class="ss-m ${k}"></i>${l}<b>${n}</b></button>`).join('')}</div>
     ${(() => { const L = calTab === 'asis' ? asis : insc;
         return L.length ? `${calTab === 'insc' ? `<p class="cal-pay"><span class="desp-sub">${L.length === 1 ? 'Te falta pagarla' : `Te falta pagar ${L.length}`}${L.some((g) => S.payDue.has(g.id)) ? `<span class="due">${L.filter((g) => S.payDue.has(g.id)).length} por pagar ya</span>` : ''}</span></p>` : ''}
