@@ -334,6 +334,8 @@ alter table public.chronicle_posts add column if not exists ai_at timestamptz;
 alter table public.chronicle_posts add column if not exists ai_tries int not null default 0;
 alter table public.chronicle_posts add column if not exists ai_state text check (ai_state is null or ai_state in ('pendiente','hecho','error'));
 alter table public.chronicle_posts add column if not exists published_at timestamptz;   -- cuándo se publicó en redes (ver cambios/2026-12-10-fecha-publicacion.sql)
+alter table public.chronicle_posts add column if not exists edits int not null default 0 check (edits between 0 and 1);   -- veces que el corredor ha editado su crónica estando en revisión (máximo 1: en total la manda y la edita una vez; cambios/2026-12-18-cronica-dos-envios.sql)
+alter table public.chronicle_posts add column if not exists edited_at timestamptz;
 alter table public.chronicle_posts add column if not exists post_url text;   -- enlace al post de Instagram ya publicado (cambios/2026-12-12-cronica-enlace.sql)
 alter table public.chronicle_posts drop constraint if exists chronicle_posts_post_url_check;
 alter table public.chronicle_posts add constraint chronicle_posts_post_url_check check (post_url is null or (length(post_url) <= 500 and post_url ~* '^https://'));
@@ -1055,7 +1057,7 @@ begin
         from chronicles c join runners r on r.id = c.runner_id
       union all
       select l.at, jsonb_build_object('at', l.at, 'who', l.actor, 'kind',
-               case when l.action = 'baja' then 'baja' when l.entity = 'result' then 'resultado' when l.entity in ('race', 'registration') then 'carrera' else 'otro' end, 'text', l.summary)
+               case when l.action = 'baja' then 'baja' when l.entity = 'result' then 'resultado' when l.entity = 'chronicle' then 'cronica' when l.entity in ('race', 'registration') then 'carrera' else 'otro' end, 'text', l.summary)
         from change_log l
       order by at desc limit greatest(1, least(coalesce(p_limit, 300), 1000))
     ) m), '[]'::jsonb);
@@ -1870,13 +1872,14 @@ grant execute on function public.runner_race_group(text, text, uuid) to anon, au
 create or replace function public.runner_chronicle_send(p_code text, p_key text, p_name text, p_date date, p_body text, p_p1 text, p_p2 text,
                                                          p_kind text default null, p_id uuid default null, p_results jsonb default null)
 returns void language plpgsql security definer set search_path = public as $$
-declare v_runner uuid; v_who text; v_post uuid; v_st text; v_n int; it jsonb; v_rid uuid; v_pos int; v_gen int; v_time int; v_last date; v_dnf boolean;
+declare v_runner uuid; v_who text; v_post uuid; v_st text; v_ed int; v_n int; it jsonb; v_rid uuid; v_pos int; v_gen int; v_time int; v_last date; v_dnf boolean;
 begin
   select id, name into v_runner, v_who from runners where code = p_code;
   if v_runner is null then raise exception 'enlace_no_valido' using errcode = '28000'; end if;
   if p_key is null or length(p_key) not between 3 and 200 or length(trim(coalesce(p_body, ''))) not between 1 and 4000 or length(coalesce(p_name, '')) > 200 then raise exception 'datos_no_validos'; end if;
-  select id, status into v_post, v_st from chronicle_posts where runner_id = v_runner and race_key = p_key;
+  select id, status, edits into v_post, v_st, v_ed from chronicle_posts where runner_id = v_runner and race_key = p_key;
   if v_st is not null and v_st <> 'enviada' then raise exception 'ya_en_proceso'; end if;
+  if v_post is not null and v_ed >= 1 then raise exception 'limite_ediciones'; end if;   -- la crónica se manda una vez y se edita una sola vez: en total 2
   -- resultados de los compañeros: solo se rellenan los que aún no tienen el suyo (nunca se pisa uno puesto)
   if jsonb_typeof(p_results) = 'array' and p_kind in ('reg', 'race') and p_id is not null then
     if not (case when p_kind = 'reg' then exists (select 1 from registration_entries where registration_id = p_id and runner_id = v_runner)
@@ -1907,7 +1910,8 @@ begin
   if v_post is null then
     insert into chronicle_posts (runner_id, race_key, race_name, race_date, body) values (v_runner, p_key, coalesce(nullif(trim(p_name), ''), 'Carrera'), p_date, trim(p_body)) returning id into v_post;
   else
-    update chronicle_posts set body = trim(p_body), updated_at = now() where id = v_post;
+    update chronicle_posts set body = trim(p_body), updated_at = now(), edits = edits + 1, edited_at = now() where id = v_post;
+    perform public.log_change(v_who, 'chronicle', v_post, 'editó', format('editó su crónica de %s (2.ª y última versión): revísala', coalesce(nullif(trim(p_name), ''), 'la carrera')));   -- aviso para la dirección (sale en Movimientos)
   end if;
   if p_p1 is not null or p_p2 is not null then
     delete from chronicle_photos where post_id = v_post;
@@ -1928,7 +1932,7 @@ begin
   select id into v_runner from runners where code = p_code;
   if v_runner is null then raise exception 'enlace_no_valido' using errcode = '28000'; end if;
   return coalesce((select jsonb_agg(jsonb_build_object('key', race_key, 'name', race_name, 'body', body, 'status', status, 'photos', photos,
-                                                       'final', case when status in ('lista', 'publicada') then final_text end, 'pub_at', published_at) order by created_at desc)
+                                                       'final', case when status in ('lista', 'publicada') then final_text end, 'pub_at', published_at, 'edits', edits) order by created_at desc)
                      from chronicle_posts where runner_id = v_runner), '[]'::jsonb);
 end $$;
 grant execute on function public.runner_chronicle_posts(text) to anon, authenticated;

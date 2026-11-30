@@ -520,8 +520,23 @@ const myPubChip = (g) => { const p = myPub(g); if (!p) return '';
   const cron = p.cron ? `<span class="rc-pub" title="Crónica pasada${p.cronAt ? ' el ' + shortDate(p.cronAt) : ''}${p.cronBy ? ' por ' + esc(p.cronBy) : ''}" aria-label="Crónica pasada">${ico('pen')}${ico('check', 'rc-pub-ok')}${p.cronAt ? `<small>${dayMon(p.cronAt)}</small>` : ''}</span>` : '';
   return social + cron; };
 const myPubLine = (g) => { const p = myPub(g); if (!p) return '';
-  const chip = (ic, label, when, title) => `<span class="rc-pub l" title="${esc(title)}">${ico(ic)}${ico('check', 'rc-pub-ok')}<b>${label}</b>${when ? `<small>${esc(when)}</small>` : ''}</span>`;
-  return `<div class="rc-pubs">${p.story ? chip('camera', 'Historia', p.date ? dayMon(p.date) : '', 'Historia publicada: sale gracias a tu inscripción') : ''}${p.res ? chip('image', 'Resultados', '', 'Post de resultados publicado') : ''}${p.cron ? chip('pen', 'Crónica', p.cronAt ? dayMon(p.cronAt) : '', `Crónica pasada${p.cronBy ? ' por ' + p.cronBy : ''}`) : ''}</div>`; };
+  const key = postKeyOf(g);
+  // Historia y Crónica se pueden tocar (abren su ventana, con flechita); «Resultados» es solo un aviso
+  const chip = (ic, label, when, title, t) => { const inner = `${ico(ic)}${ico('check', 'rc-pub-ok')}<b>${label}</b>${when ? `<small>${esc(when)}</small>` : ''}`;
+    return t && !S.preview ? `<button type="button" class="rc-pub l tappable" data-act="ar-open" data-t="${t}" data-key="${esc(key)}" title="${esc(title)}">${inner}${ico('go', 'mt-chip-go')}</button>` : `<span class="rc-pub l" title="${esc(title)}">${inner}</span>`; };
+  return `<div class="rc-pubs">${p.story ? chip('camera', 'Historia', p.date ? dayMon(p.date) : '', 'Historia publicada: toca para verla', 'story') : ''}${p.res ? chip('image', 'Resultados', '', 'Post de resultados publicado') : ''}${p.cron ? chip('pen', 'Crónica', p.cronAt ? dayMon(p.cronAt) : '', `Crónica pasada${p.cronBy ? ' por ' + p.cronBy : ''}: toca para verla`, 'cron') : ''}</div>`; };
+/** «Mi participación» dentro de la ficha de una carrera ya corrida: historia, resultado y crónica, cada uno tocable (abre lo mismo que en Mi temporada). */
+function raceProgress(r) {
+  if (S.preview || !S.runnerData) return '';
+  const key = postKeyOf(r), p = myPub(r), post = S.myPosts && S.myPosts.get(key), by = S.chronBy?.get?.(key);
+  const my = (S.runnerData.my_results || []).find((x) => postKeyOf(x) === key) || (S.runnerData.registrations || []).find((g) => postKeyOf(g) === key && g.my_result);
+  const chip = (st, ic, text, attrs) => `<button type="button" class="mt-chip st-${st} tappable" ${attrs}>${ico(st === 'ok' ? 'check' : ic)}<span>${text}</span>${ico('go', 'mt-chip-go')}</button>`;
+  const chips = [];
+  if (p?.story) chips.push(chip('ok', 'camera', `Historia${p.date ? ` · ${esc(dayMon(p.date))}` : ''}`, `data-act="ar-open" data-t="story" data-key="${esc(key)}"`));
+  if (my) chips.push(chip('ok', 'flag', 'Resultado · ver', `data-act="ar-open" data-t="res" data-key="${esc(key)}"`));
+  if (post || by || p?.cron) chips.push(chip('ok', 'pen', post?.status === 'enviada' ? 'Crónica · en revisión' : post?.status === 'lista' ? 'Crónica · lista' : by?.pub ? 'Crónica · publicada' : 'Crónica · ver', `data-act="ar-open" data-t="cron" data-key="${esc(key)}"`));
+  return chips.length ? `<div class="mt2 rc-prog"><p class="rc-prog-h">Mi participación</p><div class="mt-chips ar-hechas">${chips.join('')}</div></div>` : '';
+}
 /** «Impacto en redes» del corredor: publicaciones del club y cifras de Instagram de 30 días. null = falta el SQL; undefined = sin cargar. */
 async function loadImpact() {
   if (S.impact !== undefined && S.impact !== 'loading') return;
@@ -1787,7 +1802,7 @@ function chroActs(x, isDone) {
   const post = S.myPosts && S.myPosts.get(x.key), st = post && CHRO_ST[post.status];
   const state = st ? `<span class="chro-st ${st[1]}">${esc(st[0])}</span>` : '';
   let act = '';
-  if (post && post.status === 'enviada') act = `<button class="btn small" data-act="chro-write" data-key="${esc(x.key)}">${ico('pen')}Editar</button>`;
+  if (post && post.status === 'enviada') act = (post.edits || 0) >= 1 ? '' : `<button class="btn small" data-act="chro-write" data-key="${esc(x.key)}">${ico('pen')}Editar (1 vez)</button>`;
   else if (post && post.status === 'lista') act = `<button class="btn small" data-act="chro-write" data-key="${esc(x.key)}">Ver</button>`;   // publicada: ya no hay nada que ver ni cambiar (solo el estado)
   else if (post) act = '';
   else if (!isDone && S.myPosts) {
@@ -1873,7 +1888,7 @@ function afterRaceModel(d, { pending, noPos, sent, today, ad, results, upcoming,
   let stepN = 0, stepCur = false;   // al pintar los pasos de una carrera: número del paso (1 resultado, 2 crónica) y si el actual ya está marcado
   const task = (st, ic, text, attrs) => { const tag = /href=/.test(attrs) ? 'a' : attrs ? 'button' : 'span', cur = stepN && st === 'todo' && !stepCur;
     if (cur) stepCur = true;
-    return `<${tag} class="mt-chip st-${st}${tag === 'span' ? '' : ' tappable'}${stepN ? ' step' : ''}${cur ? ' cur' : ''}"${tag === 'button' ? ' type="button"' : ''} ${attrs}>${stepN ? `<b class="mt-n">${st === 'ok' ? ico('check') : stepN}</b>` : ico(st === 'ok' ? 'check' : ic)}<span>${text}</span></${tag}>`; };
+    return `<${tag} class="mt-chip st-${st}${tag === 'span' ? '' : ' tappable'}${stepN ? ' step' : ''}${cur ? ' cur' : ''}"${tag === 'button' ? ' type="button"' : ''} ${attrs}>${stepN ? `<b class="mt-n">${st === 'ok' ? ico('check') : stepN}</b>` : ico(st === 'ok' ? 'check' : ic)}<span>${text}</span>${tag === 'span' ? '' : ico('go', 'mt-chip-go')}</${tag}>`; };   // lo tocable lleva una flechita al final
   const resTask = (r) => {
     if (r.res === 'pend') return task('todo', 'flag', 'Poner resultado', S.preview ? '' : `href="${r.resHref}"`);
     if (r.res === 'incomp') return task('todo', 'flag', 'Completar resultado', S.preview ? '' : `href="${r.resHref}" title="Falta: ${esc((r.missRes || []).join(', '))}"`);
@@ -1917,7 +1932,7 @@ function afterRaceModel(d, { pending, noPos, sent, today, ad, results, upcoming,
   const pubsLine = (r, showMissing = false) => {
     const p = myPub({ name: r.name, date: r.date }), chips = [], day = (iso) => (iso ? ` · ${dayMon(String(iso).slice(0, 10))}` : '');
     if (S.stories && !S.stories.none) {   // «sin publicar» solo en «Al día» y solo si la tarea de historias ya existía en esa fecha (si no, sería ruido en carreras antiguas)
-      if (p?.story) chips.push(`<span class="ar-pub ok" title="Historia publicada en Instagram">${ico('camera')}Historia publicada${day(p.date)}</span>`);
+      if (p?.story) chips.push(S.preview ? `<span class="ar-pub ok" title="Historia publicada en Instagram">${ico('camera')}Historia publicada${day(p.date)}</span>` : `<button type="button" class="ar-pub ok tappable" data-act="ar-open" data-t="story" data-key="${esc(r.key)}" title="Ver la historia">${ico('camera')}Historia publicada${day(p.date)}${ico('go', 'mt-chip-go')}</button>`);
       else if (showMissing && (!S.stories.desde || r.date >= S.stories.desde)) chips.push(`<span class="ar-pub">${ico('camera')}Historia sin publicar</span>`);
     }
     return chips.length ? `<div class="ar-pubs">${chips.join('')}</div>` : '';
@@ -2469,6 +2484,7 @@ function viewRunnerDoneRace(raceId) {
       ${my ? `<p class="joined-done">${my.dnf ? `🚫 Abandonaste esta carrera${S.preview ? '' : resultClosed(r) ? ` · ${lockTag}` : ` · <a href="#/resultado/race_${raceId}">✏️ Cambiar mi resultado</a>`}` : my.position ? `✓ Tu puesto: ${isPodium(my.position) ? medal(my.position) + ' ' : ''}${my.position}º${my.category ? ' · ' + esc(my.category) : ''}${my.self_reported ? ' · 📝 puesto por ti' : ''}
           ${S.preview ? '' : resultClosed(r) ? ` · ${lockTag}` : ` · <a href="#/resultado/race_${raceId}">✏️ Cambiar mi resultado</a>`}`
         : `Corriste esta carrera. ${S.preview ? '' : `<a class="btn primary small" href="#/resultado/race_${raceId}">Poner mi puesto</a>`}`}</p>` : ''}
+      ${raceProgress(r)}
       ${team ? `<p class="count">🏁 ${team.results.length} del club${res.length ? ':' : ''}</p>
         ${res.length ? `<ol class="rank-mini">${res.map((x) => `<li class="${x.runner_id === meId ? 'me' : ''}"><span>${isPodium(x.position) ? medal(x.position) : x.position + 'º'}</span> ${esc(x.runner_name)}${x.category ? ` <small>${esc(x.category)}</small>` : ''}</li>`).join('')}</ol>` : ''}`
         : '<p class="muted small">Cargando quién más corrió…</p>'}
@@ -3033,7 +3049,7 @@ function viewChronicles() {
   if (rows.some((p) => p.ai_state === 'pendiente') && !S.chroPoll) S.chroPoll = setTimeout(() => { S.chroPoll = null; if (parseRoute().view === 'cronicas') loadChroPosts(true); }, 6000);
   const sp = sponsorHandles();
   const card = (p) => `<button type="button" class="card chro-post" data-act="cro-open" data-id="${esc(p.id)}">
-    <span class="cp-h"><b>${esc(p.race_name)}</b><span class="chro-st ${CHRO_ST[p.status][1]}">${esc(CHRO_ST[p.status][0])}</span></span>
+    <span class="cp-h"><b>${esc(p.race_name)}</b><span class="chro-st ${CHRO_ST[p.status][1]}">${esc(CHRO_ST[p.status][0])}</span>${p.edits ? `<span class="chro-st warn" title="El corredor la ha editado${p.edited_at ? ' el ' + esc(formatDate(String(p.edited_at).slice(0, 10), false)) : ''}">${ico('pen')}Editada</span>` : ''}</span>
     ${p.status === 'enviada' && p.ai_state ? `<span class="chro-ai ${p.ai_state}">${p.ai_state === 'pendiente' ? '⏳ Claude está corrigiendo…' : p.ai_state === 'hecho' ? '✅ Corregida por Claude' : '⚠️ No se pudo corregir sola'}</span>` : ''}
     <small class="muted">${esc(runnerById(p.runner_id)?.name || 'Corredor')}${p.race_date ? ' · ' + esc(formatDate(p.race_date, false)) : ''}${p.photos ? ` · ${ico('camera')}${p.photos}` : ' · sin fotos'}</small>
     <span class="cp-x">${esc(String(p.final_text || p.body).slice(0, 140))}${String(p.final_text || p.body).length > 140 ? '…' : ''}</span>${ico('go', 'pg')}</button>`;
@@ -3080,6 +3096,7 @@ async function openChroPost(id) {
       <figure class="chro-close"><span class="chro-n">${photos.length + 1}</span><video src="${SPONSOR_CLOSE}#t=0.4" preload="metadata" muted playsinline controls aria-label="Cierre de patrocinadores"></video></figure></div>
     <div class="chro-acts2"><button type="button" class="btn primary" data-cro="dlall">${ico('down')} Descargar todo</button><button type="button" class="btn" data-cro="copytxt">${ico('clip')} Copiar texto</button></div>
     ${canShareFiles ? `<button type="button" class="btn block" data-cro="share">${ico('share')} Compartir en Instagram <small>(copia el texto antes)</small></button>` : ''}`}
+    ${p.edits ? `<p class="chro-edited">${ico('pen')}<span><b>El corredor ha editado esta crónica</b>${p.edited_at ? ` el ${esc(formatDate(String(p.edited_at).slice(0, 10), false))}` : ''}. Es su versión final (no puede cambiarla más): revísala.</span></p>` : ''}
     <details class="chro-orig"><summary>Texto original</summary><p>${esc(p.body).replace(/\n/g, '<br>')}</p></details>
     ${done ? '' : p.ai_state === 'pendiente' ? '<p class="muted small">⏳ Claude está corrigiendo la crónica… ábrela otra vez en unos segundos.</p>'
       : p.ai_state === 'hecho' ? '<p class="muted small">✅ Corregida por Claude: revísala antes de publicar.</p>'
@@ -6498,12 +6515,23 @@ const actions = {
       if (v === 'go') location.hash = href;
       return;
     }
+    if (t === 'story') {
+      const p = myPub({ name: x.race.name, date: x.race.date }), hit = S.stories?.byKey?.get?.(k);
+      return void await infoDialog('📸 Historia', `<p class="ar-sub">${esc(ttl)}</p><p class="ar-txt">${p?.date ? `Publicada en Instagram el <b>${esc(formatDate(String(p.date).slice(0, 10), false))}</b>.` : 'El club ya la ha publicado en Instagram.'}</p>
+        <p class="hint">La historia sale sola cuando te apuntas: la prepara el club con los datos de la carrera, sin que tengas que hacer nada.</p>${hit?.url ? `<p class="ar-link"><a href="${esc(hit.url)}" target="_blank" rel="noopener noreferrer">${ico('ext')}Verla en Instagram</a></p>` : ''}`);
+    }
     const st = x.pub ? `Publicada en redes${x.pubAt ? ` el ${formatDate(String(x.pubAt).slice(0, 10), false)}` : ''}` : x.post?.status === 'lista' ? 'Lista para publicar' : x.post?.status === 'enviada' ? 'En revisión' : x.by && !x.by.mine ? 'Pasada por un compañero' : 'Pasada';
     const who = x.by && !x.by.mine ? `<p class="ar-sub">La pasó <b>${esc(x.by.by)}</b></p>` : '';
     const link = x.url ? `<p class="ar-link"><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${ico('ext')}Ver el post en Instagram</a></p>` : '';
-    const body = (x.text ? `<p class="ar-txt">${esc(x.text)}</p>` : `<p class="empty small">${x.pub ? 'El texto publicado no está disponible todavía.' : 'Aún no hay texto publicado de esta crónica.'}</p>`) + link;
-    const canEdit = x.mineText && x.post?.status === 'enviada';
-    const v = await infoDialog(`✍️ Crónica`, `<p class="ar-sub">${esc(ttl)} · <b>${esc(st)}</b></p>${who}${body}`, [...(x.url ? [{ label: 'Compartir el post', value: 'share', kind: 'primary' }] : []), ...(canEdit ? [{ label: 'Editar mi crónica', value: 'edit', kind: x.url ? '' : 'primary' }] : [])]);
+    // tu texto y lo que ha salido de él, uno debajo de otro (solo para verlos: no se editan aquí)
+    const mine = x.mineText ? String(x.post?.body || '').trim() : '', fin = String(x.post?.final || '').trim();
+    const block = (h, ic, t2, empty = '') => `<section class="ar-ver"><h4>${ico(ic)}${h}</h4>${t2 ? `<p class="ar-txt">${esc(t2).replace(/\n/g, '<br>')}</p>` : `<p class="empty small">${empty}</p>`}</section>`;
+    const body = x.mineText
+      ? block('Lo que escribiste tú', 'pen', mine, 'No hay texto.') + block(x.pub ? 'Como se publicó' : 'Cómo ha quedado en el post', 'star', fin || (x.pub ? String(x.text || '').trim() : ''), x.post?.status === 'enviada' ? 'La dirección lo está revisando: cuando esté lista la versión final, la verás aquí.' : 'Todavía no hay versión final.') + link
+      : (x.text ? `<p class="ar-txt">${esc(x.text)}</p>` : `<p class="empty small">${x.pub ? 'El texto publicado no está disponible todavía.' : 'Aún no hay texto publicado de esta crónica.'}</p>`) + link;
+    const used = (x.post?.edits || 0) >= 1, canEdit = x.mineText && x.post?.status === 'enviada' && !used;
+    const editNote = x.mineText && x.post?.status === 'enviada' ? `<p class="hint ar-edit-note">${used ? 'Ya has usado tu edición: la crónica se manda una vez y se edita una sola vez. Si hay algún error, díselo a la dirección.' : 'Puedes editarla <b>una sola vez</b> mientras está en revisión; después ya no se podrá cambiar.'}</p>` : '';
+    const v = await infoDialog(`✍️ Crónica`, `<p class="ar-sub">${esc(ttl)} · <b>${esc(st)}</b></p>${who}${body}${editNote}`, [...(x.url ? [{ label: 'Compartir el post', value: 'share', kind: 'primary' }] : []), ...(canEdit ? [{ label: 'Editar mi crónica', value: 'edit', kind: x.url ? '' : 'primary' }] : [])]);
     if (v === 'edit') await actions['chro-write']({ dataset: { key: k } });
     else if (v === 'share') {
       const data = { title: x.race.name, text: `${x.race.name}: mira cómo nos fue en la carrera 🚴 #CCMonzón`, url: x.url };
@@ -6516,7 +6544,12 @@ const actions = {
     const x = [...c.pending, ...c.done].find((y) => y.key === el.dataset.key); if (!x) return;
     let group = null; try { group = await api.runnerRaceGroup(S.code, x.kind, x.id); } catch { group = null; }   // null = sin el SQL de grupo: solo el autor
     if (S.myPosts?.get(x.key)?.status === 'publicada') return;   // ya publicada en redes: no se toca más
-    const v = await askChronicle(x, S.myPosts?.get(x.key), Array.isArray(group) ? group : null); if (!v) return;
+    const prev = S.myPosts?.get(x.key);
+    if (prev?.status === 'enviada') {
+      if ((prev.edits || 0) >= 1) return void toast('Ya has editado tu crónica una vez: no se puede cambiar más.', true);
+      if (!await confirmAction('Editar tu crónica', 'Solo puedes editarla <b>una vez</b>. Cuando la envíes de nuevo, la dirección recibirá un aviso y ya no podrás cambiarla más.', 'Sí, editarla', 'primary')) return;
+    }
+    const v = await askChronicle(x, prev, Array.isArray(group) ? group : null); if (!v) return;
     await run(async () => { await api.runnerChronicleSend(S.code, { key: x.key, name: x.name, date: x.date, body: v.body, p1: v.p1, p2: v.p2, kind: x.kind, id: x.id, results: v.results }); await loadRunner(); }, '✓ Crónica enviada a dirección');
     render();
   },

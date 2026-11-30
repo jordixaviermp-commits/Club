@@ -12,6 +12,8 @@ const OPTIONAL = new Set(['settings', 'circuit_podiums', 'announcements', 'annou
 export function friendlyError(e) {
   const msg = String(e?.message || e || '');
   if (/enlace_no_valido/.test(msg)) return 'Este enlace ya no es válido. Pide uno nuevo a la dirección del club.';
+  if (/limite_ediciones/.test(msg)) return 'Ya has editado tu crónica una vez: no se puede cambiar más. Si hay algún error, díselo a la dirección y lo corrige ella.';
+  if (/ya_en_proceso/.test(msg)) return 'Tu crónica ya está en proceso (la dirección la está preparando o publicando): no se puede cambiar. Si hay algún error, díselo a la dirección.';
   if (/resultado_cerrado/.test(msg)) return 'Este resultado ya está cerrado porque se publicó en redes. Si hay algún error, avisa a la dirección y lo corrige ella.';
   if (/resultado_ya_puesto/.test(msg)) return 'Para poder cambiar tu resultado falta activarlo en la base de datos. Avisa a la dirección del club.';
   if (/puesto_general_no_valido/.test(msg)) return 'El puesto en la general no puede ser menor que el de tu categoría (y llega hasta 9999). Revísalo o déjalo vacío.';
@@ -514,7 +516,7 @@ export function demoApi(storage = globalThis.localStorage) {
         if (e.created_at) out.push({ at: e.created_at, who: nm[e.runner_id], kind: 'inscripcion', text: `se inscribió en ${g.name} (${fd(g.date)})` });
         if (e.paid_at) out.push({ at: e.paid_at, who: nm[e.runner_id], kind: 'pago', text: `marcó como pagada su inscripción en ${g.name}` }); }
       for (const c of d.chronicles || []) if (c.done_at && nm[c.runner_id]) out.push({ at: c.done_at, who: nm[c.runner_id], kind: 'cronica', text: `pasó la crónica de ${c.race_key.split('|')[1].replace(/\b\w/g, (m) => m.toUpperCase())} (${c.race_key.split('|')[0]})` });
-      for (const l of d.change_log || []) out.push({ at: l.at, who: l.actor, kind: l.action === 'baja' ? 'baja' : l.entity === 'result' ? 'resultado' : ['race', 'registration'].includes(l.entity) ? 'carrera' : 'otro', text: l.summary });
+      for (const l of d.change_log || []) out.push({ at: l.at, who: l.actor, kind: l.action === 'baja' ? 'baja' : l.entity === 'result' ? 'resultado' : l.entity === 'chronicle' ? 'cronica' : ['race', 'registration'].includes(l.entity) ? 'carrera' : 'otro', text: l.summary });
       return clone(out.sort((a, b) => b.at.localeCompare(a.at)).slice(0, limit));
     },
     async listChanges() { requireAdmin(); return clone([...(load().change_log || [])].sort((a, b) => b.at.localeCompare(a.at))); },
@@ -1018,6 +1020,8 @@ export function demoApi(storage = globalThis.localStorage) {
       }
       let p = d.chronicle_posts.find((x) => x.runner_id === me.id && x.race_key === c.key);
       if (p && p.status !== 'enviada') throw new Error('ya_en_proceso');
+      if (p && (p.edits || 0) >= 1) throw new Error('limite_ediciones');
+      if (p) { p.edits = (p.edits || 0) + 1; p.edited_at = new Date().toISOString(); p.final_text = null; d.change_log = d.change_log || []; d.change_log.push({ id: 'cl-' + Math.random().toString(36).slice(2, 8), at: new Date().toISOString(), actor: me.name, entity: 'chronicle', entity_id: p.id, action: 'editó', summary: `editó su crónica de ${c.name || p.race_name} (2.ª y última versión): revísala` }); }
       if (!p) { p = { id: 'cp-' + Math.random().toString(36).slice(2, 10), runner_id: me.id, race_key: c.key, race_name: c.name || 'Carrera', race_date: c.date || null, status: 'enviada', final_text: null, admin_notes: null, photos: 0, created_at: new Date().toISOString() }; d.chronicle_posts.push(p); }
       p.body = String(c.body).trim(); p.updated_at = new Date().toISOString();
       if (c.p1 || c.p2) { d.chronicle_photos = d.chronicle_photos.filter((x) => x.post_id !== p.id); [c.p1, c.p2].filter(Boolean).forEach((data, i) => d.chronicle_photos.push({ post_id: p.id, ord: i + 1, data })); }
@@ -1031,7 +1035,7 @@ export function demoApi(storage = globalThis.localStorage) {
       if (kind === 'reg') return (d.registration_entries || []).filter((e) => e.registration_id === id).map((e) => ({ runner_id: e.runner_id, name: name(e.runner_id), category: e.category || null, position: e.self_position || null, general: e.self_general_position || null, time: e.self_time_seconds || null, dnf: !!e.self_dnf, me: e.runner_id === me.id })).sort((a, b) => (b.me - a.me) || a.name.localeCompare(b.name));
       return (d.results || []).filter((x) => x.race_id === id && x.runner_id).map((x) => ({ runner_id: x.runner_id, name: x.runner_name || name(x.runner_id), category: x.category || null, position: x.position || null, general: x.general_position || null, time: x.time_seconds || null, dnf: !!x.dnf, me: x.runner_id === me.id })).sort((a, b) => (b.me - a.me) || a.name.localeCompare(b.name));
     },
-    async runnerChroPosts(code) { const me = byCode(code); return (load().chronicle_posts || []).filter((x) => x.runner_id === me.id).map((x) => ({ key: x.race_key, name: x.race_name, body: x.body, status: x.status, photos: x.photos, final: ['lista', 'publicada'].includes(x.status) ? (x.final_text || null) : null, pub_at: x.published_at || null })); },
+    async runnerChroPosts(code) { const me = byCode(code); return (load().chronicle_posts || []).filter((x) => x.runner_id === me.id).map((x) => ({ key: x.race_key, name: x.race_name, body: x.body, status: x.status, photos: x.photos, final: ['lista', 'publicada'].includes(x.status) ? (x.final_text || null) : null, pub_at: x.published_at || null, edits: x.edits || 0 })); },
     async listChroPosts() { requireAdmin(); return clone((load().chronicle_posts || []).map((x) => ({ post_url: null, ...x })).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))); },
     async getChroPhotos(id) { requireAdmin(); return clone((load().chronicle_photos || []).filter((x) => x.post_id === id).sort((a, b) => a.ord - b.ord)); },
     async updateChroPost(id, patch) {
