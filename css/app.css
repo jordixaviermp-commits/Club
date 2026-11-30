@@ -3488,3 +3488,8 @@ a.cal-cell { text-decoration: none; }
 @keyframes slide-r { from { transform: translateX(-28px); opacity: .35; } to { transform: none; opacity: 1; } }
 main.slide-l { animation: slide-l .22s ease-out; } main.slide-r { animation: slide-r .22s ease-out; }
 @media (prefers-reduced-motion: reduce) { main.slide-l, main.slide-r { animation: none; } }
+
+/* Foto de la crónica: aspa para quitar la que se eligió por error */
+.chro-ph .chro-ph-x { position: absolute; top: 6px; right: 6px; z-index: 2; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: rgba(20, 30, 40, .78); color: #fff; cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); }
+.chro-ph .chro-ph-x[hidden] { display: none; }
+.chro-ph .chro-ph-x svg { width: 16px !important; height: 16px !important; margin: 0 !important; stroke: #fff; fill: none; stroke-width: 2.5; stroke-linecap: round; }

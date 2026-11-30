@@ -5765,7 +5765,7 @@ function askChronicle(x, post, group = null) {
       : inGrace ? `<div class="grp-row wait"><span class="grp-n"><b>${esc(g.name)}</b><small>${esc(g.category || '')} · falta su resultado</small></span><span class="grp-v">${ico('clock')}aún lo puede poner él</span></div>`
       : `<div class="grp-row" data-rid="${esc(g.runner_id)}"><span class="grp-n"><b>${esc(g.name)}</b><small>${esc(g.category || '')} · falta su resultado</small></span><span class="grp-in"><input inputmode="numeric" data-grp="pos" placeholder="Puesto" aria-label="Puesto de ${esc(g.name)}" value="${g.position || ''}"><input inputmode="numeric" data-grp="gen" placeholder="General" aria-label="Puesto en la general de ${esc(g.name)}" value="${g.general || ''}"><input data-grp="time" placeholder="h:mm:ss" aria-label="Tiempo de ${esc(g.name)}" value="${g.time ? esc(formatTime(g.time)) : ''}"></span><label class="check grp-dnf"><input type="checkbox" data-grp="dnf"> 🚫 Abandonó (sin puesto ni tiempo)</label></div>`;
     const groupHtml = others.length ? `<fieldset class="chro-group"><legend>Resultados de tus compañeros</legend><p class="muted small">${lockedByGrace ? `Los 2 primeros días cada uno pone su resultado. Si siguen sin ponerlo, desde el <b>${esc(formatDate(openOn, false))}</b> podrás ponerlo tú y enviar la crónica con todo.` : 'Si falta el de alguno, ponlo tú: así cuenta para todos y el post sale completo.'}</p>${!inGrace && others.some((g) => !grpDone(g)) ? '<div class="grp-head"><span>Puesto</span><span>General</span><span>Tiempo</span></div>' : ''}${others.map(grpRow).join('')}</fieldset>` : '';
-    const slot = (i) => `<label class="chro-ph" data-slot="${i}">${ico('camera')}<span>Foto ${i + 1}${i ? ' (opcional)' : ' (necesaria)'}</span><img alt="" hidden><input type="file" accept="image/*" data-chro-photo="${i}" hidden></label>`;
+    const slot = (i) => `<label class="chro-ph" data-slot="${i}">${ico('camera')}<span>Foto ${i + 1}${i ? ' (opcional)' : ' (necesaria)'}</span><img alt="" hidden><button type="button" class="chro-ph-x" data-chro-del="${i}" aria-label="Quitar la foto ${i + 1}" title="Quitar esta foto" hidden>${icon('M18 6L6 18M6 6l12 12')}</button><input type="file" accept="image/*" data-chro-photo="${i}" hidden></label>`;
     const blocked = !locked && data && !data.complete;
     const todo = blocked ? `<div class="chro-need"><p><b>Antes de escribirla falta completar:</b></p><ul>
         ${data.missRace.length ? `<li>${ico('flag')}<span>Datos de la carrera: <b>${esc(data.missRace.join(', '))}</b></span><a class="btn small" href="${data.raceHref}" data-chro-close>Completar</a></li>` : ''}
@@ -5794,13 +5794,18 @@ function askChronicle(x, post, group = null) {
       const need = [!txtOk ? 'tus 2 líneas' : '', !phOk ? 'la foto 1' : '', !grpOk ? 'los resultados de tus compañeros' : ''].filter(Boolean);
       const why = dlg.querySelector('#chro-why'); if (why) why.textContent = lockedByGrace ? '' : need.length ? `Para enviar falta: ${need.join(', ')}.` : ''; };
     dlg.oninput = refresh;
-    dlg.onclick = (ev) => { if (ev.target.closest('[data-chro-close]')) dlg.close(); };
+    dlg.onclick = (ev) => {
+      if (ev.target.closest('[data-chro-close]')) dlg.close();
+      const x = ev.target.closest('[data-chro-del]');   // quitar una foto elegida por error (la 1 es necesaria: hasta poner otra no se puede enviar)
+      if (x) { ev.preventDefault(); ev.stopPropagation(); const i = Number(x.dataset.chroDel), lab = x.closest('.chro-ph'), img = lab.querySelector('img');
+        photos[i] = null; img.hidden = true; img.removeAttribute('src'); lab.querySelector('input').value = ''; lab.classList.remove('has'); x.hidden = true; refresh(); }
+    };
     dlg.onchange = async (ev) => {
       const dn = ev.target.closest('[data-grp="dnf"]');
       if (dn) { dn.closest('.grp-row').querySelectorAll('.grp-in input').forEach((i) => { i.disabled = dn.checked; }); refresh(); return; }
       const inp = ev.target.closest('[data-chro-photo]'); if (!inp || !inp.files?.[0]) return;
       const i = Number(inp.dataset.chroPhoto), lab = inp.closest('.chro-ph'), img = lab.querySelector('img');
-      try { photos[i] = await photoToJpeg(inp.files[0]); img.src = photos[i]; img.hidden = false; lab.classList.add('has'); refresh(); }
+      try { photos[i] = await photoToJpeg(inp.files[0]); img.src = photos[i]; img.hidden = false; lab.classList.add('has'); lab.querySelector('.chro-ph-x').hidden = false; refresh(); }
       catch (e) { photos[i] = null; toast(e?.message || 'No se pudo leer la foto'); }
     };
     dlg.querySelector('form').addEventListener('submit', (ev) => {
