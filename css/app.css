@@ -3499,3 +3499,17 @@ main.slide-l { animation: slide-l .22s ease-out; } main.slide-r { animation: sli
 .chro-car { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .chro-acts2 .btn { white-space: nowrap; padding-inline: .4rem; gap: .35rem; font-size: var(--fs-3); display: inline-flex; align-items: center; }
 .chro-acts2 .btn .ico { width: 16px; height: 16px; flex: none; margin: 0; }
+/* Pendiente: resultado → crónica como dos pasos seguidos (el actual resaltado, lo hecho en verde, lo que espera en punteado) */
+.mt2 .mt-steps { display: grid; gap: 1px; justify-items: start; }
+.mt2 .mt-steps .mt-chip.step { gap: 6px; padding-left: 5px; }
+.mt2 .mt-n { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; background: currentColor; font-size: .72rem; font-weight: 800; line-height: 1; }
+.mt2 .mt-n .ico { width: 13px; height: 13px; color: #fff; }
+.mt2 .mt-chip.st-todo .mt-n, .mt2 .mt-chip.st-wait .mt-n { color: inherit; }
+.mt2 .mt-chip.st-todo .mt-n { background: var(--mt-todo); color: #fff; }
+.mt2 .mt-chip.st-ok .mt-n { background: var(--ok); }
+.mt2 .mt-chip.st-wait .mt-n { background: transparent; border: 1.5px dashed var(--muted); color: var(--muted); }
+.mt2 .mt-chip.cur { background: var(--mt-todo); border-color: var(--mt-todo); color: #fff; box-shadow: 0 2px 8px color-mix(in srgb, var(--mt-todo) 35%, transparent); }
+.mt2 .mt-chip.cur .mt-n { background: #fff; color: var(--mt-todo); }
+.mt2 .mt-arrow { display: grid; place-items: center; width: 22px; height: 12px; margin-left: 6px; color: var(--muted); } .mt2 .mt-arrow .ico { width: 14px; height: 14px; transform: rotate(90deg); }
+.mt2 .mt-steps.d1 .mt-arrow { color: var(--ok); }
+.mt2 .mt-stepnote { margin: 6px 0 0; font-size: var(--fs-2); color: var(--muted); } .mt2 .mt-stepnote.ok { color: var(--ok); font-weight: 700; }

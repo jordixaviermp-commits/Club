@@ -1731,18 +1731,6 @@ function myRacesCard(d) {
     </div>
     ${S.myYear === new Date().getFullYear() ? seasonLine(seasonMarks) : ''}
     ${nextHero(upcoming[0], { dleft, myCat, due: upcoming[0] && S.payDue.has(upcoming[0].id) })}
-    ${(() => { const n = (() => { const its = ad.items || [], rank = { result: 0, cron: 1 };
-        const near = its.filter((x) => x.type !== 'pay' && x.age <= 7).sort((a, b) => rank[a.type] - rank[b.type] || b.age - a.age)[0];
-        const pay = its.filter((x) => x.type === 'pay').sort((a, b) => a.in - b.in)[0];
-        const late = its.filter((x) => x.type !== 'pay').sort((a, b) => a.age - b.age)[0];   // si no hay nada de esta semana, lo más reciente (no lo de hace meses)
-        return near || pay || late || null; })(), ageTxt = (x) => (x.age <= 7 ? `te ${7 - x.age === 1 ? 'queda 1 día' : `quedan ${7 - x.age} días`}` : `hace ${x.age} días`);
-      if (!n && upcoming[0]) return '';                                                    // al día: la tarjeta de la próxima ya lo dice todo
-      if (n?.type === 'pay' && n.id === upcoming[0]?.id) return '';                        // el pago de la próxima ya está en su tarjeta
-      const txt = !n ? '🎉 Estás al día.'
-        : n.type === 'result' ? `Pon tu puesto en <b>${esc(n.name)}</b> · ${ageTxt(n)}` : n.type === 'cron' ? (chroDataOf({ key: postKeyOf({ name: n.name, date: n.date }) })?.missRes?.length ? `Completa tu resultado en <b>${esc(n.name)}</b> · ${ageTxt(n)}` : `Pasa la crónica de <b>${esc(n.name)}</b> · ${ageTxt(n)}`) : `Marca el pago de <b>${esc(n.name)}</b> · ${n.in === 0 ? 'es hoy' : n.in === 1 ? 'es mañana' : `en ${n.in} días`}`;
-      const to = !n ? (upcoming[0] ? 'sec-cal' : 'sec-after') : 'sec-after';
-      return `<div class="sum-todo"><a href="#" class="sum-next${n ? ' has' : ' ok'}${n?.light === 'red' ? ' lt-red' : ''}" data-act="goto-sec" data-to="${to}"${!n && upcoming[0] ? ' data-tab="prox"' : ''}>${ico(n ? 'flag' : 'ok')}<span>${txt}</span>${ico('go')}</a>
-        </div>`; })()}
     ${cancelled.length ? `<a href="#" class="canc-line" data-act="goto-sec" data-to="sec-canc">${ico('ban')}<span><b>${cancelled.length}</b> ${cancelled.length === 1 ? 'carrera suspendida' : 'carreras suspendidas'}</span>${ico('go')}</a>` : ''}
 
   </section>
@@ -1879,8 +1867,10 @@ function afterRaceModel(d, { pending, noPos, sent, today, ad, results, upcoming,
   const tasksN = (ad?.total || 0) + (datosN || 0);
   // cada carrera: nombre arriba y, debajo, dos casillas tocables (Resultado y Crónica) que dicen su estado y son el botón para hacerlo
   // cada tarea es una píldora tocable: naranja = por hacer, verde = hecho, punteada = espera
-  const task = (st, ic, text, attrs) => { const tag = /href=/.test(attrs) ? 'a' : attrs ? 'button' : 'span';
-    return `<${tag} class="mt-chip st-${st}${tag === 'span' ? '' : ' tappable'}"${tag === 'button' ? ' type="button"' : ''} ${attrs}>${ico(st === 'ok' ? 'check' : ic)}<span>${text}</span></${tag}>`; };
+  let stepN = 0, stepCur = false;   // al pintar los pasos de una carrera: número del paso (1 resultado, 2 crónica) y si el actual ya está marcado
+  const task = (st, ic, text, attrs) => { const tag = /href=/.test(attrs) ? 'a' : attrs ? 'button' : 'span', cur = stepN && st === 'todo' && !stepCur;
+    if (cur) stepCur = true;
+    return `<${tag} class="mt-chip st-${st}${tag === 'span' ? '' : ' tappable'}${stepN ? ' step' : ''}${cur ? ' cur' : ''}"${tag === 'button' ? ' type="button"' : ''} ${attrs}>${stepN ? `<b class="mt-n">${st === 'ok' ? ico('check') : stepN}</b>` : ico(st === 'ok' ? 'check' : ic)}<span>${text}</span></${tag}>`; };
   const resTask = (r) => {
     if (r.res === 'pend') return task('todo', 'flag', 'Poner resultado', S.preview ? '' : `href="${r.resHref}"`);
     if (r.res === 'incomp') return task('todo', 'flag', 'Completar resultado', S.preview ? '' : `href="${r.resHref}" title="Falta: ${esc((r.missRes || []).join(', '))}"`);
@@ -1889,7 +1879,7 @@ function afterRaceModel(d, { pending, noPos, sent, today, ad, results, upcoming,
   };
   const cronTask = (r) => {
     if (r.cron === null) return '';
-    if (r.res === 'pend' || r.res === 'incomp') return task('wait', 'pen', 'Crónica', '');
+    if (r.res === 'pend' || r.res === 'incomp') return task('wait', 'pen', 'Crónica · tras el resultado', '');
     const post = S.myPosts && S.myPosts.get(r.key), by = S.chronBy?.get?.(r.key), open = S.preview ? '' : `data-act="ar-open" data-t="cron" data-key="${esc(r.key)}" aria-label="Ver la crónica"`;
     if (post && post.status === 'enviada') return task('ok', 'pen', 'Crónica en revisión', open);
     if (post && post.status === 'lista') return task('ok', 'pen', 'Crónica lista', open);
@@ -1914,7 +1904,11 @@ function afterRaceModel(d, { pending, noPos, sent, today, ad, results, upcoming,
     const leave = r.res === 'pend' && r.leave && !S.preview ? `<button type="button" class="mt-leave" data-act="r-leave" data-id="${r.leave}">No fui</button>` : '';
     return `<li class="mt-row lt-${lt}"><div class="mt-rt"><a class="mt-name" href="${runnerHref('carrera')}/${r.kind === 'race' ? 'race_' + r.id : r.id}" aria-label="Abrir la carrera ${esc(r.name)}">${esc(r.name)}</a>${when ? `<small class="mt-when${urgent ? ' urg' : ''}">${when}</small>` : ''}<span class="mt-go" aria-hidden="true">${ico('go')}</span></div>
       <div class="mt-sub"><span>${esc(formatDate(r.date, false))}${r.place ? ' · ' + esc(r.place) : ''}</span>${leave}</div>
-      <div class="mt-chips">${r.res === 'none' ? '' : resTask(r)}${cronTask(r)}${r.pay ? payTask(r) : ''}${r.miss ? datosTask(r) : ''}</div>${r.pay ? '' : pubsLine(r, view === 'hechas')}</li>`;
+      ${(() => { if (r.res === 'none' || r.cron === null || r.pay) return `<div class="mt-chips">${r.res === 'none' ? '' : resTask(r)}${cronTask(r)}${r.pay ? payTask(r) : ''}${r.miss ? datosTask(r) : ''}</div>`;
+        // resultado → crónica: dos pasos seguidos; el actual va resaltado y lo ya hecho, en verde con su consecuencia
+        stepN = 1; stepCur = false; const s1 = resTask(r); stepN = 2; const s2 = cronTask(r); stepN = 0;
+        const done1 = !(r.res === 'pend' || r.res === 'incomp'), note = view !== 'todo' ? '' : !done1 ? 'Paso 1 de 2 · pon tu resultado; después se abre la crónica.' : r.cron === false ? '✓ Resultado puesto. Queda el paso 2: la crónica (2 líneas y 1-2 fotos).' : '';
+        return `<div class="mt-steps${done1 ? ' d1' : ''}">${s1}<span class="mt-arrow" aria-hidden="true">${ico('go')}</span>${s2}${r.miss ? datosTask(r) : ''}</div>${note ? `<p class="mt-stepnote${done1 ? ' ok' : ''}">${note}</p>` : ''}`; })()}${r.pay ? '' : pubsLine(r, view === 'hechas')}</li>`;
   };
   // cuándo salió en redes: la historia (previa a la carrera) y la crónica, con su fecha
   const pubsLine = (r, showMissing = false) => {
