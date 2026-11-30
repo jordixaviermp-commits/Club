@@ -3517,3 +3517,11 @@ main.slide-l { animation: slide-l .22s ease-out; } main.slide-r { animation: sli
 .chro-ph .chro-ph-x { position: absolute; top: 6px; right: 6px; z-index: 2; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: rgba(20, 30, 40, .78); color: #fff; cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); }
 .chro-ph .chro-ph-x[hidden] { display: none; }
 .chro-ph .chro-ph-x svg { width: 16px !important; height: 16px !important; margin: 0 !important; stroke: #fff; fill: none; stroke-width: 2.5; stroke-linecap: round; }
+
+/* Pendiente: pestañas «Por hacer / Hechas» y lo último que has hecho debajo de lo pendiente */
+.mt2 .mt-seg.cal3 { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; }
+.mt2 .ar-tabs { margin-bottom: 8px; }
+.mt2 .mt-seg.cal3 .t-todo.on b { background: var(--st-pend); color: #3a2600; }
+.mt2 .ar-recent-h { display: flex; align-items: center; gap: 6px; margin: 14px 0 6px; font-size: var(--fs-2); font-weight: 800; letter-spacing: .03em; text-transform: uppercase; color: var(--muted); } .mt2 .ar-recent-h .ico { width: 14px; height: 14px; color: var(--ok); }
+.mt2 .ar-recent .mt-row { opacity: .92; }
+.mt2 .ar-more { width: 100%; margin-top: 8px; justify-content: center; }

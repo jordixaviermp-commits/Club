@@ -1705,19 +1705,17 @@ function myRacesCard(d) {
   // tres listas: «Asistiré» (apuntado y pagada, o gratis: seguro que va), «Inscrito» (apuntado, falta pagar) y «Hechas»
   const sure = (g) => !!myEntry(g)?.paid || (g.price !== null && g.price !== undefined && g.price !== '' && Number(g.price) === 0);
   const asis = upcoming.filter(sure), insc = upcoming.filter((g) => !sure(g));
-  const calTab = ['asis', 'insc', 'hechas'].includes(S.calTab) ? S.calTab : asis.length || !insc.length ? 'asis' : 'insc';
+  const calTab = ['asis', 'insc'].includes(S.calTab) ? S.calTab : asis.length || !insc.length ? 'asis' : 'insc';
   const numsPeek = (() => { const all = [...list, ...sent.filter((g) => yearOf(g.date) === S.myYear).map((g) => ({ position: g.my_result.position, km: g.km }))];
     const pod = [1, 2, 3].map((k) => all.filter((x) => x.position === k).length), km = all.reduce((n, x) => n + (Number(x.km) || 0), 0), N = [['oro', 'oros'], ['plata', 'platas'], ['bronce', 'bronces']];
     return [...pod.map((n, i) => (n ? `${n} ${N[i][n === 1 ? 0 : 1]}` : '')), km ? kmText(Math.round(km)) : ''].filter(Boolean).join(' · '); })();
   const upYears = (() => { const by = new Map(); for (const g of upcoming) by.set(yearOf(g.date), (by.get(yearOf(g.date)) || 0) + 1); return by.size > 1 || (by.size === 1 && !by.has(S.myYear)) ? [...by].sort((x, y) => x[0] - y[0]).map(([y, n]) => `${n} de ${y}`).join(' + ') : ''; })();
   const seasonMarks = [...hechas.map((r) => ({ date: r.date, cls: 'run', tip: `${r.name} · ${formatDate(r.date, false)} · hecha` })), ...asis.map((g) => ({ date: g.date, cls: 'asis', tip: `${g.name} · ${formatDate(g.date, false)} · asistiré` })), ...insc.map((g) => ({ date: g.date, cls: 'insc', tip: `${g.name} · ${formatDate(g.date, false)} · inscrito, falta pagar` }))];   // hechas · asistiré · inscrito, para la franja de Mi calendario y las barritas de arriba
   const calendar = `<section class="card cal-card" id="sec-cal"><details class="chro-det" data-open-key="cal"${S.open?.cal ? ' open' : ''}>
-    <summary class="mt-h">${ico('cal')}<h2>Mi calendario</h2><small class="mt-hs peek">${[asis.length ? `${asis.length} asistiré` : '', insc.length ? `${insc.length} inscrito` : '', `${hechas.length} hecha${hechas.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}</small><button type="button" class="mt-info" data-act="mt-info" data-k="cal" aria-label="Cómo funciona «Mi calendario»" title="Cómo funciona">${ico('info')}</button>${ico('chevd', 'mt-chev')}</summary>
+    <summary class="mt-h">${ico('cal')}<h2>Mi calendario</h2><small class="mt-hs peek">${[asis.length ? `${asis.length} asistiré` : '', insc.length ? `${insc.length} inscrito` : '', ].filter(Boolean).join(' · ') || 'ninguna próxima'}</small><button type="button" class="mt-info" data-act="mt-info" data-k="cal" aria-label="Cómo funciona «Mi calendario»" title="Cómo funciona">${ico('info')}</button>${ico('chevd', 'mt-chev')}</summary>
     ${seasonStrip(seasonMarks, S.myYear, [['asis', 'asistiré'], ['insc', 'inscrito'], ['run', 'hecha']], { label: 'Mi calendario', extra: (() => { const nx = upcoming.filter((g) => yearOf(g.date) > S.myYear).length; return nx ? `+${nx} en ${S.myYear + 1}` : ''; })() })}
-    <div class="mt-seg sm cal3" role="tablist">${[['asis', 'check', 'Asistiré', asis.length, 'Apuntado y pagada: seguro que vas'], ['insc', 'pen', 'Inscrito', insc.length, 'Apuntado, falta pagar'], ['hechas', 'flag', 'Hechas', hechas.length, 'Ya corridas, con resultado']].map(([k, ic, l, n, tip]) => `<button type="button" role="tab" aria-selected="${calTab === k}" class="t-${k}${calTab === k ? ' on' : ''}" data-act="cal-tab" data-t="${k}" title="${tip}"><i class="ss-m ${k === 'hechas' ? 'run' : k}"></i>${l}<b>${n}</b></button>`).join('')}</div>
-    ${calTab === 'hechas'
-      ? `${hechas.length ? `<ul class="mt-list">${hechas.map((r) => ar.rowHtml(r, 'hechas')).join('')}</ul>` : `<p class="empty small">Todavía no hay carreras tuyas con resultado en ${S.myYear}.</p>`}`
-      : (() => { const L = calTab === 'asis' ? asis : insc;
+    <div class="mt-seg sm cal3" role="tablist">${[['asis', 'check', 'Asistiré', asis.length, 'Apuntado y pagada: seguro que vas'], ['insc', 'pen', 'Inscrito', insc.length, 'Apuntado, falta pagar']].map(([k, ic, l, n, tip]) => `<button type="button" role="tab" aria-selected="${calTab === k}" class="t-${k}${calTab === k ? ' on' : ''}" data-act="cal-tab" data-t="${k}" title="${tip}"><i class="ss-m ${k}"></i>${l}<b>${n}</b></button>`).join('')}</div>
+    ${(() => { const L = calTab === 'asis' ? asis : insc;
         return L.length ? `${calTab === 'insc' ? `<p class="cal-pay"><span class="desp-sub">${L.length === 1 ? 'Te falta pagarla' : `Te falta pagar ${L.length}`}${L.some((g) => S.payDue.has(g.id)) ? `<span class="due">${L.filter((g) => S.payDue.has(g.id)).length} por pagar ya</span>` : ''}</span></p>` : ''}
         <ul class="mini-list">${L.map((g) => mrow(g, { link: true, href: `${runnerHref('carrera')}/${g.id}`, pill: `${dleft(g)}${myCat(g) ? ` · ${esc(myCat(g))}` : ''}`, edit: editMine(g), below: payChips(g) })).join('')}</ul>`
           : `<p class="empty small">${calTab === 'asis' ? (insc.length ? 'Aún no has pagado ninguna: cuando marques el pago, pasará aquí.' : 'No estás apuntado a ninguna. Búscalas en la pestaña Carreras.') : 'Nada pendiente de pagar: todas las que tienes están en «Asistiré».'}</p>`; })()}
@@ -1735,7 +1733,7 @@ function myRacesCard(d) {
 
   </section>
 
-  ${afterRaceCard({ ...ar, peek: todoTxt, heroId: upcoming[0]?.id })}
+  ${afterRaceCard({ ...ar, peek: todoTxt, heroId: upcoming[0]?.id, hechas })}
 
 
   ${calendar}
@@ -1925,12 +1923,22 @@ function afterRaceModel(d, { pending, noPos, sent, today, ad, results, upcoming,
 /** «Pendiente»: la única lista de tareas (resultados, crónicas, pagos y datos). Abierta si hay algo por hacer. */
 function afterRaceCard(m) {
   if (!m.list.length) return '';
-  const { tasksN, rowHtml } = m;
+  const { tasksN, rowHtml } = m, hechas = (m.hechas || []).filter((r) => !r.todo);   // lo ya terminado; lo que aún tiene un paso pendiente está en «Por hacer» (con sus pasos hechos en verde)
   const todo = m.todo.filter((r) => !(r.pay && r.id === m.heroId));   // el pago de la próxima carrera ya está en su tarjeta de arriba
   const heroOnly = m.todo.length > 0 && todo.length === 0;
+  const tab = S.arTab === 'hechas' ? 'hechas' : 'todo';
+  const tabs = `<div class="mt-seg sm cal3 ar-tabs" role="tablist">${[['todo', 'Por hacer', todo.length || (tasksN ? 0 : 0), 'Lo que falta: resultados, crónicas, pagos y datos'], ['hechas', 'Hechas', hechas.length, 'Lo que ya has hecho: resultado, crónica y su estado']].map(([k, l, n, tip]) =>
+    `<button type="button" role="tab" aria-selected="${tab === k}" class="t-${k}${tab === k ? ' on' : ''}" data-act="ar-tab" data-t="${k}" title="${tip}"><i class="ss-m ${k === 'hechas' ? 'run' : 'insc'}"></i>${l}<b>${n}</b></button>`).join('')}</div>`;
+  // lo último que has hecho se queda a la vista debajo de lo pendiente (no desaparece al terminar): las 3 más recientes y el resto, en la pestaña «Hechas»
+  const recent = hechas.slice(0, 3);
+  const body = tab === 'hechas'
+    ? (hechas.length ? `<ul class="mt-list">${hechas.map((r) => rowHtml(r, 'hechas')).join('')}</ul>` : `<p class="empty small">Aquí irán las carreras de ${S.myYear} cuando termines su resultado y su crónica.</p>`)
+    : `${todo.length ? `<ul class="mt-list">${todo.map((r) => rowHtml(r, 'todo')).join('')}</ul>` : heroOnly ? '<p class="empty small">Solo falta marcar el pago de tu próxima carrera: lo tienes arriba, en su tarjeta.</p>' : '<p class="empty small">No te falta nada. 🎉</p>'}
+      ${recent.length ? `<h3 class="ar-recent-h">${ico('check')}Lo último que has hecho</h3><ul class="mt-list ar-recent">${recent.map((r) => rowHtml(r, 'hechas')).join('')}</ul>${hechas.length > recent.length ? `<button type="button" class="btn small ghost ar-more" data-act="ar-tab" data-t="hechas">Ver las ${hechas.length} hechas</button>` : ''}` : ''}`;
   return `<section class="card ar-card ${m.urgentN ? 'st-red' : tasksN ? 'st-todo' : 'st-ok'}" id="sec-after"><details class="chro-det" data-open-key="after"${(S.open?.after ?? true) ? ' open' : ''}>
     <summary class="mt-h">${ico('flag')}<h2>Pendiente</h2><span class="mt-cnt ${tasksN ? 'todo' : 'ok'}">${tasksN || 'Al día'}</span>${m.peek && tasksN ? `<small class="mt-hs peek">${esc(m.peek.replace(/<[^>]+>/g, ''))}</small>` : ''}<button type="button" class="mt-info" data-act="mt-info" data-k="todo" aria-label="Cómo funciona «Pendiente»" title="Cómo funciona">${ico('info')}</button>${ico('chevd', 'mt-chev')}</summary>
-    ${todo.length ? `<ul class="mt-list">${todo.map((r) => rowHtml(r, 'todo')).join('')}</ul>` : heroOnly ? '<p class="empty small">Solo falta marcar el pago de tu próxima carrera: lo tienes arriba, en su tarjeta.</p>' : '<p class="empty small">No te falta nada. 🎉</p>'}
+    ${tabs}
+    ${body}
   </details></section>`;
 }
 
@@ -6767,8 +6775,8 @@ const actions = {
   },
   'eq-tab'(el) { S.eqTab = el.dataset.t === 'imp' ? 'imp' : 'res'; render(); },
   async 'mt-info'(el) {
-    if (el.dataset.k === 'cal') return choose('Mi calendario', '<b>Asistiré</b>: las carreras a las que estás apuntado y ya has pagado (o que son gratis): seguro que vas.<br><br><b>Inscrito</b>: estás apuntado pero falta marcar el pago; al marcarlo, pasa a «Asistiré».<br><br>Toca una para abrirla: ves quién va, marcas el pago, añades una nota o te borras.<br><br><b>Hechas</b>: las de esta temporada con tu resultado. Toca «ver» para ver tu resultado o la crónica, y el nombre para la ficha completa. Si falta alguna carrera o un puesto, díselo a la dirección.', [{ label: 'Entendido', value: true, kind: 'primary' }]);
-    return choose('Pendiente', `Todo lo que te falta, carrera a carrera: <b>naranja</b> = por hacer, <b>verde</b> = hecho, <b>punteado</b> = espera a lo anterior.<br><br><b>Semáforo:</b> 🔴 <b>urgente</b> = la carrera es dentro de 2 días o menos (o el pago sin marcar y faltan 3), o quedan 2 días o menos del plazo de una semana para el resultado y la crónica; 🟠 <b>pronto</b> = de 3 a 7 días; 🟢 <b>tranquilo</b> = más de 7 días o ya hecho.<br><br>${WEEK_RULE}<br><br>${CHRONICLE_RULE} Para la crónica <b>basta con 2 líneas y una foto</b>: los datos ya los tenemos y el resumen y la publicación los hacemos nosotros.`, [{ label: 'Entendido', value: true, kind: 'primary' }]);
+    if (el.dataset.k === 'cal') return choose('Mi calendario', '<b>Asistiré</b>: las carreras a las que estás apuntado y ya has pagado (o que son gratis): seguro que vas.<br><br><b>Inscrito</b>: estás apuntado pero falta marcar el pago; al marcarlo, pasa a «Asistiré».<br><br>Toca una para abrirla: ves quién va, marcas el pago, añades una nota o te borras.<br><br>Lo que ya has corrido (resultado, crónica…) está en <b>Pendiente → Hechas</b>.', [{ label: 'Entendido', value: true, kind: 'primary' }]);
+    return choose('Pendiente', `En <b>Por hacer</b>, todo lo que te falta, carrera a carrera (y debajo, lo último que has hecho; en <b>Hechas</b> está todo): <b>naranja</b> = por hacer, <b>verde</b> = hecho, <b>punteado</b> = espera a lo anterior.<br><br><b>Semáforo:</b> 🔴 <b>urgente</b> = la carrera es dentro de 2 días o menos (o el pago sin marcar y faltan 3), o quedan 2 días o menos del plazo de una semana para el resultado y la crónica; 🟠 <b>pronto</b> = de 3 a 7 días; 🟢 <b>tranquilo</b> = más de 7 días o ya hecho.<br><br>${WEEK_RULE}<br><br>${CHRONICLE_RULE} Para la crónica <b>basta con 2 líneas y una foto</b>: los datos ya los tenemos y el resumen y la publicación los hacemos nosotros.`, [{ label: 'Entendido', value: true, kind: 'primary' }]);
   },
   async 'stages-edit'(el) {
     const kind = el.dataset.kind, id = el.dataset.id, admin = el.dataset.admin === '1';
@@ -6822,7 +6830,8 @@ const actions = {
     const ok = await run(async () => { await api.runnerAnswerPair(S.code, el.dataset.key, el.dataset.from, accept); await loadStageResults(); return true; }, accept ? 'Pareja confirmada: resultados copiados' : 'Hecho: no era tu pareja');
     if (ok) render();
   },
-  'cal-tab'(el) { S.calTab = ['asis', 'insc', 'hechas'].includes(el.dataset.t) ? el.dataset.t : 'asis'; render(); },
+  'cal-tab'(el) { S.calTab = ['asis', 'insc'].includes(el.dataset.t) ? el.dataset.t : 'asis'; render(); },
+  'ar-tab'(el) { S.arTab = el.dataset.t === 'hechas' ? 'hechas' : 'todo'; render(); },
   async 'r-suspend'(el) {
     const susp = el.dataset.v === '1', g = (S.runnerData?.registrations || []).find((x) => x.id === el.dataset.id);
     if (!await confirmAction(susp ? 'Carrera suspendida' : 'Se vuelve a celebrar',
@@ -7341,7 +7350,7 @@ document.addEventListener('visibilitychange', async () => {
 
 // ---------- eventos (delegados) ----------
 
-const RUNNER_ACTIONS = new Set(['stages-edit', 'stage-res', 'pair-edit', 'pair-answer', 'chro-write', 'ar-open', 'cal-tab', 'eq-tab', 'circuit-pick', 'r-web', 'note-edit', 'car-open', 'w-sign', 'w-del', 'w-repeat', 'w-add-fed', 'w-add-reg', 'r-join', 'r-leave', 'r-new', 'r-new-fed', 'r-forget', 'r-refresh', 'r-joined', 'r-paid', 'r-join-go', 'r-delete-mine', 'r-join-race', 'circ-cancel', 'news-reply']);
+const RUNNER_ACTIONS = new Set(['stages-edit', 'stage-res', 'pair-edit', 'pair-answer', 'chro-write', 'ar-open', 'cal-tab', 'ar-tab', 'eq-tab', 'circuit-pick', 'r-web', 'note-edit', 'car-open', 'w-sign', 'w-del', 'w-repeat', 'w-add-fed', 'w-add-reg', 'r-join', 'r-leave', 'r-new', 'r-new-fed', 'r-forget', 'r-refresh', 'r-joined', 'r-paid', 'r-join-go', 'r-delete-mine', 'r-join-race', 'circ-cancel', 'news-reply']);
 // los enlaces de la ventana emergente (p. ej. las carreras de un compañero) cierran la ventana al navegar
 document.getElementById('dialog').addEventListener('click', (ev) => { if (ev.target.closest('a[href^="#/"]')) ev.currentTarget.close(); });
 $app.addEventListener('click', (ev) => {
