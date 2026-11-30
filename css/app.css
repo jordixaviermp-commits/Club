@@ -3545,3 +3545,21 @@ main.slide-l { animation: slide-l .22s ease-out; } main.slide-r { animation: sli
 .mt2 .ar-tabs .t-hechas b { font-size: 11px; background: color-mix(in srgb, var(--muted) 22%, transparent); color: var(--muted); }
 .mt2 .ar-tabs .t-hechas.on { color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.14); } .mt2 .ar-tabs .t-hechas.on b { background: var(--st-done); color: #fff; }
 .mt2 .mt-seg.ar-tabs .t-todo b, .mt2 .mt-seg.ar-tabs .t-todo.on b { background: var(--lc); color: #fff; }
+/* Medios: el icono del título de la ventana no se desborda; foto de la noticia en el formulario, la lista y la memoria */
+.dlg h2 > .ico, .dlg h2 > svg { width: 22px; height: 22px; flex: none; vertical-align: -4px; margin-right: .3rem; }
+.md-proof { margin: .4rem 0; padding: .6rem .7rem .7rem; border: 1px solid var(--line); border-radius: 12px; }
+.md-proof legend { padding: 0 .3rem; font-weight: 700; font-size: var(--fs-3); }
+.md-photo { position: relative; margin: .5rem 0 .2rem; }
+.md-ph { position: relative; display: grid; place-items: center; align-content: center; gap: .15rem; min-height: 88px; border: 2px dashed var(--line); border-radius: 12px; color: var(--muted); font-size: var(--fs-2); text-align: center; cursor: pointer; overflow: hidden; background: var(--card); }
+.md-ph .ico, .md-ph svg { width: 26px !important; height: 26px !important; margin: 0 !important; }
+.md-ph span { display: grid; font-weight: 700; } .md-ph small { font-weight: 500; opacity: .8; }
+.md-ph img { display: block; width: 100%; max-height: 220px; object-fit: contain; background: #0001; }
+.md-ph.has { border-style: solid; border-color: var(--ok); } .md-ph.has > svg, .md-ph.has > span { display: none; }
+.md-ph-x { position: absolute; top: 6px; right: 6px; z-index: 2; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: rgba(20, 30, 40, .78); color: #fff; cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); }
+.md-ph-x[hidden] { display: none; } .md-ph-x svg { width: 16px; height: 16px; stroke: #fff; fill: none; stroke-width: 2.5; stroke-linecap: round; }
+.md-ph-note { margin: .3rem 0 0; }
+.md-big { display: block; width: 100%; max-height: 70vh; object-fit: contain; border-radius: 10px; border: 1px solid var(--line); }
+.md-proofs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .7rem; }
+.md-proofs figure { margin: 0; break-inside: avoid; } .md-proofs img { display: block; width: 100%; max-height: 200px; object-fit: contain; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.md-proofs figcaption { display: grid; margin-top: .25rem; font-size: var(--fs-2); } .md-proofs figcaption span { color: var(--muted); }
+.md-proof-load { display: grid; place-items: center; height: 100px; color: var(--muted); font-size: var(--fs-2); border: 1px dashed var(--line); border-radius: 8px; }
