@@ -780,6 +780,7 @@ function render() {
   else if (S.code && S.runnerData) html = runnerScreen(view);
   else html = viewWelcome();
   $app.innerHTML = html;
+  if (S.slide) { const m = $app.querySelector('main'), dir = S.slide; S.slide = ''; if (m) { m.classList.add('slide-' + dir); setTimeout(() => m.classList.remove('slide-' + dir), 300); } }   // entra deslizando desde el lado del que vienes
   initPager();
   fitGreeting();
   syncSearchMode();
@@ -7548,6 +7549,34 @@ $app.addEventListener('change', async (ev) => {
     if (card.closest('.nt-stack') && card.dataset.pos !== '0') return;
     go(`${runnerHref('carrera')}/${card.dataset.id}/carreras`);
   });
+})();
+
+// Deslizar con el dedo a izquierda/derecha para pasar a la pestaña de al lado del menú de abajo (corredor y dirección).
+// No se activa sobre lo que ya se desliza (pila de carreras, páginas de Carreras, tablas...) salvo que esté en su tope, ni junto a los bordes (gesto «atrás» del móvil), ni con una ventana abierta.
+(() => {
+  let g = null;
+  const canScroll = (el, dx) => { for (let n = el; n && n !== document.body; n = n.parentElement) {
+    if (n.matches?.('input, select, textarea, [contenteditable="true"], .nt-stack, .no-swipe')) return true;
+    if (n.scrollWidth > n.clientWidth + 2 && /(auto|scroll)/.test(getComputedStyle(n).overflowX)) {
+      const atStart = n.scrollLeft <= 1, atEnd = n.scrollLeft + n.clientWidth >= n.scrollWidth - 2;
+      if (dx < 0 ? !atEnd : !atStart) return true;   // aún puede moverse hacia donde voy: es suyo el gesto
+    } }
+    return false; };
+  document.addEventListener('touchstart', (ev) => {
+    const t = ev.touches[0]; g = null;
+    if (ev.touches.length !== 1 || !t || document.getElementById('dialog')?.open || !$app.querySelector('nav.tabs a.on')) return;
+    if (t.clientX < 24 || t.clientX > innerWidth - 24) return;
+    g = { x: t.clientX, y: t.clientY, t: Date.now(), target: ev.target };
+  }, { passive: true });
+  document.addEventListener('touchend', (ev) => {
+    if (!g) return; const s = g; g = null; const t = ev.changedTouches[0]; if (!t) return;
+    const dx = t.clientX - s.x, dy = t.clientY - s.y;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.7 || Date.now() - s.t > 800) return;
+    if (canScroll(s.target, dx)) return;
+    const links = [...$app.querySelectorAll('nav.tabs a')], i = links.findIndex((a) => a.classList.contains('on')), to = links[i + (dx < 0 ? 1 : -1)];
+    if (!to || i < 0) return;
+    S.slide = dx < 0 ? 'l' : 'r'; location.hash = to.getAttribute('href');
+  }, { passive: true });
 })();
 
 // Recordar si un desplegable estaba abierto (p. ej. «Mis carreras») al volver a pintar la pantalla.
