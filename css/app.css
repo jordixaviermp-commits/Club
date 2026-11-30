@@ -3602,3 +3602,6 @@ main { will-change: auto; }
 .mt2 .ar-older[open] > summary .mt-chev { transform: rotate(180deg); }
 .mt2 .ar-older > .mt-list { padding: 0 8px 8px; }
 .mt2 .ss-ms .yr { color: var(--text); font-weight: 800; } .mt2 .ss-ms .yr small { font-size: .55rem; font-weight: 800; }
+
+/* Mis carreras: la flecha del desplegable, a la derecha como en las demás secciones */
+.mt2 .part-card > details > summary.mt-h .mt-chev { margin-left: auto; }
