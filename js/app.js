@@ -1550,22 +1550,26 @@ function seasonStrip(marks, year, legend = [], { label = 'Tu temporada', extra =
     <div class="ss-cols">${by.map(col).join('')}</div><div class="ss-ms">${'EFMAMJJASOND'.split('').map((m, i) => `<span${i === curM ? ' class="now"' : ''}>${m}</span>`).join('')}</div>
     ${leg.length || extra ? `<p class="ss-leg">${leg.map(([k, t]) => `<span><i class="ss-m ${k}"></i>${esc(t)}</span>`).join('')}${extra ? `<b class="ss-next">${esc(extra)}</b>` : ''}</p>` : ''}</div>`;
 }
-/** La temporada que viene en una sola línea (enero a diciembre): solo lo que aún no he corrido (asistiré = cuadrado verde, inscrito = aro amarillo), con «hoy» marcado.
- *  Las carreras muy juntas se agrupan en una pastilla con su número. Fina a propósito: ocupa unos 30 px. */
-function seasonLine(marks, year, more = 0) {
-  const ms = marks.filter((x) => x.date && yearOf(x.date) === year && (x.cls === 'asis' || x.cls === 'insc')).sort((a, b) => a.date.localeCompare(b.date));
-  if (!ms.length && !more) return '';
-  const s = Date.UTC(year, 0, 1), e = Date.UTC(year + 1, 0, 1), pct = (iso) => ((new Date(iso + 'T12:00:00Z') - s) / (e - s)) * 100;
+/** Lo que queda en una sola línea: los próximos 12 meses desde el mes actual (así salen también las carreras del año que viene), solo lo que aún no he corrido
+ *  (asistiré = cuadrado verde, inscrito = aro amarillo), con «hoy» marcado. Las muy juntas se agrupan en una pastilla con su número. Ocupa unos 30 px. */
+function seasonLine(marks) {
+  const today = todayISO(), y0 = Number(today.slice(0, 4)), m0 = Number(today.slice(5, 7)) - 1;
+  const start = Date.UTC(y0, m0, 1), end = Date.UTC(y0, m0 + 12, 1), pct = (iso) => ((new Date(iso + 'T12:00:00Z') - start) / (end - start)) * 100;
+  const ms = marks.filter((x) => x.date && (x.cls === 'asis' || x.cls === 'insc') && x.date >= today && pct(x.date) < 100).sort((a, b) => a.date.localeCompare(b.date));
+  const after = marks.filter((x) => x.date && (x.cls === 'asis' || x.cls === 'insc') && pct(x.date) >= 100).length;
+  if (!ms.length && !after) return '';
   const groups = []; for (const x of ms) { const q = pct(x.date), g = groups[groups.length - 1]; if (g && q - g.p0 < 3.4) g.items.push(x); else groups.push({ p0: q, items: [x] }); }
-  const now = yearOf(todayISO()) === year ? pct(todayISO()) : null, curM = now !== null ? Number(todayISO().slice(5, 7)) - 1 : -1;
+  const now = pct(today);
   const mk = (g) => { const it = g.items, left = Math.max(2, Math.min(98, g.p0 + (it.length > 1 ? 1.2 : 0))), tip = esc(it.map((x) => x.tip).join('\n'));
     if (it.length === 1) return `<i class="sl-m ${it[0].cls}" style="left:${left}%" title="${tip}"></i>`;
     const kind = it.every((x) => x.cls === 'asis') ? 'asis' : it.every((x) => x.cls === 'insc') ? 'insc' : 'mix';
     return `<b class="sl-g ${kind}" style="left:${left}%" title="${tip}">${it.length}</b>`; };
   const nA = ms.filter((x) => x.cls === 'asis').length, nI = ms.length - nA;
-  return `<div class="sl${more ? ' has-more' : ''}" role="img" aria-label="Lo que queda de ${year}: ${nA} asistiré y ${nI} inscrito${more ? `, y ${more} más el año siguiente` : ''}">
-    <div class="sl-track">${now !== null ? `<i class="sl-past" style="width:${now}%"></i><i class="sl-now" style="left:${now}%" title="Hoy"></i>` : ''}${groups.map(mk).join('')}</div>
-    <div class="sl-ms">${'EFMAMJJASOND'.split('').map((m, i) => `<span${i === curM ? ' class="now"' : ''}>${m}</span>`).join('')}</div>${more ? `<em class="sl-more" title="Carreras del año siguiente">+${more}</em>` : ''}</div>`;
+  const letters = Array.from({ length: 12 }, (_, i) => { const m = (m0 + i) % 12, yr = y0 + Math.floor((m0 + i) / 12);
+    return `<span class="${i === 0 ? 'now' : ''}${m === 0 && i > 0 ? ' yr' : ''}">${m === 0 && i > 0 ? `<small>'${String(yr).slice(2)}</small>` : 'EFMAMJJASOND'[m]}</span>`; }).join('');
+  return `<div class="sl${after ? ' has-more' : ''}" role="img" aria-label="Los próximos 12 meses: ${nA} asistiré y ${nI} inscrito${after ? `, y ${after} más adelante` : ''}">
+    <div class="sl-track"><i class="sl-now" style="left:${now}%" title="Hoy"></i>${groups.map(mk).join('')}</div>
+    <div class="sl-ms">${letters}</div>${after ? `<em class="sl-more" title="Más allá de los 12 meses">+${after}</em>` : ''}</div>`;
 }
 /** «Mis números»: la temporada de un vistazo (cifras grandes, cómo voy en el club, comparación con el año pasado y la temporada en una línea) y, debajo, todas las casillas. */
 function numbersGrid({ d, year, list, sent, ad, upN, upcoming = [], top = '' }) {
@@ -1724,7 +1728,7 @@ function myRacesCard(d) {
       <a href="#" class="tile t-next" data-act="goto-sec" data-to="sec-cal" data-tab="${asis.length || !insc.length ? 'asis' : 'insc'}"><span class="t-n">${upcoming.length}</span><span class="t-l">Próximas</span>${ico('cal', 't-ico')}<small>${upcoming.length ? [asis.length ? `${asis.length} asistiré` : '', insc.length ? `${insc.length} sin pagar` : ''].filter(Boolean).join(' · ') : 'ninguna apuntada'}</small></a>
       <a href="#" class="tile t-done" data-act="goto-sec" data-to="sec-nums"><span class="t-n">${hechas.length}</span><span class="t-l">Hechas</span>${ico('ok', 't-ico')}<small>${doneSub}</small></a>
     </div>
-    ${seasonLine(seasonMarks, S.myYear, upcoming.filter((g) => yearOf(g.date) > S.myYear).length)}
+    ${S.myYear === new Date().getFullYear() ? seasonLine(seasonMarks) : ''}
     ${nextHero(upcoming[0], { dleft, myCat, due: upcoming[0] && S.payDue.has(upcoming[0].id) })}
     ${(() => { const n = (() => { const its = ad.items || [], rank = { result: 0, cron: 1 };
         const near = its.filter((x) => x.type !== 'pay' && x.age <= 7).sort((a, b) => rank[a.type] - rank[b.type] || b.age - a.age)[0];
