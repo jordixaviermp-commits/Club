@@ -3594,3 +3594,10 @@ main { will-change: auto; }
 /* ventana de la crónica: tu texto y el resultado, uno debajo de otro */
 .ar-ver { margin: .6rem 0; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); } .ar-ver h4 { display: flex; align-items: center; gap: .4rem; margin: 0 0 .3rem; font-size: var(--fs-2); text-transform: uppercase; letter-spacing: .03em; color: var(--muted); } .ar-ver h4 .ico { width: 14px; height: 14px; }
 .ar-ver .ar-txt { margin: 0; white-space: normal; }
+
+/* Pendiente: las más antiguas, plegadas */
+.mt2 .ar-older { margin-top: 8px; border: 1px dashed var(--line); border-radius: 12px; }
+.mt2 .ar-older > summary { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 12px; list-style: none; cursor: pointer; font-size: var(--fs-3); font-weight: 700; color: var(--muted); }
+.mt2 .ar-older > summary::-webkit-details-marker { display: none; } .mt2 .ar-older > summary > span { flex: 1; } .mt2 .ar-older > summary .ico { width: 15px; height: 15px; }
+.mt2 .ar-older[open] > summary .mt-chev { transform: rotate(180deg); }
+.mt2 .ar-older > .mt-list { padding: 0 8px 8px; }
