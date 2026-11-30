@@ -3488,3 +3488,14 @@ a.cal-cell { text-decoration: none; }
 @keyframes slide-r { from { transform: translateX(-28px); opacity: .35; } to { transform: none; opacity: 1; } }
 main.slide-l { animation: slide-l .22s ease-out; } main.slide-r { animation: slide-r .22s ease-out; }
 @media (prefers-reduced-motion: reduce) { main.slide-l, main.slide-r { animation: none; } }
+
+/* Material de una crónica (Redes): miniaturas del mismo tamaño y tres botones — descargar todo, copiar texto y compartir en Instagram */
+.chro-car { align-items: start; }
+.chro-car figure { margin: 0; overflow: hidden; border-radius: 12px; }
+.chro-car .chro-close video { aspect-ratio: 1; }
+.chro-acts2 { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: .6rem 0 .5rem; }
+.chro-acts2 .btn { justify-content: center; }
+.chro-dlg .btn.block small { font-weight: 500; opacity: .75; margin-left: .25rem; }
+.chro-car { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.chro-acts2 .btn { white-space: nowrap; padding-inline: .4rem; gap: .35rem; font-size: var(--fs-3); display: inline-flex; align-items: center; }
+.chro-acts2 .btn .ico { width: 16px; height: 16px; flex: none; margin: 0; }
