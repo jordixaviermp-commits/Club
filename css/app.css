@@ -3525,3 +3525,8 @@ main.slide-l { animation: slide-l .22s ease-out; } main.slide-r { animation: sli
 .mt2 .ar-recent-h { display: flex; align-items: center; gap: 6px; margin: 14px 0 6px; font-size: var(--fs-2); font-weight: 800; letter-spacing: .03em; text-transform: uppercase; color: var(--muted); } .mt2 .ar-recent-h .ico { width: 14px; height: 14px; color: var(--ok); }
 .mt2 .ar-recent .mt-row { opacity: .92; }
 .mt2 .ar-more { width: 100%; margin-top: 8px; justify-content: center; }
+/* Hechas: cada carrera en pocas líneas (nombre con flecha, fecha, y debajo en una fila: resultado, crónica y cuándo salió en redes) */
+.mt2 .ar-hechas .mt-chips { gap: 5px; }
+.mt2 .ar-hechas .mt-chip { min-height: 28px; padding: 2px 9px; font-size: var(--fs-2); }
+.mt2 .ar-hechas .mt-chip .ico { width: 13px; height: 13px; }
+.mt2 .ar-hechas .ar-pubs { margin-top: 4px; }
