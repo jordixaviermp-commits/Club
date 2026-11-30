@@ -454,7 +454,7 @@ async function onRoute() {
       if ((sub === 'equipo' || (sub === '' && S.regView === 'cal')) && !S.team) loadTeam();
       if (sub === 'federaciones' && !S.fed) loadFed();
       if (sub === 'contrato') loadMyDocs();
-      if (sub === 'mi' && !S.preview && S.watch === undefined) loadWatch().then(() => { if (parseRoute().view === 'mi' && !S.rdraft?.wk) render(); });
+      if ((sub === 'mi' || sub === '') && !S.preview && S.watch === undefined) loadWatch().then(() => { if (['mi', ''].includes(parseRoute().view) && !S.rdraft?.wk) render(); });
       if (sub === 'noticias') enterNews();
       if (sub === 'nueva' && !S.team) loadTeam();
       if (sub === 'carrera' && !S.team) loadTeam();
@@ -1972,14 +1972,13 @@ function participationCard({ rows, list, sent, ar }) {
     if (x) return { pos: x.position, gen: generalOf(x), time: x.time_seconds, km: x.km, elev: x.elevation, cat: x.category, dnf: x.dnf, mod: x.modality, sub: x.subtype };
     if (g) return { pos: g.my_result.position, gen: generalOf(g.my_result), time: g.my_result.time_seconds, km: g.km, elev: g.elevation, cat: '', dnf: g.my_result.dnf, mod: g.modality, sub: g.subtype };
     return {}; };
-  const pods = rows.filter((r) => isPodium(stats(r).pos)).length, kmT = Math.round(rows.reduce((n, r) => n + (Number(stats(r).km) || 0), 0));
   const row = (r) => { const s = stats(r), pod = isPodium(s.pos), badge = s.dnf ? '<span class="pt-b dnf" title="Abandonó">DNF</span>' : pod ? `<span class="pt-b pod"><i class="medal m${s.pos}">${s.pos}</i></span>` : s.pos ? `<span class="pt-b">${s.pos}º</span>` : '<span class="pt-b none" title="Sin puesto">—</span>';
     const bits = [s.time ? `${ico('timer')}${formatTime(s.time, true)}` : '', s.km ? `${ico('ruler')}${esc(kmText(s.km))}` : '', s.elev ? `${ico('mountain')}${esc(elevText(s.elev))}` : '', s.gen ? `${ico('flag')}Gral. ${s.gen}º` : '', s.cat ? `${ico('users')}${esc(s.cat)}` : ''].filter(Boolean);
     return `<li class="pt-row${pod ? ' pod' : ''}"><a class="pt-a" href="${runnerHref('carrera')}/${r.kind === 'race' ? 'race_' + r.id : r.id}" aria-label="Abrir la carrera ${esc(r.name)}">${badge}<span class="pt-t"><b>${esc(r.name)}</b><small>${esc(formatDate(r.date, false))}${r.place ? ' · ' + esc(r.place) : ''}${s.sub || s.mod ? ' · ' + esc(s.sub && s.sub !== 'Otra' ? s.sub : s.mod) : ''}</small></span><span class="pt-go" aria-hidden="true">${ico('go')}</span></a>
       ${bits.length ? `<p class="pt-stats">${bits.map((x) => `<span>${x}</span>`).join('')}</p>` : ''}
       <div class="mt-chips ar-hechas">${ar.cronTask(r)}</div>${ar.pubsLine(r, true)}</li>`; };
   return `<section class="card cal-card part-card" id="sec-part"><details class="chro-det" data-open-key="part"${S.open?.part ? ' open' : ''}>
-    <summary class="mt-h">${ico('medal')}<h2>Mis carreras ${S.myYear}</h2><small class="mt-hs peek">${rows.length} ${rows.length === 1 ? 'carrera' : 'carreras'}${pods ? ` · ${pods} ${pods === 1 ? 'podio' : 'podios'}` : ''}${kmT ? ` · ${esc(kmText(kmT))}` : ''}</small>${ico('chevd', 'mt-chev')}</summary>
+    <summary class="mt-h">${ico('medal')}<h2>Mis carreras ${S.myYear}</h2><small class="mt-hs peek">${rows.length} ${rows.length === 1 ? 'carrera asistida' : 'carreras asistidas'}${S.chron instanceof Set ? ` · ${rows.filter((r) => r.cron).length} con crónica` : ''}</small>${ico('chevd', 'mt-chev')}</summary>
     ${seasonStrip(rows.map((r) => { const s = stats(r); return { date: r.date, cls: 'run', tip: `${r.name} · ${formatDate(r.date, false)}${s.dnf ? ' · abandonó' : s.pos ? ' · ' + s.pos + 'º' : ''}` }; }), S.myYear, [['run', 'carrera corrida']], { label: 'Mis carreras', peak: true })}
     <ul class="pt-list">${rows.map(row).join('')}</ul>
   </details></section>`;
@@ -2440,7 +2439,7 @@ function viewRunnerHome() {
   const searching = normalize(S.q.runner || '').length >= 2;
   // sin buscar: encima de las carreras, DOS páginas que se deslizan de lado (Movimientos · Calendario); las carreras salen siempre debajo, sea cual sea la página
   const pg = Math.min(2, Math.max(0, S.pg ?? (S.regView === 'cal' ? 1 : 0))), cal = searching ? { card: '', rest: '' } : calHtml(true);
-  const body = searching ? (S.regView === 'cal' ? calHtml() : listHtml()) : `<div class="pg-wrap"><div class="pager" id="pager" data-pg="${pg}"><section class="pg-panel" aria-label="Movimientos del equipo"><div id="pulse-box">${teamPulse(d, 'moves') || '<p class="empty">Aún no hay movimientos del equipo.</p>'}</div></section><section class="pg-panel" aria-label="Calendario">${cal.card}</section><section class="pg-panel" aria-label="Gráficas de inscripciones"><div id="charts-box">${teamPulse(d, 'charts') || '<p class="empty">Aún no hay carreras con inscritos.</p>'}</div></section></div>
+  const body = searching ? listHtml() : `<div class="pg-wrap"><div class="pager" id="pager" data-pg="${pg}"><section class="pg-panel" aria-label="Movimientos del equipo"><div id="pulse-box">${teamPulse(d, 'moves') || '<p class="empty">Aún no hay movimientos del equipo.</p>'}</div></section><section class="pg-panel" aria-label="Calendario">${cal.card}</section><section class="pg-panel" aria-label="Gráficas de inscripciones"><div id="charts-box">${teamPulse(d, 'charts') || '<p class="empty">Aún no hay carreras con inscritos.</p>'}</div></section></div>
     <div class="pg-dots" role="tablist" aria-label="Movimientos, calendario y gráficas">${['Movimientos del equipo', 'Calendario', 'Gráficas de inscripciones'].map((l, i) => `<button type="button" role="tab" class="${i === pg ? 'on' : ''}" data-act="pg-go" data-i="${i}" aria-selected="${i === pg}" aria-label="${l}" title="${l}"></button>`).join('')}</div></div>
     <div class="pg-rest" id="pg-rest"${pg === 1 ? '' : ' hidden'}>${cal.rest}</div>
     ${listHtml()}`;
@@ -2451,7 +2450,8 @@ function viewRunnerHome() {
       ${searchBox('runner', 'Buscar…', { marquee: 'Buscar carrera, corredor, lugar…' })}
       <button class="btn primary add-btn" data-act="r-new" aria-label="Añadir una carrera que no está" title="Añadir una carrera que no está">＋</button>
       ${S.fd?.has ? `<button type="button" class="icon-btn fbtn${S.fd.active ? ' on' : ''}" data-act="r-filters" aria-label="Filtros${S.fd.active ? ' (activos)' : ''}" title="Filtros">${icon(ICON_FILTER)}${S.fd.active ? '<i class="fdot"></i>' : ''}</button>` : ''}
-      <button type="button" class="icon-btn fbtn view-btn${S.regView === 'cal' ? ' on' : ''}" data-act="reg-view" aria-label="${S.regView === 'cal' ? 'Ver como lista' : 'Ver calendario'}" title="${S.regView === 'cal' ? 'Ver como lista' : 'Ver calendario'}">${icon(S.regView === 'cal' ? ICON_LIST : ICON_CAL)}</button>
+      ${S.preview ? '' : (() => { const live = Array.isArray(S.watch) ? S.watch.filter((w) => !watchInfo(w, watchToday()).past).length : 0, u = watchUrgent();
+        return `<a class="icon-btn fbtn star-tb${live ? ' on' : ''}" href="#/mi/valorar" aria-label="Por valorar: tus carreras guardadas${live ? ` (${live})` : ''}${u ? ', hay un plazo a punto de cerrarse' : ''}" title="Por valorar">${ico('star')}${live ? `<b class="star-n">${live}</b>` : ''}${u ? '<i class="fdot"></i>' : ''}</a>`; })()}
     </div>
     ${normalize(S.q.runner || '').length >= 2 ? '' : nextRacesBanner(d, regs)}
     <div id="search-results">${runnerSearchResults(S.q.runner)}</div>
@@ -2534,10 +2534,9 @@ function viewRunnerMine() {
   if (!S.preview && parseRoute().id === 'valorar') return viewWatch();
   return frame(runnerTitle(), `
     ${previewBanner()}
-    <div class="mt2">${S.preview ? '' : miTabs('mi')}
+    <div class="mt2">
     ${myRacesCard(d)}</div>
-    ${installHint()}
-    ${versionLine()}`,
+    ${installHint()}`,
   { rtab: 'mi' });
 }
 
@@ -2569,13 +2568,6 @@ async function loadWatch() {
 const watchUrgent = () => (Array.isArray(S.watch) ? S.watch.filter((w) => watchInfo(w, watchToday()).urgent).length : 0);
 const watchKey = (g) => `${g.date}|${normalize(g.name)}`;
 const watchSaved = (g) => (Array.isArray(S.watch) ? S.watch.find((w) => watchKey(w) === watchKey(g)) : null);
-
-/** Selector de arriba de «Mi temporada»: Mi temporada | Por valorar. */
-const miTabs = (cur) => {
-  const live = Array.isArray(S.watch) ? S.watch.filter((w) => !watchInfo(w, watchToday()).past).length : 0, u = watchUrgent();
-  return `<div class="seg2 mi-seg" role="tablist" aria-label="Mi temporada"><a href="#/mi" class="${cur === 'mi' ? 'on' : ''}" role="tab" aria-selected="${cur === 'mi'}">${ico('calcheck')}Mi temporada</a>
-    <a href="#/mi/valorar" class="${cur === 'valorar' ? 'on' : ''}" role="tab" aria-selected="${cur === 'valorar'}">${ico('star')}Por valorar${live ? `<b>${live}</b>` : ''}${u ? '<i class="seg-dot" title="Plazo de inscripción a punto de cerrarse"></i>' : ''}</a></div>`;
-};
 
 /** Tarjeta de una carrera guardada. */
 function watchCard(w, i) {
@@ -2615,9 +2607,8 @@ function viewWatch() {
         ${old.length ? `<details class="card wold"><summary><b>Ya pasaron (${old.length})</b> <span class="muted">· quítalas cuando quieras</span></summary>${old.map((x) => watchCard(x.w, x.i)).join('')}</details>` : ''}
         <p class="hint center">La lista es solo tuya. La carrera (sin tu nombre) está también en Carreras para que otros la encuentren.</p>`;
   }
-  return frame(runnerTitle(), `<div class="mt2">${miTabs('valorar')}</div>
-    <div class="toolbar wtool"><h2 class="wtitle">${ico('star')}Por valorar</h2>${Array.isArray(w) ? `<a class="btn primary" href="#/valorar/nueva">${ico('plus')}Guardar carrera</a>` : ''}</div>
-    ${body}`, { rtab: 'mi' });
+  return frame(runnerTitle(), `<div class="toolbar wtool"><h2 class="wtitle">${ico('star')}Por valorar</h2>${Array.isArray(w) ? `<a class="btn primary" href="#/valorar/nueva">${ico('plus')}Guardar carrera</a>` : ''}</div>
+    ${body}`, { rtab: '', back: runnerHref('') });   // «Por valorar» cuelga de Carreras (la estrellita de arriba)
 }
 
 /** Formulario para guardar o corregir una carrera por valorar. */

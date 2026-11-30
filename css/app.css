@@ -3430,9 +3430,9 @@ a.cal-cell { text-decoration: none; }
 .mt2 .mt-seg.cal3 button.on { color: var(--text); font-weight: 800; }
 .mt2 .mt-seg.cal3 .t-asis.on b { background: var(--st-sure); color: #fff; } .mt2 .mt-seg.cal3 .t-insc.on b { background: var(--st-pend); color: #3a2600; } .mt2 .mt-seg.cal3 .t-hechas.on b { background: var(--st-done); color: #fff; }
 
-.mt2 { --st-done: #1d3557; --st-sure: #12a150; --st-pend: #f5a300; }
-:root[data-theme="dark"] .mt2 { --st-done: #a9c1e8; --st-sure: #3ddc84; --st-pend: #ffc633; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mt2 { --st-done: #a9c1e8; --st-sure: #3ddc84; --st-pend: #ffc633; } }
+.mt2 { --st-done: #1d3557; --st-sure: #12a150; --st-pend: #f5a300; --st-run: #1e88ff; }
+:root[data-theme="dark"] .mt2 { --st-done: #a9c1e8; --st-sure: #3ddc84; --st-pend: #ffc633; --st-run: #5aa8ff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mt2 { --st-done: #a9c1e8; --st-sure: #3ddc84; --st-pend: #ffc633; --st-run: #5aa8ff; } }
 /* Estados con color Y forma distintos (se ven aunque sean pequeños): hecha = círculo oscuro · asistiré = cuadrado verde · inscrito = aro amarillo */
 /* Franja de la temporada (Mi calendario y Mis números): fina, una casilla por mes con sus carreras en puntitos (no se pisan) */
 .mt2 .ss { margin: 8px 0 6px; }
@@ -3442,7 +3442,7 @@ a.cal-cell { text-decoration: none; }
 .mt2 .ss-dots { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 2px; max-width: 24px; }
 .mt2 .ss-n { font-size: .68rem; font-weight: 800; color: var(--text); line-height: 1; }
 .mt2 .ss-ms { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; margin-top: 2px; text-align: center; font-size: .58rem; font-weight: 700; color: var(--muted); } .mt2 .ss-ms .now { color: var(--kpi); font-weight: 800; }
-.mt2 .ss-m { display: block; width: 7px; height: 7px; border-radius: 50%; background: var(--st-done); flex: none; box-sizing: border-box; }
+.mt2 .ss-m { display: block; width: 7px; height: 7px; border-radius: 50%; background: var(--st-run); flex: none; box-sizing: border-box; }
 .mt2 .ss-m.asis { background: var(--st-sure); border-radius: 2px; }
 .mt2 .ss-m.insc { background: transparent; border: 2px solid var(--st-pend); }
 .mt2 .ss-m.m1 { background: #f2c230; } .mt2 .ss-m.m2 { background: #b9c2c9; } .mt2 .ss-m.m3 { background: #d99a5b; } .mt2 .ss-m.t10 { background: #14a3a8; } .mt2 .ss-m.dnf { background: var(--bad-2); }
@@ -3575,8 +3575,8 @@ main { will-change: auto; }
 .mt2 .pt-row .mt-chips { margin: 4px 0 0 50px; }
 .mt2 .pt-row .ar-pubs { margin: 4px 0 0 50px; }
 /* franja de la temporada: el mes con más carreras resaltado */
-.mt2 .ss-c.peak { background: color-mix(in srgb, var(--st-done) 15%, var(--mt-soft)); box-shadow: inset 0 0 0 1.5px var(--st-done); }
-.mt2 .ss-ms .peak { color: var(--st-done); font-weight: 900; }
+.mt2 .ss-c.peak { background: color-mix(in srgb, var(--st-run) 15%, var(--mt-soft)); box-shadow: inset 0 0 0 1.5px var(--st-run); }
+.mt2 .ss-ms .peak { color: var(--st-run); font-weight: 900; }
 .mt2 .part-card .ss { margin-top: 10px; }
 
 /* Crónica editada: aviso para la dirección y nota para el corredor */
@@ -3605,3 +3605,9 @@ main { will-change: auto; }
 
 /* Mis carreras: la flecha del desplegable, a la derecha como en las demás secciones */
 .mt2 .part-card > details > summary.mt-h .mt-chev { margin-left: auto; }
+
+/* Carreras: la estrella de «Por valorar» junto al filtro, con su contador */
+.star-tb { position: relative; color: var(--warn-t, #8a6100); }
+.star-tb .ico { width: 20px; height: 20px; } .star-tb.on .ico { fill: var(--warn); stroke: var(--warn-t, #8a6100); }
+.star-tb .star-n { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 4px; display: grid; place-items: center; border-radius: 99px; background: var(--text); color: var(--card); font-size: 11px; font-weight: 800; line-height: 1; box-shadow: 0 0 0 2px var(--card); }
+.star-tb .fdot { position: absolute; top: -2px; left: -2px; }
