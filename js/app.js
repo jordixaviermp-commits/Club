@@ -1540,15 +1540,18 @@ function nextHero(g, { dleft, myCat, due }) {
 }
 /** La temporada en una franja fina: una casilla por mes (enero a diciembre) con un puntito de color por carrera (así no se pisan aunque haya varias seguidas).
  *  Si un mes tiene más de 6, sale el número. `marks`: [{ date, cls, tip }]; `legend`: [[cls, texto] | null]; `extra`: texto a la derecha de la leyenda. */
-function seasonStrip(marks, year, legend = [], { label = 'Tu temporada', extra = '' } = {}) {
+function seasonStrip(marks, year, legend = [], { label = 'Tu temporada', extra = '', peak = false } = {}) {
   const ms = marks.filter((x) => x.date && yearOf(x.date) === year).sort((a, b) => a.date.localeCompare(b.date));
   if (!ms.length) return '';
   const by = Array.from({ length: 12 }, () => []); for (const x of ms) by[Number(x.date.slice(5, 7)) - 1].push(x);
   const curM = yearOf(todayISO()) === year ? Number(todayISO().slice(5, 7)) - 1 : -1, MAX = 6;
-  const col = (list, i) => `<div class="ss-c${i === curM ? ' now' : ''}${list.length ? ' has' : ''}" title="${esc(list.map((x) => x.tip).join('\n'))}">${list.length > MAX ? `<b class="ss-n">${list.length}</b>` : `<div class="ss-dots">${list.map((x) => `<i class="ss-m ${x.cls}"></i>`).join('')}</div>`}</div>`;
+  const mxN = Math.max(...by.map((l) => l.length)), isPeak = (i) => peak && mxN >= 2 && by[i].length === mxN;   // el mes (o meses) con más carreras
+  const MESN = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  if (peak && mxN >= 2) extra = `${extra ? extra + ' · ' : ''}Más: ${by.map((l, i) => (l.length === mxN ? MESN[i] : '')).filter(Boolean).join(' y ')} (${mxN})`;
+  const col = (list, i) => `<div class="ss-c${i === curM ? ' now' : ''}${list.length ? ' has' : ''}${isPeak(i) ? ' peak' : ''}" title="${esc(list.map((x) => x.tip).join('\n'))}">${list.length > MAX ? `<b class="ss-n">${list.length}</b>` : `<div class="ss-dots">${list.map((x) => `<i class="ss-m ${x.cls}"></i>`).join('')}</div>`}</div>`;
   const leg = legend.filter(Boolean).filter(([k]) => ms.some((x) => x.cls === k) || ['m1', 'up'].includes(k));
   return `<div class="ss" role="img" aria-label="${esc(label)} ${year}: ${ms.length} carrera${ms.length === 1 ? '' : 's'} por meses">
-    <div class="ss-cols">${by.map(col).join('')}</div><div class="ss-ms">${'EFMAMJJASOND'.split('').map((m, i) => `<span${i === curM ? ' class="now"' : ''}>${m}</span>`).join('')}</div>
+    <div class="ss-cols">${by.map(col).join('')}</div><div class="ss-ms">${'EFMAMJJASOND'.split('').map((m, i) => `<span class="${i === curM ? 'now' : ''}${isPeak(i) ? ' peak' : ''}">${m}</span>`).join('')}</div>
     ${leg.length || extra ? `<p class="ss-leg">${leg.map(([k, t]) => `<span><i class="ss-m ${k}"></i>${esc(t)}</span>`).join('')}${extra ? `<b class="ss-next">${esc(extra)}</b>` : ''}</p>` : ''}</div>`;
 }
 /** Lo que queda en una sola línea: los próximos 12 meses desde el mes actual (así salen también las carreras del año que viene), solo lo que aún no he corrido
@@ -1713,7 +1716,7 @@ function myRacesCard(d) {
   const seasonMarks = [...hechas.map((r) => ({ date: r.date, cls: 'run', tip: `${r.name} · ${formatDate(r.date, false)} · hecha` })), ...asis.map((g) => ({ date: g.date, cls: 'asis', tip: `${g.name} · ${formatDate(g.date, false)} · asistiré` })), ...insc.map((g) => ({ date: g.date, cls: 'insc', tip: `${g.name} · ${formatDate(g.date, false)} · inscrito, falta pagar` }))];   // hechas · asistiré · inscrito, para la franja de Mi calendario y las barritas de arriba
   const calendar = `<section class="card cal-card" id="sec-cal"><details class="chro-det" data-open-key="cal"${S.open?.cal ? ' open' : ''}>
     <summary class="mt-h">${ico('cal')}<h2>Mi calendario</h2><small class="mt-hs peek">${[asis.length ? `${asis.length} asistiré` : '', insc.length ? `${insc.length} inscrito` : '', ].filter(Boolean).join(' · ') || 'ninguna próxima'}</small><button type="button" class="mt-info" data-act="mt-info" data-k="cal" aria-label="Cómo funciona «Mi calendario»" title="Cómo funciona">${ico('info')}</button>${ico('chevd', 'mt-chev')}</summary>
-    ${seasonStrip(seasonMarks, S.myYear, [['asis', 'asistiré'], ['insc', 'inscrito'], ['run', 'hecha']], { label: 'Mi calendario', extra: (() => { const nx = upcoming.filter((g) => yearOf(g.date) > S.myYear).length; return nx ? `+${nx} en ${S.myYear + 1}` : ''; })() })}
+    ${seasonStrip(seasonMarks.filter((x) => x.cls !== 'run'), S.myYear, [['asis', 'asistiré'], ['insc', 'inscrito']], { label: 'Mi calendario', extra: (() => { const nx = upcoming.filter((g) => yearOf(g.date) > S.myYear).length; return nx ? `+${nx} en ${S.myYear + 1}` : ''; })() })}
     <div class="mt-seg sm cal3" role="tablist">${[['asis', 'check', 'Asistiré', asis.length, 'Apuntado y pagada: seguro que vas'], ['insc', 'pen', 'Inscrito', insc.length, 'Apuntado, falta pagar']].map(([k, ic, l, n, tip]) => `<button type="button" role="tab" aria-selected="${calTab === k}" class="t-${k}${calTab === k ? ' on' : ''}" data-act="cal-tab" data-t="${k}" title="${tip}"><i class="ss-m ${k}"></i>${l}<b>${n}</b></button>`).join('')}</div>
     ${(() => { const L = calTab === 'asis' ? asis : insc;
         return L.length ? `${calTab === 'insc' ? `<p class="cal-pay"><span class="desp-sub">${L.length === 1 ? 'Te falta pagarla' : `Te falta pagar ${L.length}`}${L.some((g) => S.payDue.has(g.id)) ? `<span class="due">${L.filter((g) => S.payDue.has(g.id)).length} por pagar ya</span>` : ''}</span></p>` : ''}
@@ -1725,7 +1728,7 @@ function myRacesCard(d) {
     <div class="tiles">
       <a href="#" class="tile t-pend${todoN ? ' alert' : ''}${ar.urgentN ? ' urgent' : ''}" data-act="goto-sec" data-to="${todoTo}"><span class="t-n">${todoN || '✓'}</span><span class="t-l">Pendiente</span>${ico('flag', 't-ico')}<small>${todoN ? esc((() => { const n0 = parseInt(parts[0], 10) || 0, rest = Math.max(0, todoN - n0); return `${parts[0]}${rest ? ` y ${rest} más` : ''}`; })()) : 'todo al día'}</small></a>
       <a href="#" class="tile t-next" data-act="goto-sec" data-to="sec-cal" data-tab="${asis.length || !insc.length ? 'asis' : 'insc'}"><span class="t-n">${upcoming.length}</span><span class="t-l">Próximas</span>${ico('cal', 't-ico')}<small>${upcoming.length ? [asis.length ? `${asis.length} asistiré` : '', insc.length ? `${insc.length} sin pagar` : ''].filter(Boolean).join(' · ') : 'ninguna apuntada'}</small></a>
-      <a href="#" class="tile t-done" data-act="goto-sec" data-to="sec-nums"><span class="t-n">${hechas.length}</span><span class="t-l">Hechas</span>${ico('ok', 't-ico')}<small>${doneSub}</small></a>
+      <a href="#" class="tile t-done" data-act="goto-sec" data-to="sec-part"><span class="t-n">${hechas.length}</span><span class="t-l">Hechas</span>${ico('ok', 't-ico')}<small>${doneSub}</small></a>
     </div>
     ${S.myYear === new Date().getFullYear() ? seasonLine(seasonMarks) : ''}
     ${nextHero(upcoming[0], { dleft, myCat, due: upcoming[0] && S.payDue.has(upcoming[0].id) })}
@@ -1737,6 +1740,8 @@ function myRacesCard(d) {
 
 
   ${calendar}
+
+  ${participationCard({ rows: hechas, list, sent, ar })}
 
   ${cancelled.length ? `<section class="card season-block canc-block" id="sec-canc">
     <h2 class="sec-h">Suspendidas <small>(${cancelled.length})</small></h2>
@@ -1918,29 +1923,42 @@ function afterRaceModel(d, { pending, noPos, sent, today, ad, results, upcoming,
     return chips.length ? `<div class="ar-pubs">${chips.join('')}</div>` : '';
   };
   const todo = [...todo0].sort((a, b) => lightRank(rowLight(a)) - lightRank(rowLight(b)));   // lo más urgente primero
-  return { list, todo, ok, tasksN, rowHtml, rowLight, urgentN: todo0.filter((r) => rowLight(r) === 'red').length };
+  return { list, todo, ok, tasksN, rowHtml, rowLight, cronTask, pubsLine, urgentN: todo0.filter((r) => rowLight(r) === 'red').length };
 }
 /** «Pendiente»: la única lista de tareas (resultados, crónicas, pagos y datos). Abierta si hay algo por hacer. */
 function afterRaceCard(m) {
   if (!m.list.length) return '';
-  const { tasksN, rowHtml } = m, hechas = (m.hechas || []).filter((r) => !r.todo);   // lo ya terminado; lo que aún tiene un paso pendiente está en «Por hacer» (con sus pasos hechos en verde)
+  const { tasksN, rowHtml } = m, hechas = (m.hechas || []).filter((r) => !r.todo);   // lo ya terminado; lo que aún tiene un paso pendiente sigue en lo pendiente (con sus pasos hechos en verde)
   const todo = m.todo.filter((r) => !(r.pay && r.id === m.heroId));   // el pago de la próxima carrera ya está en su tarjeta de arriba
   const heroOnly = m.todo.length > 0 && todo.length === 0;
-  const tab = S.arTab === 'hechas' ? 'hechas' : 'todo';
-  // «Por hacer» manda (2/3 de la barra) y lleva el color del semáforo de lo más urgente; «Hechas» (1/3) es solo el registro
-  const lt = m.todo.length ? ({ red: 'red', amber: 'amber' }[m.rowLight(m.todo[0])] || 'green') : 'green';
-  const tabs = `<div class="mt-seg sm cal3 ar-tabs" role="tablist">${[['todo', 'Por hacer', todo.length, 'Lo que falta: resultados, crónicas, pagos y datos'], ['hechas', 'Hechas', hechas.length, 'Registro de lo que ya has hecho: resultado, crónica y su estado']].map(([k, l, n, tip]) =>
-    `<button type="button" role="tab" aria-selected="${tab === k}" class="t-${k}${k === 'todo' ? ` lt-${lt}` : ''}${tab === k ? ' on' : ''}" data-act="ar-tab" data-t="${k}" title="${tip}"><i class="ss-m ${k === 'hechas' ? 'run' : 'dot'}"></i>${l}<b>${n}</b></button>`).join('')}</div>`;
-  // lo último que has hecho se queda a la vista debajo de lo pendiente (no desaparece al terminar): las 3 más recientes y el resto, en la pestaña «Hechas»
+  const lt = m.todo.length ? ({ red: 'red', amber: 'amber' }[m.rowLight(m.todo[0])] || 'green') : 'green';   // semáforo de lo más urgente: rojo · naranja · verde
+  // lo que está pendiente y, debajo, lo último que has hecho (se queda siempre a la vista); todas las carreras corridas están en «Mis carreras»
   const recent = hechas.slice(0, 3);
-  const body = tab === 'hechas'
-    ? (hechas.length ? `<ul class="mt-list ar-hechas">${hechas.map((r) => rowHtml(r, 'hechas')).join('')}</ul>` : `<p class="empty small">Aquí irán las carreras de ${S.myYear} cuando termines su resultado y su crónica.</p>`)
-    : `${todo.length ? `<ul class="mt-list">${todo.map((r) => rowHtml(r, 'todo')).join('')}</ul>` : heroOnly ? '<p class="empty small">Solo falta marcar el pago de tu próxima carrera: lo tienes arriba, en su tarjeta.</p>' : '<p class="empty small">No te falta nada. 🎉</p>'}
-      ${recent.length ? `<h3 class="ar-recent-h">${ico('check')}Lo último que has hecho</h3><ul class="mt-list ar-hechas ar-recent">${recent.map((r) => rowHtml(r, 'hechas')).join('')}</ul>${hechas.length > recent.length ? `<button type="button" class="btn small ghost ar-more" data-act="ar-tab" data-t="hechas">Ver las ${hechas.length} hechas</button>` : ''}` : ''}`;
+  const body = `${todo.length ? `<ul class="mt-list">${todo.map((r) => rowHtml(r, 'todo')).join('')}</ul>` : heroOnly ? '<p class="empty small">Solo falta marcar el pago de tu próxima carrera: lo tienes arriba, en su tarjeta.</p>' : '<p class="empty small">No te falta nada. 🎉</p>'}
+      ${recent.length ? `<h3 class="ar-recent-h">${ico('check')}Lo último que has hecho</h3><ul class="mt-list ar-hechas ar-recent">${recent.map((r) => rowHtml(r, 'hechas')).join('')}</ul><a href="#" class="ar-more" data-act="goto-sec" data-to="sec-part">Ver todas mis carreras${m.hechas?.length ? ` (${m.hechas.length})` : ''}${ico('go')}</a>` : ''}`;
   return `<section class="card ar-card ${m.urgentN ? 'st-red' : tasksN ? 'st-todo' : 'st-ok'}" id="sec-after"><details class="chro-det" data-open-key="after"${(S.open?.after ?? true) ? ' open' : ''}>
-    <summary class="mt-h">${ico('flag')}<h2>Pendiente</h2><span class="mt-cnt ${tasksN ? 'todo' : 'ok'}">${tasksN || 'Al día'}</span>${m.peek && tasksN ? `<small class="mt-hs peek">${esc(m.peek.replace(/<[^>]+>/g, ''))}</small>` : ''}<button type="button" class="mt-info" data-act="mt-info" data-k="todo" aria-label="Cómo funciona «Pendiente»" title="Cómo funciona">${ico('info')}</button>${ico('chevd', 'mt-chev')}</summary>
-    ${tabs}
+    <summary class="mt-h">${ico('flag')}<h2>Pendiente</h2><span class="mt-cnt ${tasksN ? 'todo' : 'ok'} lt-${lt}">${tasksN || 'Al día'}</span>${m.peek && tasksN ? `<small class="mt-hs peek">${esc(m.peek.replace(/<[^>]+>/g, ''))}</small>` : ''}<button type="button" class="mt-info" data-act="mt-info" data-k="todo" aria-label="Cómo funciona «Pendiente»" title="Cómo funciona">${ico('info')}</button>${ico('chevd', 'mt-chev')}</summary>
     ${body}
+  </details></section>`;
+}
+
+/** «Mis carreras»: todas las carreras que he corrido en la temporada (con puesto, tiempo, km, desnivel y el estado de su crónica e historia), en filas más completas que las de «Lo último». */
+function participationCard({ rows, list, sent, ar }) {
+  if (!rows.length) return '';
+  const stats = (r) => { const x = list.find((y) => postKeyOf(y) === r.key), g = x ? null : sent.find((y) => postKeyOf(y) === r.key);
+    if (x) return { pos: x.position, gen: generalOf(x), time: x.time_seconds, km: x.km, elev: x.elevation, cat: x.category, dnf: x.dnf, mod: x.modality, sub: x.subtype };
+    if (g) return { pos: g.my_result.position, gen: generalOf(g.my_result), time: g.my_result.time_seconds, km: g.km, elev: g.elevation, cat: '', dnf: g.my_result.dnf, mod: g.modality, sub: g.subtype };
+    return {}; };
+  const pods = rows.filter((r) => isPodium(stats(r).pos)).length, kmT = Math.round(rows.reduce((n, r) => n + (Number(stats(r).km) || 0), 0));
+  const row = (r) => { const s = stats(r), pod = isPodium(s.pos), badge = s.dnf ? '<span class="pt-b dnf" title="Abandonó">DNF</span>' : pod ? `<span class="pt-b pod"><i class="medal m${s.pos}">${s.pos}</i></span>` : s.pos ? `<span class="pt-b">${s.pos}º</span>` : '<span class="pt-b none" title="Sin puesto">—</span>';
+    const bits = [s.time ? `${ico('timer')}${formatTime(s.time, true)}` : '', s.km ? `${ico('ruler')}${esc(kmText(s.km))}` : '', s.elev ? `${ico('mountain')}${esc(elevText(s.elev))}` : '', s.gen ? `${ico('flag')}Gral. ${s.gen}º` : '', s.cat ? `${ico('users')}${esc(s.cat)}` : ''].filter(Boolean);
+    return `<li class="pt-row${pod ? ' pod' : ''}"><a class="pt-a" href="${runnerHref('carrera')}/${r.kind === 'race' ? 'race_' + r.id : r.id}" aria-label="Abrir la carrera ${esc(r.name)}">${badge}<span class="pt-t"><b>${esc(r.name)}</b><small>${esc(formatDate(r.date, false))}${r.place ? ' · ' + esc(r.place) : ''}${s.sub || s.mod ? ' · ' + esc(s.sub && s.sub !== 'Otra' ? s.sub : s.mod) : ''}</small></span><span class="pt-go" aria-hidden="true">${ico('go')}</span></a>
+      ${bits.length ? `<p class="pt-stats">${bits.map((x) => `<span>${x}</span>`).join('')}</p>` : ''}
+      <div class="mt-chips ar-hechas">${ar.cronTask(r)}</div>${ar.pubsLine(r, true)}</li>`; };
+  return `<section class="card cal-card part-card" id="sec-part"><details class="chro-det" data-open-key="part"${S.open?.part ? ' open' : ''}>
+    <summary class="mt-h">${ico('medal')}<h2>Mis carreras ${S.myYear}</h2><small class="mt-hs peek">${rows.length} ${rows.length === 1 ? 'carrera' : 'carreras'}${pods ? ` · ${pods} ${pods === 1 ? 'podio' : 'podios'}` : ''}${kmT ? ` · ${esc(kmText(kmT))}` : ''}</small>${ico('chevd', 'mt-chev')}</summary>
+    ${seasonStrip(rows.map((r) => { const s = stats(r); return { date: r.date, cls: 'run', tip: `${r.name} · ${formatDate(r.date, false)}${s.dnf ? ' · abandonó' : s.pos ? ' · ' + s.pos + 'º' : ''}` }; }), S.myYear, [['run', 'carrera corrida']], { label: 'Mis carreras', peak: true })}
+    <ul class="pt-list">${rows.map(row).join('')}</ul>
   </details></section>`;
 }
 
@@ -6801,8 +6819,8 @@ const actions = {
   },
   'eq-tab'(el) { S.eqTab = el.dataset.t === 'imp' ? 'imp' : 'res'; render(); },
   async 'mt-info'(el) {
-    if (el.dataset.k === 'cal') return choose('Mi calendario', '<b>Asistiré</b>: las carreras a las que estás apuntado y ya has pagado (o que son gratis): seguro que vas.<br><br><b>Inscrito</b>: estás apuntado pero falta marcar el pago; al marcarlo, pasa a «Asistiré».<br><br>Toca una para abrirla: ves quién va, marcas el pago, añades una nota o te borras.<br><br>Lo que ya has corrido (resultado, crónica…) está en <b>Pendiente → Hechas</b>.', [{ label: 'Entendido', value: true, kind: 'primary' }]);
-    return choose('Pendiente', `En <b>Por hacer</b>, todo lo que te falta, carrera a carrera (y debajo, lo último que has hecho; en <b>Hechas</b> está todo): <b>naranja</b> = por hacer, <b>verde</b> = hecho, <b>punteado</b> = espera a lo anterior.<br><br><b>Semáforo:</b> 🔴 <b>urgente</b> = la carrera es dentro de 2 días o menos (o el pago sin marcar y faltan 3), o quedan 2 días o menos del plazo de una semana para el resultado y la crónica; 🟠 <b>pronto</b> = de 3 a 7 días; 🟢 <b>tranquilo</b> = más de 7 días o ya hecho.<br><br>${WEEK_RULE}<br><br>${CHRONICLE_RULE} Para la crónica <b>basta con 2 líneas y una foto</b>: los datos ya los tenemos y el resumen y la publicación los hacemos nosotros.`, [{ label: 'Entendido', value: true, kind: 'primary' }]);
+    if (el.dataset.k === 'cal') return choose('Mi calendario', '<b>Asistiré</b>: las carreras a las que estás apuntado y ya has pagado (o que son gratis): seguro que vas.<br><br><b>Inscrito</b>: estás apuntado pero falta marcar el pago; al marcarlo, pasa a «Asistiré».<br><br>Toca una para abrirla: ves quién va, marcas el pago, añades una nota o te borras.<br><br>Todo lo que has corrido (puesto, tiempo, crónica…) está en <b>Mis carreras</b>.', [{ label: 'Entendido', value: true, kind: 'primary' }]);
+    return choose('Pendiente', `En <b>Por hacer</b>, todo lo que te falta, carrera a carrera (y debajo, lo último que has hecho; todas las carreras que has corrido están en <b>Mis carreras</b>): <b>naranja</b> = por hacer, <b>verde</b> = hecho, <b>punteado</b> = espera a lo anterior.<br><br><b>Semáforo:</b> 🔴 <b>urgente</b> = la carrera es dentro de 2 días o menos (o el pago sin marcar y faltan 3), o quedan 2 días o menos del plazo de una semana para el resultado y la crónica; 🟠 <b>pronto</b> = de 3 a 7 días; 🟢 <b>tranquilo</b> = más de 7 días o ya hecho.<br><br>${WEEK_RULE}<br><br>${CHRONICLE_RULE} Para la crónica <b>basta con 2 líneas y una foto</b>: los datos ya los tenemos y el resumen y la publicación los hacemos nosotros.`, [{ label: 'Entendido', value: true, kind: 'primary' }]);
   },
   async 'stages-edit'(el) {
     const kind = el.dataset.kind, id = el.dataset.id, admin = el.dataset.admin === '1';
@@ -7598,9 +7616,11 @@ $app.addEventListener('change', async (ev) => {
 })();
 
 // Deslizar con el dedo a izquierda/derecha para pasar a la pestaña de al lado del menú de abajo (corredor y dirección).
-// No se activa sobre lo que ya se desliza (pila de carreras, páginas de Carreras, tablas...) salvo que esté en su tope, ni junto a los bordes (gesto «atrás» del móvil), ni con una ventana abierta.
+// La pantalla acompaña al dedo (se desplaza y se atenúa) y por el borde por el que viene la siguiente asoma su nombre con un degradado; si no se llega al umbral, vuelve a su sitio.
+// No se activa sobre lo que ya se desliza (pila de carreras, páginas de Carreras, tablas) salvo que esté en su tope, ni junto a los bordes (gesto «atrás» del móvil), ni con una ventana abierta.
 (() => {
   let g = null;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const canScroll = (el, dx) => { for (let n = el; n && n !== document.body; n = n.parentElement) {
     if (n.matches?.('input, select, textarea, [contenteditable="true"], .nt-stack, .no-swipe')) return true;
     if (n.scrollWidth > n.clientWidth + 2 && /(auto|scroll)/.test(getComputedStyle(n).overflowX)) {
@@ -7608,21 +7628,41 @@ $app.addEventListener('change', async (ev) => {
       if (dx < 0 ? !atEnd : !atStart) return true;   // aún puede moverse hacia donde voy: es suyo el gesto
     } }
     return false; };
+  const peek = () => { let e = document.getElementById('swipe-peek'); if (!e) { e = document.createElement('div'); e.id = 'swipe-peek'; e.className = 'swipe-peek'; e.setAttribute('aria-hidden', 'true'); document.body.appendChild(e); } return e; };
+  const neighbour = (dx) => { const links = [...$app.querySelectorAll('nav.tabs a')], i = links.findIndex((a) => a.classList.contains('on')); return i < 0 ? null : links[i + (dx < 0 ? 1 : -1)] || null; };
+  const reset = (main, animate) => { if (main) { main.style.transition = animate ? 'transform .22s cubic-bezier(.22,.8,.3,1), opacity .22s' : ''; main.style.transform = ''; main.style.opacity = ''; if (animate) setTimeout(() => { main.style.transition = ''; }, 260); } const e = document.getElementById('swipe-peek'); if (e) { e.style.opacity = '0'; } };
   document.addEventListener('touchstart', (ev) => {
     const t = ev.touches[0]; g = null;
     if (ev.touches.length !== 1 || !t || document.getElementById('dialog')?.open || !$app.querySelector('nav.tabs a.on')) return;
     if (t.clientX < 24 || t.clientX > innerWidth - 24) return;
-    g = { x: t.clientX, y: t.clientY, t: Date.now(), target: ev.target };
+    g = { x: t.clientX, y: t.clientY, t: Date.now(), target: ev.target, active: false, dead: false, to: null };
+  }, { passive: true });
+  document.addEventListener('touchmove', (ev) => {
+    if (!g || g.dead || calm.matches) return; const t = ev.touches[0]; if (!t) return;
+    const dx = t.clientX - g.x, dy = t.clientY - g.y, main = $app.querySelector('main');
+    if (!g.active) {
+      if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { g.dead = true; return; }   // es un scroll vertical
+      if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      if (canScroll(g.target, dx)) { g.dead = true; return; }
+      g.active = true; g.to = neighbour(dx); g.dir = dx < 0 ? 1 : -1;
+      const e = peek(), lab = g.to?.querySelector('span')?.textContent?.trim() || '', ic = g.to?.querySelector('svg')?.outerHTML || '';
+      e.className = 'swipe-peek ' + (g.dir > 0 ? 'from-right' : 'from-left'); e.innerHTML = g.to ? `${ic}<b>${esc(lab)}</b>` : '';
+      if (main) main.style.transition = 'none';
+    }
+    if (!main) return;
+    const lim = g.to ? 0.5 : 0.14, move = Math.max(-160, Math.min(160, dx * lim));   // sin pestaña en ese lado, solo un tironcillo
+    main.style.transform = `translateX(${move}px)`; main.style.opacity = String(1 - Math.min(0.45, Math.abs(dx) / 600));
+    const e = document.getElementById('swipe-peek'); if (e && g.to) e.style.opacity = String(Math.min(1, Math.abs(dx) / 90));
   }, { passive: true });
   document.addEventListener('touchend', (ev) => {
     if (!g) return; const s = g; g = null; const t = ev.changedTouches[0]; if (!t) return;
-    const dx = t.clientX - s.x, dy = t.clientY - s.y;
-    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.7 || Date.now() - s.t > 800) return;
-    if (canScroll(s.target, dx)) return;
-    const links = [...$app.querySelectorAll('nav.tabs a')], i = links.findIndex((a) => a.classList.contains('on')), to = links[i + (dx < 0 ? 1 : -1)];
-    if (!to || i < 0) return;
-    S.slide = dx < 0 ? 'l' : 'r'; location.hash = to.getAttribute('href');
+    const main = $app.querySelector('main'), dx = t.clientX - s.x, dy = t.clientY - s.y;
+    const go = Math.abs(dx) >= 70 && Math.abs(dx) >= Math.abs(dy) * 1.7 && Date.now() - s.t <= 800 && !canScroll(s.target, dx);
+    const to = go ? neighbour(dx) : null;
+    if (!to) { reset(main, s.active); return; }
+    S.slide = dx < 0 ? 'l' : 'r'; reset(main, false); location.hash = to.getAttribute('href');
   }, { passive: true });
+  document.addEventListener('touchcancel', () => { if (g) { reset($app.querySelector('main'), g.active); g = null; } }, { passive: true });
 })();
 
 // Recordar si un desplegable estaba abierto (p. ej. «Mis carreras») al volver a pintar la pantalla.
