@@ -3212,7 +3212,7 @@ button.stg-pair { cursor: pointer; } .stg-pair .ico { width: 16px; height: 16px;
 /* Mi temporada: toda la tarjeta de Pendiente y Hechas abre la carrera (los botones de dentro siguen funcionando) */
 .mt2 li.mt-row { position: relative; cursor: pointer; }
 .mt2 li.mt-row .mt-name::after { content: ''; position: absolute; inset: 0; z-index: 0; border-radius: inherit; }
-.mt2 li.mt-row .mt-chips, .mt2 li.mt-row .mt-leave, .mt2 li.mt-row .ar-pubs, .mt2 li.mt-row .mt-sub > * { position: relative; z-index: 1; }
+.mt2 li.mt-row .mt-chips, .mt2 li.mt-row .mt-steps, .mt2 li.mt-row .mt-stepnote, .mt2 li.mt-row .mt-leave, .mt2 li.mt-row .ar-pubs, .mt2 li.mt-row .mt-sub > * { position: relative; z-index: 1; }
 .mt2 li.mt-row .mt-rt { display: flex; align-items: center; gap: 8px; }
 .mt2 li.mt-row .mt-rt .mt-name { flex: 1; min-width: 0; }
 .mt2 li.mt-row .mt-go { flex: none; display: grid; place-items: center; width: 22px; height: 22px; color: var(--muted); } .mt2 li.mt-row .mt-go .ico { width: 18px; height: 18px; }
@@ -3513,3 +3513,7 @@ main.slide-l { animation: slide-l .22s ease-out; } main.slide-r { animation: sli
 .mt2 .mt-arrow { display: grid; place-items: center; width: 22px; height: 12px; margin-left: 6px; color: var(--muted); } .mt2 .mt-arrow .ico { width: 14px; height: 14px; transform: rotate(90deg); }
 .mt2 .mt-steps.d1 .mt-arrow { color: var(--ok); }
 .mt2 .mt-stepnote { margin: 6px 0 0; font-size: var(--fs-2); color: var(--muted); } .mt2 .mt-stepnote.ok { color: var(--ok); font-weight: 700; }
+/* Foto de la crónica: aspa para quitar la que se eligió por error */
+.chro-ph .chro-ph-x { position: absolute; top: 6px; right: 6px; z-index: 2; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: rgba(20, 30, 40, .78); color: #fff; cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); }
+.chro-ph .chro-ph-x[hidden] { display: none; }
+.chro-ph .chro-ph-x svg { width: 16px !important; height: 16px !important; margin: 0 !important; stroke: #fff; fill: none; stroke-width: 2.5; stroke-linecap: round; }
