@@ -1917,7 +1917,7 @@ function afterRaceModel(d, { pending, noPos, sent, today, ad, results, upcoming,
     if (!(r.res === 'pend' || r.res === 'incomp' || r.cron === false)) return '';
     const n = Math.round((Date.parse(today + 'T12:00:00Z') - Date.parse(String(r.end_date || r.date).slice(0, 10) + 'T12:00:00Z')) / 864e5);
     return n < 0 ? '' : n < 7 ? `quedan ${7 - n} ${7 - n === 1 ? 'día' : 'días'}` : n === 7 ? 'último día' : 'pasó la semana'; };
-  const rowHtml = (r, view = 'todo') => {
+  const rowHtml = (r, view = 'todo', quiet = false) => {   // quiet: sin la nota explicativa de los pasos (solo en la primera de la lista)
     const when = view === 'todo' ? whenTxt(r) : '', urgent = r.pay && r.payIn <= 1, lt = view === 'todo' ? rowLight(r) : 'none';
     const leave = r.res === 'pend' && r.leave && !S.preview ? `<button type="button" class="mt-leave" data-act="r-leave" data-id="${r.leave}">No fui</button>` : '';
     return `<li class="mt-row lt-${lt}"><div class="mt-rt"><a class="mt-name" href="${runnerHref('carrera')}/${r.kind === 'race' ? 'race_' + r.id : r.id}" aria-label="Abrir la carrera ${esc(r.name)}">${esc(r.name)}</a>${when ? `<small class="mt-when${urgent ? ' urg' : ''}">${when}</small>` : ''}<span class="mt-go" aria-hidden="true">${ico('go')}</span></div>
@@ -1925,7 +1925,7 @@ function afterRaceModel(d, { pending, noPos, sent, today, ad, results, upcoming,
       ${(() => { if (view !== 'todo' || r.res === 'none' || r.cron === null || r.pay) return `<div class="mt-chips">${r.res === 'none' ? '' : resTask(r)}${cronTask(r)}${r.pay ? payTask(r) : ''}${r.miss ? datosTask(r) : ''}</div>`;
         // resultado → crónica: dos pasos seguidos; el actual va resaltado y lo ya hecho, en verde con su consecuencia
         stepN = 1; stepCur = false; const s1 = resTask(r); stepN = 2; const s2 = cronTask(r); stepN = 0;
-        const done1 = !(r.res === 'pend' || r.res === 'incomp'), note = view !== 'todo' ? '' : !done1 ? 'Paso 1 de 2 · pon tu resultado; después se abre la crónica.' : r.cron === false ? '✓ Resultado puesto. Queda el paso 2: la crónica (2 líneas y 1-2 fotos).' : '';
+        const done1 = !(r.res === 'pend' || r.res === 'incomp'), note = view !== 'todo' || (quiet && !done1) ? '' : !done1 ? 'Paso 1 de 2 · pon tu resultado; después se abre la crónica.' : r.cron === false ? '✓ Resultado puesto. Queda el paso 2: la crónica (2 líneas y 1-2 fotos).' : '';
         return `<div class="mt-steps${done1 ? ' d1' : ''}">${s1}<span class="mt-arrow" aria-hidden="true">${ico('go')}</span>${s2}${r.miss ? datosTask(r) : ''}</div>${note ? `<p class="mt-stepnote${done1 ? ' ok' : ''}">${note}</p>` : ''}`; })()}${r.pay ? '' : pubsLine(r, view === 'hechas')}</li>`;
   };
   // cuándo salió en redes: la historia (previa a la carrera) y la crónica, con su fecha
@@ -1951,7 +1951,7 @@ function afterRaceCard(m) {
   const recent = hechas.slice(0, 3);
   // lo pendiente: solo las 4 más recientes/urgentes a la vista; el resto (más antiguas), plegado, para no llenar la pantalla
   const TOP = 4, shown = todo.slice(0, TOP), older = todo.slice(TOP);
-  const body = `${todo.length ? `<ul class="mt-list">${shown.map((r) => rowHtml(r, 'todo')).join('')}</ul>${older.length ? `<details class="ar-older" data-open-key="older"${S.open?.older ? ' open' : ''}><summary>${ico('clock')}<span>${older.length} pendiente${older.length === 1 ? '' : 's'} más antigua${older.length === 1 ? '' : 's'}</span>${ico('chevd', 'mt-chev')}</summary><ul class="mt-list">${older.map((r) => rowHtml(r, 'todo')).join('')}</ul></details>` : ''}` : heroOnly ? '<p class="empty small">Solo falta marcar el pago de tu próxima carrera: lo tienes arriba, en su tarjeta.</p>' : '<p class="empty small">No te falta nada. 🎉</p>'}
+  const body = `${todo.length ? `<ul class="mt-list">${shown.map((r, i) => rowHtml(r, 'todo', i > 0)).join('')}</ul>${older.length ? `<details class="ar-older" data-open-key="older"${S.open?.older ? ' open' : ''}><summary>${ico('clock')}<span>${older.length} pendiente${older.length === 1 ? '' : 's'} más antigua${older.length === 1 ? '' : 's'}</span>${ico('chevd', 'mt-chev')}</summary><ul class="mt-list">${older.map((r) => rowHtml(r, 'todo', true)).join('')}</ul></details>` : ''}` : heroOnly ? '<p class="empty small">Solo falta marcar el pago de tu próxima carrera: lo tienes arriba, en su tarjeta.</p>' : '<p class="empty small">No te falta nada. 🎉</p>'}
       ${recent.length ? `<h3 class="ar-recent-h">${ico('check')}Lo último que has hecho</h3><ul class="mt-list ar-hechas ar-recent">${recent.map((r) => rowHtml(r, 'hechas')).join('')}</ul><a href="#" class="ar-more" data-act="goto-sec" data-to="sec-part">Ver todas mis carreras${m.hechas?.length ? ` (${m.hechas.length})` : ''}${ico('go')}</a>` : ''}`;
   return `<section class="card ar-card ${m.urgentN ? 'st-red' : tasksN ? 'st-todo' : 'st-ok'}" id="sec-after"><details class="chro-det" data-open-key="after"${(S.open?.after ?? true) ? ' open' : ''}>
     <summary class="mt-h">${ico('flag')}<h2>Pendiente</h2><span class="mt-cnt ${tasksN ? 'todo' : 'ok'} lt-${lt}">${tasksN || 'Al día'}</span>${m.peek && tasksN ? `<small class="mt-hs peek">${esc(m.peek.replace(/<[^>]+>/g, ''))}</small>` : ''}<button type="button" class="mt-info" data-act="mt-info" data-k="todo" aria-label="Cómo funciona «Pendiente»" title="Cómo funciona">${ico('info')}</button>${ico('chevd', 'mt-chev')}</summary>
