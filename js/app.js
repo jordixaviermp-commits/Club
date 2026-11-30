@@ -1947,12 +1947,12 @@ function afterRaceCard(m) {
   const todo = m.todo.filter((r) => !(r.pay && r.id === m.heroId));   // el pago de la próxima carrera ya está en su tarjeta de arriba
   const heroOnly = m.todo.length > 0 && todo.length === 0;
   const lt = m.todo.length ? ({ red: 'red', amber: 'amber' }[m.rowLight(m.todo[0])] || 'green') : 'green';   // semáforo de lo más urgente: rojo · naranja · verde
-  // lo que está pendiente y, debajo, lo último que has hecho (se queda siempre a la vista); todas las carreras corridas están en «Mis carreras»
+  // lo que está pendiente y, debajo, un histórico corto: las 3 últimas carreras terminadas, siempre a la vista; todas las demás están en «Mis carreras»
   const recent = hechas.slice(0, 3);
   // lo pendiente: solo las 4 más recientes/urgentes a la vista; el resto (más antiguas), plegado, para no llenar la pantalla
   const TOP = 4, shown = todo.slice(0, TOP), older = todo.slice(TOP);
   const body = `${todo.length ? `<ul class="mt-list">${shown.map((r, i) => rowHtml(r, 'todo', i > 0)).join('')}</ul>${older.length ? `<details class="ar-older" data-open-key="older"${S.open?.older ? ' open' : ''}><summary>${ico('clock')}<span>${older.length} pendiente${older.length === 1 ? '' : 's'} más antigua${older.length === 1 ? '' : 's'}</span>${ico('chevd', 'mt-chev')}</summary><ul class="mt-list">${older.map((r) => rowHtml(r, 'todo', true)).join('')}</ul></details>` : ''}` : heroOnly ? '<p class="empty small">Solo falta marcar el pago de tu próxima carrera: lo tienes arriba, en su tarjeta.</p>' : '<p class="empty small">No te falta nada. 🎉</p>'}
-      ${recent.length ? `<h3 class="ar-recent-h">${ico('check')}Lo último que has hecho</h3><ul class="mt-list ar-hechas ar-recent">${recent.map((r) => rowHtml(r, 'hechas')).join('')}</ul><a href="#" class="ar-more" data-act="goto-sec" data-to="sec-part">Ver todas mis carreras${m.hechas?.length ? ` (${m.hechas.length})` : ''}${ico('go')}</a>` : ''}`;
+      ${recent.length ? `<h3 class="ar-recent-h">${ico('check')}Lo último que has hecho</h3><ul class="mt-list ar-hechas ar-recent">${recent.map((r) => rowHtml(r, 'hechas')).join('')}</ul>` : ''}`;   // el histórico es corto a propósito (las 3 últimas): el resto está en «Mis carreras»
   return `<section class="card ar-card ${m.urgentN ? 'st-red' : tasksN ? 'st-todo' : 'st-ok'}" id="sec-after"><details class="chro-det" data-open-key="after"${(S.open?.after ?? true) ? ' open' : ''}>
     <summary class="mt-h">${ico('flag')}<h2>Pendiente</h2><span class="mt-cnt ${tasksN ? 'todo' : 'ok'} lt-${lt}">${tasksN || 'Al día'}</span>${m.peek && tasksN ? `<small class="mt-hs peek">${esc(m.peek.replace(/<[^>]+>/g, ''))}</small>` : ''}<button type="button" class="mt-info" data-act="mt-info" data-k="todo" aria-label="Cómo funciona «Pendiente»" title="Cómo funciona">${ico('info')}</button>${ico('chevd', 'mt-chev')}</summary>
     ${body}
