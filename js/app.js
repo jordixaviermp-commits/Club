@@ -1918,7 +1918,7 @@ function afterRaceModel(d, { pending, noPos, sent, today, ad, results, upcoming,
     return chips.length ? `<div class="ar-pubs">${chips.join('')}</div>` : '';
   };
   const todo = [...todo0].sort((a, b) => lightRank(rowLight(a)) - lightRank(rowLight(b)));   // lo más urgente primero
-  return { list, todo, ok, tasksN, rowHtml, urgentN: todo0.filter((r) => rowLight(r) === 'red').length };
+  return { list, todo, ok, tasksN, rowHtml, rowLight, urgentN: todo0.filter((r) => rowLight(r) === 'red').length };
 }
 /** «Pendiente»: la única lista de tareas (resultados, crónicas, pagos y datos). Abierta si hay algo por hacer. */
 function afterRaceCard(m) {
@@ -1927,8 +1927,10 @@ function afterRaceCard(m) {
   const todo = m.todo.filter((r) => !(r.pay && r.id === m.heroId));   // el pago de la próxima carrera ya está en su tarjeta de arriba
   const heroOnly = m.todo.length > 0 && todo.length === 0;
   const tab = S.arTab === 'hechas' ? 'hechas' : 'todo';
-  const tabs = `<div class="mt-seg sm cal3 ar-tabs" role="tablist">${[['todo', 'Por hacer', todo.length || (tasksN ? 0 : 0), 'Lo que falta: resultados, crónicas, pagos y datos'], ['hechas', 'Hechas', hechas.length, 'Lo que ya has hecho: resultado, crónica y su estado']].map(([k, l, n, tip]) =>
-    `<button type="button" role="tab" aria-selected="${tab === k}" class="t-${k}${tab === k ? ' on' : ''}" data-act="ar-tab" data-t="${k}" title="${tip}"><i class="ss-m ${k === 'hechas' ? 'run' : 'insc'}"></i>${l}<b>${n}</b></button>`).join('')}</div>`;
+  // «Por hacer» manda (2/3 de la barra) y lleva el color del semáforo de lo más urgente; «Hechas» (1/3) es solo el registro
+  const lt = m.todo.length ? ({ red: 'red', amber: 'amber' }[m.rowLight(m.todo[0])] || 'green') : 'green';
+  const tabs = `<div class="mt-seg sm cal3 ar-tabs" role="tablist">${[['todo', 'Por hacer', todo.length, 'Lo que falta: resultados, crónicas, pagos y datos'], ['hechas', 'Hechas', hechas.length, 'Registro de lo que ya has hecho: resultado, crónica y su estado']].map(([k, l, n, tip]) =>
+    `<button type="button" role="tab" aria-selected="${tab === k}" class="t-${k}${k === 'todo' ? ` lt-${lt}` : ''}${tab === k ? ' on' : ''}" data-act="ar-tab" data-t="${k}" title="${tip}"><i class="ss-m ${k === 'hechas' ? 'run' : 'dot'}"></i>${l}<b>${n}</b></button>`).join('')}</div>`;
   // lo último que has hecho se queda a la vista debajo de lo pendiente (no desaparece al terminar): las 3 más recientes y el resto, en la pestaña «Hechas»
   const recent = hechas.slice(0, 3);
   const body = tab === 'hechas'
