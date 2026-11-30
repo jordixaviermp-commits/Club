@@ -1378,5 +1378,18 @@ set role anon;
 select runner_chronicle_send('codigo-valorador-dos-02', '2026-05-03|prova del guion', 'Prova del guion', '2026-05-03', 'Mucho barro y una buena remontada', 'AAAA', null);
 reset role;
 select pg_temp.check((select c like '%Día de la semana: domingo%' and c like '%Localidad: Barbastro%' and c like '%Corredores del club que participaron: 2%' and position('M50' in c) < position('M40' in c) from (select body->'messages'->0->>'content' as c from net.calls order by id desc limit 1) q), 'guion: llegan el día de la semana, la localidad y cuántos del club corrieron, por la general');
+-- ===== Medios: foto de una aparición (tabla aparte) =====
+reset role;
+select id as mm_id from media_mentions where race_key = '2026-03-01|carrera medios' limit 1 \gset
+select pg_temp.check((select has_photo = false from media_mentions where id = :'mm_id'), 'medios foto: sin foto por defecto');
+insert into media_photos (mention_id, data) values (:'mm_id', 'data:image/jpeg;base64,/9j/4AAQ');
+update media_mentions set has_photo = true where id = :'mm_id';
+select pg_temp.expect_fail($q$insert into media_photos (mention_id, data) values ('00000000-0000-0000-0000-00000000dead', 'data:image/jpeg;base64,AAAA')$q$, 'medios foto: no vale sin su aparición');
+select pg_temp.expect_fail($q$update media_photos set data = 'texto-que-no-es-una-foto' where mention_id = (select mention_id from media_photos limit 1)$q$, 'medios foto: solo imágenes jpeg');
+set role anon;
+select pg_temp.expect_fail($q$select count(*) from media_photos$q$, 'medios foto: el anónimo no lee');
+reset role;
+delete from media_mentions where id = :'mm_id';
+select pg_temp.check(not exists (select 1 from media_photos), 'medios foto: al borrar la aparición se borra su foto');
 set role anon;
 \echo TODAS LAS PRUEBAS SQL OK
