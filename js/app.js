@@ -7616,9 +7616,11 @@ $app.addEventListener('change', async (ev) => {
 })();
 
 // Deslizar con el dedo a izquierda/derecha para pasar a la pestaña de al lado del menú de abajo (corredor y dirección).
-// No se activa sobre lo que ya se desliza (pila de carreras, páginas de Carreras, tablas...) salvo que esté en su tope, ni junto a los bordes (gesto «atrás» del móvil), ni con una ventana abierta.
+// La pantalla acompaña al dedo (se desplaza y se atenúa) y por el borde por el que viene la siguiente asoma su nombre con un degradado; si no se llega al umbral, vuelve a su sitio.
+// No se activa sobre lo que ya se desliza (pila de carreras, páginas de Carreras, tablas) salvo que esté en su tope, ni junto a los bordes (gesto «atrás» del móvil), ni con una ventana abierta.
 (() => {
   let g = null;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const canScroll = (el, dx) => { for (let n = el; n && n !== document.body; n = n.parentElement) {
     if (n.matches?.('input, select, textarea, [contenteditable="true"], .nt-stack, .no-swipe')) return true;
     if (n.scrollWidth > n.clientWidth + 2 && /(auto|scroll)/.test(getComputedStyle(n).overflowX)) {
@@ -7626,21 +7628,41 @@ $app.addEventListener('change', async (ev) => {
       if (dx < 0 ? !atEnd : !atStart) return true;   // aún puede moverse hacia donde voy: es suyo el gesto
     } }
     return false; };
+  const peek = () => { let e = document.getElementById('swipe-peek'); if (!e) { e = document.createElement('div'); e.id = 'swipe-peek'; e.className = 'swipe-peek'; e.setAttribute('aria-hidden', 'true'); document.body.appendChild(e); } return e; };
+  const neighbour = (dx) => { const links = [...$app.querySelectorAll('nav.tabs a')], i = links.findIndex((a) => a.classList.contains('on')); return i < 0 ? null : links[i + (dx < 0 ? 1 : -1)] || null; };
+  const reset = (main, animate) => { if (main) { main.style.transition = animate ? 'transform .22s cubic-bezier(.22,.8,.3,1), opacity .22s' : ''; main.style.transform = ''; main.style.opacity = ''; if (animate) setTimeout(() => { main.style.transition = ''; }, 260); } const e = document.getElementById('swipe-peek'); if (e) { e.style.opacity = '0'; } };
   document.addEventListener('touchstart', (ev) => {
     const t = ev.touches[0]; g = null;
     if (ev.touches.length !== 1 || !t || document.getElementById('dialog')?.open || !$app.querySelector('nav.tabs a.on')) return;
     if (t.clientX < 24 || t.clientX > innerWidth - 24) return;
-    g = { x: t.clientX, y: t.clientY, t: Date.now(), target: ev.target };
+    g = { x: t.clientX, y: t.clientY, t: Date.now(), target: ev.target, active: false, dead: false, to: null };
+  }, { passive: true });
+  document.addEventListener('touchmove', (ev) => {
+    if (!g || g.dead || calm.matches) return; const t = ev.touches[0]; if (!t) return;
+    const dx = t.clientX - g.x, dy = t.clientY - g.y, main = $app.querySelector('main');
+    if (!g.active) {
+      if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { g.dead = true; return; }   // es un scroll vertical
+      if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      if (canScroll(g.target, dx)) { g.dead = true; return; }
+      g.active = true; g.to = neighbour(dx); g.dir = dx < 0 ? 1 : -1;
+      const e = peek(), lab = g.to?.querySelector('span')?.textContent?.trim() || '', ic = g.to?.querySelector('svg')?.outerHTML || '';
+      e.className = 'swipe-peek ' + (g.dir > 0 ? 'from-right' : 'from-left'); e.innerHTML = g.to ? `${ic}<b>${esc(lab)}</b>` : '';
+      if (main) main.style.transition = 'none';
+    }
+    if (!main) return;
+    const lim = g.to ? 0.5 : 0.14, move = Math.max(-160, Math.min(160, dx * lim));   // sin pestaña en ese lado, solo un tironcillo
+    main.style.transform = `translateX(${move}px)`; main.style.opacity = String(1 - Math.min(0.45, Math.abs(dx) / 600));
+    const e = document.getElementById('swipe-peek'); if (e && g.to) e.style.opacity = String(Math.min(1, Math.abs(dx) / 90));
   }, { passive: true });
   document.addEventListener('touchend', (ev) => {
     if (!g) return; const s = g; g = null; const t = ev.changedTouches[0]; if (!t) return;
-    const dx = t.clientX - s.x, dy = t.clientY - s.y;
-    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.7 || Date.now() - s.t > 800) return;
-    if (canScroll(s.target, dx)) return;
-    const links = [...$app.querySelectorAll('nav.tabs a')], i = links.findIndex((a) => a.classList.contains('on')), to = links[i + (dx < 0 ? 1 : -1)];
-    if (!to || i < 0) return;
-    S.slide = dx < 0 ? 'l' : 'r'; location.hash = to.getAttribute('href');
+    const main = $app.querySelector('main'), dx = t.clientX - s.x, dy = t.clientY - s.y;
+    const go = Math.abs(dx) >= 70 && Math.abs(dx) >= Math.abs(dy) * 1.7 && Date.now() - s.t <= 800 && !canScroll(s.target, dx);
+    const to = go ? neighbour(dx) : null;
+    if (!to) { reset(main, s.active); return; }
+    S.slide = dx < 0 ? 'l' : 'r'; reset(main, false); location.hash = to.getAttribute('href');
   }, { passive: true });
+  document.addEventListener('touchcancel', () => { if (g) { reset($app.querySelector('main'), g.active); g = null; } }, { passive: true });
 })();
 
 // Recordar si un desplegable estaba abierto (p. ej. «Mis carreras») al volver a pintar la pantalla.

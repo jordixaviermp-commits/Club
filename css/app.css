@@ -3483,11 +3483,18 @@ a.cal-cell { text-decoration: none; }
 .mt2 + .wtool { margin-top: .6rem; }
 .mt2 .sl-ms .yr { color: var(--text); font-weight: 800; } .mt2 .sl-ms .yr small { font-size: .55rem; font-weight: 800; }
 
-/* Al pasar de pestaña deslizando, la pantalla entra desde el lado del que vienes */
-@keyframes slide-l { from { transform: translateX(28px); opacity: .35; } to { transform: none; opacity: 1; } }
-@keyframes slide-r { from { transform: translateX(-28px); opacity: .35; } to { transform: none; opacity: 1; } }
-main.slide-l { animation: slide-l .22s ease-out; } main.slide-r { animation: slide-r .22s ease-out; }
-@media (prefers-reduced-motion: reduce) { main.slide-l, main.slide-r { animation: none; } }
+/* Al pasar de pestaña deslizando: la pantalla acompaña al dedo y, al llegar, entra suave desde el lado del que vienes; por el borde asoma la siguiente con un degradado */
+@keyframes slide-l { from { transform: translateX(44px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes slide-r { from { transform: translateX(-44px); opacity: 0; } to { transform: none; opacity: 1; } }
+main.slide-l { animation: slide-l .3s cubic-bezier(.22, .8, .3, 1); } main.slide-r { animation: slide-r .3s cubic-bezier(.22, .8, .3, 1); }
+main { will-change: auto; }
+.swipe-peek { position: fixed; top: 0; bottom: 0; z-index: 30; width: 104px; display: grid; align-content: center; justify-items: center; gap: .35rem; padding-bottom: 60px; pointer-events: none; opacity: 0; color: #fff; }
+.swipe-peek.from-right { right: 0; background: linear-gradient(270deg, color-mix(in srgb, var(--kpi, #0a7fa6) 82%, #000) 0%, color-mix(in srgb, var(--kpi, #0a7fa6) 45%, transparent) 55%, transparent 100%); }
+.swipe-peek.from-left { left: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--kpi, #0a7fa6) 82%, #000) 0%, color-mix(in srgb, var(--kpi, #0a7fa6) 45%, transparent) 55%, transparent 100%); }
+.swipe-peek svg { width: 30px; height: 30px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 3px rgba(0,0,0,.4)); }
+.swipe-peek b { font-size: var(--fs-2); font-weight: 800; letter-spacing: .02em; text-shadow: 0 1px 3px rgba(0,0,0,.45); max-width: 90px; text-align: center; }
+.swipe-peek.from-right svg, .swipe-peek.from-right b { transform: translateX(8px); } .swipe-peek.from-left svg, .swipe-peek.from-left b { transform: translateX(-8px); }
+@media (prefers-reduced-motion: reduce) { main.slide-l, main.slide-r { animation: none; } .swipe-peek { display: none; } }
 
 /* Material de una crónica (Redes): miniaturas del mismo tamaño y tres botones — descargar todo, copiar texto y compartir en Instagram */
 .chro-car { align-items: start; }
