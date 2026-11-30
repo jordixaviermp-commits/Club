@@ -3578,3 +3578,8 @@ main { will-change: auto; }
 .mt2 .ss-c.peak { background: color-mix(in srgb, var(--st-done) 15%, var(--mt-soft)); box-shadow: inset 0 0 0 1.5px var(--st-done); }
 .mt2 .ss-ms .peak { color: var(--st-done); font-weight: 900; }
 .mt2 .part-card .ss { margin-top: 10px; }
+
+/* Crónica editada: aviso para la dirección y nota para el corredor */
+.chro-edited { display: flex; align-items: flex-start; gap: .5rem; margin: .5rem 0; padding: .5rem .65rem; border-radius: 10px; background: color-mix(in srgb, var(--warn) 14%, var(--card)); border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--line)); font-size: var(--fs-2); } .chro-edited .ico { width: 16px; height: 16px; flex: none; margin-top: 2px; color: var(--warn-t); }
+.chro-st .ico { width: 12px; height: 12px; margin-right: 3px; vertical-align: -2px; }
+.ar-edit-note { margin: .6rem 0 0; }

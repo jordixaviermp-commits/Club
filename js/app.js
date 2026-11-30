@@ -1787,7 +1787,7 @@ function chroActs(x, isDone) {
   const post = S.myPosts && S.myPosts.get(x.key), st = post && CHRO_ST[post.status];
   const state = st ? `<span class="chro-st ${st[1]}">${esc(st[0])}</span>` : '';
   let act = '';
-  if (post && post.status === 'enviada') act = `<button class="btn small" data-act="chro-write" data-key="${esc(x.key)}">${ico('pen')}Editar</button>`;
+  if (post && post.status === 'enviada') act = (post.edits || 0) >= 1 ? '' : `<button class="btn small" data-act="chro-write" data-key="${esc(x.key)}">${ico('pen')}Editar (1 vez)</button>`;
   else if (post && post.status === 'lista') act = `<button class="btn small" data-act="chro-write" data-key="${esc(x.key)}">Ver</button>`;   // publicada: ya no hay nada que ver ni cambiar (solo el estado)
   else if (post) act = '';
   else if (!isDone && S.myPosts) {
@@ -3033,7 +3033,7 @@ function viewChronicles() {
   if (rows.some((p) => p.ai_state === 'pendiente') && !S.chroPoll) S.chroPoll = setTimeout(() => { S.chroPoll = null; if (parseRoute().view === 'cronicas') loadChroPosts(true); }, 6000);
   const sp = sponsorHandles();
   const card = (p) => `<button type="button" class="card chro-post" data-act="cro-open" data-id="${esc(p.id)}">
-    <span class="cp-h"><b>${esc(p.race_name)}</b><span class="chro-st ${CHRO_ST[p.status][1]}">${esc(CHRO_ST[p.status][0])}</span></span>
+    <span class="cp-h"><b>${esc(p.race_name)}</b><span class="chro-st ${CHRO_ST[p.status][1]}">${esc(CHRO_ST[p.status][0])}</span>${p.edits ? `<span class="chro-st warn" title="El corredor la ha editado${p.edited_at ? ' el ' + esc(formatDate(String(p.edited_at).slice(0, 10), false)) : ''}">${ico('pen')}Editada</span>` : ''}</span>
     ${p.status === 'enviada' && p.ai_state ? `<span class="chro-ai ${p.ai_state}">${p.ai_state === 'pendiente' ? '⏳ Claude está corrigiendo…' : p.ai_state === 'hecho' ? '✅ Corregida por Claude' : '⚠️ No se pudo corregir sola'}</span>` : ''}
     <small class="muted">${esc(runnerById(p.runner_id)?.name || 'Corredor')}${p.race_date ? ' · ' + esc(formatDate(p.race_date, false)) : ''}${p.photos ? ` · ${ico('camera')}${p.photos}` : ' · sin fotos'}</small>
     <span class="cp-x">${esc(String(p.final_text || p.body).slice(0, 140))}${String(p.final_text || p.body).length > 140 ? '…' : ''}</span>${ico('go', 'pg')}</button>`;
@@ -3080,6 +3080,7 @@ async function openChroPost(id) {
       <figure class="chro-close"><span class="chro-n">${photos.length + 1}</span><video src="${SPONSOR_CLOSE}#t=0.4" preload="metadata" muted playsinline controls aria-label="Cierre de patrocinadores"></video></figure></div>
     <div class="chro-acts2"><button type="button" class="btn primary" data-cro="dlall">${ico('down')} Descargar todo</button><button type="button" class="btn" data-cro="copytxt">${ico('clip')} Copiar texto</button></div>
     ${canShareFiles ? `<button type="button" class="btn block" data-cro="share">${ico('share')} Compartir en Instagram <small>(copia el texto antes)</small></button>` : ''}`}
+    ${p.edits ? `<p class="chro-edited">${ico('pen')}<span><b>El corredor ha editado esta crónica</b>${p.edited_at ? ` el ${esc(formatDate(String(p.edited_at).slice(0, 10), false))}` : ''}. Es su versión final (no puede cambiarla más): revísala.</span></p>` : ''}
     <details class="chro-orig"><summary>Texto original</summary><p>${esc(p.body).replace(/\n/g, '<br>')}</p></details>
     ${done ? '' : p.ai_state === 'pendiente' ? '<p class="muted small">⏳ Claude está corrigiendo la crónica… ábrela otra vez en unos segundos.</p>'
       : p.ai_state === 'hecho' ? '<p class="muted small">✅ Corregida por Claude: revísala antes de publicar.</p>'
@@ -6502,8 +6503,9 @@ const actions = {
     const who = x.by && !x.by.mine ? `<p class="ar-sub">La pasó <b>${esc(x.by.by)}</b></p>` : '';
     const link = x.url ? `<p class="ar-link"><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${ico('ext')}Ver el post en Instagram</a></p>` : '';
     const body = (x.text ? `<p class="ar-txt">${esc(x.text)}</p>` : `<p class="empty small">${x.pub ? 'El texto publicado no está disponible todavía.' : 'Aún no hay texto publicado de esta crónica.'}</p>`) + link;
-    const canEdit = x.mineText && x.post?.status === 'enviada';
-    const v = await infoDialog(`✍️ Crónica`, `<p class="ar-sub">${esc(ttl)} · <b>${esc(st)}</b></p>${who}${body}`, [...(x.url ? [{ label: 'Compartir el post', value: 'share', kind: 'primary' }] : []), ...(canEdit ? [{ label: 'Editar mi crónica', value: 'edit', kind: x.url ? '' : 'primary' }] : [])]);
+    const used = (x.post?.edits || 0) >= 1, canEdit = x.mineText && x.post?.status === 'enviada' && !used;
+    const editNote = x.mineText && x.post?.status === 'enviada' ? `<p class="hint ar-edit-note">${used ? 'Ya has usado tu edición: la crónica se manda una vez y se edita una sola vez. Si hay algún error, díselo a la dirección.' : 'Puedes editarla <b>una sola vez</b> mientras está en revisión; después ya no se podrá cambiar.'}</p>` : '';
+    const v = await infoDialog(`✍️ Crónica`, `<p class="ar-sub">${esc(ttl)} · <b>${esc(st)}</b></p>${who}${body}${editNote}`, [...(x.url ? [{ label: 'Compartir el post', value: 'share', kind: 'primary' }] : []), ...(canEdit ? [{ label: 'Editar mi crónica', value: 'edit', kind: x.url ? '' : 'primary' }] : [])]);
     if (v === 'edit') await actions['chro-write']({ dataset: { key: k } });
     else if (v === 'share') {
       const data = { title: x.race.name, text: `${x.race.name}: mira cómo nos fue en la carrera 🚴 #CCMonzón`, url: x.url };
@@ -6516,7 +6518,12 @@ const actions = {
     const x = [...c.pending, ...c.done].find((y) => y.key === el.dataset.key); if (!x) return;
     let group = null; try { group = await api.runnerRaceGroup(S.code, x.kind, x.id); } catch { group = null; }   // null = sin el SQL de grupo: solo el autor
     if (S.myPosts?.get(x.key)?.status === 'publicada') return;   // ya publicada en redes: no se toca más
-    const v = await askChronicle(x, S.myPosts?.get(x.key), Array.isArray(group) ? group : null); if (!v) return;
+    const prev = S.myPosts?.get(x.key);
+    if (prev?.status === 'enviada') {
+      if ((prev.edits || 0) >= 1) return void toast('Ya has editado tu crónica una vez: no se puede cambiar más.', true);
+      if (!await confirmAction('Editar tu crónica', 'Solo puedes editarla <b>una vez</b>. Cuando la envíes de nuevo, la dirección recibirá un aviso y ya no podrás cambiarla más.', 'Sí, editarla', 'primary')) return;
+    }
+    const v = await askChronicle(x, prev, Array.isArray(group) ? group : null); if (!v) return;
     await run(async () => { await api.runnerChronicleSend(S.code, { key: x.key, name: x.name, date: x.date, body: v.body, p1: v.p1, p2: v.p2, kind: x.kind, id: x.id, results: v.results }); await loadRunner(); }, '✓ Crónica enviada a dirección');
     render();
   },

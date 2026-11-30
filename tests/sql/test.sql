@@ -1092,8 +1092,11 @@ select set_config('request.jwt.claim.sub', '', false);
 reset role;
 update chronicle_posts set final_text = 'Texto de dirección' where race_key = '2026-04-02|ia con clave';
 set role anon;
+reset role; update chronicle_posts set edits = 0 where race_key = '2026-04-02|ia con clave'; set role anon;
 select runner_chronicle_send('codigo-valorador-dos-02', '2026-04-02|ia con clave', 'Carrera IA 2', '2026-04-02', 'Cronica editada otra vez', null, null);
+reset role; update chronicle_posts set edits = 0 where race_key = '2026-04-02|ia con clave'; set role anon;
 select runner_chronicle_send('codigo-valorador-dos-02', '2026-04-02|ia con clave', 'Carrera IA 2', '2026-04-02', 'Cronica editada tres', null, null);
+reset role; update chronicle_posts set edits = 0 where race_key = '2026-04-02|ia con clave'; set role anon;
 select runner_chronicle_send('codigo-valorador-dos-02', '2026-04-02|ia con clave', 'Carrera IA 2', '2026-04-02', 'Cronica editada cuatro', null, null);
 reset role;
 select pg_temp.check((select ai_tries = 3 from chronicle_posts where race_key = '2026-04-02|ia con clave'), 'ia: máximo 3 peticiones por crónica');
@@ -1391,5 +1394,20 @@ select pg_temp.expect_fail($q$select count(*) from media_photos$q$, 'medios foto
 reset role;
 delete from media_mentions where id = :'mm_id';
 select pg_temp.check(not exists (select 1 from media_photos), 'medios foto: al borrar la aparición se borra su foto');
+-- ===== Crónica: se manda una vez y se edita una sola vez (2 en total), con aviso para la dirección =====
+reset role;
+set role anon;
+select runner_chronicle_send('codigo-valorador-dos-02', '2026-06-06|prova dos envios', 'Prova dos envios', '2026-06-06', 'Primera versión de la crónica con mis dos frases', 'AAAA', null);
+select runner_chronicle_send('codigo-valorador-dos-02', '2026-06-06|prova dos envios', 'Prova dos envios', '2026-06-06', 'Segunda versión de la crónica, ya corregida', null, null);
+select pg_temp.expect_fail($q$select runner_chronicle_send('codigo-valorador-dos-02', '2026-06-06|prova dos envios', 'Prova dos envios', '2026-06-06', 'Tercera versión: ya no se puede', null, null)$q$, 'crónica: a la tercera no deja');
+reset role;
+select pg_temp.check((select edits = 1 and body like 'Segunda%' and edited_at is not null from chronicle_posts where race_key = '2026-06-06|prova dos envios'), 'crónica: la edición queda contada (1) y con su fecha, y el texto es el de la segunda versión');
+select pg_temp.check(exists (select 1 from change_log where entity = 'chronicle' and summary like 'editó su crónica de Prova dos envios%'), 'crónica: la edición avisa a la dirección en el historial');
+set role anon;
+select pg_temp.check((select (runner_chronicle_posts('codigo-valorador-dos-02')) @> '[{"key": "2026-06-06|prova dos envios", "edits": 1}]'::jsonb), 'crónica: el corredor ve cuántas ediciones lleva');
+reset role;
+update chronicle_posts set status = 'lista' where race_key = '2026-06-06|prova dos envios';
+set role anon;
+select pg_temp.expect_fail($q$select runner_chronicle_send('codigo-valorador-dos-02', '2026-06-06|prova dos envios', 'Prova dos envios', '2026-06-06', 'Ya en proceso', null, null)$q$, 'crónica: en proceso tampoco se edita');
 set role anon;
 \echo TODAS LAS PRUEBAS SQL OK
