@@ -3578,3 +3578,15 @@ main { will-change: auto; }
 .mt2 .ss-c.peak { background: color-mix(in srgb, var(--st-done) 15%, var(--mt-soft)); box-shadow: inset 0 0 0 1.5px var(--st-done); }
 .mt2 .ss-ms .peak { color: var(--st-done); font-weight: 900; }
 .mt2 .part-card .ss { margin-top: 10px; }
+
+/* Lo que se puede tocar (resultado, crónica, historia) lleva una flechita al final y se hunde al pulsar; lo que no, va plano */
+.mt-chip-go, .mt2 .mt-chip .mt-chip-go { width: 13px !important; height: 13px !important; margin-left: 2px; opacity: .75; flex: none; }
+.mt2 .mt-chip.tappable, .mt2 .ar-pub.tappable, .rc-pub.tappable { cursor: pointer; box-shadow: 0 1px 0 rgba(0,0,0,.12); transition: transform .08s, box-shadow .08s; }
+.mt2 .mt-chip.tappable:active, .mt2 .ar-pub.tappable:active, .rc-pub.tappable:active { transform: translateY(1px); box-shadow: none; }
+.mt2 .ar-pub { display: inline-flex; align-items: center; gap: 5px; font: inherit; }
+.mt2 .ar-pub.tappable { border: 1px solid color-mix(in srgb, var(--ok) 35%, transparent); background: color-mix(in srgb, var(--ok) 10%, var(--card)); color: var(--ok); border-radius: 99px; padding: 3px 9px; font-size: var(--fs-2); font-weight: 600; min-height: 28px; }
+.rc-pub.tappable { font: inherit; padding-right: .3rem; }
+.rc-prog { margin: .5rem 0; } .rc-prog-h { margin: 0 0 .3rem; font-size: var(--fs-2); font-weight: 800; letter-spacing: .03em; text-transform: uppercase; color: var(--muted); }
+/* ventana de la crónica: tu texto y el resultado, uno debajo de otro */
+.ar-ver { margin: .6rem 0; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); } .ar-ver h4 { display: flex; align-items: center; gap: .4rem; margin: 0 0 .3rem; font-size: var(--fs-2); text-transform: uppercase; letter-spacing: .03em; color: var(--muted); } .ar-ver h4 .ico { width: 14px; height: 14px; }
+.ar-ver .ar-txt { margin: 0; white-space: normal; }
