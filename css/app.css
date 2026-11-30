@@ -3212,7 +3212,7 @@ button.stg-pair { cursor: pointer; } .stg-pair .ico { width: 16px; height: 16px;
 /* Mi temporada: toda la tarjeta de Pendiente y Hechas abre la carrera (los botones de dentro siguen funcionando) */
 .mt2 li.mt-row { position: relative; cursor: pointer; }
 .mt2 li.mt-row .mt-name::after { content: ''; position: absolute; inset: 0; z-index: 0; border-radius: inherit; }
-.mt2 li.mt-row .mt-chips, .mt2 li.mt-row .mt-leave, .mt2 li.mt-row .ar-pubs, .mt2 li.mt-row .mt-sub > * { position: relative; z-index: 1; }
+.mt2 li.mt-row .mt-chips, .mt2 li.mt-row .mt-steps, .mt2 li.mt-row .mt-stepnote, .mt2 li.mt-row .mt-leave, .mt2 li.mt-row .ar-pubs, .mt2 li.mt-row .mt-sub > * { position: relative; z-index: 1; }
 .mt2 li.mt-row .mt-rt { display: flex; align-items: center; gap: 8px; }
 .mt2 li.mt-row .mt-rt .mt-name { flex: 1; min-width: 0; }
 .mt2 li.mt-row .mt-go { flex: none; display: grid; place-items: center; width: 22px; height: 22px; color: var(--muted); } .mt2 li.mt-row .mt-go .ico { width: 18px; height: 18px; }
@@ -3488,3 +3488,32 @@ a.cal-cell { text-decoration: none; }
 @keyframes slide-r { from { transform: translateX(-28px); opacity: .35; } to { transform: none; opacity: 1; } }
 main.slide-l { animation: slide-l .22s ease-out; } main.slide-r { animation: slide-r .22s ease-out; }
 @media (prefers-reduced-motion: reduce) { main.slide-l, main.slide-r { animation: none; } }
+
+/* Material de una crónica (Redes): miniaturas del mismo tamaño y tres botones — descargar todo, copiar texto y compartir en Instagram */
+.chro-car { align-items: start; }
+.chro-car figure { margin: 0; overflow: hidden; border-radius: 12px; }
+.chro-car .chro-close video { aspect-ratio: 1; }
+.chro-acts2 { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: .6rem 0 .5rem; }
+.chro-acts2 .btn { justify-content: center; }
+.chro-dlg .btn.block small { font-weight: 500; opacity: .75; margin-left: .25rem; }
+.chro-car { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.chro-acts2 .btn { white-space: nowrap; padding-inline: .4rem; gap: .35rem; font-size: var(--fs-3); display: inline-flex; align-items: center; }
+.chro-acts2 .btn .ico { width: 16px; height: 16px; flex: none; margin: 0; }
+/* Pendiente: resultado → crónica como dos pasos seguidos (el actual resaltado, lo hecho en verde, lo que espera en punteado) */
+.mt2 .mt-steps { display: grid; gap: 1px; justify-items: start; }
+.mt2 .mt-steps .mt-chip.step { gap: 6px; padding-left: 5px; }
+.mt2 .mt-n { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; background: currentColor; font-size: .72rem; font-weight: 800; line-height: 1; }
+.mt2 .mt-n .ico { width: 13px; height: 13px; color: #fff; }
+.mt2 .mt-chip.st-todo .mt-n, .mt2 .mt-chip.st-wait .mt-n { color: inherit; }
+.mt2 .mt-chip.st-todo .mt-n { background: var(--mt-todo); color: #fff; }
+.mt2 .mt-chip.st-ok .mt-n { background: var(--ok); }
+.mt2 .mt-chip.st-wait .mt-n { background: transparent; border: 1.5px dashed var(--muted); color: var(--muted); }
+.mt2 .mt-chip.cur { background: var(--mt-todo); border-color: var(--mt-todo); color: #fff; box-shadow: 0 2px 8px color-mix(in srgb, var(--mt-todo) 35%, transparent); }
+.mt2 .mt-chip.cur .mt-n { background: #fff; color: var(--mt-todo); }
+.mt2 .mt-arrow { display: grid; place-items: center; width: 22px; height: 12px; margin-left: 6px; color: var(--muted); } .mt2 .mt-arrow .ico { width: 14px; height: 14px; transform: rotate(90deg); }
+.mt2 .mt-steps.d1 .mt-arrow { color: var(--ok); }
+.mt2 .mt-stepnote { margin: 6px 0 0; font-size: var(--fs-2); color: var(--muted); } .mt2 .mt-stepnote.ok { color: var(--ok); font-weight: 700; }
+/* Foto de la crónica: aspa para quitar la que se eligió por error */
+.chro-ph .chro-ph-x { position: absolute; top: 6px; right: 6px; z-index: 2; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: rgba(20, 30, 40, .78); color: #fff; cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); }
+.chro-ph .chro-ph-x[hidden] { display: none; }
+.chro-ph .chro-ph-x svg { width: 16px !important; height: 16px !important; margin: 0 !important; stroke: #fff; fill: none; stroke-width: 2.5; stroke-linecap: round; }

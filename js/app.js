@@ -1731,18 +1731,6 @@ function myRacesCard(d) {
     </div>
     ${S.myYear === new Date().getFullYear() ? seasonLine(seasonMarks) : ''}
     ${nextHero(upcoming[0], { dleft, myCat, due: upcoming[0] && S.payDue.has(upcoming[0].id) })}
-    ${(() => { const n = (() => { const its = ad.items || [], rank = { result: 0, cron: 1 };
-        const near = its.filter((x) => x.type !== 'pay' && x.age <= 7).sort((a, b) => rank[a.type] - rank[b.type] || b.age - a.age)[0];
-        const pay = its.filter((x) => x.type === 'pay').sort((a, b) => a.in - b.in)[0];
-        const late = its.filter((x) => x.type !== 'pay').sort((a, b) => a.age - b.age)[0];   // si no hay nada de esta semana, lo más reciente (no lo de hace meses)
-        return near || pay || late || null; })(), ageTxt = (x) => (x.age <= 7 ? `te ${7 - x.age === 1 ? 'queda 1 día' : `quedan ${7 - x.age} días`}` : `hace ${x.age} días`);
-      if (!n && upcoming[0]) return '';                                                    // al día: la tarjeta de la próxima ya lo dice todo
-      if (n?.type === 'pay' && n.id === upcoming[0]?.id) return '';                        // el pago de la próxima ya está en su tarjeta
-      const txt = !n ? '🎉 Estás al día.'
-        : n.type === 'result' ? `Pon tu puesto en <b>${esc(n.name)}</b> · ${ageTxt(n)}` : n.type === 'cron' ? (chroDataOf({ key: postKeyOf({ name: n.name, date: n.date }) })?.missRes?.length ? `Completa tu resultado en <b>${esc(n.name)}</b> · ${ageTxt(n)}` : `Pasa la crónica de <b>${esc(n.name)}</b> · ${ageTxt(n)}`) : `Marca el pago de <b>${esc(n.name)}</b> · ${n.in === 0 ? 'es hoy' : n.in === 1 ? 'es mañana' : `en ${n.in} días`}`;
-      const to = !n ? (upcoming[0] ? 'sec-cal' : 'sec-after') : 'sec-after';
-      return `<div class="sum-todo"><a href="#" class="sum-next${n ? ' has' : ' ok'}${n?.light === 'red' ? ' lt-red' : ''}" data-act="goto-sec" data-to="${to}"${!n && upcoming[0] ? ' data-tab="prox"' : ''}>${ico(n ? 'flag' : 'ok')}<span>${txt}</span>${ico('go')}</a>
-        </div>`; })()}
     ${cancelled.length ? `<a href="#" class="canc-line" data-act="goto-sec" data-to="sec-canc">${ico('ban')}<span><b>${cancelled.length}</b> ${cancelled.length === 1 ? 'carrera suspendida' : 'carreras suspendidas'}</span>${ico('go')}</a>` : ''}
 
   </section>
@@ -1879,8 +1867,10 @@ function afterRaceModel(d, { pending, noPos, sent, today, ad, results, upcoming,
   const tasksN = (ad?.total || 0) + (datosN || 0);
   // cada carrera: nombre arriba y, debajo, dos casillas tocables (Resultado y Crónica) que dicen su estado y son el botón para hacerlo
   // cada tarea es una píldora tocable: naranja = por hacer, verde = hecho, punteada = espera
-  const task = (st, ic, text, attrs) => { const tag = /href=/.test(attrs) ? 'a' : attrs ? 'button' : 'span';
-    return `<${tag} class="mt-chip st-${st}${tag === 'span' ? '' : ' tappable'}"${tag === 'button' ? ' type="button"' : ''} ${attrs}>${ico(st === 'ok' ? 'check' : ic)}<span>${text}</span></${tag}>`; };
+  let stepN = 0, stepCur = false;   // al pintar los pasos de una carrera: número del paso (1 resultado, 2 crónica) y si el actual ya está marcado
+  const task = (st, ic, text, attrs) => { const tag = /href=/.test(attrs) ? 'a' : attrs ? 'button' : 'span', cur = stepN && st === 'todo' && !stepCur;
+    if (cur) stepCur = true;
+    return `<${tag} class="mt-chip st-${st}${tag === 'span' ? '' : ' tappable'}${stepN ? ' step' : ''}${cur ? ' cur' : ''}"${tag === 'button' ? ' type="button"' : ''} ${attrs}>${stepN ? `<b class="mt-n">${st === 'ok' ? ico('check') : stepN}</b>` : ico(st === 'ok' ? 'check' : ic)}<span>${text}</span></${tag}>`; };
   const resTask = (r) => {
     if (r.res === 'pend') return task('todo', 'flag', 'Poner resultado', S.preview ? '' : `href="${r.resHref}"`);
     if (r.res === 'incomp') return task('todo', 'flag', 'Completar resultado', S.preview ? '' : `href="${r.resHref}" title="Falta: ${esc((r.missRes || []).join(', '))}"`);
@@ -1889,7 +1879,7 @@ function afterRaceModel(d, { pending, noPos, sent, today, ad, results, upcoming,
   };
   const cronTask = (r) => {
     if (r.cron === null) return '';
-    if (r.res === 'pend' || r.res === 'incomp') return task('wait', 'pen', 'Crónica', '');
+    if (r.res === 'pend' || r.res === 'incomp') return task('wait', 'pen', 'Crónica · tras el resultado', '');
     const post = S.myPosts && S.myPosts.get(r.key), by = S.chronBy?.get?.(r.key), open = S.preview ? '' : `data-act="ar-open" data-t="cron" data-key="${esc(r.key)}" aria-label="Ver la crónica"`;
     if (post && post.status === 'enviada') return task('ok', 'pen', 'Crónica en revisión', open);
     if (post && post.status === 'lista') return task('ok', 'pen', 'Crónica lista', open);
@@ -1914,7 +1904,11 @@ function afterRaceModel(d, { pending, noPos, sent, today, ad, results, upcoming,
     const leave = r.res === 'pend' && r.leave && !S.preview ? `<button type="button" class="mt-leave" data-act="r-leave" data-id="${r.leave}">No fui</button>` : '';
     return `<li class="mt-row lt-${lt}"><div class="mt-rt"><a class="mt-name" href="${runnerHref('carrera')}/${r.kind === 'race' ? 'race_' + r.id : r.id}" aria-label="Abrir la carrera ${esc(r.name)}">${esc(r.name)}</a>${when ? `<small class="mt-when${urgent ? ' urg' : ''}">${when}</small>` : ''}<span class="mt-go" aria-hidden="true">${ico('go')}</span></div>
       <div class="mt-sub"><span>${esc(formatDate(r.date, false))}${r.place ? ' · ' + esc(r.place) : ''}</span>${leave}</div>
-      <div class="mt-chips">${r.res === 'none' ? '' : resTask(r)}${cronTask(r)}${r.pay ? payTask(r) : ''}${r.miss ? datosTask(r) : ''}</div>${r.pay ? '' : pubsLine(r, view === 'hechas')}</li>`;
+      ${(() => { if (r.res === 'none' || r.cron === null || r.pay) return `<div class="mt-chips">${r.res === 'none' ? '' : resTask(r)}${cronTask(r)}${r.pay ? payTask(r) : ''}${r.miss ? datosTask(r) : ''}</div>`;
+        // resultado → crónica: dos pasos seguidos; el actual va resaltado y lo ya hecho, en verde con su consecuencia
+        stepN = 1; stepCur = false; const s1 = resTask(r); stepN = 2; const s2 = cronTask(r); stepN = 0;
+        const done1 = !(r.res === 'pend' || r.res === 'incomp'), note = view !== 'todo' ? '' : !done1 ? 'Paso 1 de 2 · pon tu resultado; después se abre la crónica.' : r.cron === false ? '✓ Resultado puesto. Queda el paso 2: la crónica (2 líneas y 1-2 fotos).' : '';
+        return `<div class="mt-steps${done1 ? ' d1' : ''}">${s1}<span class="mt-arrow" aria-hidden="true">${ico('go')}</span>${s2}${r.miss ? datosTask(r) : ''}</div>${note ? `<p class="mt-stepnote${done1 ? ' ok' : ''}">${note}</p>` : ''}`; })()}${r.pay ? '' : pubsLine(r, view === 'hechas')}</li>`;
   };
   // cuándo salió en redes: la historia (previa a la carrera) y la crónica, con su fecha
   const pubsLine = (r, showMissing = false) => {
@@ -3054,9 +3048,10 @@ async function openChroPost(id) {
   dlg.innerHTML = `<form method="dialog" class="dlg chro-dlg"><h2>${esc(p.race_name)}</h2>
     <p class="muted small">${esc(runnerById(p.runner_id)?.name || 'Corredor')}${p.race_date ? ' · ' + esc(formatDate(p.race_date, false)) : ''} · <span class="chro-st ${CHRO_ST[p.status][1]}">${esc(CHRO_ST[p.status][0])}</span></p>
     ${done ? '<p class="muted small">Fotos ya borradas del servidor.</p>' : `<p class="muted small chro-order">${ico('layers')}<span>Orden del carrusel: <b>primero las fotos de los corredores</b> y <b>al final el cierre de patrocinadores</b>.</span></p>
-    <div class="chro-photos chro-car">${photos.map((x, i) => `<figure><span class="chro-n">${i + 1}</span><img src="${esc(x.data)}" alt="Foto ${i + 1}"><a class="btn small" href="${esc(x.data)}" download="${String(i + 1).padStart(2, '0')}-foto-${esc(p.race_key.slice(0, 10))}.jpg">${ico('down')} Descargar</a></figure>`).join('')}
-      <figure class="chro-close"><span class="chro-n">${photos.length + 1}</span><video src="${SPONSOR_CLOSE}#t=0.4" preload="metadata" muted playsinline controls aria-label="Cierre de patrocinadores"></video><a class="btn small" href="${SPONSOR_CLOSE}" download="${String(photos.length + 1).padStart(2, '0')}-cierre-patrocinadores.mp4">${ico('down')} Descargar</a></figure></div>
-    ${canShareFiles ? `<button type="button" class="btn block" data-cro="share">${ico('share')} Compartir todo en orden</button>` : ''}`}
+    <div class="chro-photos chro-car">${photos.map((x, i) => `<figure><span class="chro-n">${i + 1}</span><img src="${esc(x.data)}" alt="Foto ${i + 1}"></figure>`).join('')}
+      <figure class="chro-close"><span class="chro-n">${photos.length + 1}</span><video src="${SPONSOR_CLOSE}#t=0.4" preload="metadata" muted playsinline controls aria-label="Cierre de patrocinadores"></video></figure></div>
+    <div class="chro-acts2"><button type="button" class="btn primary" data-cro="dlall">${ico('down')} Descargar todo</button><button type="button" class="btn" data-cro="copytxt">${ico('clip')} Copiar texto</button></div>
+    ${canShareFiles ? `<button type="button" class="btn block" data-cro="share">${ico('share')} Compartir en Instagram <small>(copia el texto antes)</small></button>` : ''}`}
     <details class="chro-orig"><summary>Texto original</summary><p>${esc(p.body).replace(/\n/g, '<br>')}</p></details>
     ${done ? '' : p.ai_state === 'pendiente' ? '<p class="muted small">⏳ Claude está corrigiendo la crónica… ábrela otra vez en unos segundos.</p>'
       : p.ai_state === 'hecho' ? '<p class="muted small">✅ Corregida por Claude: revísala antes de publicar.</p>'
@@ -3104,13 +3099,20 @@ async function openChroPost(id) {
         else { ta.value = prev; wait.textContent = np?.ai_state === 'pendiente' ? '⏳ Claude aún no ha contestado: espera un momento y pulsa ↻ en la lista.' : '⚠️ No se pudo crear. Se ha dejado el texto anterior; prueba otra vez.'; }
       } catch (e) { ta.value = prev; wait.textContent = '⚠️ ' + friendlyError(e); }
       b.disabled = false;
-    } else if (b.dataset.cro === 'share') {
+    } else if (b.dataset.cro === 'dlall') {   // todo el material en orden, de una vez: fotos de los corredores y, al final, el cierre de patrocinadores
+      const list = [...photos.map((x, i) => ({ href: x.data, name: `${String(i + 1).padStart(2, '0')}-foto-${p.race_key.slice(0, 10)}.jpg` })), { href: SPONSOR_CLOSE, name: `${String(photos.length + 1).padStart(2, '0')}-cierre-patrocinadores.mp4` }];
+      b.disabled = true;
+      for (const f of list) { const a = document.createElement('a'); a.href = f.href; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); await new Promise((r) => setTimeout(r, 450)); }
+      b.disabled = false; toast(`${list.length} archivos descargados, en orden`);
+    } else if (b.dataset.cro === 'copytxt') await copyText(withTags(), 'Texto copiado: pégalo en Instagram');
+    else if (b.dataset.cro === 'share') {
       b.disabled = true;
       try {
         const files = [];
         for (const [i, x] of photos.entries()) files.push(new File([await (await fetch(x.data)).blob()], `${String(i + 1).padStart(2, '0')}-foto-${p.race_key.slice(0, 10)}.jpg`, { type: 'image/jpeg' }));
         files.push(new File([await (await fetch(SPONSOR_CLOSE)).blob()], `${String(photos.length + 1).padStart(2, '0')}-cierre-patrocinadores.mp4`, { type: 'video/mp4' }));
         if (!navigator.canShare({ files })) throw new Error('no_compartir');
+        try { await navigator.clipboard.writeText(withTags()); toast('Texto copiado: al abrir Instagram, pégalo en la descripción'); } catch { /* sin permiso: queda el botón de copiar */ }   // el menú de compartir solo lleva las fotos: el texto ya va en el portapapeles
         await navigator.share({ files });
       } catch (e) { if (e?.name !== 'AbortError') toast('Tu móvil no deja compartirlas juntas: descárgalas una a una, en orden.', true); }
       b.disabled = false;
@@ -5765,7 +5767,7 @@ function askChronicle(x, post, group = null) {
       : inGrace ? `<div class="grp-row wait"><span class="grp-n"><b>${esc(g.name)}</b><small>${esc(g.category || '')} · falta su resultado</small></span><span class="grp-v">${ico('clock')}aún lo puede poner él</span></div>`
       : `<div class="grp-row" data-rid="${esc(g.runner_id)}"><span class="grp-n"><b>${esc(g.name)}</b><small>${esc(g.category || '')} · falta su resultado</small></span><span class="grp-in"><input inputmode="numeric" data-grp="pos" placeholder="Puesto" aria-label="Puesto de ${esc(g.name)}" value="${g.position || ''}"><input inputmode="numeric" data-grp="gen" placeholder="General" aria-label="Puesto en la general de ${esc(g.name)}" value="${g.general || ''}"><input data-grp="time" placeholder="h:mm:ss" aria-label="Tiempo de ${esc(g.name)}" value="${g.time ? esc(formatTime(g.time)) : ''}"></span><label class="check grp-dnf"><input type="checkbox" data-grp="dnf"> 🚫 Abandonó (sin puesto ni tiempo)</label></div>`;
     const groupHtml = others.length ? `<fieldset class="chro-group"><legend>Resultados de tus compañeros</legend><p class="muted small">${lockedByGrace ? `Los 2 primeros días cada uno pone su resultado. Si siguen sin ponerlo, desde el <b>${esc(formatDate(openOn, false))}</b> podrás ponerlo tú y enviar la crónica con todo.` : 'Si falta el de alguno, ponlo tú: así cuenta para todos y el post sale completo.'}</p>${!inGrace && others.some((g) => !grpDone(g)) ? '<div class="grp-head"><span>Puesto</span><span>General</span><span>Tiempo</span></div>' : ''}${others.map(grpRow).join('')}</fieldset>` : '';
-    const slot = (i) => `<label class="chro-ph" data-slot="${i}">${ico('camera')}<span>Foto ${i + 1}${i ? ' (opcional)' : ' (necesaria)'}</span><img alt="" hidden><input type="file" accept="image/*" data-chro-photo="${i}" hidden></label>`;
+    const slot = (i) => `<label class="chro-ph" data-slot="${i}">${ico('camera')}<span>Foto ${i + 1}${i ? ' (opcional)' : ' (necesaria)'}</span><img alt="" hidden><button type="button" class="chro-ph-x" data-chro-del="${i}" aria-label="Quitar la foto ${i + 1}" title="Quitar esta foto" hidden>${icon('M18 6L6 18M6 6l12 12')}</button><input type="file" accept="image/*" data-chro-photo="${i}" hidden></label>`;
     const blocked = !locked && data && !data.complete;
     const todo = blocked ? `<div class="chro-need"><p><b>Antes de escribirla falta completar:</b></p><ul>
         ${data.missRace.length ? `<li>${ico('flag')}<span>Datos de la carrera: <b>${esc(data.missRace.join(', '))}</b></span><a class="btn small" href="${data.raceHref}" data-chro-close>Completar</a></li>` : ''}
@@ -5794,13 +5796,18 @@ function askChronicle(x, post, group = null) {
       const need = [!txtOk ? 'tus 2 líneas' : '', !phOk ? 'la foto 1' : '', !grpOk ? 'los resultados de tus compañeros' : ''].filter(Boolean);
       const why = dlg.querySelector('#chro-why'); if (why) why.textContent = lockedByGrace ? '' : need.length ? `Para enviar falta: ${need.join(', ')}.` : ''; };
     dlg.oninput = refresh;
-    dlg.onclick = (ev) => { if (ev.target.closest('[data-chro-close]')) dlg.close(); };
+    dlg.onclick = (ev) => {
+      if (ev.target.closest('[data-chro-close]')) dlg.close();
+      const x = ev.target.closest('[data-chro-del]');   // quitar una foto elegida por error (la 1 es necesaria: hasta poner otra no se puede enviar)
+      if (x) { ev.preventDefault(); ev.stopPropagation(); const i = Number(x.dataset.chroDel), lab = x.closest('.chro-ph'), img = lab.querySelector('img');
+        photos[i] = null; img.hidden = true; img.removeAttribute('src'); lab.querySelector('input').value = ''; lab.classList.remove('has'); x.hidden = true; refresh(); }
+    };
     dlg.onchange = async (ev) => {
       const dn = ev.target.closest('[data-grp="dnf"]');
       if (dn) { dn.closest('.grp-row').querySelectorAll('.grp-in input').forEach((i) => { i.disabled = dn.checked; }); refresh(); return; }
       const inp = ev.target.closest('[data-chro-photo]'); if (!inp || !inp.files?.[0]) return;
       const i = Number(inp.dataset.chroPhoto), lab = inp.closest('.chro-ph'), img = lab.querySelector('img');
-      try { photos[i] = await photoToJpeg(inp.files[0]); img.src = photos[i]; img.hidden = false; lab.classList.add('has'); refresh(); }
+      try { photos[i] = await photoToJpeg(inp.files[0]); img.src = photos[i]; img.hidden = false; lab.classList.add('has'); lab.querySelector('.chro-ph-x').hidden = false; refresh(); }
       catch (e) { photos[i] = null; toast(e?.message || 'No se pudo leer la foto'); }
     };
     dlg.querySelector('form').addEventListener('submit', (ev) => {
