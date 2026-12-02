@@ -3769,3 +3769,13 @@ main { will-change: auto; }
 .btn.joined-btn.rc-joined { border-radius: 12px; border-width: 1px; }
 .rc-tools .rc-tool, .rc-tools .btn.joined-btn { border-radius: 12px; }
 .rc-tg2 .rc-tool { border-radius: 10px; }
+
+/* Primera línea de la ficha: Inscrito ocupa lo que sobra; pagar, coche, hotel y editar miden todos lo mismo */
+.rc-tg1:not(.rc-solo) { width: 100%; gap: .3rem; }
+.rc-tg1:not(.rc-solo) .rc-tool, .rc-tg1:not(.rc-solo) .rc-edit-end .rc-tool { flex: none; width: 46px; min-width: 46px; max-width: 46px; padding: 0; overflow: hidden; }
+.rc-tg1:not(.rc-solo) .rc-tool.pay span { font-size: .78rem; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.rc-tg1:not(.rc-solo) .rc-edit-end { margin-left: 0; display: flex; flex: none; }
+.btn.joined-btn.rc-joined { flex: 1 1 auto; min-width: 88px; }
+.rc-tg1:not(.rc-solo) { gap: .25rem; }
+.rc-tg1:not(.rc-solo) .rc-tool, .rc-tg1:not(.rc-solo) .rc-edit-end .rc-tool { width: 44px; min-width: 44px; max-width: 44px; }
+.btn.joined-btn.rc-joined { padding: 0 .4rem; font-size: .86rem; gap: .25rem; } .rc-joined span { overflow: visible; text-overflow: clip; }
