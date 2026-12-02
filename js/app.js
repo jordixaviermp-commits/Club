@@ -339,13 +339,13 @@ function raceFold(x, { key, mine = false, side = '', body = '', today, open = fa
 }
 
 /** Fila de «Mi calendario»: tarjeta tocable que abre la ficha de la carrera en su propia pantalla (sin desplegarse debajo). */
-function raceLink(x, { href, side = '', mine = false } = {}) {
+function raceLink(x, { href, side = '', mine = false, foot = '' } = {}) {
   const t = S.runnerData?.today || todayISO();
   return `<a class="card race rcard rlink ${modClass(x.modality)}" href="${href}" aria-label="Abrir la carrera ${esc(x.name)}">
       <span class="rc-sum">${raceTile(x, { mine })}
         <span class="rc-main"><b class="rc-name${nameFit(x.name)}">${esc(x.name)}</b><span class="rc-sub">${esc(raceSub(x))}</span><span class="rc-meta">${raceMeta(x)}</span></span>
         <span class="rc-side">${raceCd(x, t)}${side}</span><span class="rc-chev go" aria-hidden="true">${ico('go')}</span>
-      </span></a>`;
+      </span>${foot ? `<span class="rc-foot">${foot}</span>` : ''}</a>`;
 }
 
 // ---------- utilidades de interfaz ----------
@@ -1443,7 +1443,7 @@ const mrow = (g, { below = '', end = '', hero = false, side = '', noDue = false,
   // Mi temporada usa la misma ficha desplegable que Carreras: al abrirla sale ya toda la información, sin otro menú
   const badge = hero ? '<span class="hero-badge">Próxima cita</span>' : '';
   const due = !noDue && g.entries && S.payDue?.has(g.id);   // pago que ya toca (la carrera es dentro de una semana): en rojo, como la casilla de Pendientes
-  if (g.entries && link) { const m = myEntry(g); return `<li class="mrow-fold mlink lt-${g.suspended ? 'none' : raceLightOf(g)}${due ? ' pay-due' : ''}">${due ? `<span class="due-badge">${ico('euro')}Pagar</span>` : ''}${raceLink(g, { href, mine: !!(m && !g.suspended), side: `${myPubChip(g)}${prioChip(planOf(g)?.priority)}${payBadge(g, { notes: true })}${carBadge(g)}${myHotelChip(g)}<span class="rc-n" title="Inscritos del club" aria-label="${g.entries.length} del club inscrito${g.entries.length === 1 ? '' : 's'}">${ico('users')}${g.entries.length}</span>` })}${planRowLine(g)}</li>`; }
+  if (g.entries && link) { const m = myEntry(g); return `<li class="mrow-fold mlink lt-${g.suspended ? 'none' : raceLightOf(g)}${due ? ' pay-due' : ''}">${due ? `<span class="due-badge">${ico('euro')}Pagar</span>` : ''}${raceLink(g, { href, foot: planRowLine(g), mine: !!(m && !g.suspended), side: `${myPubChip(g)}${prioChip(planOf(g)?.priority)}${payBadge(g, { notes: true })}${carBadge(g)}${myHotelChip(g)}<span class="rc-n" title="Inscritos del club" aria-label="${g.entries.length} del club inscrito${g.entries.length === 1 ? '' : 's'}">${ico('users')}${g.entries.length}</span>` })}</li>`; }
   if (g.entries) return `<li class="mrow-fold${hero ? ' hero' : ''}${due ? ' pay-due' : ''}">${badge}${due ? `<span class="due-badge">${ico('euro')}Pagar</span>` : ''}${runnerRegCard(g, { cls: hero ? 'hero' : '', noPast: true, notes: true })}</li>`;
   // carrera ya disputada con mi resultado (la ficha de «resultados» + lo mío)
   const me = S.runnerData?.me?.id, race = S.team?.races?.find((x) => x.id === g.race_id), count = (race?.results || []).length;
@@ -1786,7 +1786,7 @@ function myRacesCard(d) {
     return `<section class="card cal-card res-card" id="sec-res"><details class="chro-det" data-open-key="res"${S.open?.res ? ' open' : ''}>
       <summary class="mt-h">${ico('hotel', 'hot-ic')}<h2>Mis reservas</h2><small class="mt-hs peek">${L.length} hotel${L.length === 1 ? '' : 'es'}${total ? ` · ${euros(Math.round(total))}` : ''}${soon ? ` · ${soon} por decidir` : ''}</small><button type="button" class="mt-info" data-act="mt-info" data-k="res" aria-label="Cómo funciona «Mis reservas»" title="Cómo funciona">${ico('info')}</button>${ico('chevd', 'mt-chev')}</summary>
       ${seasonStrip(marks, S.myYear, [['hotf', 'cancelable gratis'], ['hot', 'sin cancelación']], { label: 'Mis reservas', rolling: true })}
-      <ul class="res-list">${L.map((x) => { const ci = cancelInfo(x); return `<li><button type="button" class="res-i" data-act="plan-edit" data-key="${esc(x.key)}" aria-label="Editar la reserva de ${esc(x.name)}"><span class="res-d">${esc(dayMon(x.date))}</span><span class="res-m"><b>${esc(x.name)}</b><small>${hotelDetail(x)}${withTxt(x) ? ` · ${esc(withTxt(x))}` : ''}</small>${ci ? `<em class="${ci.cls}">${esc(ci.t)}</em>` : ''}</span>${ico('go')}</button></li>`; }).join('')}</ul>
+      <ul class="res-list">${L.map((x) => { const ci = cancelInfo(x); return `<li><button type="button" class="res-i" data-act="plan-edit" data-key="${esc(x.key)}" aria-label="Editar la reserva de ${esc(x.name)}"><span class="res-d" aria-label="${esc(dayMon(x.date))}"><b>${Number(String(x.date).slice(8, 10))}</b><small>${esc(["ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC"][Number(String(x.date).slice(5, 7)) - 1])}</small></span><span class="res-m"><b>${esc(x.name)}</b><small>${hotelDetail(x)}${withTxt(x) ? ` · ${esc(withTxt(x))}` : ''}</small>${ci ? `<em class="${ci.cls}">${esc(ci.t)}</em>` : ''}</span>${ico('go')}</button></li>`; }).join('')}</ul>
     </details></section>`;
   })();
   return `
@@ -2659,7 +2659,7 @@ function cancelInfo(p) {
   if (!p.free_cancel) return { t: 'sin cancelación gratis', cls: 'no' };
   if (!p.cancel_until) return { t: 'cancelación gratis', cls: 'ok' };
   const n = daysTo(p.cancel_until);
-  return n < 0 ? { t: `la cancelación gratis acabó el ${dayMon(p.cancel_until)}`, cls: 'no' } : { t: `cancelable gratis hasta el ${dayMon(p.cancel_until)}${n <= 14 ? ` (${n === 0 ? 'hoy' : n + ' d'})` : ''}`, cls: n <= 14 ? 'soon' : 'ok' };
+  return n < 0 ? { t: `la cancelación gratis acabó el ${dayMon(p.cancel_until).replace(' ', '\u00a0')}`, cls: 'no' } : { t: `cancelable gratis hasta el ${dayMon(p.cancel_until).replace(' ', '\u00a0')}${n <= 14 ? ` (${n === 0 ? 'hoy' : n + ' d'})` : ''}`, cls: n <= 14 ? 'soon' : 'ok' };
 }
 const prioChip = (n, full = false) => (n ? `<span class="pl-pr p${n}" title="Prioridad ${n}: ${PRIO[n]}">P${n}${full ? `<small>${PRIO[n]}</small>` : ''}</span>` : '');
 const priceTxt = (p) => {
@@ -2674,7 +2674,7 @@ const hotelDetail = (p, { who = '' } = {}) => [who, hotelName(p), nightsTxt(p), 
 function planRowLine(g) {
   const p = planOf(g); if (!p || !p.hotel) return '';
   const ci = cancelInfo(p), unpaid = !myEntry(g)?.paid && !(g.price !== null && g.price !== undefined && g.price !== '' && Number(g.price) === 0);
-  return `<div class="pl-row${p.hotel && unpaid && ci && ci.cls !== 'no' ? ' safe' : ''}">${p.hotel ? `<span class="pl-h">${ico('hotel', 'hot-ic')}<b>${esc(p.hotel_name || 'Hotel reservado')}</b>${p.hotel_town ? ` <span class="pl-t">(${esc(p.hotel_town)})</span>` : ''}${withTxt(p) ? ` <i class="pl-w">${esc(withTxt(p))}</i>` : ''}${nightsTxt(p) ? ` · ${esc(nightsTxt(p))}` : ''}${ci ? ` · <em class="${ci.cls}">${esc(ci.t)}</em>` : ''}</span>` : ''}</div>`;
+  return `<span class="pl-row${p.hotel && unpaid && ci && ci.cls !== 'no' ? ' safe' : ''}">${p.hotel ? `<span class="pl-h">${ico('hotel', 'hot-ic')}<b>${esc(p.hotel_name || 'Hotel reservado')}</b>${p.hotel_town ? ` <span class="pl-t">(${esc(p.hotel_town)})</span>` : ''}${withTxt(p) ? ` <i class="pl-w">${esc(withTxt(p))}</i>` : ''}${nightsTxt(p) ? ` · ${esc(nightsTxt(p))}` : ''}${ci ? ` · <em class="${ci.cls}">${esc(ci.t)}</em>` : ''}</span>` : ''}</span>`;
 }
 /** Bloque del plan en la ficha de una carrera mía: prioridad, hotel y lo que ven los demás. */
 function planBlock(g) {
