@@ -3833,6 +3833,7 @@ main { will-change: auto; }
 .mt2 .ss-m.run.pod1 { box-shadow: 0 0 0 1px var(--mt-soft), 0 0 0 3px #e0a800; }
 .mt2 .ss-m.run.pod2 { box-shadow: 0 0 0 1px var(--mt-soft), 0 0 0 3px #8e9aa3; }
 .mt2 .ss-m.run.pod3 { box-shadow: 0 0 0 1px var(--mt-soft), 0 0 0 3px #c0773a; }
-.mt2 .ss-leg .ss-m.legpod { margin: 0 2px; box-shadow: 0 0 0 2px #e0a800; }
+.mt2 .ss-leg .ss-m.legpod1, .mt2 .ss-leg .ss-m.legpod2, .mt2 .ss-leg .ss-m.legpod3 { margin: 0 3px; }
+.mt2 .ss-leg .ss-m.legpod1 { box-shadow: 0 0 0 2px #e0a800; } .mt2 .ss-leg .ss-m.legpod2 { box-shadow: 0 0 0 2px #8e9aa3; } .mt2 .ss-leg .ss-m.legpod3 { box-shadow: 0 0 0 2px #c0773a; }
 /* mes con muchas carreras (se enseña el número): el aro es el del mejor podio de ese mes */
 .mt2 .ss-n.pod1 { box-shadow: 0 0 0 1px var(--mt-soft), 0 0 0 3px #e0a800; } .mt2 .ss-n.pod2 { box-shadow: 0 0 0 1px var(--mt-soft), 0 0 0 3px #8e9aa3; } .mt2 .ss-n.pod3 { box-shadow: 0 0 0 1px var(--mt-soft), 0 0 0 3px #c0773a; }
