@@ -3779,3 +3779,16 @@ main { will-change: auto; }
 .rc-tg1:not(.rc-solo) { gap: .25rem; }
 .rc-tg1:not(.rc-solo) .rc-tool, .rc-tg1:not(.rc-solo) .rc-edit-end .rc-tool { width: 44px; min-width: 44px; max-width: 44px; }
 .btn.joined-btn.rc-joined { padding: 0 .4rem; font-size: .86rem; gap: .25rem; } .rc-joined span { overflow: visible; text-overflow: clip; }
+
+/* Paneles de la ficha (coche, hotel, nota): abiertos por defecto; el botón de su icono los cierra. El botón se ve «encendido» mientras su panel está abierto. */
+.rc-panel[hidden] { display: none; }
+.rc-panel { margin: .5rem 0; }
+.rc-car-panel { padding: .55rem .7rem; border: 1px solid color-mix(in srgb, var(--ok) 35%, var(--line)); border-radius: var(--r-md); background: color-mix(in srgb, var(--ok) 6%, var(--card)); }
+.rc-panel-h { display: flex; align-items: center; gap: .4rem; margin-bottom: .3rem; font-size: .86rem; } .rc-panel-h .ico { width: 17px; height: 17px; color: var(--ok); } .rc-panel-h small { margin-left: auto; color: var(--muted); font-weight: 600; }
+.rc-car-panel ul { list-style: none; margin: 0 0 .45rem; padding: 0; font-size: .84rem; } .rc-car-panel li { padding: .3rem 0; } .rc-car-panel li + li { border-top: 1px solid var(--line); }
+.rc-car-panel li.mine > b { color: var(--ok); } .rc-car-seats { margin-left: .35rem; padding: 0 .4rem; border-radius: 99px; background: var(--bg); font-size: .72rem; font-weight: 700; color: var(--muted); }
+.rc-car-panel small { color: var(--muted); } .rc-car-panel small .me { font-weight: 800; color: var(--text); }
+.rc-tool.on:not(.pay):not(.car) { background: color-mix(in srgb, var(--accent) 12%, var(--card)); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.rc-tool.car.on { background: color-mix(in srgb, var(--ok) 12%, var(--card)); }
+/* el aviso del coche (nº de plazas o ✓) ya no se recorta */
+.rc-tg1:not(.rc-solo) .rc-tool.car { overflow: visible; }
