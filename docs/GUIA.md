@@ -543,3 +543,5 @@ Si algún día te paso una versión nueva de este archivo, se repite este mismo 
 - Cabecera de la carrera (ficha y filas de Mi calendario): si **tienes hotel**, sale la insignia de la **cama con luna** (rellena en verde azulado), junto a la prioridad y el pago.
 - Mi plan · hotel: campo propio **«Nº de reserva»** (solo lo ves tú: ni los compañeros con quien compartes ni el club). Sale en el recuadro «Mi plan» como «Reserva nº …». Las notas privadas quedan para lo demás. Cambio de servidor: `supabase/cambios/2026-12-22-hotel-n-reserva.sql`.
 - Carreras y ficha de carrera: **«N del club»** va siempre **plegado** y, al abrirlo, sale como una **lista limpia** (un nombre por fila, con su categoría y el € si ha pagado, y tú resaltado) en vez de cápsulas escalonadas.
+- Cabecera de la carrera: las insignias de **hotel** (la tuya con ✓ y la de los compañeros con su número) tienen ahora el mismo tamaño y estilo que las del coche y el pago, con la cama con luna más grande.
+- Hotel: la tarjeta de la ficha y la ventana se llaman **«Mi reserva»** (igual que la sección «Mis reservas» de Mi temporada), en vez de «Mi plan».

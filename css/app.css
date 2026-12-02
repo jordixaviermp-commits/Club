@@ -3718,3 +3718,6 @@ main { will-change: auto; }
 .club-det .people li small { margin-left: auto; color: var(--muted); font-weight: 600; } .club-det .people li .paid-mark { margin-left: .35rem; flex: none; }
 .club-det .people li:not(:has(small)) .paid-mark { margin-left: auto; }
 .club-det .people li:not(.paid), .rcard .club-det .people li:not(.paid) { padding-right: calc(.75rem + 22px); }   /* la categoría queda alineada con las filas que llevan el €  */
+/* Insignias de hotel de la cabecera: mismo tamaño y estilo que la del coche y el pago */
+.rc-car.rc-hotel { background: var(--hot); color: #fff; } .rc-car.rc-hotel .ico { width: 17px; height: 17px; margin: -2px 0; }
+.rc-lodge-b { height: auto; padding: .08rem .45rem; gap: .2rem; font-size: var(--fs-1); border-width: 1.5px; } .rc-lodge-b .ico { width: 16px; height: 16px; margin: -2px 0; }
