@@ -540,3 +540,4 @@ Si algún día te paso una versión nueva de este archivo, se repite este mismo 
 - Ficha de carrera: la línea **«Individual · ¿por parejas?»** tampoco sale ya dentro de las carreras por etapas (solo si ya hay pareja o una invitación); se cambia en Editar carrera.
 - Hotel: el icono pasa a ser una **cama con una luna** (dormir fuera de casa). Al tocarlo se abre **directamente el formulario del hotel** (sin la casilla «¿Has contratado hotel?»): el nombre es obligatorio, «Guardar» lo guarda y «Cancelar» sale sin cambios; «Quitar mi hotel» solo aparece si ya había uno.
 - Mi temporada · **Mis reservas**: la flecha del desplegable queda al **fondo a la derecha**, igual que en las demás secciones (estaba pegada al texto).
+- Cabecera de la carrera (ficha y filas de Mi calendario): si **tienes hotel**, sale la insignia de la **cama con luna** (rellena en verde azulado), junto a la prioridad y el pago.

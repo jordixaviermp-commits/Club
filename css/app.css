@@ -3708,3 +3708,4 @@ main { will-change: auto; }
 .dlg-plan .pl-with-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 210px; overflow-y: auto; padding: 2px 0 6px; overscroll-behavior: contain; }
 .dlg-plan .pl-with-list label[hidden] { display: none !important; }
 .mt2 summary.mt-h > .mt-chev { margin-left: auto; }   /* la flecha siempre al fondo a la derecha (Mis reservas la tenía pegada al texto) */
+.rc-lodge-b.mine { background: var(--hot); color: #fff; border-color: var(--hot); padding: 0 6px; } .rc-lodge-b.mine .ico { width: 15px; height: 15px; }
