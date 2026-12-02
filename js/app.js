@@ -2598,6 +2598,14 @@ async function saveDraftPlan(d, kind, id, name) {
     await loadStageResults().catch(() => {});
   }
 }
+/** El día siguiente (ISO): para que la segunda fecha de un par abra el calendario en el mes de la primera. */
+const nextDayISO = (iso, n = 1) => { const t = new Date(iso + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+/** Al elegir el primer día: el último queda en el día siguiente (si estaba vacío o antes) y su calendario no deja elegir antes, así no hay que volver a recorrer los meses. */
+function followEnd(first, endInput, draft, key) {
+  if (!endInput || !first) return;
+  endInput.min = first;
+  if (!endInput.value || endInput.value < first) { endInput.value = nextDayISO(first); if (draft) draft[key] = endInput.value; }
+}
 /** Mi plan de una carrera por su clave: el mío, mezclado con el hotel de quien me ha etiquetado (ese hotel es suyo: yo solo lo veo). */
 function planByKey(k) {
   const own = S.plans && S.plans.get(k), sh = S.sharedIn && S.sharedIn.get(k);
@@ -5891,7 +5899,10 @@ function askPlan(name, cur = null) {
       ${sb ? `<label>Notas privadas <small class="muted">(solo tú)</small><textarea name="notes" rows="2" maxlength="1000" placeholder="Nº de reserva, quién comparte habitación…">${esc(p.notes || '')}</textarea></label>` : ''}
       <div class="dlg-actions"><button value="ok" class="btn primary">Guardar</button>${sb ? '<button value="unshare" class="btn danger" formnovalidate>Quitarme de esta reserva</button>' : cur ? '<button value="del" class="btn danger" formnovalidate>Quitar mi hotel</button>' : ''}<button value="" class="btn" formnovalidate>Cancelar</button></div></form>`;
     const q = (n) => dlg.querySelector(`[name="${n}"]`), hot = q('hotel'), box = dlg.querySelector('.pl-hotel'), fc = q('free_cancel'), cu = dlg.querySelector('.pl-cu');
-    if (hot) { hot.onchange = () => { box.hidden = !hot.checked; }; fc.onchange = () => { cu.hidden = !fc.checked; }; }
+    if (hot) { hot.onchange = () => { box.hidden = !hot.checked; }; fc.onchange = () => { cu.hidden = !fc.checked; };
+      const ci = q('check_in'), co = q('check_out'); if (ci.value) co.min = ci.value;
+      ci.oninput = () => { if (ci.value) { co.min = ci.value; if (!co.value || co.value < ci.value) co.value = nextDayISO(ci.value); } };   // la salida abre el calendario en el mes de la entrada
+    }
     dlg.onclose = () => {
       const r = dlg.returnValue; if (r === 'del' || r === 'unshare') return resolve(r); if (r !== 'ok') return resolve(null);
       if (!hot) return resolve({ hotel: false, notes: q('notes').value.trim() });   // el hotel es de otro: aquí solo prioridad y notas
@@ -7626,6 +7637,7 @@ $app.addEventListener('input', (ev) => {
   }
   if (t.dataset.rf && S.rdraft) {
     S.rdraft[t.dataset.rf] = t.value;
+    if (t.dataset.rf === 'date' && S.rdraft.multi) followEnd(t.value, $app.querySelector('[data-rf="end_date"]'), S.rdraft, 'end_date');
     if (t.dataset.rf === 'circuit') { const box = $app.querySelector('[data-circ-assist]'); if (box) box.innerHTML = circuitAssist(t.value); }
     if (t.dataset.rf === 'name' && !S.rdraft.subtype) {
       const g = guessSubtype(t.value, S.rdraft.modality);
@@ -7657,6 +7669,7 @@ $app.addEventListener('input', (ev) => {
     if (box) box.innerHTML = raceDupes(t.value);
   }
   if (t.dataset.f) S.draft[t.dataset.f] = t.value;
+  if (t.dataset.f === 'date' && S.draft.multi) followEnd(t.value, $app.querySelector('[data-f="end_date"]'), S.draft, 'end_date');
   if (t.dataset.f === 'circuit') { const box = $app.querySelector('[data-circ-assist]'); if (box) box.innerHTML = circuitAssist(t.value); }
   if (t.dataset.stage) {
     S.draft.stages[Number(t.dataset.stage)] = t.value;
@@ -7700,7 +7713,7 @@ $app.addEventListener('change', async (ev) => {
   if ('rfPair' in t.dataset && S.rdraft) { S.rdraft.pair = t.checked; if (t.checked && !S.team) await ensureTeamQuiet(); render(); return; }
   if (t.dataset.rf === 'partner_id' && S.rdraft) { S.rdraft.partner_id = t.value; if (t.value) S.rdraft.partner = ''; render(); return; }
   if ('rfMulti' in t.dataset && S.rdraft) {
-    S.rdraft.multi = t.checked; if (!t.checked) { S.rdraft.end_date = ''; S.rdraft.stages = []; } render(); return;
+    S.rdraft.multi = t.checked; if (!t.checked) { S.rdraft.end_date = ''; S.rdraft.stages = []; } else if (S.rdraft.date && (!S.rdraft.end_date || S.rdraft.end_date < S.rdraft.date)) S.rdraft.end_date = nextDayISO(S.rdraft.date); render(); return;
   }
   if (t.dataset.actChange === 'socpost') { // el encargado de redes marca lo publicado
     const key = t.dataset.key, v = t.checked, d = S.socialData;
@@ -7713,7 +7726,7 @@ $app.addEventListener('change', async (ev) => {
   if (t.dataset.actChange === 'suspended' && S.draft) { S.draft.suspended = t.checked; render(); return; }
   if (t.dataset.actChange === 'multi') {
     S.draft.multi = t.checked;
-    if (!t.checked) S.draft.end_date = '';
+    if (!t.checked) S.draft.end_date = ''; else if (S.draft.date && (!S.draft.end_date || S.draft.end_date < S.draft.date)) S.draft.end_date = nextDayISO(S.draft.date);
     render();
     $app.querySelector('[data-f="end_date"]')?.focus();
   } else if (t.dataset.actChange === 'add-person' && t.value) {
