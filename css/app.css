@@ -3828,3 +3828,12 @@ main { will-change: auto; }
 .res-i { border-left: 1px solid var(--line); }
 .res-i .res-d { display: grid; place-items: center; align-content: center; gap: 0; width: 52px; min-width: 52px; height: 56px; padding: 0; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--hot) 35%, var(--line)); background: color-mix(in srgb, var(--hot) 10%, var(--card)); color: var(--text); line-height: 1; }
 .res-i .res-d b { font-size: 1.35rem; font-weight: 800; line-height: 1; } .res-i .res-d small { margin: 0; font-size: .68rem; font-weight: 800; letter-spacing: .04em; color: var(--hot); }
+
+/* Mis carreras (franja de 12 meses): un aro dorado, plateado o bronce alrededor del círculo de las carreras con podio (1º, 2º o 3º) */
+.mt2 .ss-m.run.pod1 { box-shadow: 0 0 0 1px var(--mt-soft), 0 0 0 3px #e0a800; }
+.mt2 .ss-m.run.pod2 { box-shadow: 0 0 0 1px var(--mt-soft), 0 0 0 3px #8e9aa3; }
+.mt2 .ss-m.run.pod3 { box-shadow: 0 0 0 1px var(--mt-soft), 0 0 0 3px #c0773a; }
+.mt2 .ss-leg .ss-m.legpod1, .mt2 .ss-leg .ss-m.legpod2, .mt2 .ss-leg .ss-m.legpod3 { margin: 0 3px; }
+.mt2 .ss-leg .ss-m.legpod1 { box-shadow: 0 0 0 2px #e0a800; } .mt2 .ss-leg .ss-m.legpod2 { box-shadow: 0 0 0 2px #8e9aa3; } .mt2 .ss-leg .ss-m.legpod3 { box-shadow: 0 0 0 2px #c0773a; }
+/* mes con muchas carreras (se enseña el número): el aro es el del mejor podio de ese mes */
+.mt2 .ss-n.pod1 { box-shadow: 0 0 0 1px var(--mt-soft), 0 0 0 3px #e0a800; } .mt2 .ss-n.pod2 { box-shadow: 0 0 0 1px var(--mt-soft), 0 0 0 3px #8e9aa3; } .mt2 .ss-n.pod3 { box-shadow: 0 0 0 1px var(--mt-soft), 0 0 0 3px #c0773a; }
