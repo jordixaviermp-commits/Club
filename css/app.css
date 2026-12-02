@@ -3759,3 +3759,6 @@ main { will-change: auto; }
 .rc-tg2 .rc-tool .rc-tl { white-space: nowrap; }
 .rc-tg1 { gap: .3rem; } .btn.joined-btn.rc-joined { padding: 0 .55rem; }
 .rc-tg1 .rc-tool.pay { padding-left: .6rem; padding-right: .6rem; }
+/* No inscrito: una sola línea, todos iguales; anular a la derecha */
+.rc-solo { width: 100%; } .rc-solo .rc-tool { min-width: 44px; } .rc-solo .rc-susp { margin-left: auto; }
+.rc-solo .rc-tool, .rc-solo .star-btn { flex: none; width: 44px; min-width: 44px; padding: 0; }
