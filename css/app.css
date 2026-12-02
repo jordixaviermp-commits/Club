@@ -3762,3 +3762,10 @@ main { will-change: auto; }
 /* No inscrito: una sola línea, todos iguales; anular a la derecha */
 .rc-solo { width: 100%; } .rc-solo .rc-tool { min-width: 44px; } .rc-solo .rc-susp { margin-left: auto; }
 .rc-solo .rc-tool, .rc-solo .star-btn { flex: none; width: 44px; min-width: 44px; padding: 0; }
+
+/* Botones de la ficha: misma forma para todos (cuadrado redondeado, borde fino, mismo alto por fila); solo cambia el color según su estado */
+.rc-tools .star-btn { border-radius: 12px; border-width: 1px; width: 44px; height: 44px; min-height: 44px; padding: 0; margin: 0; }
+.rc-tools .star-btn .ico { width: 20px; height: 20px; }
+.btn.joined-btn.rc-joined { border-radius: 12px; border-width: 1px; }
+.rc-tools .rc-tool, .rc-tools .btn.joined-btn { border-radius: 12px; }
+.rc-tg2 .rc-tool { border-radius: 10px; }
