@@ -545,3 +545,4 @@ Si algún día te paso una versión nueva de este archivo, se repite este mismo 
 - Carreras y ficha de carrera: **«N del club»** va siempre **plegado** y, al abrirlo, sale como una **lista limpia** (un nombre por fila, con su categoría y el € si ha pagado, y tú resaltado) en vez de cápsulas escalonadas.
 - Cabecera de la carrera: las insignias de **hotel** (la tuya con ✓ y la de los compañeros con su número) tienen ahora el mismo tamaño y estilo que las del coche y el pago, con la cama con luna más grande.
 - Hotel: la tarjeta de la ficha y la ventana se llaman **«Mi reserva»** (igual que la sección «Mis reservas» de Mi temporada), en vez de «Mi plan».
+- Ficha de carrera: los botones de arriba van en **dos líneas**: en la primera lo habitual (valorar, **pagar**, **hotel**, **coche** y **editar**) y debajo lo ocasional (**Web** y **Anular**, ahora con su nombre escrito).
