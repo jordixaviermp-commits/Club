@@ -2319,7 +2319,7 @@ function runnerRegCard(g, opts = {}) {
       `<li class="${e.runner_id === me.id ? 'me' : ''}${e.paid ? ' paid' : ''}">${esc(e.name)}${e.category ? ` <small>${esc(e.category)}</small>` : ''}${e.paid ? `<span class="paid-mark" title="Ha pagado la inscripción" aria-label="ha pagado la inscripción">${ico('euro')}</span>` : ''}</li>`).join('')}</ul></div>` : '';
     const matesCompact = g.entries.length ? `<details class="club-det" data-open-key="club-${g.id}"${(S.open?.['club-' + g.id] ?? opts.clubOpen) ? ' open' : ''}><summary>${ico('users')}${g.entries.length} del club${ico('chevd', 'cd-chev')}</summary><ul class="people">${g.entries.map((e) =>
       `<li class="${e.runner_id === me.id ? 'me' : ''}${e.paid ? ' paid' : ''}">${esc(e.name)}${e.category ? ` <small>${esc(e.category)}</small>` : ''}${e.paid ? `<span class="paid-mark" title="Ha pagado la inscripción" aria-label="ha pagado la inscripción">${ico('euro')}</span>` : ''}</li>`).join('')}</ul></details>` : '';
-    const mates = opts.notes ? matesCompact : matesFull;
+    const mates = matesCompact;   // «N del club» siempre plegado: se despliega con un toque (antes, en Carreras, salían todas las cápsulas a la vista)
     const key = `rc-${g.id}`, isOpen = !!opts.open || !!S.open?.[key];
     // ficha cerrada: fecha en cajita, disciplina y datos clave, cuenta atrás con color y estado
     const state = [
@@ -2542,7 +2542,7 @@ function viewRunnerRace(id) {
   const g = S.runnerData.registrations.find((x) => x.id === id);
   const back = raceBack();   // se vuelve a donde se vino
   if (!g) return frame('Carrera', `${previewBanner()}<p class="empty">Esta carrera ya no está entre las inscripciones: puede que la dirección ya la haya pasado a resultados. Mírala en «Carreras hechas».</p>`, { back });
-  return frame(cleanName(g.name), `${previewBanner()}${runnerRegCard(g, { open: true, notes: true, noPast: true, clubOpen: true })}
+  return frame(cleanName(g.name), `${previewBanner()}${runnerRegCard(g, { open: true, notes: true, noPast: true })}
 `, { back });
 }
 
