@@ -547,3 +547,4 @@ Si algún día te paso una versión nueva de este archivo, se repite este mismo 
 - Hotel: la tarjeta de la ficha y la ventana se llaman **«Mi reserva»** (igual que la sección «Mis reservas» de Mi temporada), en vez de «Mi plan».
 - Ficha de carrera: los botones de arriba (valorar, **pagar**, **hotel**, **coche**, **editar**, **web** y **anular**) van en **una sola línea si caben**; si no, pasan a la segunda solo los últimos (web y anular), con anular a la derecha.
 - Mi temporada · **línea de arriba** (la visual de los próximos 12 meses): cada carrera lleva un **aro de color con su prioridad** (P1 rojo, P2 violeta, P3 gris) y debajo una leyenda corta con las que hay; si varias carreras se juntan en una pastilla, manda la de prioridad más alta.
+- Mi temporada · **Mis reservas**: en su franja de 12 meses las reservas son **círculos** (relleno = sin cancelación gratis, hueco = cancelable gratis) en vez de cuadrados, como el resto de marcas de la pestaña.
