@@ -1424,5 +1424,31 @@ select pg_temp.expect_fail($q$select count(*) from runner_race_plan$q$, 'plan: e
 select runner_plan_save('codigo-valorador-dos-02', '2027-07-10|gran trail', 'Gran Trail', '2027-07-10', null, false, null, null, null, null, null, null, null, null, null, null);
 select pg_temp.check(runner_plans('codigo-valorador-dos-02') = '[]'::jsonb, 'plan: sin prioridad, hotel ni notas la fila desaparece');
 reset role;
+-- ===== Hotel compartido: el titular etiqueta, el etiquetado lo ve sin meterlo, el resto del club ve una sola reserva =====
+reset role;
+select id as sh_dos from runners where code = 'codigo-valorador-dos-02' \gset
+select id as sh_uno from runners where code = 'codigo-valorador-uno-01' \gset
+set role anon;
+select runner_plan_save('codigo-valorador-dos-02', '2027-08-14|trail compartido', 'Trail compartido', '2027-08-14', 2, true, 'Hostal Sol', '2026-12-02', '2027-08-13', '2027-08-15', 1, 200, 'Booking', true, '2027-08-01', 'nota del titular');
+select runner_plan_share_set('codigo-valorador-dos-02', '2027-08-14|trail compartido', array[:'sh_uno'::uuid], null);
+select pg_temp.check((select (j->0->'shared'->0->>'id') = :'sh_uno' from (select runner_plans('codigo-valorador-dos-02') j) q), 'compartido: el titular ve con quién comparte');
+select pg_temp.check((select (j->0->>'hotel_name') = 'Hostal Sol' and (j->0->'shared_by'->>'id') = :'sh_dos' and (j->0->>'price')::numeric = 100 and not (j->0 ? 'notes') and not (j->0 ? 'priority') from (select runner_plans('codigo-valorador-uno-01') j) q), 'compartido: el etiquetado ve el hotel con su precio por persona (200 / 2) y sin notas ni prioridad del titular');
+select pg_temp.check(runner_lodging_team('codigo-valorador-uno-01') = '[]'::jsonb, 'compartido: el etiquetado no se ve a sí mismo en «alojamiento del club»');
+select pg_temp.check((select (j->0->>'price')::numeric = 100 and jsonb_array_length(j->0->'with') = 1 from (select runner_lodging_team('codigo-grupo-tres-03') j) q), 'compartido: el resto del club ve una sola reserva con el precio por persona');
+select runner_plan_share_set('codigo-valorador-dos-02', '2027-08-14|trail compartido', array[:'sh_uno'::uuid], 90);
+select pg_temp.check((select (j->0->>'price')::numeric = 90 from (select runner_plans('codigo-valorador-uno-01') j) q), 'compartido: el precio por persona puesto a mano manda');
+select pg_temp.expect_fail($q$select runner_plan_share_set('codigo-valorador-uno-01', '2027-08-14|trail compartido', array[]::uuid[], null)$q$, 'compartido: solo el titular puede compartir (el otro no tiene hotel en esa carrera)');
+select runner_plan_unshare('codigo-valorador-uno-01', :'sh_dos'::uuid, '2027-08-14|trail compartido');
+select pg_temp.check(runner_plans('codigo-valorador-uno-01') = '[]'::jsonb, 'compartido: el etiquetado puede quitarse');
+select runner_plan_share_set('codigo-valorador-dos-02', '2027-08-14|trail compartido', array[:'sh_uno'::uuid, :'sh_dos'::uuid], null);
+select pg_temp.check((select jsonb_array_length(j->0->'shared') = 1 from (select runner_plans('codigo-valorador-dos-02') j) q), 'compartido: no se puede etiquetar a uno mismo');
+select runner_plan_save('codigo-valorador-dos-02', '2027-08-14|trail compartido', 'Trail compartido', '2027-08-14', 2, false, null, null, null, null, null, null, null, null, null, 'solo prioridad');
+select pg_temp.check((select jsonb_array_length(j->0->'shared') = 0 from (select runner_plans('codigo-valorador-dos-02') j) q) and runner_plans('codigo-valorador-uno-01') = '[]'::jsonb, 'compartido: si el titular quita el hotel, desaparece para todos');
+select runner_plan_save('codigo-valorador-dos-02', '2027-08-14|trail compartido', 'Trail compartido', '2027-08-14', null, false, null, null, null, null, null, null, null, null, null, null);
+reset role;
+select pg_temp.check(not exists (select 1 from runner_plan_share), 'compartido: sin plan no quedan etiquetas');
+set role anon;
+select pg_temp.expect_fail($q$select count(*) from runner_plan_share$q$, 'compartido: el anónimo no lee la tabla');
+reset role;
 set role anon;
 \echo TODAS LAS PRUEBAS SQL OK
