@@ -3647,12 +3647,8 @@ main { will-change: auto; }
 .dlg-plan .pl-hotel { padding: .5rem .6rem; border: 1px solid var(--line); border-radius: var(--r-md); margin-bottom: .5rem; } .dlg-plan .pl-hotel[hidden], .dlg-plan .pl-cu[hidden] { display: none; }
 .dlg-plan .pl-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .dlg-plan input, .dlg-plan textarea { min-width: 0; }
 /* franja del calendario: la prioridad es una barrita de color bajo el punto */
-.mt2 .ss-m.p1, .mt2 .ss-m.p2, .mt2 .ss-m.p3 { position: relative; }
-.mt2 .ss-m.p1::after, .mt2 .ss-m.p2::after, .mt2 .ss-m.p3::after { content: ""; position: absolute; left: -1px; right: -1px; bottom: -5px; height: 3px; border-radius: 2px; }
-.mt2 .ss-m.p1::after { background: var(--pr1); } .mt2 .ss-m.p2::after { background: var(--pr2); } .mt2 .ss-m.p3::after { background: var(--pr3); }
-.mt2 .ss-dots.has-pr { row-gap: 7px; padding-bottom: 3px; }
-.mt2 .ss-m.pr { background: transparent; width: 10px; } .mt2 .ss-m.pr::after { bottom: -1px; }
-.mt2 .ss-m.hot { background: var(--hot); border-radius: 2px; } .mt2 .ss-m.hotf { background: transparent; border: 2px solid var(--hot); border-radius: 2px; }
+/* Mi calendario (franja de 12 meses): la prioridad es un aro de color, igual que en la línea de arriba de Mi temporada */
+.mt2 .ss-m.hot { background: var(--hot); border-radius: 50%; } .mt2 .ss-m.hotf { background: transparent; border: 2px solid var(--hot); border-radius: 50%; }
 /* Mis reservas */
 .res-list { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: 6px; }
 .res-i { display: flex; align-items: center; gap: .6rem; width: 100%; text-align: left; padding: .55rem .65rem; border: 1px solid var(--line); border-left: 5px solid var(--hot); border-radius: var(--r-md); background: var(--card); color: var(--text); font: inherit; cursor: pointer; }
@@ -3722,6 +3718,14 @@ main { will-change: auto; }
 .rc-car.rc-hotel { background: var(--hot); color: #fff; } .rc-car.rc-hotel .ico { width: 17px; height: 17px; margin: -2px 0; }
 .rc-lodge-b { height: auto; padding: .08rem .45rem; gap: .2rem; font-size: var(--fs-1); border-width: 1.5px; } .rc-lodge-b .ico { width: 16px; height: 16px; margin: -2px 0; }
 
+/* Herramientas de la ficha: dos grupos. Arriba los habituales (grandes); debajo web y anular (pequeños). Si caben en una línea van juntos; si no, el segundo baja entero (nunca un botón suelto) */
+.rc-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .6rem; }
+.rc-tg { display: flex; align-items: center; gap: .55rem; min-width: 0; }
+.rc-tg1 { flex: 1 1 auto; } .rc-tg1 .rc-edit-end { margin-left: auto; display: flex; }
+.rc-tools .rc-tl { display: none; }
+.rc-tg2 { gap: .45rem; }
+.rc-tg2 .rc-tool { height: 34px; min-width: 0; padding: 0 .7rem; gap: .35rem; font-size: .78rem; display: inline-flex; align-items: center; justify-content: center; }
+.rc-tg2 .rc-tool .rc-tl { display: inline; font-weight: 700; } .rc-tg2 .rc-tool svg { width: 16px; height: 16px; }
 /* Herramientas de la ficha: una sola línea si caben; si no, los últimos (web y anular) pasan a la segunda */
 .rc-tools { flex-wrap: wrap; row-gap: .45rem; }
 .rc-tools .rc-tools-sp { display: none; }
@@ -3733,3 +3737,11 @@ main { will-change: auto; }
 .mt2 .sl-track { margin: 2px 0; height: 20px; }
 .mt2 .sl-leg { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 2px 0 0; font-size: .66rem; color: var(--muted); } .mt2 .sl-leg span { display: inline-flex; align-items: center; gap: 5px; }
 .mt2 .sl-k { width: 9px; height: 9px; border-radius: 50%; background: var(--card); } .mt2 .sl-k.p1 { box-shadow: 0 0 0 2px var(--pr1); } .mt2 .sl-k.p2 { box-shadow: 0 0 0 2px var(--pr2); } .mt2 .sl-k.p3 { box-shadow: 0 0 0 2px var(--pr3); }
+
+.mt2 .ss-m.p1 { box-shadow: 0 0 0 1px var(--mt-soft), 0 0 0 3px var(--pr1); } .mt2 .ss-m.p2 { box-shadow: 0 0 0 1px var(--mt-soft), 0 0 0 3px var(--pr2); } .mt2 .ss-m.p3 { box-shadow: 0 0 0 1px var(--mt-soft), 0 0 0 3px var(--pr3); }
+.mt2 .ss-dots.has-pr { gap: 6px 6px; padding: 3px 0; } .mt2 .ss-c.has-pr { height: auto; min-height: 20px; }
+.mt2 .ss-leg .ss-m.pr { background: var(--card); width: 7px; height: 7px; margin: 0 2px; }
+.mt2 .ss-leg .ss-m.p1 { box-shadow: 0 0 0 2px var(--pr1); } .mt2 .ss-leg .ss-m.p2 { box-shadow: 0 0 0 2px var(--pr2); } .mt2 .ss-leg .ss-m.p3 { box-shadow: 0 0 0 2px var(--pr3); }
+/* Mi temporada: sin la franja de color a la izquierda de cada sección; en su lugar, una línea fina que rodea toda la tarjeta */
+.mt2 .card.ar-card::before, .mt2 .card.cal-card::before, .mt2 .card.nums-block::before { display: none !important; }
+.mt2 .sum-card, .mt2 .card.ar-card, .mt2 .card.cal-card, .mt2 .card.nums-block, .mt2 .part-card { box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(0,0,0,.06); }
