@@ -1603,15 +1603,16 @@ function seasonLine(marks) {
   const groups = []; for (const x of ms) { const q = pct(x.date), g = groups[groups.length - 1]; if (g && q - g.p0 < 3.4) g.items.push(x); else groups.push({ p0: q, items: [x] }); }
   const now = pct(today);
   const mk = (g) => { const it = g.items, left = Math.max(2, Math.min(98, g.p0 + (it.length > 1 ? 1.2 : 0))), tip = esc(it.map((x) => x.tip).join('\n'));
-    if (it.length === 1) return `<i class="sl-m ${it[0].cls}" style="left:${left}%" title="${tip}"></i>`;
+    const pr = Math.min(...it.map((x) => x.pr || 9)), pc = pr < 9 ? ` p${pr}` : '';   // la prioridad más alta del grupo marca el aro de color
+    if (it.length === 1) return `<i class="sl-m ${it[0].cls}${pc}" style="left:${left}%" title="${tip}"></i>`;
     const kind = it.every((x) => x.cls === 'asis') ? 'asis' : it.every((x) => x.cls === 'insc') ? 'insc' : 'mix';
-    return `<b class="sl-g ${kind}" style="left:${left}%" title="${tip}">${it.length}</b>`; };
-  const nA = ms.filter((x) => x.cls === 'asis').length, nI = ms.length - nA;
+    return `<b class="sl-g ${kind}${pc}" style="left:${left}%" title="${tip}">${it.length}</b>`; };
+  const nA = ms.filter((x) => x.cls === 'asis').length, nI = ms.length - nA, prs = [1, 2, 3].filter((n) => ms.some((x) => x.pr === n));
   const letters = Array.from({ length: 12 }, (_, i) => { const m = (m0 + i) % 12, yr = y0 + Math.floor((m0 + i) / 12);
     return `<span class="${i === 0 ? 'now' : ''}${m === 0 && i > 0 ? ' yr' : ''}">${m === 0 && i > 0 ? `<small>'${String(yr).slice(2)}</small>` : 'EFMAMJJASOND'[m]}</span>`; }).join('');
   return `<div class="sl${after ? ' has-more' : ''}" role="img" aria-label="Los próximos 12 meses: ${nA} asistiré y ${nI} inscrito${after ? `, y ${after} más adelante` : ''}">
     <div class="sl-track"><i class="sl-now" style="left:${now}%" title="Hoy"></i>${groups.map(mk).join('')}</div>
-    <div class="sl-ms">${letters}</div>${after ? `<em class="sl-more" title="Más allá de los 12 meses">+${after}</em>` : ''}</div>`;
+    <div class="sl-ms">${letters}</div>${prs.length ? `<p class="sl-leg">${prs.map((n) => `<span><i class="sl-k p${n}"></i>P${n} ${esc(PRIO[n].toLowerCase())}</span>`).join('')}</p>` : ''}${after ? `<em class="sl-more" title="Más allá de los 12 meses">+${after}</em>` : ''}</div>`;
 }
 /** «Mis números»: la temporada de un vistazo (cifras grandes, cómo voy en el club, comparación con el año pasado y la temporada en una línea) y, debajo, todas las casillas. */
 function numbersGrid({ d, year, list, sent, ad, upN, upcoming = [], top = '' }) {
@@ -2306,20 +2307,23 @@ function runnerRegCard(g, opts = {}) {
     const open = g.date >= today;
     // una sola fila de herramientas con iconos: valorar, web, editar datos y suspender (antes eran cuatro filas con frases)
     const canSusp = !S.preview && g.date >= pastLimit();
-    const lead = `${open && !mine && !g.suspended && !S.preview ? starBtn(g, 'w-add-reg', ['id', g.id]) : ''}${g.url ? `<a class="rc-tool has-url" href="${esc(g.url)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir la web de la carrera" title="Web de la carrera">${ico('link')}</a>`
-      : open && !g.suspended && !S.preview ? `<button type="button" class="rc-tool no-url" data-act="r-web" data-id="${g.id}" aria-label="Sin web: pulsa para añadirla" title="Aún sin web: pulsa para añadirla (para todos)">${ico('link')}</button>` : ''}
-      ${mine && !S.preview && !g.suspended && (open || !g.my_result) ? `<button type="button" class="rc-tool lab pay${mine.paid ? ' on' : ''}" data-act="r-paid" data-id="${g.id}" aria-label="${mine.paid ? 'Pagada: cambiar o quitar el pago' : 'Marcar como pagada'}" title="${mine.paid ? 'Pagada' : 'Marcar como pagada'}">${ico('euro')}<span>${mine.paid ? `${mine.paid_amount != null ? euros(mine.paid_amount) : 'Pagada'}` : 'Pagar'}</span>${mine.paid ? ico('check', 'pay-ok') : ''}</button>` : ''}
-      ${carTool(g, !!mine)}
-      ${mine && open && !g.suspended && !S.preview && S.plans && !planOf(g)?.hotel ? `<button type="button" class="rc-tool" data-act="plan-edit" data-id="${g.id}" aria-label="Alojamiento: ¿has contratado hotel?" title="Alojamiento: ¿has contratado hotel?">${ico('hotel')}</button>` : ''}
-      `;
-    const tools = `<div class="rc-tools">${lead}${lead.replace(/\s+/g, '') ? '<span class="rc-tools-sp"></span>' : ''}${!S.preview ? `<a class="rc-tool" href="#/editar/${g.id}" aria-label="Editar los datos de ${esc(g.name)}" title="Editar datos${g.mine_created ? ' (la añadiste tú)' : ''}">${ico('pen')}</a>` : ''}${canSusp ? (g.suspended
-        ? `<button type="button" class="rc-tool" data-act="r-suspend" data-id="${g.id}" data-v="0" aria-label="Se vuelve a celebrar" title="Se vuelve a celebrar">${ico('check')}</button>`
-        : `<button type="button" class="rc-tool susp" data-act="r-suspend" data-id="${g.id}" data-v="1" aria-label="Marcar como suspendida" title="Marcar como suspendida">${ico('ban')}</button>`) : ''}</div>`;
+    // orden: valorar, pagar, hotel, coche, editar y al final lo ocasional (web, anular)
+    const starT = open && !mine && !g.suspended && !S.preview ? starBtn(g, 'w-add-reg', ['id', g.id]) : '';
+    const webT = g.url ? `<a class="rc-tool has-url" href="${esc(g.url)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir la web de la carrera" title="Web de la carrera">${ico('link')}</a>`
+      : open && !g.suspended && !S.preview ? `<button type="button" class="rc-tool no-url" data-act="r-web" data-id="${g.id}" aria-label="Sin web: pulsa para añadirla" title="Aún sin web: pulsa para añadirla (para todos)">${ico('link')}</button>` : '';
+    const payT = mine && !S.preview && !g.suspended && (open || !g.my_result) ? `<button type="button" class="rc-tool lab pay${mine.paid ? ' on' : ''}" data-act="r-paid" data-id="${g.id}" aria-label="${mine.paid ? 'Pagada: cambiar o quitar el pago' : 'Marcar como pagada'}" title="${mine.paid ? 'Pagada' : 'Marcar como pagada'}">${ico('euro')}<span>${mine.paid ? `${mine.paid_amount != null ? euros(mine.paid_amount) : 'Pagada'}` : 'Pagar'}</span>${mine.paid ? ico('check', 'pay-ok') : ''}</button>` : '';
+    const hotelT = mine && open && !g.suspended && !S.preview && S.plans && !planOf(g)?.hotel ? `<button type="button" class="rc-tool" data-act="plan-edit" data-id="${g.id}" aria-label="Alojamiento: ¿has contratado hotel?" title="Alojamiento: ¿has contratado hotel?">${ico('hotel')}</button>` : '';
+    const editT = !S.preview ? `<a class="rc-tool" href="#/editar/${g.id}" aria-label="Editar los datos de ${esc(g.name)}" title="Editar datos${g.mine_created ? ' (la añadiste tú)' : ''}">${ico('pen')}</a>` : '';
+    const suspT = canSusp ? (g.suspended
+      ? `<button type="button" class="rc-tool rc-susp" data-act="r-suspend" data-id="${g.id}" data-v="0" aria-label="Se vuelve a celebrar" title="Se vuelve a celebrar">${ico('check')}</button>`
+      : `<button type="button" class="rc-tool susp rc-susp" data-act="r-suspend" data-id="${g.id}" data-v="1" aria-label="Marcar como suspendida" title="Marcar como suspendida">${ico('ban')}</button>`) : '';
+    // todo en una sola línea si cabe; si no, pasan a la segunda los últimos (web y anular), en este orden de importancia
+    const tools = `<div class="rc-tools">${starT}${payT}${hotelT}${carTool(g, !!mine)}${editT}${webT}${suspT}</div>`;
     const matesFull = g.entries.length ? `<div class="club-row"><span class="count">${ico('users')}${g.entries.length} del club</span><ul class="people">${g.entries.map((e) =>
       `<li class="${e.runner_id === me.id ? 'me' : ''}${e.paid ? ' paid' : ''}">${esc(e.name)}${e.category ? ` <small>${esc(e.category)}</small>` : ''}${e.paid ? `<span class="paid-mark" title="Ha pagado la inscripción" aria-label="ha pagado la inscripción">${ico('euro')}</span>` : ''}</li>`).join('')}</ul></div>` : '';
     const matesCompact = g.entries.length ? `<details class="club-det" data-open-key="club-${g.id}"${(S.open?.['club-' + g.id] ?? opts.clubOpen) ? ' open' : ''}><summary>${ico('users')}${g.entries.length} del club${ico('chevd', 'cd-chev')}</summary><ul class="people">${g.entries.map((e) =>
       `<li class="${e.runner_id === me.id ? 'me' : ''}${e.paid ? ' paid' : ''}">${esc(e.name)}${e.category ? ` <small>${esc(e.category)}</small>` : ''}${e.paid ? `<span class="paid-mark" title="Ha pagado la inscripción" aria-label="ha pagado la inscripción">${ico('euro')}</span>` : ''}</li>`).join('')}</ul></details>` : '';
-    const mates = opts.notes ? matesCompact : matesFull;
+    const mates = matesCompact;   // «N del club» siempre plegado: se despliega con un toque (antes, en Carreras, salían todas las cápsulas a la vista)
     const key = `rc-${g.id}`, isOpen = !!opts.open || !!S.open?.[key];
     // ficha cerrada: fecha en cajita, disciplina y datos clave, cuenta atrás con color y estado
     const state = [
@@ -2542,7 +2546,7 @@ function viewRunnerRace(id) {
   const g = S.runnerData.registrations.find((x) => x.id === id);
   const back = raceBack();   // se vuelve a donde se vino
   if (!g) return frame('Carrera', `${previewBanner()}<p class="empty">Esta carrera ya no está entre las inscripciones: puede que la dirección ya la haya pasado a resultados. Mírala en «Carreras hechas».</p>`, { back });
-  return frame(cleanName(g.name), `${previewBanner()}${runnerRegCard(g, { open: true, notes: true, noPast: true, clubOpen: true })}
+  return frame(cleanName(g.name), `${previewBanner()}${runnerRegCard(g, { open: true, notes: true, noPast: true })}
 `, { back });
 }
 
@@ -2657,7 +2661,7 @@ function planBlock(g) {
   if (!S.plans) return '';   // falta el SQL
   const p = planOf(g), ci = p && cancelInfo(p);
   if (!p || !p.hotel) return '';   // sin hotel no sale nada: el botón de la cama está en la fila de herramientas
-  return `<div class="rc-plan"><div class="rc-note-h">${ico('hotel')}<b>Mi plan</b><button type="button" class="btn small ghost" data-act="plan-edit" data-id="${g.id}">Editar</button></div>
+  return `<div class="rc-plan"><div class="rc-note-h">${ico('hotel')}<b>Mi reserva</b><button type="button" class="btn small ghost" data-act="plan-edit" data-id="${g.id}">Editar</button></div>
     ${p.hotel ? `<p class="rc-plan-t"><b>${hotelDetail(p)}</b>${withTxt(p) ? `<br><span class="pl-w">${ico('users')}${esc(withTxt(p))}</span>` : ''}${p.booked_on ? `<br><small>Reservado el ${esc(dayMon(p.booked_on))}</small>` : ''}${p.booking_ref ? `<br><small>Reserva nº <b>${esc(p.booking_ref)}</b></small>` : ''}${ci ? `<br><em class="${ci.cls}">${esc(ci.t)}</em>` : ''}</p><p class="rc-plan-v">${p.shared_by ? `Esta reserva la hizo ${esc(firstName(p.shared_by.name))}: solo quien la reservó puede cambiarla.` : 'Los compañeros ven el hotel, las fechas y el precio.'}</p>` : '<p class="rc-plan-t muted">Sin hotel contratado.</p>'}
     ${p.notes ? `<p class="rc-plan-n">${esc(p.notes)}</p>` : ''}</div>`;
 }
@@ -2667,7 +2671,7 @@ function lodgeBlock(g) {
   return `<div class="rc-lodge"><p class="rc-lodge-h">${ico('hotel')}<b>Alojamiento del club</b></p><ul>${l.map((x) => `<li><b>${esc(joinY([firstName(x.name), ...(x.with || []).map(firstName)]))}</b> · ${hotelDetail(x)}</li>`).join('')}</ul></div>`;
 }
 /** Insignia de la cabecera: tengo hotel en esta carrera (la cama con luna, rellena). */
-const myHotelChip = (g) => { const p = g.date >= (S.runnerData?.today || todayISO()) && !g.suspended ? planOf(g) : null; return p?.hotel ? `<span class="rc-lodge-b mine" title="Tienes hotel${p.hotel_name ? ': ' + esc(p.hotel_name) : ''}" aria-label="Tienes hotel reservado">${ico('hotel')}</span>` : ''; };
+const myHotelChip = (g) => { const p = g.date >= (S.runnerData?.today || todayISO()) && !g.suspended ? planOf(g) : null; return p?.hotel ? `<span class="rc-car mine rc-hotel" title="Tienes hotel${p.hotel_name ? ': ' + esc(p.hotel_name) : ''}" aria-label="Tienes hotel reservado">${ico('hotel')}✓</span>` : ''; };
 /** Insignia de la cabecera de una ficha: cuántos compañeros ya tienen hotel. */
 const lodgeBadge = (g) => { const n = (S.lodge && S.lodge.get(postKeyOf(g)) || []).length; return n ? `<span class="rc-lodge-b" title="${n} del club con hotel reservado">${ico('hotel')}${n}</span>` : ''; };
 /** Pestañita «Mis notas» de una inscripción mía (solo en Mi temporada): hotel, coche, quién va contigo… */
@@ -5893,7 +5897,7 @@ function askPlan(name, cur = null) {
   return new Promise((resolve) => {
     const dlg = document.getElementById('dialog'), p = cur || {}, v = (x) => esc(x ?? ''), sb = p.shared_by || null, meId = S.runnerData?.me?.id,
       club = (S.team?.runners || []).filter((r) => r.id !== meId).sort((a, b) => String(a.name).localeCompare(String(b.name), 'es')), sel = new Set((p.shared || []).map((s) => s.id));
-    dlg.innerHTML = `<form method="dialog" class="dlg dlg-plan"><h2>${ico('hotel')} Mi plan</h2><p><b>${esc((name || '').toLocaleUpperCase('es'))}</b></p>
+    dlg.innerHTML = `<form method="dialog" class="dlg dlg-plan"><h2>${ico('hotel')} Mi reserva</h2><p><b>${esc((name || '').toLocaleUpperCase('es'))}</b></p>
       ${sb ? `<div class="pl-shared"><p>${ico('hotel')}<b>Hotel de ${esc(firstName(sb.name))}</b></p><p>${hotelDetail(p)}</p>${cancelInfo(p) ? `<p><em class="${cancelInfo(p).cls}">${esc(cancelInfo(p).t)}</em></p>` : ''}<p class="hint" data-nofold>Esta reserva la hizo ${esc(firstName(sb.name))}: solo quien la reservó puede cambiarla. Si ya no compartes habitación, puedes quitarte.</p></div>` : `<div class="pl-hotel">
         <label>Nombre del hotel o alojamiento<input name="hotel_name" maxlength="120" required placeholder="Hotel, apartamento…" value="${v(p.hotel_name)}"></label>
         <label>Población <small class="muted">(si no es la de la carrera)</small><input name="hotel_town" maxlength="80" placeholder="Ej.: Benicàssim" value="${v(p.hotel_town)}"></label>
