@@ -3648,12 +3648,6 @@ main { will-change: auto; }
 .dlg-plan .pl-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .dlg-plan input, .dlg-plan textarea { min-width: 0; }
 /* franja del calendario: la prioridad es una barrita de color bajo el punto */
 /* Mi calendario (franja de 12 meses): la prioridad es un aro de color, igual que en la línea de arriba de Mi temporada */
-.mt2 .ss-m.hot { background: var(--hot); border-radius: 2px; } .mt2 .ss-m.hotf { background: transparent; border: 2px solid var(--hot); border-radius: 2px; }
-.mt2 .ss-m.p1, .mt2 .ss-m.p2, .mt2 .ss-m.p3 { position: relative; }
-.mt2 .ss-m.p1::after, .mt2 .ss-m.p2::after, .mt2 .ss-m.p3::after { content: ""; position: absolute; left: -1px; right: -1px; bottom: -5px; height: 3px; border-radius: 2px; }
-.mt2 .ss-m.p1::after { background: var(--pr1); } .mt2 .ss-m.p2::after { background: var(--pr2); } .mt2 .ss-m.p3::after { background: var(--pr3); }
-.mt2 .ss-dots.has-pr { row-gap: 7px; padding-bottom: 3px; }
-.mt2 .ss-m.pr { background: transparent; width: 10px; } .mt2 .ss-m.pr::after { bottom: -1px; }
 .mt2 .ss-m.hot { background: var(--hot); border-radius: 50%; } .mt2 .ss-m.hotf { background: transparent; border: 2px solid var(--hot); border-radius: 50%; }
 /* Mis reservas */
 .res-list { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: 6px; }
