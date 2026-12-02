@@ -393,6 +393,7 @@ create table if not exists public.runner_race_plan (
   cancel_until date,
   price_pp numeric(8,2) check (price_pp is null or price_pp between 0 and 99999),
   hotel_town text check (hotel_town is null or length(hotel_town) <= 80),
+  booking_ref text check (booking_ref is null or length(booking_ref) <= 60),
   notes text check (notes is null or length(notes) <= 1000),
   updated_at timestamptz not null default now(),
   primary key (runner_id, race_key),
@@ -1976,7 +1977,7 @@ grant execute on function public.runner_chronicle_posts(text) to anon, authentic
 -- Quita el hotel (y a quienes lo compartían) cuando la reserva deja de tener hotel
 create or replace function public.runner_plan_save(p_code text, p_key text, p_name text, p_date date, p_priority int, p_hotel boolean, p_hotel_name text,
                                                     p_booked_on date, p_check_in date, p_check_out date, p_rooms int, p_price numeric, p_platform text,
-                                                    p_free_cancel boolean, p_cancel_until date, p_notes text, p_town text default null)
+                                                    p_free_cancel boolean, p_cancel_until date, p_notes text, p_town text default null, p_ref text default null)
 returns void language plpgsql security definer set search_path = public as $$
 declare v_runner uuid; v_hotel boolean := coalesce(p_hotel, false);
 begin
@@ -1989,18 +1990,18 @@ begin
     return;
   end if;
   if (select count(*) from runner_race_plan where runner_id = v_runner) >= 300 and not exists (select 1 from runner_race_plan where runner_id = v_runner and race_key = p_key) then raise exception 'demasiados'; end if;
-  insert into runner_race_plan (runner_id, race_key, race_name, race_date, priority, hotel, hotel_name, booked_on, check_in, check_out, rooms, price, platform, free_cancel, cancel_until, notes, hotel_town, updated_at)
+  insert into runner_race_plan (runner_id, race_key, race_name, race_date, priority, hotel, hotel_name, booked_on, check_in, check_out, rooms, price, platform, free_cancel, cancel_until, notes, hotel_town, booking_ref, updated_at)
   values (v_runner, p_key, coalesce(nullif(trim(p_name), ''), 'Carrera'), p_date, p_priority::smallint, v_hotel,
           case when v_hotel then nullif(trim(p_hotel_name), '') end, case when v_hotel then p_booked_on end, case when v_hotel then p_check_in end, case when v_hotel then p_check_out end,
           case when v_hotel then p_rooms::smallint end, case when v_hotel then p_price end, case when v_hotel then nullif(trim(p_platform), '') end,
-          case when v_hotel then p_free_cancel end, case when v_hotel and p_free_cancel then p_cancel_until end, nullif(trim(p_notes), ''), case when v_hotel then nullif(trim(p_town), '') end, now())
+          case when v_hotel then p_free_cancel end, case when v_hotel and p_free_cancel then p_cancel_until end, nullif(trim(p_notes), ''), case when v_hotel then nullif(trim(p_town), '') end, case when v_hotel then nullif(trim(p_ref), '') end, now())
   on conflict (runner_id, race_key) do update set race_name = excluded.race_name, race_date = excluded.race_date, priority = excluded.priority, hotel = excluded.hotel,
     hotel_name = excluded.hotel_name, booked_on = excluded.booked_on, check_in = excluded.check_in, check_out = excluded.check_out, rooms = excluded.rooms, price = excluded.price,
-    platform = excluded.platform, free_cancel = excluded.free_cancel, cancel_until = excluded.cancel_until, notes = excluded.notes, hotel_town = excluded.hotel_town, updated_at = now(),
+    platform = excluded.platform, free_cancel = excluded.free_cancel, cancel_until = excluded.cancel_until, notes = excluded.notes, hotel_town = excluded.hotel_town, booking_ref = excluded.booking_ref, updated_at = now(),
     price_pp = case when excluded.hotel then runner_race_plan.price_pp end;
   if not v_hotel then delete from runner_plan_share where owner_id = v_runner and race_key = p_key; end if;
 end $$;
-grant execute on function public.runner_plan_save(text, text, text, date, int, boolean, text, date, date, date, int, numeric, text, boolean, date, text, text) to anon, authenticated;
+grant execute on function public.runner_plan_save(text, text, text, date, int, boolean, text, date, date, date, int, numeric, text, boolean, date, text, text, text) to anon, authenticated;
 
 -- El titular fija con quién comparte (la lista sustituye a la anterior) y, si quiere, el precio por persona
 create or replace function public.runner_plan_share_set(p_code text, p_key text, p_runner_ids uuid[], p_price_pp numeric default null)
@@ -2039,7 +2040,7 @@ begin
   if v_runner is null then raise exception 'enlace_no_valido' using errcode = '28000'; end if;
   return coalesce((
     select jsonb_agg(x order by x->>'date') from (
-      select jsonb_build_object('key', p.race_key, 'name', p.race_name, 'date', p.race_date, 'priority', p.priority, 'hotel', p.hotel, 'hotel_name', p.hotel_name, 'hotel_town', p.hotel_town,
+      select jsonb_build_object('key', p.race_key, 'name', p.race_name, 'date', p.race_date, 'priority', p.priority, 'hotel', p.hotel, 'hotel_name', p.hotel_name, 'hotel_town', p.hotel_town, 'booking_ref', p.booking_ref,
                'booked_on', p.booked_on, 'check_in', p.check_in, 'check_out', p.check_out, 'rooms', p.rooms, 'price', p.price, 'price_pp', p.price_pp, 'platform', p.platform,
                'free_cancel', p.free_cancel, 'cancel_until', p.cancel_until, 'notes', p.notes,
                'shared', coalesce((select jsonb_agg(jsonb_build_object('id', s.runner_id, 'name', r.name) order by r.name) from runner_plan_share s join runners r on r.id = s.runner_id
@@ -2762,7 +2763,7 @@ grant execute on function public.runner_set_registration_url(text, uuid, text), 
                           public.runner_reply_news(text, uuid, text, int), public.runner_request_correction(text, text, uuid, int, text, text, text),
                           public.runner_corrections(text), public.runner_cancel_correction(text, uuid),
                           public.social_view(text), public.social_mark(text, text, boolean), public.ig_save(jsonb), public.ping(),
-                          public.runner_plan_save(text, text, text, date, int, boolean, text, date, date, date, int, numeric, text, boolean, date, text, text), public.runner_plans(text), public.runner_lodging_team(text), public.runner_plan_share_set(text, text, uuid[], numeric), public.runner_plan_unshare(text, uuid, text) to anon, authenticated;
+                          public.runner_plan_save(text, text, text, date, int, boolean, text, date, date, date, int, numeric, text, boolean, date, text, text, text), public.runner_plans(text), public.runner_lodging_team(text), public.runner_plan_share_set(text, text, uuid[], numeric), public.runner_plan_unshare(text, uuid, text) to anon, authenticated;
 grant execute on function public.is_admin(), public.require_admin(),
                           public.save_registration(jsonb, jsonb), public.save_race(jsonb, jsonb),
                           public.promote_registration(uuid), public.admin_set_stages(text, uuid, jsonb), public.delete_runner(uuid, boolean),
