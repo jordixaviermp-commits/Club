@@ -1329,6 +1329,7 @@ function viewRunnerNew() {
   const mineCreated = editing && (isRace ? !!(S.runnerData.my_results || []).find((x) => x.race_id === d.id)?.mine_created : !!reg?.mine_created);
   const pv = rfPreview(d, editing), mk = formMarks(d, editing);
   const others = isRace ? d.others || 0 : reg ? reg.entries.filter((e) => e.runner_id !== S.runnerData.me.id).length : 0;
+  const withResult = isRace || !!(reg && (reg.my_result || reg.entries.some((e) => e.runner_id === S.runnerData.me.id && (e.self_position || e.self_dnf))));   // con resultado puesto, el corredor ya no puede borrarla
   if (!S.fed && !editing) loadFed().then(() => updateSearch('rname'));
   return frame(editing ? 'Editar mi carrera' : 'Añadir carrera', `<div class="ds2">
     <form class="stack rform" data-form="r-create" novalidate>
@@ -1366,6 +1367,7 @@ function viewRunnerNew() {
     </form>
     ${editing && !mineCreated ? '<p class="card hint">🗑️ Borrar la carrera solo puede hacerlo quien la añadió o la dirección del club.</p>' : editing ? (others
       ? `<p class="card hint">🗑️ No puedes borrarla: hay ${others} compañero${others === 1 ? '' : 's'} más ${isRace ? 'con resultado en ella' : 'apuntado' + (others === 1 ? '' : 's')}. Si hay que quitarla, pídeselo a la dirección del club.</p>`
+      : withResult ? '<p class="card hint">🗑️ No puedes borrarla: ya hay un resultado puesto. Si hay un error, díselo a la dirección del club.</p>'
       : '<div class="wf-acts"><button class="btn danger ghost" data-act="r-delete-mine">🗑️ Borrar esta carrera</button></div>') : ''}</div>`, { back: (editing && S.editFrom) || (isRace ? runnerHref('mi') : runnerHref('')) });
 }
 
@@ -2996,7 +2998,7 @@ function draftRegistration(id) {
   }
   const g = S.data.registrations.find((x) => x.id === id);
   if (!g) return null;
-  return { kind: 'reg', ...g, multi: !!g.end_date, people: g.entries.map((e) => ({ runner_id: e.runner_id, runner_name: runnerById(e.runner_id)?.name || '?', category: e.category || '', self_position: e.self_position || null })).sort((a, b) => a.runner_name.localeCompare(b.runner_name, 'es')) };
+  return { kind: 'reg', ...g, multi: !!g.end_date, people: g.entries.map((e) => ({ runner_id: e.runner_id, runner_name: runnerById(e.runner_id)?.name || '?', category: e.category || '', self_position: e.self_position || null, self_general: e.self_general_position || null, self_time: e.self_time_seconds || null, self_dnf: !!e.self_dnf })).sort((a, b) => a.runner_name.localeCompare(b.runner_name, 'es')) };
 }
 
 function raceFields(d) {
@@ -3046,7 +3048,7 @@ function viewRegistrationEdit() {
       <label class="check"><input type="checkbox" data-act-change="suspended" ${d.suspended ? 'checked' : ''}> ⛔ Carrera suspendida</label>
       <h3>Inscritos (${d.people.length})</h3>
       <ul class="edit-list">${d.people.map((p, i) => `<li>
-        <span class="name">${esc(p.runner_name)}${p.self_position ? ` <small class="self-res">📝 puso ${p.self_position}º</small>` : ''}</span>
+        <span class="name">${esc(p.runner_name)}${p.self_dnf ? ' <small class="self-res">📝 abandonó</small>' : p.self_position ? ` <small class="self-res">📝 puso ${p.self_position}º${p.self_general ? ` · ${p.self_general}º gral.` : ''}${p.self_time ? ` · ${formatTime(p.self_time)}` : ''}</small>` : ''}</span>
         ${catSelect(`data-p="${i}" data-pf="category" aria-label="Categoría"`, p.category)}
         <button type="button" class="icon-btn" data-act="del-person" data-i="${i}" aria-label="Quitar">✕</button></li>`).join('')}</ul>
       ${addRunnerSelect(d)}
