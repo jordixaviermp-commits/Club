@@ -1430,7 +1430,7 @@ const ICO = {
   compass: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM16.2 7.8l-2.1 6.3-6.3 2.1 2.1-6.3z',
   trash: 'M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6',
   plus: 'M12 5v14M5 12h14',
-  hotel: 'M2 21v-9M2 17h20v4M5 17v-3a1 1 0 0 1 1-1h6a3 3 0 0 1 3 3v1M17 4.6a3.4 3.4 0 1 0 4.4 4.4 4 4 0 0 1-4.4-4.4z',   // cama con luna: dormir fuera
+  hotel: 'M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 17h20M6 8v9',   // cama (sin luna: así se ve más grande)
 };
 const ico = (k, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${ICO[k]}"/></svg>`;
 /** Medalla de podio dibujada (sin emoji): círculo oro / plata / bronce con el puesto. */
@@ -1481,13 +1481,24 @@ const carBadge = (g) => {
   const free = cs.reduce((n, c) => n + carFree(c), 0), mine = carMine(g.id);
   return `<span class="rc-car${mine ? ' mine' : free ? '' : ' full'}" title="${mine ? 'Vas en un coche' : `${cs.length} coche${cs.length === 1 ? '' : 's'} · ${free} plaza${free === 1 ? '' : 's'} libre${free === 1 ? '' : 's'}`}">${ico('car')}${mine ? '✓' : free}</span>`;
 };
+/** Los paneles de la ficha (coche, hotel, notas) salen ABIERTOS si tienen algo que enseñar; el botón de su icono los cierra o los abre. */
+const panelOpen = (g, k) => (S.open?.[`rcp-${g.id}-${k}`] ?? true);
+/** Panel de los coches de la carrera, siempre a la vista: quién conduce, plazas, de dónde sale y quién va. */
+function carPanel(g) {
+  const cs = carsOf(g.id); if (S.cars == null || !cs.length || g.suspended || g.date < (S.runnerData?.today || todayISO())) return '';
+  const me = S.runnerData?.me?.id, free = cs.reduce((n, x) => n + carFree(x), 0), here = carMine(g.id);
+  return `<div class="rc-panel rc-car-panel" data-panel="car-${g.id}"${panelOpen(g, 'car') ? '' : ' hidden'}>
+    <div class="rc-panel-h">${ico('car')}<b>${cs.length === 1 ? 'Coche' : 'Coches'}</b><small>${free} plaza${free === 1 ? '' : 's'} libre${free === 1 ? '' : 's'}</small></div>
+    <ul>${cs.map((x) => `<li class="${x.driver_id === me ? 'mine' : ''}"><b>${esc(x.driver)}${x.driver_id === me ? ' (tú)' : ''}</b> <span class="rc-car-seats">${carFree(x) ? `${carFree(x)}/${x.seats} libres` : 'lleno'}</span>${x.from || x.depart || x.note ? `<br><small>${[x.from ? `📍 ${esc(x.from)}` : '', x.depart ? `🕖 ${esc(x.depart)}` : '', x.note ? `“${esc(x.note)}”` : ''].filter(Boolean).join(' · ')}</small>` : ''}${x.riders.length ? `<br><small>Van: ${x.riders.map((r) => `<span class="${r.id === me ? 'me' : ''}">${esc(r.name)}</span>`).join(', ')}</small>` : ''}</li>`).join('')}</ul>
+    <button type="button" class="btn small ghost" data-act="car-open" data-id="${g.id}">${here ? 'Gestionar mi coche' : 'Apuntarme u ofrecer coche'}</button></div>`;
+}
 /** Botón discreto de la fila de iconos (entre «Pagar» y el lápiz): un coche, con las plazas libres o ✓ si ya vas en uno. Abre la ventana de coches. */
 function carTool(g, inscribed) {
   if (S.cars === null || S.cars === undefined || g.suspended || g.date < (S.runnerData?.today || todayISO())) return '';
   const cs = carsOf(g.id), free = cs.reduce((n, c) => n + carFree(c), 0), mine = carMine(g.id);
   if (!cs.length && (!inscribed || S.preview)) return '';
   const tip = mine ? 'Vas en un coche' : cs.length ? `${cs.length} coche${cs.length === 1 ? '' : 's'} · ${free} plaza${free === 1 ? '' : 's'} libre${free === 1 ? '' : 's'}` : 'Ofrecer o buscar coche';
-  return `<button type="button" class="rc-tool car${mine ? ' mine' : ''}" data-act="car-open" data-id="${g.id}" aria-label="Coches compartidos: ${tip}" title="${tip}">${ico('car')}${cs.length ? `<b class="car-n${mine ? ' ok' : free ? '' : ' full'}">${mine ? '✓' : free}</b>` : ''}</button>`;
+  return `<button type="button" class="rc-tool car${mine ? ' mine' : ''}${cs.length && panelOpen(g, 'car') ? ' on' : ''}" data-act="${cs.length ? 'rc-panel' : 'car-open'}" data-p="car" data-id="${g.id}" aria-label="Coches compartidos: ${tip}" title="${tip}">${ico('car')}${cs.length ? `<b class="car-n${mine ? ' ok' : free ? '' : ' full'}">${mine ? '✓' : free}</b>` : ''}</button>`;
 }
 /** Contenido de la ventana «Coches» de una carrera: quién conduce, plazas, de dónde sale, y botones para apuntarse. */
 function carsHtml(g) {
@@ -1770,7 +1781,7 @@ function myRacesCard(d) {
     const total = L.reduce((n, x) => n + (Number(x.price) || 0), 0), soon = L.filter((x) => cancelInfo(x)?.cls === 'soon').length;
     const marks = L.map((x) => ({ date: x.check_in || x.date, cls: x.free_cancel && cancelInfo(x)?.cls !== 'no' ? 'hotf' : 'hot', tip: `${x.name} · ${hotelDetail(x)}` }));
     return `<section class="card cal-card res-card" id="sec-res"><details class="chro-det" data-open-key="res"${S.open?.res ? ' open' : ''}>
-      <summary class="mt-h">${ico('hotel')}<h2>Mis reservas</h2><small class="mt-hs peek">${L.length} hotel${L.length === 1 ? '' : 'es'}${total ? ` · ${euros(Math.round(total))}` : ''}${soon ? ` · ${soon} por decidir` : ''}</small><button type="button" class="mt-info" data-act="mt-info" data-k="res" aria-label="Cómo funciona «Mis reservas»" title="Cómo funciona">${ico('info')}</button>${ico('chevd', 'mt-chev')}</summary>
+      <summary class="mt-h">${ico('hotel', 'hot-ic')}<h2>Mis reservas</h2><small class="mt-hs peek">${L.length} hotel${L.length === 1 ? '' : 'es'}${total ? ` · ${euros(Math.round(total))}` : ''}${soon ? ` · ${soon} por decidir` : ''}</small><button type="button" class="mt-info" data-act="mt-info" data-k="res" aria-label="Cómo funciona «Mis reservas»" title="Cómo funciona">${ico('info')}</button>${ico('chevd', 'mt-chev')}</summary>
       ${seasonStrip(marks, S.myYear, [['hotf', 'cancelable gratis'], ['hot', 'sin cancelación']], { label: 'Mis reservas', rolling: true })}
       <ul class="res-list">${L.map((x) => { const ci = cancelInfo(x); return `<li><button type="button" class="res-i" data-act="plan-edit" data-key="${esc(x.key)}" aria-label="Editar la reserva de ${esc(x.name)}"><span class="res-d">${esc(dayMon(x.date))}</span><span class="res-m"><b>${esc(x.name)}</b><small>${hotelDetail(x)}${withTxt(x) ? ` · ${esc(withTxt(x))}` : ''}</small>${ci ? `<em class="${ci.cls}">${esc(ci.t)}</em>` : ''}</span>${ico('go')}</button></li>`; }).join('')}</ul>
     </details></section>`;
@@ -2312,12 +2323,12 @@ function runnerRegCard(g, opts = {}) {
     const joinedT = joinedOn ? `<button type="button" class="btn joined-btn rc-joined" data-act="r-joined" data-id="${g.id}" aria-label="Estás inscrito${mine.category ? ' en ' + esc(mine.category) : ''}: cambiar categoría o borrarme">${ico('check')}<span>Inscrito</span></button>` : '';
     const pacingT = joinedOn ? `<a class="rc-tool" href="pacing/?fecha=${esc(g.date)}" aria-label="Pacing de esta carrera: vatios por tramo y nutrición" title="Pacing: vatios por tramo y nutrición"><span class="rc-tl">⚡ Pacing</span></a>` : '';
     const icsT = joinedOn ? `<button type="button" class="rc-tool" data-act="r-ics" data-id="${g.id}" aria-label="Añadir al calendario del móvil" title="Añadir al calendario del móvil">${ico('calplus')}</button>` : '';
-    const noteT = nir ? `<button type="button" class="rc-tool${noteOf(g) ? ' has-note' : ''}" data-act="note-edit" data-id="${g.id}" title="${noteOf(g) ? 'Editar mis notas' : 'Añadir una nota personal'}" aria-label="${noteOf(g) ? 'Editar mis notas' : 'Añadir una nota personal'}">${ico('book')}</button>` : '';
+    const noteT = nir ? `<button type="button" class="rc-tool${noteOf(g) ? ' has-note' : ''}${noteOf(g) && panelOpen(g, 'nota') ? ' on' : ''}" data-act="${noteOf(g) ? 'rc-panel' : 'note-edit'}" data-p="nota" data-id="${g.id}" title="${noteOf(g) ? 'Editar mis notas' : 'Añadir una nota personal'}" aria-label="${noteOf(g) ? 'Editar mis notas' : 'Añadir una nota personal'}">${ico('book')}</button>` : '';
     const starT = open && !mine && !g.suspended && !S.preview ? starBtn(g, 'w-add-reg', ['id', g.id]) : '';
     const webT = g.url ? `<a class="rc-tool has-url" href="${esc(g.url)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir la web de la carrera" title="Web de la carrera">${ico('link')}<span class="rc-tl">Web</span></a>`
       : open && !g.suspended && !S.preview ? `<button type="button" class="rc-tool no-url" data-act="r-web" data-id="${g.id}" aria-label="Sin web: pulsa para añadirla" title="Aún sin web: pulsa para añadirla (para todos)">${ico('link')}<span class="rc-tl">Web</span></button>` : '';
     const payT = mine && !S.preview && !g.suspended && (open || !g.my_result) ? `<button type="button" class="rc-tool lab pay${mine.paid ? ' on' : ''}" data-act="r-paid" data-id="${g.id}" aria-label="${mine.paid ? 'Pagada: cambiar o quitar el pago' : 'Marcar como pagada'}" title="${mine.paid ? 'Pagada' : 'Marcar como pagada'}">${ico('euro')}<span>${mine.paid ? `${mine.paid_amount != null ? euros(mine.paid_amount) : 'Pagada'}` : 'Pagar'}</span>${mine.paid ? ico('check', 'pay-ok') : ''}</button>` : '';
-    const hotelT = mine && open && !g.suspended && !S.preview && S.plans && !planOf(g)?.hotel ? `<button type="button" class="rc-tool" data-act="plan-edit" data-id="${g.id}" aria-label="Alojamiento: ¿has contratado hotel?" title="Alojamiento: ¿has contratado hotel?">${ico('hotel')}</button>` : '';
+    const hotelT = mine && open && !g.suspended && !S.preview && S.plans ? `<button type="button" class="rc-tool${planOf(g)?.hotel && panelOpen(g, 'hotel') ? ' on' : ''}" data-act="${planOf(g)?.hotel ? 'rc-panel' : 'plan-edit'}" data-p="hotel" data-id="${g.id}" aria-label="Alojamiento: ¿has contratado hotel?" title="Alojamiento: ¿has contratado hotel?">${ico('hotel', 'hot-ic')}</button>` : '';
     const editT = !S.preview ? `<a class="rc-tool" href="#/editar/${g.id}" aria-label="Editar los datos de ${esc(g.name)}" title="Editar datos${g.mine_created ? ' (la añadiste tú)' : ''}">${ico('pen')}</a>` : '';
     const suspT = canSusp ? (g.suspended
       ? `<button type="button" class="rc-tool rc-susp" data-act="r-suspend" data-id="${g.id}" data-v="0" aria-label="Se vuelve a celebrar" title="Se vuelve a celebrar">${ico('check')}</button>`
@@ -2341,7 +2352,11 @@ function runnerRegCard(g, opts = {}) {
     ].filter(Boolean).join('');
     const notesInRow = !!(opts.notes && mine && S.notes && !S.preview && open && !g.suspended);   // la nota va en la fila de botones, no en un recuadro aparte
     const body = `
-      ${tools}${typeTag(g)}
+      ${tools}
+      ${carPanel(g)}
+      ${(mine || S.sharedIn?.has(postKeyOf(g))) && open && !g.suspended && !S.preview ? planBlock(g) : ''}
+      ${nir && noteOf(g) ? `<div class="rc-panel rc-note-panel" data-panel="nota-${g.id}"${panelOpen(g, 'nota') ? '' : ' hidden'}><button type="button" class="rc-note-line" data-act="note-edit" data-id="${g.id}">${ico('book')}<span>${esc(noteOf(g))}</span></button></div>` : ''}
+      ${typeTag(g)}
       ${open || g.suspended ? '' : `${mine && g.my_result ? '' : `<p class="state-tag">${ico('flag', 't-i')}Ya disputada · pendiente de resultados ${weekChip(g.end_date || g.date, today)}</p>`}
         ${mine && g.my_result ? `<p class="res-line">${ico('check', 't-i')}<span>Resultado: <b>${g.my_result.dnf ? 'abandonaste' : g.my_result.position + 'º'}</b></span>${S.preview ? '' : resultClosed(g) ? lockTag : `<a href="#/resultado/reg_${g.id}">${ico('pen', 't-i')}Cambiar</a>`}${resultClosed(g) ? '' : weekChip(g.end_date || g.date, today)}</p>` : ''}
         ${mine && !S.preview && !g.my_result ? (g.my_result ? ''
@@ -2354,12 +2369,11 @@ function runnerRegCard(g, opts = {}) {
       ${mine ? soloPairs(g, 'reg', { mine: true }) : ''}
       ${myPubLine(g)}
       ${opts.notes && mine && !S.preview && !notesInRow ? noteBlock(g) : ''}
-      ${(mine || S.sharedIn?.has(postKeyOf(g))) && open && !g.suspended && !S.preview ? planBlock(g) : ''}
       ${open && !g.suspended ? lodgeBlock(g) : ''}
       ${opts.notes ? completeBox(g, 'reg', g.id) : ''}
       ${mates}
       ${!open || g.suspended ? '' : mine
-        ? `${nir && noteOf(g) ? `<button type="button" class="rc-note-line" data-act="note-edit" data-id="${g.id}">${ico('book')}<span>${esc(noteOf(g))}</span></button>` : ''}`
+        ? ''
         : `<div class="row join-row">${catSelect(`data-cat="${g.id}" aria-label="Tu categoría"`, myCatDefault(), 'Elige tu categoría')}
            <button class="btn primary" data-act="r-join" data-id="${g.id}">Apuntarme</button></div>`}
     `;
@@ -2657,26 +2671,26 @@ const hotelDetail = (p, { who = '' } = {}) => [who, hotelName(p), nightsTxt(p), 
 function planRowLine(g) {
   const p = planOf(g); if (!p || !p.hotel) return '';
   const ci = cancelInfo(p), unpaid = !myEntry(g)?.paid && !(g.price !== null && g.price !== undefined && g.price !== '' && Number(g.price) === 0);
-  return `<div class="pl-row${p.hotel && unpaid && ci && ci.cls !== 'no' ? ' safe' : ''}">${p.hotel ? `<span class="pl-h">${ico('hotel')}<b>${esc(p.hotel_name || 'Hotel reservado')}</b>${p.hotel_town ? ` <span class="pl-t">(${esc(p.hotel_town)})</span>` : ''}${withTxt(p) ? ` <i class="pl-w">${esc(withTxt(p))}</i>` : ''}${nightsTxt(p) ? ` · ${esc(nightsTxt(p))}` : ''}${ci ? ` · <em class="${ci.cls}">${esc(ci.t)}</em>` : ''}</span>` : ''}</div>`;
+  return `<div class="pl-row${p.hotel && unpaid && ci && ci.cls !== 'no' ? ' safe' : ''}">${p.hotel ? `<span class="pl-h">${ico('hotel', 'hot-ic')}<b>${esc(p.hotel_name || 'Hotel reservado')}</b>${p.hotel_town ? ` <span class="pl-t">(${esc(p.hotel_town)})</span>` : ''}${withTxt(p) ? ` <i class="pl-w">${esc(withTxt(p))}</i>` : ''}${nightsTxt(p) ? ` · ${esc(nightsTxt(p))}` : ''}${ci ? ` · <em class="${ci.cls}">${esc(ci.t)}</em>` : ''}</span>` : ''}</div>`;
 }
 /** Bloque del plan en la ficha de una carrera mía: prioridad, hotel y lo que ven los demás. */
 function planBlock(g) {
   if (!S.plans) return '';   // falta el SQL
   const p = planOf(g), ci = p && cancelInfo(p);
   if (!p || !p.hotel) return '';   // sin hotel no sale nada: el botón de la cama está en la fila de herramientas
-  return `<div class="rc-plan"><div class="rc-note-h">${ico('hotel')}<b>Mi reserva</b><button type="button" class="btn small ghost" data-act="plan-edit" data-id="${g.id}">Editar</button></div>
+  return `<div class="rc-plan rc-panel" data-panel="hotel-${g.id}"${panelOpen(g, 'hotel') ? '' : ' hidden'}><div class="rc-note-h">${ico('hotel', 'hot-ic')}<b>Mi reserva</b><button type="button" class="btn small ghost" data-act="plan-edit" data-id="${g.id}">Editar</button></div>
     ${p.hotel ? `<p class="rc-plan-t"><b>${hotelDetail(p)}</b>${withTxt(p) ? `<br><span class="pl-w">${ico('users')}${esc(withTxt(p))}</span>` : ''}${p.booked_on ? `<br><small>Reservado el ${esc(dayMon(p.booked_on))}</small>` : ''}${p.booking_ref ? `<br><small>Reserva nº <b>${esc(p.booking_ref)}</b></small>` : ''}${ci ? `<br><em class="${ci.cls}">${esc(ci.t)}</em>` : ''}</p><p class="rc-plan-v">${p.shared_by ? `Esta reserva la hizo ${esc(firstName(p.shared_by.name))}: solo quien la reservó puede cambiarla.` : 'Los compañeros ven el hotel, las fechas y el precio.'}</p>` : '<p class="rc-plan-t muted">Sin hotel contratado.</p>'}
     ${p.notes ? `<p class="rc-plan-n">${esc(p.notes)}</p>` : ''}</div>`;
 }
 /** Dónde duermen los compañeros en esta carrera (para decidirse a ir). */
 function lodgeBlock(g) {
   const l = S.lodge && S.lodge.get(postKeyOf(g)); if (!l || !l.length) return '';
-  return `<div class="rc-lodge"><p class="rc-lodge-h">${ico('hotel')}<b>Alojamiento del club</b></p><ul>${l.map((x) => `<li><b>${esc(joinY([firstName(x.name), ...(x.with || []).map(firstName)]))}</b> · ${hotelDetail(x)}</li>`).join('')}</ul></div>`;
+  return `<div class="rc-lodge"><p class="rc-lodge-h">${ico('hotel', 'hot-ic')}<b>Alojamiento del club</b></p><ul>${l.map((x) => `<li><b>${esc(joinY([firstName(x.name), ...(x.with || []).map(firstName)]))}</b> · ${hotelDetail(x)}</li>`).join('')}</ul></div>`;
 }
 /** Insignia de la cabecera: tengo hotel en esta carrera (la cama con luna, rellena). */
-const myHotelChip = (g) => { const p = g.date >= (S.runnerData?.today || todayISO()) && !g.suspended ? planOf(g) : null; return p?.hotel ? `<span class="rc-car mine rc-hotel" title="Tienes hotel${p.hotel_name ? ': ' + esc(p.hotel_name) : ''}" aria-label="Tienes hotel reservado">${ico('hotel')}✓</span>` : ''; };
+const myHotelChip = (g) => { const p = g.date >= (S.runnerData?.today || todayISO()) && !g.suspended ? planOf(g) : null; return p?.hotel ? `<span class="rc-car mine rc-hotel" title="Tienes hotel${p.hotel_name ? ': ' + esc(p.hotel_name) : ''}" aria-label="Tienes hotel reservado">${ico('hotel', 'hot-ic')}✓</span>` : ''; };
 /** Insignia de la cabecera de una ficha: cuántos compañeros ya tienen hotel. */
-const lodgeBadge = (g) => { const n = (S.lodge && S.lodge.get(postKeyOf(g)) || []).length; return n ? `<span class="rc-lodge-b" title="${n} del club con hotel reservado">${ico('hotel')}${n}</span>` : ''; };
+const lodgeBadge = (g) => { const n = (S.lodge && S.lodge.get(postKeyOf(g)) || []).length; return n ? `<span class="rc-lodge-b" title="${n} del club con hotel reservado">${ico('hotel', 'hot-ic')}${n}</span>` : ''; };
 /** Pestañita «Mis notas» de una inscripción mía (solo en Mi temporada): hotel, coche, quién va contigo… */
 const noteBlock = (g) => {
   if (!S.notes) return '';
@@ -5900,8 +5914,8 @@ function askPlan(name, cur = null) {
   return new Promise((resolve) => {
     const dlg = document.getElementById('dialog'), p = cur || {}, v = (x) => esc(x ?? ''), sb = p.shared_by || null, meId = S.runnerData?.me?.id,
       club = (S.team?.runners || []).filter((r) => r.id !== meId).sort((a, b) => String(a.name).localeCompare(String(b.name), 'es')), sel = new Set((p.shared || []).map((s) => s.id));
-    dlg.innerHTML = `<form method="dialog" class="dlg dlg-plan"><h2>${ico('hotel')} Mi reserva</h2><p><b>${esc((name || '').toLocaleUpperCase('es'))}</b></p>
-      ${sb ? `<div class="pl-shared"><p>${ico('hotel')}<b>Hotel de ${esc(firstName(sb.name))}</b></p><p>${hotelDetail(p)}</p>${cancelInfo(p) ? `<p><em class="${cancelInfo(p).cls}">${esc(cancelInfo(p).t)}</em></p>` : ''}<p class="hint" data-nofold>Esta reserva la hizo ${esc(firstName(sb.name))}: solo quien la reservó puede cambiarla. Si ya no compartes habitación, puedes quitarte.</p></div>` : `<div class="pl-hotel">
+    dlg.innerHTML = `<form method="dialog" class="dlg dlg-plan"><h2>${ico('hotel', 'hot-ic')} Mi reserva</h2><p><b>${esc((name || '').toLocaleUpperCase('es'))}</b></p>
+      ${sb ? `<div class="pl-shared"><p>${ico('hotel', 'hot-ic')}<b>Hotel de ${esc(firstName(sb.name))}</b></p><p>${hotelDetail(p)}</p>${cancelInfo(p) ? `<p><em class="${cancelInfo(p).cls}">${esc(cancelInfo(p).t)}</em></p>` : ''}<p class="hint" data-nofold>Esta reserva la hizo ${esc(firstName(sb.name))}: solo quien la reservó puede cambiarla. Si ya no compartes habitación, puedes quitarte.</p></div>` : `<div class="pl-hotel">
         <label>Nombre del hotel o alojamiento<input name="hotel_name" maxlength="120" required placeholder="Hotel, apartamento…" value="${v(p.hotel_name)}"></label>
         <label>Población <small class="muted">(si no es la de la carrera)</small><input name="hotel_town" maxlength="80" placeholder="Ej.: Benicàssim" value="${v(p.hotel_town)}"></label>
         <div class="pl-2"><label>Entrada<input name="check_in" type="date" value="${v(p.check_in)}"></label><label>Salida<input name="check_out" type="date" value="${v(p.check_out)}"></label></div>
@@ -6762,6 +6776,11 @@ const actions = {
   },
   // Pago de la inscripción: lo marca el corredor (con el importe, opcional); los compañeros ven solo «pagada»
   'car-open'(el) { openCars(el.dataset.id); },
+  'rc-panel'(el) {   // el botón de un icono cierra o abre su panel (por defecto, abiertos)
+    const k = `rcp-${el.dataset.id}-${el.dataset.p}`; (S.open ||= {})[k] = !(S.open[k] ?? true);
+    const on = S.open[k], pn = $app.querySelector(`[data-panel="${el.dataset.p === 'car' ? 'car' : el.dataset.p}-${el.dataset.id}"]`);
+    if (pn) pn.hidden = !on; el.classList.toggle('on', on);
+  },
   'rf-prio'(el) {
     const d = S.rdraft; if (!d) return; d.priority = Number(el.dataset.v) || 0;
     el.closest('.rf-prio-b').querySelectorAll('.rf-pb').forEach((b) => { const on = b === el; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
@@ -7620,7 +7639,7 @@ document.addEventListener('visibilitychange', async () => {
 
 // ---------- eventos (delegados) ----------
 
-const RUNNER_ACTIONS = new Set(['plan-edit', 'rf-prio', 'stages-edit', 'stage-res', 'pair-edit', 'pair-answer', 'chro-write', 'ar-open', 'cal-tab', 'ar-tab', 'eq-tab', 'circuit-pick', 'r-web', 'note-edit', 'car-open', 'w-sign', 'w-del', 'w-repeat', 'w-add-fed', 'w-add-reg', 'r-join', 'r-leave', 'r-new', 'r-new-fed', 'r-forget', 'r-refresh', 'r-joined', 'r-paid', 'r-join-go', 'r-delete-mine', 'r-join-race', 'circ-cancel', 'news-reply']);
+const RUNNER_ACTIONS = new Set(['plan-edit', 'rc-panel', 'rf-prio', 'stages-edit', 'stage-res', 'pair-edit', 'pair-answer', 'chro-write', 'ar-open', 'cal-tab', 'ar-tab', 'eq-tab', 'circuit-pick', 'r-web', 'note-edit', 'car-open', 'w-sign', 'w-del', 'w-repeat', 'w-add-fed', 'w-add-reg', 'r-join', 'r-leave', 'r-new', 'r-new-fed', 'r-forget', 'r-refresh', 'r-joined', 'r-paid', 'r-join-go', 'r-delete-mine', 'r-join-race', 'circ-cancel', 'news-reply']);
 // los enlaces de la ventana emergente (p. ej. las carreras de un compañero) cierran la ventana al navegar
 document.getElementById('dialog').addEventListener('click', (ev) => { if (ev.target.closest('a[href^="#/"]')) ev.currentTarget.close(); });
 $app.addEventListener('click', (ev) => {
