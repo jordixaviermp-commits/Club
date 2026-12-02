@@ -3819,3 +3819,8 @@ main { will-change: auto; }
 .rc-tg2 .rc-tool .ico { width: 18px; height: 18px; }
 .rc-panel-h .ico, .rc-panel-h .ico.hot-ic, .rc-note-h .ico, .rc-note-h .ico.hot-ic { width: 20px; height: 20px; }
 .club-det .people { grid-auto-flow: row; } .club-det .people li { grid-template-columns: minmax(0, 1fr) 2.4rem 4.8rem; } .club-det .people li .pp-c { text-align: right; }
+
+/* Mis reservas: cada fila lleva solo el reborde fino (sin franja de color al lado) y la fecha en una casilla clara, como la de las carreras */
+.res-i { border-left: 1px solid var(--line); }
+.res-i .res-d { display: grid; place-items: center; align-content: center; gap: 0; width: 52px; min-width: 52px; height: 56px; padding: 0; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--hot) 35%, var(--line)); background: color-mix(in srgb, var(--hot) 10%, var(--card)); color: var(--text); line-height: 1; }
+.res-i .res-d b { font-size: 1.35rem; font-weight: 800; line-height: 1; } .res-i .res-d small { margin: 0; font-size: .68rem; font-weight: 800; letter-spacing: .04em; color: var(--hot); }

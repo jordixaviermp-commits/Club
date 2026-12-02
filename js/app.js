@@ -1786,7 +1786,7 @@ function myRacesCard(d) {
     return `<section class="card cal-card res-card" id="sec-res"><details class="chro-det" data-open-key="res"${S.open?.res ? ' open' : ''}>
       <summary class="mt-h">${ico('hotel', 'hot-ic')}<h2>Mis reservas</h2><small class="mt-hs peek">${L.length} hotel${L.length === 1 ? '' : 'es'}${total ? ` · ${euros(Math.round(total))}` : ''}${soon ? ` · ${soon} por decidir` : ''}</small><button type="button" class="mt-info" data-act="mt-info" data-k="res" aria-label="Cómo funciona «Mis reservas»" title="Cómo funciona">${ico('info')}</button>${ico('chevd', 'mt-chev')}</summary>
       ${seasonStrip(marks, S.myYear, [['hotf', 'cancelable gratis'], ['hot', 'sin cancelación']], { label: 'Mis reservas', rolling: true })}
-      <ul class="res-list">${L.map((x) => { const ci = cancelInfo(x); return `<li><button type="button" class="res-i" data-act="plan-edit" data-key="${esc(x.key)}" aria-label="Editar la reserva de ${esc(x.name)}"><span class="res-d">${esc(dayMon(x.date))}</span><span class="res-m"><b>${esc(x.name)}</b><small>${hotelDetail(x)}${withTxt(x) ? ` · ${esc(withTxt(x))}` : ''}</small>${ci ? `<em class="${ci.cls}">${esc(ci.t)}</em>` : ''}</span>${ico('go')}</button></li>`; }).join('')}</ul>
+      <ul class="res-list">${L.map((x) => { const ci = cancelInfo(x); return `<li><button type="button" class="res-i" data-act="plan-edit" data-key="${esc(x.key)}" aria-label="Editar la reserva de ${esc(x.name)}"><span class="res-d" aria-label="${esc(dayMon(x.date))}"><b>${Number(String(x.date).slice(8, 10))}</b><small>${esc(["ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC"][Number(String(x.date).slice(5, 7)) - 1])}</small></span><span class="res-m"><b>${esc(x.name)}</b><small>${hotelDetail(x)}${withTxt(x) ? ` · ${esc(withTxt(x))}` : ''}</small>${ci ? `<em class="${ci.cls}">${esc(ci.t)}</em>` : ''}</span>${ico('go')}</button></li>`; }).join('')}</ul>
     </details></section>`;
   })();
   return `
@@ -2659,7 +2659,7 @@ function cancelInfo(p) {
   if (!p.free_cancel) return { t: 'sin cancelación gratis', cls: 'no' };
   if (!p.cancel_until) return { t: 'cancelación gratis', cls: 'ok' };
   const n = daysTo(p.cancel_until);
-  return n < 0 ? { t: `la cancelación gratis acabó el ${dayMon(p.cancel_until)}`, cls: 'no' } : { t: `cancelable gratis hasta el ${dayMon(p.cancel_until)}${n <= 14 ? ` (${n === 0 ? 'hoy' : n + ' d'})` : ''}`, cls: n <= 14 ? 'soon' : 'ok' };
+  return n < 0 ? { t: `la cancelación gratis acabó el ${dayMon(p.cancel_until).replace(' ', '\u00a0')}`, cls: 'no' } : { t: `cancelable gratis hasta el ${dayMon(p.cancel_until).replace(' ', '\u00a0')}${n <= 14 ? ` (${n === 0 ? 'hoy' : n + ' d'})` : ''}`, cls: n <= 14 ? 'soon' : 'ok' };
 }
 const prioChip = (n, full = false) => (n ? `<span class="pl-pr p${n}" title="Prioridad ${n}: ${PRIO[n]}">P${n}${full ? `<small>${PRIO[n]}</small>` : ''}</span>` : '');
 const priceTxt = (p) => {
