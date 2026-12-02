@@ -542,3 +542,4 @@ Si algún día te paso una versión nueva de este archivo, se repite este mismo 
 - Mi temporada · **Mis reservas**: la flecha del desplegable queda al **fondo a la derecha**, igual que en las demás secciones (estaba pegada al texto).
 - Cabecera de la carrera (ficha y filas de Mi calendario): si **tienes hotel**, sale la insignia de la **cama con luna** (rellena en verde azulado), junto a la prioridad y el pago.
 - Mi plan · hotel: campo propio **«Nº de reserva»** (solo lo ves tú: ni los compañeros con quien compartes ni el club). Sale en el recuadro «Mi plan» como «Reserva nº …». Las notas privadas quedan para lo demás. Cambio de servidor: `supabase/cambios/2026-12-22-hotel-n-reserva.sql`.
+- Cabecera de la carrera: las insignias de **hotel** (la tuya con ✓ y la de los compañeros con su número) tienen ahora el mismo tamaño y estilo que las del coche y el pago, con la cama con luna más grande.

@@ -2667,7 +2667,7 @@ function lodgeBlock(g) {
   return `<div class="rc-lodge"><p class="rc-lodge-h">${ico('hotel')}<b>Alojamiento del club</b></p><ul>${l.map((x) => `<li><b>${esc(joinY([firstName(x.name), ...(x.with || []).map(firstName)]))}</b> · ${hotelDetail(x)}</li>`).join('')}</ul></div>`;
 }
 /** Insignia de la cabecera: tengo hotel en esta carrera (la cama con luna, rellena). */
-const myHotelChip = (g) => { const p = g.date >= (S.runnerData?.today || todayISO()) && !g.suspended ? planOf(g) : null; return p?.hotel ? `<span class="rc-lodge-b mine" title="Tienes hotel${p.hotel_name ? ': ' + esc(p.hotel_name) : ''}" aria-label="Tienes hotel reservado">${ico('hotel')}</span>` : ''; };
+const myHotelChip = (g) => { const p = g.date >= (S.runnerData?.today || todayISO()) && !g.suspended ? planOf(g) : null; return p?.hotel ? `<span class="rc-car mine rc-hotel" title="Tienes hotel${p.hotel_name ? ': ' + esc(p.hotel_name) : ''}" aria-label="Tienes hotel reservado">${ico('hotel')}✓</span>` : ''; };
 /** Insignia de la cabecera de una ficha: cuántos compañeros ya tienen hotel. */
 const lodgeBadge = (g) => { const n = (S.lodge && S.lodge.get(postKeyOf(g)) || []).length; return n ? `<span class="rc-lodge-b" title="${n} del club con hotel reservado">${ico('hotel')}${n}</span>` : ''; };
 /** Pestañita «Mis notas» de una inscripción mía (solo en Mi temporada): hotel, coche, quién va contigo… */
