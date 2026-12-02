@@ -3742,3 +3742,6 @@ main { will-change: auto; }
 .mt2 .ss-dots.has-pr { gap: 6px 6px; padding: 3px 0; } .mt2 .ss-c.has-pr { height: auto; min-height: 20px; }
 .mt2 .ss-leg .ss-m.pr { background: var(--card); width: 7px; height: 7px; margin: 0 2px; }
 .mt2 .ss-leg .ss-m.p1 { box-shadow: 0 0 0 2px var(--pr1); } .mt2 .ss-leg .ss-m.p2 { box-shadow: 0 0 0 2px var(--pr2); } .mt2 .ss-leg .ss-m.p3 { box-shadow: 0 0 0 2px var(--pr3); }
+/* Mi temporada: sin la franja de color a la izquierda de cada sección; en su lugar, una línea fina que rodea toda la tarjeta */
+.mt2 .card.ar-card::before, .mt2 .card.cal-card::before, .mt2 .card.nums-block::before { display: none !important; }
+.mt2 .sum-card, .mt2 .card.ar-card, .mt2 .card.cal-card, .mt2 .card.nums-block, .mt2 .part-card { box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(0,0,0,.06); }
