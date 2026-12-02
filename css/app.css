@@ -3792,3 +3792,10 @@ main { will-change: auto; }
 .rc-tool.car.on { background: color-mix(in srgb, var(--ok) 12%, var(--card)); }
 /* el aviso del coche (nº de plazas o ✓) ya no se recorta */
 .rc-tg1:not(.rc-solo) .rc-tool.car { overflow: visible; }
+
+/* Icono del hotel (cama): más grande que el resto para que se lea bien */
+.ico.hot-ic { width: 22px; height: 22px; }
+.rc-tool .ico.hot-ic { width: 26px; height: 26px; }
+.rc-car.rc-hotel .ico.hot-ic, .rc-lodge-b .ico.hot-ic { width: 20px; height: 20px; margin: -3px 0; }
+.rc-panel-h .ico.hot-ic, .rc-note-h .ico.hot-ic, .mt-h .ico.hot-ic { width: 22px; height: 22px; }
+.pl-h .ico.hot-ic, .rc-lodge-h .ico.hot-ic { width: 18px; height: 18px; }
