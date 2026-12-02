@@ -546,3 +546,4 @@ Si algún día te paso una versión nueva de este archivo, se repite este mismo 
 - Cabecera de la carrera: las insignias de **hotel** (la tuya con ✓ y la de los compañeros con su número) tienen ahora el mismo tamaño y estilo que las del coche y el pago, con la cama con luna más grande.
 - Hotel: la tarjeta de la ficha y la ventana se llaman **«Mi reserva»** (igual que la sección «Mis reservas» de Mi temporada), en vez de «Mi plan».
 - Ficha de carrera: los botones de arriba (valorar, **pagar**, **hotel**, **coche**, **editar**, **web** y **anular**) van en **una sola línea si caben**; si no, pasan a la segunda solo los últimos (web y anular), con anular a la derecha.
+- Mi temporada · **línea de arriba** (la visual de los próximos 12 meses): cada carrera lleva un **aro de color con su prioridad** (P1 rojo, P2 violeta, P3 gris) y debajo una leyenda corta con las que hay; si varias carreras se juntan en una pastilla, manda la de prioridad más alta.

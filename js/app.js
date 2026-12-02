@@ -1603,15 +1603,16 @@ function seasonLine(marks) {
   const groups = []; for (const x of ms) { const q = pct(x.date), g = groups[groups.length - 1]; if (g && q - g.p0 < 3.4) g.items.push(x); else groups.push({ p0: q, items: [x] }); }
   const now = pct(today);
   const mk = (g) => { const it = g.items, left = Math.max(2, Math.min(98, g.p0 + (it.length > 1 ? 1.2 : 0))), tip = esc(it.map((x) => x.tip).join('\n'));
-    if (it.length === 1) return `<i class="sl-m ${it[0].cls}" style="left:${left}%" title="${tip}"></i>`;
+    const pr = Math.min(...it.map((x) => x.pr || 9)), pc = pr < 9 ? ` p${pr}` : '';   // la prioridad más alta del grupo marca el aro de color
+    if (it.length === 1) return `<i class="sl-m ${it[0].cls}${pc}" style="left:${left}%" title="${tip}"></i>`;
     const kind = it.every((x) => x.cls === 'asis') ? 'asis' : it.every((x) => x.cls === 'insc') ? 'insc' : 'mix';
-    return `<b class="sl-g ${kind}" style="left:${left}%" title="${tip}">${it.length}</b>`; };
-  const nA = ms.filter((x) => x.cls === 'asis').length, nI = ms.length - nA;
+    return `<b class="sl-g ${kind}${pc}" style="left:${left}%" title="${tip}">${it.length}</b>`; };
+  const nA = ms.filter((x) => x.cls === 'asis').length, nI = ms.length - nA, prs = [1, 2, 3].filter((n) => ms.some((x) => x.pr === n));
   const letters = Array.from({ length: 12 }, (_, i) => { const m = (m0 + i) % 12, yr = y0 + Math.floor((m0 + i) / 12);
     return `<span class="${i === 0 ? 'now' : ''}${m === 0 && i > 0 ? ' yr' : ''}">${m === 0 && i > 0 ? `<small>'${String(yr).slice(2)}</small>` : 'EFMAMJJASOND'[m]}</span>`; }).join('');
   return `<div class="sl${after ? ' has-more' : ''}" role="img" aria-label="Los próximos 12 meses: ${nA} asistiré y ${nI} inscrito${after ? `, y ${after} más adelante` : ''}">
     <div class="sl-track"><i class="sl-now" style="left:${now}%" title="Hoy"></i>${groups.map(mk).join('')}</div>
-    <div class="sl-ms">${letters}</div>${after ? `<em class="sl-more" title="Más allá de los 12 meses">+${after}</em>` : ''}</div>`;
+    <div class="sl-ms">${letters}</div>${prs.length ? `<p class="sl-leg">${prs.map((n) => `<span><i class="sl-k p${n}"></i>P${n} ${esc(PRIO[n].toLowerCase())}</span>`).join('')}</p>` : ''}${after ? `<em class="sl-more" title="Más allá de los 12 meses">+${after}</em>` : ''}</div>`;
 }
 /** «Mis números»: la temporada de un vistazo (cifras grandes, cómo voy en el club, comparación con el año pasado y la temporada en una línea) y, debajo, todas las casillas. */
 function numbersGrid({ d, year, list, sent, ad, upN, upcoming = [], top = '' }) {
