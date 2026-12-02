@@ -403,6 +403,7 @@ async function loadStories() {
 
 async function reload() {
   if (S.stories === undefined && S.session?.isAdmin) loadStories();
+  if (!S.chroPosts && S.session?.isAdmin) loadChroPosts();   // las crónicas publicadas cuentan para dar por publicados los resultados
   try { await api.autoPromote(); } catch { /* aún falta su SQL */ } // pasa solas a resultados las carreras ya disputadas con puestos
   S.data = await api.loadAll();
   try { S.stageAll = S.session?.isAdmin ? await api.adminStageData() : null; } catch { S.stageAll = null; }   // null = falta el SQL de resultados por etapa
@@ -3171,7 +3172,7 @@ async function loadChroPosts(force = false) {
   S.chroPosts = { loading: true };
   try { await api.collectChroAi?.(); } catch { /* sin el SQL de IA */ }
   try { const rows = await api.listChroPosts(); S.chroPosts = rows ? { rows } : { missing: true }; } catch (e) { S.chroPosts = { failed: friendlyError(e) }; }
-  if (parseRoute().view === 'cronicas') render();
+  if (S.session?.isAdmin && S.data && !searchActive()) render();   // Redes, Hoy y Crónicas dependen de qué crónicas están publicadas
 }
 const chroPending = () => (S.chroPosts?.rows || []).filter((p) => p.status === 'enviada').length;
 const sponsorHandles = () => (S.data?.settings?.sponsors?.handles || []).filter(Boolean);
@@ -3523,7 +3524,7 @@ function viewPublications() {
       <div class="rr-kpi warn${a.pending ? '' : ' zero'}"><b>${a.pending}</b><span>⏳ pendientes</span></div>
       <div class="rr-kpi bad${a.anomalies ? '' : ' zero'}"><b>${a.anomalies}</b><span>⚠️ anomalías</span></div>
     </div>
-    <p class="hint">Cada carrera tiene <b>dos publicaciones</b>: el <b>aviso</b> antes y los <b>resultados</b> unos días después. Marca ✓ cada una cuando esté hecha (el encargado de redes también las marca desde su enlace).</p>
+    <p class="hint">Cada carrera tiene <b>dos publicaciones</b>: el <b>aviso</b> antes y los <b>resultados</b> unos días después. Marca ✓ cada una cuando esté hecha (el encargado de redes también las marca desde su enlace). Si ya has publicado la <b>crónica</b> de una carrera, sus resultados se dan por publicados: la crónica los lleva dentro.</p>
     ${warn}
     ${anomalies.length ? `<h2 class="section">⚠️ Anomalías (${a.anomalies})</h2>${anomalies.map((x) => x.card || `<article class="card pen bad-box"><p>${x.icon} ${x.text}</p>
       ${x.storyKey ? `<button class="btn small" data-act="pub-story-manual" data-key="${esc(x.storyKey)}">Marcar como publicada</button>` : ''}${x.link ? `<a class="btn small" href="${x.link}">Abrir</a>` : ''}${x.orphan ? '<button class="btn small danger ghost" data-act="pub-orphans-del">Quitar esas marcas</button>' : ''}</article>`).join('')}` : '<p class="card pen ok">✅ Sin anomalías.</p>'}
@@ -3807,7 +3808,7 @@ function adminAlerts() {
     corrections: (S.data.corrections || []).filter((c) => c.status === 'pendiente'),
   };
 }
-const pubAudit = (year = new Date().getFullYear()) => socialAudit(year, S.data.races, S.data.registrations, Array.isArray(S.data.socialPosts) ? S.data.socialPosts : [...postedSet()].map((key) => ({ key })), todayISO(), S.stories?.byKey ? S.stories : null);
+const pubAudit = (year = new Date().getFullYear()) => socialAudit(year, S.data.races, S.data.registrations, Array.isArray(S.data.socialPosts) ? S.data.socialPosts : [...postedSet()].map((key) => ({ key })), todayISO(), S.stories?.byKey ? S.stories : null, new Set((S.chroPosts?.rows || []).filter((p) => p.status === 'publicada').map((p) => p.race_key)));
 /** Publicaciones que la dirección tiene por hacer: resultados con 3 o más días sin publicar y anomalías. */
 const pubDue = () => { const a = pubAudit(); return a.resPending.filter((x) => x.days >= 3).length + a.anomalies; };
 const alertCount = () => { const a = adminAlerts(); return a.circuits.length + a.backup.length + a.corrections.length; };   // lo de redes está en la pestaña Redes
@@ -3816,7 +3817,8 @@ const chronOpts = () => {
   if (!Array.isArray(S.data.chronicles)) return null;   // falta el SQL de crónicas
   const done = new Map();
   for (const x of S.data.chronicles) (done.get(x.race_key) || done.set(x.race_key, new Set()).get(x.race_key)).add(x.runner_id);
-  return { done, nameOf: (id) => runnerById(id)?.name };
+  const published = new Set((S.chroPosts?.rows || []).filter((p) => p.status === 'publicada').map((p) => p.race_key));   // crónicas ya publicadas en Instagram
+  return { done, published, nameOf: (id) => runnerById(id)?.name };
 };
 const netBoard = (opts) => socialBoard(S.data.races, S.data.registrations, postedSet(), todayISO(), S.stories?.byKey ? S.stories : null, { chron: chronOpts(), ...(opts || {}) });
 const socialPending = () => { try { return netBoard().counts.pend; } catch { return 0; } };

@@ -559,7 +559,7 @@ export function storyStageState(g, n, date, log, marked, today) {
  * Qué publicaciones hay hechas, pendientes y con anomalía. Cada carrera tiene dos: el aviso (antes) y los resultados (unos días después).
  * `posts`: filas {key, posted_at?} marcadas. `today`: 'AAAA-MM-DD'.
  */
-export function socialAudit(year, races, registrations, posts, today, log = null) {
+export function socialAudit(year, races, registrations, posts, today, log = null, cronPub = null) {
   const dayDiff = (a, b) => Math.round((Date.parse(a + 'T12:00:00Z') - Date.parse(b + 'T12:00:00Z')) / 86400000);
   const posted = new Set(posts.map((x) => x.key));
   const last = (g) => g.end_date || g.date;
@@ -569,8 +569,9 @@ export function socialAudit(year, races, registrations, posts, today, log = null
   // resultados: carreras ya en resultados con corredores del club
   const finished = races.filter((r) => inYear(r) && (r.results || []).length && last(r) <= today)
     .map((r) => ({ race: r, key: resKeyOf(r), days: dayDiff(today, last(r)) })).sort((a, b) => b.days - a.days);
-  const resDone = finished.filter((x) => posted.has(x.key));
-  const resTodo = finished.filter((x) => !posted.has(x.key));
+  const covered = (x) => posted.has(x.key) || !!cronPub?.has(postKeyOf(x.race));   // los resultados van dentro de la crónica: si esta ya está publicada, también están publicados
+  const resDone = finished.filter(covered);
+  const resTodo = finished.filter((x) => !covered(x));
   const HORIZON = 45; // lo más antiguo no se vigila: quedó de antes de existir este control
   const resPending = resTodo.filter((x) => x.days <= 7), resLate = resTodo.filter((x) => x.days > 7 && x.days <= HORIZON), resOld = resTodo.filter((x) => x.days > HORIZON);
 
@@ -1372,6 +1373,7 @@ export function socialBoard(races, registrations, posted, today, log = null, { b
       if (past) {
         if (kind === 'race') {
           if (posted.has(rk)) pieces.push({ k: 'res', st: 'ok', text: 'Resultados ✓', key: rk });
+          else if (chron?.published?.has(pk)) pieces.push({ k: 'res', st: 'ok', text: 'Resultados ✓ (van en la crónica publicada)', key: rk });   // la crónica ya lleva los resultados: publicarla los da por publicados
           else if (lastDays <= 7) pieces.push({ k: 'res', st: 'pend', text: lastDays <= 0 ? 'Resultados: por publicar (hoy)' : `Resultados: por publicar (terminó hace ${lastDays} ${lastDays === 1 ? 'día' : 'días'})`, key: rk, days: lastDays });
           else if (lastDays <= 45) pieces.push({ k: 'res', st: 'late', text: `Resultados: sin publicar hace ${lastDays} días`, key: rk, days: lastDays });
         } else if (lastDays < 3 || (g.entries || []).some((e) => e.self_position)) pieces.push({ k: 'res', st: 'curso', text: 'Resultados: esperando los puestos de los corredores' });
@@ -1381,8 +1383,8 @@ export function socialBoard(races, registrations, posted, today, log = null, { b
       const resPiece = pieces.find((x) => x.k === 'res');
       if (resPiece) {
         const rows = kind === 'race'
-          ? (g.results || []).filter((x) => x.runner_id).map((x) => ({ id: x.runner_id, name: x.runner_name || chron?.nameOf?.(x.runner_id) || '?', category: x.category || '', position: x.position ?? null, podium: x.podium_type || null, time: x.time_seconds || null }))
-          : (g.entries || []).filter((x) => x.runner_id).map((x) => ({ id: x.runner_id, name: x.runner_name || chron?.nameOf?.(x.runner_id) || '?', category: x.category || '', position: x.self_position ?? null, podium: x.self_podium_type || null, time: x.self_time_seconds || null }));
+          ? (g.results || []).filter((x) => x.runner_id).map((x) => ({ id: x.runner_id, name: x.runner_name || chron?.nameOf?.(x.runner_id) || '?', category: x.category || '', position: x.position ?? null, general: x.general_position ?? null, podium: x.podium_type || null, time: x.time_seconds || null }))
+          : (g.entries || []).filter((x) => x.runner_id).map((x) => ({ id: x.runner_id, name: x.runner_name || chron?.nameOf?.(x.runner_id) || '?', category: x.category || '', position: x.self_position ?? null, general: x.self_general_position ?? null, podium: x.self_podium_type || null, time: x.self_time_seconds || null }));
         if (rows.length) resPiece.people = rows.sort((p, q) => p.name.localeCompare(q.name, 'es'));
         resPiece.rid = g.id; resPiece.rkind = kind;
       }
@@ -1396,7 +1398,7 @@ export function socialBoard(races, registrations, posted, today, log = null, { b
         const ok = chron.done.get(pk) || new Set();
         const people = [...part].map(([id, name]) => ({ id, name, done: ok.has(id) })).sort((a, b) => a.name.localeCompare(b.name, 'es'));
         const by = people.filter((x) => x.done).map((x) => x.name);
-        pieces.push(ok.size ? { k: 'cro', st: 'ok', text: `Crónica ✓ (la pasó ${by.slice(0, 2).join(' y ') || chron.nameOf?.([...ok][0]) || 'un corredor'}${by.length > 2 ? ` y ${by.length - 2} más` : ''})`, key: pk, people }
+        pieces.push(ok.size ? { k: 'cro', st: 'ok', text: `Crónica ${chron.published?.has(pk) ? '✓ publicada' : '✓'} (la pasó ${by.slice(0, 2).join(' y ') || chron.nameOf?.([...ok][0]) || 'un corredor'}${by.length > 2 ? ` y ${by.length - 2} más` : ''})`, key: pk, people }
           : { k: 'cro', st: lastDays > 7 ? 'late' : 'curso', text: `Crónica: nadie la ha pasado todavía (${part.size} ${part.size === 1 ? 'corredor' : 'corredores'})`, key: pk, people });
       }
     }
