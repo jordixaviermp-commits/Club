@@ -1454,5 +1454,22 @@ select pg_temp.check(not exists (select 1 from runner_plan_share), 'compartido: 
 set role anon;
 select pg_temp.expect_fail($q$select count(*) from runner_plan_share$q$, 'compartido: el anónimo no lee la tabla');
 reset role;
+-- ===== Baja de quien creó la carrera: si no queda nadie, se borra entera (y queda anotado) =====
+reset role;
+set role anon;
+select runner_create_registration('BBBBBBBBBB', jsonb_build_object('name','Carrera Solitaria','date', current_date + 20, 'modality','BTT'), 'Élite') as solit \gset
+select runner_leave('BBBBBBBBBB', :'solit');
+reset role;
+select pg_temp.check(not exists (select 1 from registrations where id = :'solit'), 'baja del creador sin más apuntados: la carrera se borra');
+select pg_temp.check(exists (select 1 from change_log where entity = 'registration' and action = 'baja' and summary like 'se borró de Carrera Solitaria%') and exists (select 1 from change_log where entity = 'registration' and action = 'delete' and summary like 'borró la inscripción Carrera Solitaria%'), 'y queda anotado en Movimientos (la baja y el borrado)');
+set role anon;
+select runner_create_registration('BBBBBBBBBB', jsonb_build_object('name','Carrera Compartida','date', current_date + 21, 'modality','BTT'), 'Élite') as compart \gset
+select runner_join('codigo-valorador-uno-01', :'compart', 'Élite');
+reset role;
+select pg_temp.check((select count(*) from registration_entries where registration_id = :'compart'::uuid) = 2, 'prep: la carrera compartida tiene 2 apuntados');
+set role anon;
+select runner_leave('BBBBBBBBBB', :'compart');
+reset role;
+select pg_temp.check(exists (select 1 from registrations where id = :'compart'), 'baja del creador con más apuntados: la carrera se queda');
 set role anon;
 \echo TODAS LAS PRUEBAS SQL OK

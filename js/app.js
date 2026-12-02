@@ -2995,7 +2995,7 @@ function draftRegistration(id) {
   }
   const g = S.data.registrations.find((x) => x.id === id);
   if (!g) return null;
-  return { kind: 'reg', ...g, multi: !!g.end_date, people: g.entries.map((e) => ({ runner_id: e.runner_id, runner_name: runnerById(e.runner_id)?.name || '?', category: e.category || '', self_position: e.self_position || null })).sort((a, b) => a.runner_name.localeCompare(b.runner_name, 'es')) };
+  return { kind: 'reg', ...g, multi: !!g.end_date, people: g.entries.map((e) => ({ runner_id: e.runner_id, runner_name: runnerById(e.runner_id)?.name || '?', category: e.category || '', self_position: e.self_position || null, self_general: e.self_general_position || null, self_time: e.self_time_seconds || null, self_dnf: !!e.self_dnf })).sort((a, b) => a.runner_name.localeCompare(b.runner_name, 'es')) };
 }
 
 function raceFields(d) {
@@ -3045,7 +3045,7 @@ function viewRegistrationEdit() {
       <label class="check"><input type="checkbox" data-act-change="suspended" ${d.suspended ? 'checked' : ''}> ⛔ Carrera suspendida</label>
       <h3>Inscritos (${d.people.length})</h3>
       <ul class="edit-list">${d.people.map((p, i) => `<li>
-        <span class="name">${esc(p.runner_name)}${p.self_position ? ` <small class="self-res">📝 puso ${p.self_position}º</small>` : ''}</span>
+        <span class="name">${esc(p.runner_name)}${p.self_dnf ? ' <small class="self-res">📝 abandonó</small>' : p.self_position ? ` <small class="self-res">📝 puso ${p.self_position}º${p.self_general ? ` · ${p.self_general}º gral.` : ''}${p.self_time ? ` · ${formatTime(p.self_time)}` : ''}</small>` : ''}</span>
         ${catSelect(`data-p="${i}" data-pf="category" aria-label="Categoría"`, p.category)}
         <button type="button" class="icon-btn" data-act="del-person" data-i="${i}" aria-label="Quitar">✕</button></li>`).join('')}</ul>
       ${addRunnerSelect(d)}

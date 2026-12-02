@@ -1251,6 +1251,13 @@ export function demoApi(storage = globalThis.localStorage) {
       const me = byCode(code); const g = openReg(regId); const d = load();
       if (g.date < todayISO() && d.registration_entries.some((e) => e.registration_id === regId && e.runner_id === me.id && (e.self_position || e.self_dnf))) throw new Error('inscripcion_cerrada');
       d.registration_entries = d.registration_entries.filter((e) => !(e.registration_id === regId && e.runner_id === me.id));
+      // si quien se borra la creó y ya no queda nadie apuntado, la carrera se borra entera (como en el servidor) y queda anotado
+      if (g.created_by === me.id && !d.registration_entries.some((e) => e.registration_id === regId)) {
+        d.registrations = d.registrations.filter((x) => x.id !== regId);
+        d.change_log = d.change_log || [];
+        d.change_log.push({ id: uuid(), at: new Date().toISOString(), actor: me.name, entity: 'registration', entity_id: regId, action: 'baja', summary: `se borró de ${g.name} (${g.date})` },
+          { id: uuid(), at: new Date().toISOString(), actor: me.name, entity: 'registration', entity_id: regId, action: 'delete', summary: `borró la inscripción ${g.name} (${g.date})` });
+      }
       save();
     },
   };

@@ -1819,9 +1819,9 @@ end $$;
 
 create or replace function public.runner_leave(p_code text, p_registration uuid)
 returns void language plpgsql security definer set search_path = public as $$
-declare v_runner uuid;
+declare v_runner uuid; v_who text; v_creator uuid;
 begin
-  select id into v_runner from runners where code = p_code;
+  select id, name into v_runner, v_who from runners where code = p_code;
   if v_runner is null then raise exception 'enlace_no_valido' using errcode = '28000'; end if;
   -- una ya pasada solo si aún no ha puesto su resultado
   if not exists (select 1 from registrations g where g.id = p_registration and g.date >= make_date(extract(year from current_date)::int - 1, 1, 1)
@@ -1830,6 +1830,12 @@ begin
     raise exception 'inscripcion_cerrada';
   end if;
   delete from registration_entries where registration_id = p_registration and runner_id = v_runner;
+  select created_by into v_creator from registrations where id = p_registration;
+  if v_creator = v_runner and not exists (select 1 from registration_entries where registration_id = p_registration) then
+    perform set_config('app.actor', v_who, true);
+    delete from registrations where id = p_registration;
+    perform set_config('app.actor', '', true);
+  end if;
 end $$;
 
 -- El corredor marca (o desmarca) que ha pagado su inscripción; el importe y el día del pago son opcionales y solo los ve él.
