@@ -3606,13 +3606,15 @@ main { will-change: auto; }
 /* Mis carreras: la flecha del desplegable, a la derecha como en las demás secciones */
 .mt2 .part-card > details > summary.mt-h .mt-chev { margin-left: auto; }
 
-/* Carreras: la estrella de «Por valorar» junto al filtro: misma caja y tamaño de icono que los otros botones */
-.toolbar .fbtn.star-tb { position: relative; color: var(--text); border-color: var(--line); }
-.toolbar .fbtn.star-tb svg { width: 24px; height: 24px; stroke-width: 1.9; }
-.toolbar .fbtn.star-tb.on { color: #b27500; border-color: color-mix(in srgb, var(--warn) 70%, var(--line)); background: color-mix(in srgb, var(--warn) 12%, var(--card)); }
-.toolbar .fbtn.star-tb.on svg { fill: var(--warn); stroke: #b27500; }
+/* Carreras: la estrella de «Por valorar» junto al filtro: misma caja que los demás botones y la estrella grande, ámbar, como la de cada carrera */
+.toolbar .fbtn.star-tb { position: relative; display: grid; place-items: center; padding: 0; color: #b27500; border: 1.5px solid color-mix(in srgb, #c99400 55%, var(--line)); background: color-mix(in srgb, var(--warn) 12%, var(--card)); box-shadow: none; }
+.toolbar .fbtn.star-tb svg { width: 28px; height: 28px; stroke-width: 1.8; fill: none; stroke: #b27500; }
+.toolbar .fbtn.star-tb.on { background: color-mix(in srgb, var(--warn) 24%, var(--card)); }
+.toolbar .fbtn.star-tb.on svg { fill: var(--warn); }
 .star-tb .star-n { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; display: grid; place-items: center; border-radius: 99px; background: var(--text); color: var(--card); font-size: 11px; font-weight: 800; line-height: 1; box-shadow: 0 0 0 2px var(--card); }
 .star-tb .fdot { position: absolute; top: -3px; left: -3px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .toolbar .fbtn.star-tb { color: #ffd966; } :root:not([data-theme="light"]) .toolbar .fbtn.star-tb svg { stroke: #ffd966; } }
+:root[data-theme="dark"] .toolbar .fbtn.star-tb { color: #ffd966; } :root[data-theme="dark"] .toolbar .fbtn.star-tb svg { stroke: #ffd966; }
 
 /* Plan de carrera: prioridad (1·2·3) y hotel */
 :root { --pr1: #c62828; --pr2: #7b4fd6; --pr3: #5f7488; --hot: #0f8b8d; }
