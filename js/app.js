@@ -1440,7 +1440,7 @@ const mrow = (g, { below = '', end = '', hero = false, side = '', noDue = false,
   // Mi temporada usa la misma ficha desplegable que Carreras: al abrirla sale ya toda la información, sin otro menú
   const badge = hero ? '<span class="hero-badge">Próxima cita</span>' : '';
   const due = !noDue && g.entries && S.payDue?.has(g.id);   // pago que ya toca (la carrera es dentro de una semana): en rojo, como la casilla de Pendientes
-  if (g.entries && link) { const m = myEntry(g); return `<li class="mrow-fold mlink lt-${g.suspended ? 'none' : raceLightOf(g)}${due ? ' pay-due' : ''}">${due ? `<span class="due-badge">${ico('euro')}Pagar</span>` : ''}${raceLink(g, { href, mine: !!(m && !g.suspended), side: `${myPubChip(g)}${prioChip(planOf(g)?.priority)}${payBadge(g, { notes: true })}${carBadge(g)}<span class="rc-n" title="Inscritos del club" aria-label="${g.entries.length} del club inscrito${g.entries.length === 1 ? '' : 's'}">${ico('users')}${g.entries.length}</span>` })}${planRowLine(g)}</li>`; }
+  if (g.entries && link) { const m = myEntry(g); return `<li class="mrow-fold mlink lt-${g.suspended ? 'none' : raceLightOf(g)}${due ? ' pay-due' : ''}">${due ? `<span class="due-badge">${ico('euro')}Pagar</span>` : ''}${raceLink(g, { href, mine: !!(m && !g.suspended), side: `${myPubChip(g)}${prioChip(planOf(g)?.priority)}${payBadge(g, { notes: true })}${carBadge(g)}${myHotelChip(g)}<span class="rc-n" title="Inscritos del club" aria-label="${g.entries.length} del club inscrito${g.entries.length === 1 ? '' : 's'}">${ico('users')}${g.entries.length}</span>` })}${planRowLine(g)}</li>`; }
   if (g.entries) return `<li class="mrow-fold${hero ? ' hero' : ''}${due ? ' pay-due' : ''}">${badge}${due ? `<span class="due-badge">${ico('euro')}Pagar</span>` : ''}${runnerRegCard(g, { cls: hero ? 'hero' : '', noPast: true, notes: true })}</li>`;
   // carrera ya disputada con mi resultado (la ficha de «resultados» + lo mío)
   const me = S.runnerData?.me?.id, race = S.team?.races?.find((x) => x.id === g.race_id), count = (race?.results || []).length;
@@ -2356,7 +2356,7 @@ function runnerRegCard(g, opts = {}) {
         : `<div class="row join-row">${catSelect(`data-cat="${g.id}" aria-label="Tu categoría"`, myCatDefault(), 'Elige tu categoría')}
            <button class="btn primary" data-act="r-join" data-id="${g.id}">Apuntarme</button></div>`}
     `;
-    return raceFold(g, { key, id: key, mine: !!(mine && !g.suspended), open: !!opts.open, cls: opts.cls || '', noPast: !!opts.noPast, side: `${myPubChip(g)}${state}${prioChip(mine && open ? planOf(g)?.priority : 0)}${payBadge(g, opts)}${carBadge(g)}${open && !g.suspended ? lodgeBadge(g) : ''}<span class="rc-n" title="Inscritos del club" aria-label="${g.entries.length} del club inscrito${g.entries.length === 1 ? '' : 's'}">${ico('users')}${g.entries.length}</span>`, body, today });
+    return raceFold(g, { key, id: key, mine: !!(mine && !g.suspended), open: !!opts.open, cls: opts.cls || '', noPast: !!opts.noPast, side: `${myPubChip(g)}${state}${prioChip(mine && open ? planOf(g)?.priority : 0)}${payBadge(g, opts)}${carBadge(g)}${mine ? myHotelChip(g) : ''}${open && !g.suspended ? lodgeBadge(g) : ''}<span class="rc-n" title="Inscritos del club" aria-label="${g.entries.length} del club inscrito${g.entries.length === 1 ? '' : 's'}">${ico('users')}${g.entries.length}</span>`, body, today });
   }
 
 /** Barra de «participaciones futuras» del equipo: cuántas inscripciones hay ya en las próximas carreras, por mes (para animar a apuntarse y a crear carreras). */
@@ -2658,7 +2658,7 @@ function planBlock(g) {
   const p = planOf(g), ci = p && cancelInfo(p);
   if (!p || !p.hotel) return '';   // sin hotel no sale nada: el botón de la cama está en la fila de herramientas
   return `<div class="rc-plan"><div class="rc-note-h">${ico('hotel')}<b>Mi plan</b><button type="button" class="btn small ghost" data-act="plan-edit" data-id="${g.id}">Editar</button></div>
-    ${p.hotel ? `<p class="rc-plan-t"><b>${hotelDetail(p)}</b>${withTxt(p) ? `<br><span class="pl-w">${ico('users')}${esc(withTxt(p))}</span>` : ''}${p.booked_on ? `<br><small>Reservado el ${esc(dayMon(p.booked_on))}</small>` : ''}${ci ? `<br><em class="${ci.cls}">${esc(ci.t)}</em>` : ''}</p><p class="rc-plan-v">${p.shared_by ? `Esta reserva la hizo ${esc(firstName(p.shared_by.name))}: solo quien la reservó puede cambiarla.` : 'Los compañeros ven el hotel, las fechas y el precio.'}</p>` : '<p class="rc-plan-t muted">Sin hotel contratado.</p>'}
+    ${p.hotel ? `<p class="rc-plan-t"><b>${hotelDetail(p)}</b>${withTxt(p) ? `<br><span class="pl-w">${ico('users')}${esc(withTxt(p))}</span>` : ''}${p.booked_on ? `<br><small>Reservado el ${esc(dayMon(p.booked_on))}</small>` : ''}${p.booking_ref ? `<br><small>Reserva nº <b>${esc(p.booking_ref)}</b></small>` : ''}${ci ? `<br><em class="${ci.cls}">${esc(ci.t)}</em>` : ''}</p><p class="rc-plan-v">${p.shared_by ? `Esta reserva la hizo ${esc(firstName(p.shared_by.name))}: solo quien la reservó puede cambiarla.` : 'Los compañeros ven el hotel, las fechas y el precio.'}</p>` : '<p class="rc-plan-t muted">Sin hotel contratado.</p>'}
     ${p.notes ? `<p class="rc-plan-n">${esc(p.notes)}</p>` : ''}</div>`;
 }
 /** Dónde duermen los compañeros en esta carrera (para decidirse a ir). */
@@ -2666,6 +2666,8 @@ function lodgeBlock(g) {
   const l = S.lodge && S.lodge.get(postKeyOf(g)); if (!l || !l.length) return '';
   return `<div class="rc-lodge"><p class="rc-lodge-h">${ico('hotel')}<b>Alojamiento del club</b></p><ul>${l.map((x) => `<li><b>${esc(joinY([firstName(x.name), ...(x.with || []).map(firstName)]))}</b> · ${hotelDetail(x)}</li>`).join('')}</ul></div>`;
 }
+/** Insignia de la cabecera: tengo hotel en esta carrera (la cama con luna, rellena). */
+const myHotelChip = (g) => { const p = g.date >= (S.runnerData?.today || todayISO()) && !g.suspended ? planOf(g) : null; return p?.hotel ? `<span class="rc-lodge-b mine" title="Tienes hotel${p.hotel_name ? ': ' + esc(p.hotel_name) : ''}" aria-label="Tienes hotel reservado">${ico('hotel')}</span>` : ''; };
 /** Insignia de la cabecera de una ficha: cuántos compañeros ya tienen hotel. */
 const lodgeBadge = (g) => { const n = (S.lodge && S.lodge.get(postKeyOf(g)) || []).length; return n ? `<span class="rc-lodge-b" title="${n} del club con hotel reservado">${ico('hotel')}${n}</span>` : ''; };
 /** Pestañita «Mis notas» de una inscripción mía (solo en Mi temporada): hotel, coche, quién va contigo… */
@@ -5904,7 +5906,8 @@ function askPlan(name, cur = null) {
           ${club.length ? `<input type="search" class="pl-with-q" placeholder="Buscar compañero…" aria-label="Buscar compañero" autocomplete="off"><div class="pl-with-list">${club.map((r) => `<label data-n="${esc(String(r.name).toLowerCase())}"><input type="checkbox" name="share" value="${esc(r.id)}" data-fn="${esc(firstName(r.name))}"${sel.has(r.id) ? ' checked' : ''}><span>${esc(r.name)}</span></label>`).join('')}</div>` : '<p class="muted small">No hay compañeros que elegir.</p>'}
           <p class="hint" data-nofold>Les saldrá la reserva sin meterla otra vez.</p></details>
         <label>Precio por persona (€) <small class="muted">(vacío = a partes iguales)</small><input name="price_pp" type="number" inputmode="decimal" step="0.01" min="0" max="99999" placeholder="Total ÷ personas" value="${v(p.price_pp)}"></label>
-        <label>Notas privadas <small class="muted">(solo tú)</small><textarea name="notes" rows="2" maxlength="1000" placeholder="Nº de reserva, quién comparte habitación…">${esc(p.notes || '')}</textarea></label>
+        <label>Nº de reserva <small class="muted">(solo tú)</small><input name="booking_ref" maxlength="60" placeholder="Ej.: 1234567890" autocomplete="off" value="${v(p.booking_ref)}"></label>
+        <label>Notas privadas <small class="muted">(solo tú)</small><textarea name="notes" rows="2" maxlength="1000" placeholder="Quién comparte habitación, hora de llegada…">${esc(p.notes || '')}</textarea></label>
         <p class="hint" data-nofold>Los compañeros verán el hotel, las fechas, las habitaciones y el precio por persona. Así saben dónde dormís los que vais.</p>
       </div>`}
       ${sb ? `<label>Notas privadas <small class="muted">(solo tú)</small><textarea name="notes" rows="2" maxlength="1000" placeholder="Nº de reserva, quién comparte habitación…">${esc(p.notes || '')}</textarea></label>` : ''}
@@ -5921,7 +5924,7 @@ function askPlan(name, cur = null) {
       const r = dlg.returnValue; if (r === 'del' || r === 'unshare') return resolve(r); if (r !== 'ok') return resolve(null);
       if (sb) return resolve({ hotel: false, notes: q('notes').value.trim() });   // el hotel es de otro: aquí solo prioridad y notas
       const num = (n) => { const t = q(n).value.trim().replace(',', '.'); return t === '' || !(Number(t) >= 0) ? null : Number(t); }, h = true;
-      resolve({ share: h ? [...dlg.querySelectorAll('[name="share"]:checked')].map((x) => x.value) : [], price_pp: h ? num('price_pp') : null, hotel: h, hotel_name: q('hotel_name').value.trim(), hotel_town: q('hotel_town').value.trim(), check_in: q('check_in').value || null, check_out: q('check_out').value || null,
+      resolve({ share: h ? [...dlg.querySelectorAll('[name="share"]:checked')].map((x) => x.value) : [], price_pp: h ? num('price_pp') : null, hotel: h, hotel_name: q('hotel_name').value.trim(), hotel_town: q('hotel_town').value.trim(), booking_ref: q('booking_ref').value.trim(), check_in: q('check_in').value || null, check_out: q('check_out').value || null,
         rooms: num('rooms'), price: num('price'), platform: q('platform').value.trim(), booked_on: q('booked_on').value || null, free_cancel: fc.checked, cancel_until: fc.checked ? q('cancel_until').value || null : null, notes: h ? q('notes').value.trim() : '' });
     };
     dlg.returnValue = '';
