@@ -3619,7 +3619,7 @@ main { will-change: auto; }
 /* Plan de carrera: prioridad (1·2·3) y hotel */
 :root { --pr1: #c62828; --pr2: #7b4fd6; --pr3: #5f7488; --hot: #0f8b8d; }
 .ico.bed, .pl-h .ico, .rc-lodge-h .ico { width: 15px; height: 15px; vertical-align: -2px; }
-.pl-pr { display: inline-flex; align-items: center; gap: 4px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; font-size: .72rem; font-weight: 800; line-height: 1; color: #fff; justify-content: center; }
+.pl-pr { display: inline-flex; white-space: nowrap; align-items: center; gap: 4px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; font-size: .72rem; font-weight: 800; line-height: 1; color: #fff; justify-content: center; }
 .pl-pr small { font-size: .66rem; font-weight: 700; opacity: .95; }
 .pl-pr.p1 { background: var(--pr1); } .pl-pr.p2 { background: var(--pr2); } .pl-pr.p3 { background: var(--pr3); }
 .pl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 2px 4px 6px 10px; font-size: .74rem; color: var(--muted); }
@@ -3676,3 +3676,22 @@ main { will-change: auto; }
 .dlg-plan .pl-chk input[type="checkbox"] { width: 20px; height: 20px; flex: none; }
 .mt2 .pl-row { flex-wrap: nowrap; }
 .mt2 .cal-card .mini-list > li .pl-row { flex-direction: row; align-items: flex-start; }
+
+/* Hotel compartido */
+.pl-w { font-style: normal; font-weight: 700; color: var(--hot); } .rc-plan-t .pl-w { display: inline-flex; align-items: center; gap: 4px; } .rc-plan-t .pl-w .ico { width: 14px; height: 14px; }
+.dlg-plan .pl-with { border: 0; padding: 0; margin: .4rem 0; } .dlg-plan .pl-with legend { font-weight: 700; font-size: .82rem; padding: 0 0 .25rem; } .dlg-plan .pl-with legend small { font-weight: 400; color: var(--muted); }
+.dlg-plan .pl-with { display: flex; flex-wrap: wrap; gap: 6px; } .dlg-plan .pl-with legend { flex: 0 0 100%; }
+.dlg-plan .pl-with label { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 6px 10px; border: 1.5px solid var(--line); border-radius: 99px; background: var(--card); font-size: .82rem; cursor: pointer; }
+.dlg-plan .pl-with input { width: 18px; height: 18px; flex: none; } .dlg-plan .pl-with label:has(input:checked) { border-color: var(--hot); background: color-mix(in srgb, var(--hot) 12%, var(--card)); font-weight: 700; }
+.dlg-plan .pl-shared { padding: .6rem .7rem; margin: .5rem 0; border: 1px solid color-mix(in srgb, var(--hot) 35%, var(--line)); border-radius: var(--r-md); background: color-mix(in srgb, var(--hot) 8%, var(--card)); } .dlg-plan .pl-shared p { margin: .2rem 0; font-size: .86rem; }
+.dlg-plan .pl-shared em { font-style: normal; font-weight: 700; } .dlg-plan .pl-shared em.ok { color: var(--ok-t, #12703a); } .dlg-plan .pl-shared em.soon { color: var(--warn-t, #8a6100); } .dlg-plan .pl-shared em.no { color: var(--bad-t, #b3261e); }
+.dlg-plan .pl-with label { flex-direction: row !important; flex-wrap: nowrap; align-items: center; justify-content: flex-start; border-radius: 12px; min-height: 40px; text-align: left; }
+.dlg-plan .pl-with label input[type="checkbox"] { width: 18px !important; height: 18px !important; min-height: 0; padding: 0; margin: 0; flex: none; }
+.dlg-plan .pl-with label span { white-space: nowrap; }
+.dlg-plan .pl-shared .ico { width: 16px; height: 16px; vertical-align: -3px; margin-right: 6px; }
+
+/* Prioridad en el formulario de editar carrera */
+.rf-prio { display: grid; gap: .35rem; margin: .5rem 0; } .rf-prio .flabel { font-weight: 700; font-size: .85rem; } .rf-prio .flabel small { font-weight: 400; }
+.rf-prio-b { display: grid; grid-template-columns: .8fr 1fr 1.3fr 1.2fr; gap: 6px; }
+.rf-pb { min-height: 44px; padding: 0 4px; border: 1.5px solid var(--line); border-radius: var(--r-md); background: var(--card); color: var(--text); font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
+.rf-pb.on { color: #fff; border-color: transparent; } .rf-pb.p0.on { background: var(--muted); } .rf-pb.p1.on { background: var(--pr1); } .rf-pb.p2.on { background: var(--pr2); } .rf-pb.p3.on { background: var(--pr3); }
