@@ -2598,11 +2598,19 @@ async function saveDraftPlan(d, kind, id, name) {
     await loadStageResults().catch(() => {});
   }
 }
+/** El día siguiente (ISO): para que la segunda fecha de un par abra el calendario en el mes de la primera. */
+const nextDayISO = (iso, n = 1) => { const t = new Date(iso + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+/** Al elegir el primer día: el último queda en el día siguiente (si estaba vacío o antes) y su calendario no deja elegir antes, así no hay que volver a recorrer los meses. */
+function followEnd(first, endInput, draft, key) {
+  if (!endInput || !first) return;
+  endInput.min = first;
+  if (!endInput.value || endInput.value < first) { endInput.value = nextDayISO(first); if (draft) draft[key] = endInput.value; }
+}
 /** Mi plan de una carrera por su clave: el mío, mezclado con el hotel de quien me ha etiquetado (ese hotel es suyo: yo solo lo veo). */
 function planByKey(k) {
   const own = S.plans && S.plans.get(k), sh = S.sharedIn && S.sharedIn.get(k);
   if (!sh || own?.hotel) return own || null;
-  return { ...(own || {}), key: k, name: sh.name, date: sh.date, hotel: true, hotel_name: sh.hotel_name, booked_on: sh.booked_on, check_in: sh.check_in, check_out: sh.check_out, rooms: sh.rooms, price: sh.price,
+  return { ...(own || {}), key: k, name: sh.name, date: sh.date, hotel: true, hotel_name: sh.hotel_name, hotel_town: sh.hotel_town, booked_on: sh.booked_on, check_in: sh.check_in, check_out: sh.check_out, rooms: sh.rooms, price: sh.price,
     platform: sh.platform, free_cancel: sh.free_cancel, cancel_until: sh.cancel_until, shared_by: sh.shared_by, shared: [] };
 }
 const planOf = (g) => planByKey(postKeyOf(g));
@@ -2626,12 +2634,13 @@ const priceTxt = (p) => {
   if (p.shared?.length) return `${euros(p.price)} (${euros(p.price_pp != null ? p.price_pp : Math.round((p.price / (1 + p.shared.length)) * 100) / 100)}/pers.)`;
   return euros(p.price);
 };
-const hotelDetail = (p, { who = '' } = {}) => [who, p.hotel_name || 'Hotel', nightsTxt(p), p.rooms ? `${p.rooms} hab.` : '', priceTxt(p), p.platform || ''].filter(Boolean).map(esc).join(' · ');
+const hotelName = (p) => `${p.hotel_name || 'Hotel'}${p.hotel_town ? ` (${p.hotel_town})` : ''}`;
+const hotelDetail = (p, { who = '' } = {}) => [who, hotelName(p), nightsTxt(p), p.rooms ? `${p.rooms} hab.` : '', priceTxt(p), p.platform || ''].filter(Boolean).map(esc).join(' · ');
 /** Debajo de cada fila de Mi calendario: prioridad y, si hay, el hotel reservado (con la cancelación). */
 function planRowLine(g) {
   const p = planOf(g); if (!p || !p.hotel) return '';
   const ci = cancelInfo(p), unpaid = !myEntry(g)?.paid && !(g.price !== null && g.price !== undefined && g.price !== '' && Number(g.price) === 0);
-  return `<div class="pl-row${p.hotel && unpaid && ci && ci.cls !== 'no' ? ' safe' : ''}">${p.hotel ? `<span class="pl-h">${ico('bed')}<b>${esc(p.hotel_name || 'Hotel reservado')}</b>${withTxt(p) ? ` <i class="pl-w">${esc(withTxt(p))}</i>` : ''}${nightsTxt(p) ? ` · ${esc(nightsTxt(p))}` : ''}${ci ? ` · <em class="${ci.cls}">${esc(ci.t)}</em>` : ''}</span>` : ''}</div>`;
+  return `<div class="pl-row${p.hotel && unpaid && ci && ci.cls !== 'no' ? ' safe' : ''}">${p.hotel ? `<span class="pl-h">${ico('bed')}<b>${esc(p.hotel_name || 'Hotel reservado')}</b>${p.hotel_town ? ` <span class="pl-t">(${esc(p.hotel_town)})</span>` : ''}${withTxt(p) ? ` <i class="pl-w">${esc(withTxt(p))}</i>` : ''}${nightsTxt(p) ? ` · ${esc(nightsTxt(p))}` : ''}${ci ? ` · <em class="${ci.cls}">${esc(ci.t)}</em>` : ''}</span>` : ''}</div>`;
 }
 /** Bloque del plan en la ficha de una carrera mía: prioridad, hotel y lo que ven los demás. */
 function planBlock(g) {
@@ -5876,6 +5885,7 @@ function askPlan(name, cur = null) {
       ${sb ? `<div class="pl-shared"><p>${ico('bed')}<b>Hotel de ${esc(firstName(sb.name))}</b></p><p>${hotelDetail(p)}</p>${cancelInfo(p) ? `<p><em class="${cancelInfo(p).cls}">${esc(cancelInfo(p).t)}</em></p>` : ''}<p class="hint" data-nofold>Esta reserva la hizo ${esc(firstName(sb.name))}: solo quien la reservó puede cambiarla. Si ya no compartes habitación, puedes quitarte.</p></div>` : `<label class="pl-chk"><input type="checkbox" name="hotel"${p.hotel ? ' checked' : ''}> <b>¿Has contratado hotel?</b></label>
       <div class="pl-hotel"${p.hotel ? '' : ' hidden'}>
         <label>Hotel o alojamiento<input name="hotel_name" maxlength="120" placeholder="Hotel, apartamento…" value="${v(p.hotel_name)}"></label>
+        <label>Población <small class="muted">(si no es la de la carrera)</small><input name="hotel_town" maxlength="80" placeholder="Ej.: Benicàssim" value="${v(p.hotel_town)}"></label>
         <div class="pl-2"><label>Entrada<input name="check_in" type="date" value="${v(p.check_in)}"></label><label>Salida<input name="check_out" type="date" value="${v(p.check_out)}"></label></div>
         <div class="pl-2"><label>Habitaciones<input name="rooms" type="number" inputmode="numeric" min="1" max="20" placeholder="2" value="${v(p.rooms)}"></label><label>Precio total (€)<input name="price" type="number" inputmode="decimal" step="0.01" min="0" max="99999" placeholder="180" value="${v(p.price)}"></label></div>
         <div class="pl-2"><label>Reservado con<input name="platform" maxlength="80" placeholder="Booking, directo…" value="${v(p.platform)}"></label><label>Día de la reserva<input name="booked_on" type="date" max="${todayISO()}" value="${v(p.booked_on)}"></label></div>
@@ -5889,12 +5899,15 @@ function askPlan(name, cur = null) {
       ${sb ? `<label>Notas privadas <small class="muted">(solo tú)</small><textarea name="notes" rows="2" maxlength="1000" placeholder="Nº de reserva, quién comparte habitación…">${esc(p.notes || '')}</textarea></label>` : ''}
       <div class="dlg-actions"><button value="ok" class="btn primary">Guardar</button>${sb ? '<button value="unshare" class="btn danger" formnovalidate>Quitarme de esta reserva</button>' : cur ? '<button value="del" class="btn danger" formnovalidate>Quitar mi hotel</button>' : ''}<button value="" class="btn" formnovalidate>Cancelar</button></div></form>`;
     const q = (n) => dlg.querySelector(`[name="${n}"]`), hot = q('hotel'), box = dlg.querySelector('.pl-hotel'), fc = q('free_cancel'), cu = dlg.querySelector('.pl-cu');
-    if (hot) { hot.onchange = () => { box.hidden = !hot.checked; }; fc.onchange = () => { cu.hidden = !fc.checked; }; }
+    if (hot) { hot.onchange = () => { box.hidden = !hot.checked; }; fc.onchange = () => { cu.hidden = !fc.checked; };
+      const ci = q('check_in'), co = q('check_out'); if (ci.value) co.min = ci.value;
+      ci.oninput = () => { if (ci.value) { co.min = ci.value; if (!co.value || co.value < ci.value) co.value = nextDayISO(ci.value); } };   // la salida abre el calendario en el mes de la entrada
+    }
     dlg.onclose = () => {
       const r = dlg.returnValue; if (r === 'del' || r === 'unshare') return resolve(r); if (r !== 'ok') return resolve(null);
       if (!hot) return resolve({ hotel: false, notes: q('notes').value.trim() });   // el hotel es de otro: aquí solo prioridad y notas
       const num = (n) => { const t = q(n).value.trim().replace(',', '.'); return t === '' || !(Number(t) >= 0) ? null : Number(t); }, h = hot.checked;
-      resolve({ share: h ? [...dlg.querySelectorAll('[name="share"]:checked')].map((x) => x.value) : [], price_pp: h ? num('price_pp') : null, hotel: h, hotel_name: q('hotel_name').value.trim(), check_in: q('check_in').value || null, check_out: q('check_out').value || null,
+      resolve({ share: h ? [...dlg.querySelectorAll('[name="share"]:checked')].map((x) => x.value) : [], price_pp: h ? num('price_pp') : null, hotel: h, hotel_name: q('hotel_name').value.trim(), hotel_town: q('hotel_town').value.trim(), check_in: q('check_in').value || null, check_out: q('check_out').value || null,
         rooms: num('rooms'), price: num('price'), platform: q('platform').value.trim(), booked_on: q('booked_on').value || null, free_cancel: fc.checked, cancel_until: fc.checked ? q('cancel_until').value || null : null, notes: h ? q('notes').value.trim() : '' });
     };
     dlg.returnValue = '';
@@ -7624,6 +7637,7 @@ $app.addEventListener('input', (ev) => {
   }
   if (t.dataset.rf && S.rdraft) {
     S.rdraft[t.dataset.rf] = t.value;
+    if (t.dataset.rf === 'date' && S.rdraft.multi) followEnd(t.value, $app.querySelector('[data-rf="end_date"]'), S.rdraft, 'end_date');
     if (t.dataset.rf === 'circuit') { const box = $app.querySelector('[data-circ-assist]'); if (box) box.innerHTML = circuitAssist(t.value); }
     if (t.dataset.rf === 'name' && !S.rdraft.subtype) {
       const g = guessSubtype(t.value, S.rdraft.modality);
@@ -7655,6 +7669,7 @@ $app.addEventListener('input', (ev) => {
     if (box) box.innerHTML = raceDupes(t.value);
   }
   if (t.dataset.f) S.draft[t.dataset.f] = t.value;
+  if (t.dataset.f === 'date' && S.draft.multi) followEnd(t.value, $app.querySelector('[data-f="end_date"]'), S.draft, 'end_date');
   if (t.dataset.f === 'circuit') { const box = $app.querySelector('[data-circ-assist]'); if (box) box.innerHTML = circuitAssist(t.value); }
   if (t.dataset.stage) {
     S.draft.stages[Number(t.dataset.stage)] = t.value;
@@ -7698,7 +7713,7 @@ $app.addEventListener('change', async (ev) => {
   if ('rfPair' in t.dataset && S.rdraft) { S.rdraft.pair = t.checked; if (t.checked && !S.team) await ensureTeamQuiet(); render(); return; }
   if (t.dataset.rf === 'partner_id' && S.rdraft) { S.rdraft.partner_id = t.value; if (t.value) S.rdraft.partner = ''; render(); return; }
   if ('rfMulti' in t.dataset && S.rdraft) {
-    S.rdraft.multi = t.checked; if (!t.checked) { S.rdraft.end_date = ''; S.rdraft.stages = []; } render(); return;
+    S.rdraft.multi = t.checked; if (!t.checked) { S.rdraft.end_date = ''; S.rdraft.stages = []; } else if (S.rdraft.date && (!S.rdraft.end_date || S.rdraft.end_date < S.rdraft.date)) S.rdraft.end_date = nextDayISO(S.rdraft.date); render(); return;
   }
   if (t.dataset.actChange === 'socpost') { // el encargado de redes marca lo publicado
     const key = t.dataset.key, v = t.checked, d = S.socialData;
@@ -7711,7 +7726,7 @@ $app.addEventListener('change', async (ev) => {
   if (t.dataset.actChange === 'suspended' && S.draft) { S.draft.suspended = t.checked; render(); return; }
   if (t.dataset.actChange === 'multi') {
     S.draft.multi = t.checked;
-    if (!t.checked) S.draft.end_date = '';
+    if (!t.checked) S.draft.end_date = ''; else if (S.draft.date && (!S.draft.end_date || S.draft.end_date < S.draft.date)) S.draft.end_date = nextDayISO(S.draft.date);
     render();
     $app.querySelector('[data-f="end_date"]')?.focus();
   } else if (t.dataset.actChange === 'add-person' && t.value) {
