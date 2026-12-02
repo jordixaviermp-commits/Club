@@ -3709,3 +3709,11 @@ main { will-change: auto; }
 .dlg-plan .pl-with-list label[hidden] { display: none !important; }
 .mt2 summary.mt-h > .mt-chev { margin-left: auto; }   /* la flecha siempre al fondo a la derecha (Mis reservas la tenía pegada al texto) */
 .rc-lodge-b.mine { background: var(--hot); color: #fff; border-color: var(--hot); padding: 0 6px; } .rc-lodge-b.mine .ico { width: 15px; height: 15px; }
+
+/* Línea de Mi temporada: la prioridad marca cada carrera con un aro de color (P1 rojo, P2 violeta, P3 gris) */
+.mt2 .sl-m.p1, .mt2 .sl-g.p1 { box-shadow: 0 0 0 1.5px var(--card), 0 0 0 4px var(--pr1); }
+.mt2 .sl-m.p2, .mt2 .sl-g.p2 { box-shadow: 0 0 0 1.5px var(--card), 0 0 0 4px var(--pr2); }
+.mt2 .sl-m.p3, .mt2 .sl-g.p3 { box-shadow: 0 0 0 1.5px var(--card), 0 0 0 4px var(--pr3); }
+.mt2 .sl-track { margin: 2px 0; height: 20px; }
+.mt2 .sl-leg { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 2px 0 0; font-size: .66rem; color: var(--muted); } .mt2 .sl-leg span { display: inline-flex; align-items: center; gap: 5px; }
+.mt2 .sl-k { width: 9px; height: 9px; border-radius: 50%; background: var(--card); } .mt2 .sl-k.p1 { box-shadow: 0 0 0 2px var(--pr1); } .mt2 .sl-k.p2 { box-shadow: 0 0 0 2px var(--pr2); } .mt2 .sl-k.p3 { box-shadow: 0 0 0 2px var(--pr3); }
