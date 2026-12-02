@@ -855,3 +855,34 @@ test('Ligas: las carreras pasadas se proyectan al año siguiente (+52 semanas) h
   const q = projectLeagueRaces(races, '2028-12-01').map((r) => [r.name, r.date]);           // pasados dos años: salta a la próxima fecha futura
   assert.ok(q.every(([, d]) => d >= '2028-12-01') && q.length === 3);
 });
+
+test('resultados dentro de la crónica: si la crónica está publicada, los resultados cuentan como publicados', async () => {
+  const { socialAudit, socialBoard, postKeyOf } = await import('../js/logic.js');
+  const today = '2026-12-02';
+  const race = { id: 'r1', name: 'PROVA5', date: '2026-12-01', results: [{ runner_id: 'a', runner_name: 'Jordi', position: 5, general_position: 20, time_seconds: 4800, category: 'M60' }] };
+  // sin crónica publicada: los resultados quedan por publicar
+  assert.equal(socialAudit(2026, [race], [], [], today).resPending.length, 1);
+  assert.equal(socialAudit(2026, [race], [], [], today, null, new Set()).resPending.length, 1);
+  // con la crónica publicada: ya no hay nada pendiente y cuentan como hechos
+  const a = socialAudit(2026, [race], [], [], today, null, new Set([postKeyOf(race)]));
+  assert.equal(a.resPending.length, 0); assert.equal(a.resDone.length, 1);
+  // en el panel de Redes: la pieza de resultados sale ✓ y la carrera pasa a «hecho»
+  const chron = { done: new Map([[postKeyOf(race), new Set(['a'])]]), published: new Set([postKeyOf(race)]), nameOf: () => 'Jordi' };
+  const b = socialBoard([race], [], new Set(), today, null, { chron });
+  const res = b.items[0].pieces.find((p) => p.k === 'res');
+  assert.equal(res.st, 'ok'); assert.match(res.text, /crónica/);
+  const b0 = socialBoard([race], [], new Set(), today, null, { chron: { ...chron, published: new Set() } });
+  assert.equal(b0.items[0].pieces.find((p) => p.k === 'res').st, 'pend');
+});
+
+test('panel de Redes: el desplegable de resultados lleva el puesto en la general que puso el corredor', async () => {
+  const { socialBoard } = await import('../js/logic.js');
+  const today = '2026-12-02';
+  const race = { id: 'r1', name: 'PROVA5', date: '2026-12-01', results: [{ runner_id: 'a', runner_name: 'Jordi', position: 5, general_position: 20, time_seconds: 4800 }] };
+  const reg = { id: 'g1', name: 'Otra', date: '2026-12-01', entries: [{ runner_id: 'a', runner_name: 'Jordi', self_position: 3, self_general_position: 14, self_time_seconds: 3600 }] };
+  const b = socialBoard([race], [reg], new Set(), today, null, {});
+  const pr = b.items.find((i) => i.name === 'PROVA5').pieces.find((p) => p.k === 'res').people[0];
+  assert.equal(pr.general, 20); assert.equal(pr.position, 5);
+  const pg = b.items.find((i) => i.name === 'Otra').pieces.find((p) => p.k === 'res').people[0];
+  assert.equal(pg.general, 14);
+});

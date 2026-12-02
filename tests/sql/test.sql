@@ -151,8 +151,15 @@ select pg_temp.expect_fail($q$select runner_delete_registration('CCCCCCCCCC', '$
 select runner_join('CCCCCCCCCC', :'nueva', null);
 select pg_temp.expect_fail($q$select runner_delete_registration('BBBBBBBBBB', '$q$ || :'nueva' || $q$')$q$, 'no borra si hay otros apuntados');
 select runner_leave('CCCCCCCCCC', :'nueva');
+reset role;
+update registration_entries set self_position = 3 where registration_id = :'nueva' and runner_id = (select id from runners where code = 'BBBBBBBBBB');
+set role anon;
+select pg_temp.expect_fail($q$select runner_delete_registration('BBBBBBBBBB', '$q$ || :'nueva' || $q$')$q$, 'si ha puesto su resultado, ya no la borra');
+reset role;
+update registration_entries set self_position = null where registration_id = :'nueva';
+set role anon;
 select runner_delete_registration('BBBBBBBBBB', :'nueva');
-select pg_temp.check(runner_view('BBBBBBBBBB')::text not like '%Marxa Nova Editada%', 'borra la suya si va solo');
+select pg_temp.check(runner_view('BBBBBBBBBB')::text not like '%Marxa Nova Editada%', 'borra la suya si va solo y sin resultados');
 -- resultado propio
 reset role;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
@@ -665,9 +672,9 @@ select pg_temp.expect_fail($q$select runner_delete_race('BBBBBBBBBB', '$q$ || :'
 reset role;
 delete from results where race_id = :'rcreada' and runner_id = '10000000-0000-0000-0000-000000000003';
 set role anon;
-select runner_delete_race('BBBBBBBBBB', :'rcreada');
+select pg_temp.expect_fail($q$select runner_delete_race('BBBBBBBBBB', '$q$ || :'rcreada' || $q$')$q$, 'una carrera con resultados (aunque sea solo el suyo) ya no la borra el corredor');
 reset role;
-select pg_temp.check(not exists (select 1 from races where id = :'rcreada'), 'borra su carrera si solo está él');
+select pg_temp.check(exists (select 1 from races where id = :'rcreada'), 'y la carrera sigue ahí');
 -- crónicas de carrera: el corredor marca las suyas con su enlace; la dirección las lee; el resto, nada
 reset role;
 select code as crcode from runners order by name limit 1 \gset
@@ -1454,5 +1461,22 @@ select pg_temp.check(not exists (select 1 from runner_plan_share), 'compartido: 
 set role anon;
 select pg_temp.expect_fail($q$select count(*) from runner_plan_share$q$, 'compartido: el anónimo no lee la tabla');
 reset role;
+-- ===== Baja de quien creó la carrera: si no queda nadie, se borra entera (y queda anotado) =====
+reset role;
+set role anon;
+select runner_create_registration('BBBBBBBBBB', jsonb_build_object('name','Carrera Solitaria','date', current_date + 20, 'modality','BTT'), 'Élite') as solit \gset
+select runner_leave('BBBBBBBBBB', :'solit');
+reset role;
+select pg_temp.check(not exists (select 1 from registrations where id = :'solit'), 'baja del creador sin más apuntados: la carrera se borra');
+select pg_temp.check(exists (select 1 from change_log where entity = 'registration' and action = 'baja' and summary like 'se borró de Carrera Solitaria%') and exists (select 1 from change_log where entity = 'registration' and action = 'delete' and summary like 'borró la inscripción Carrera Solitaria%'), 'y queda anotado en Movimientos (la baja y el borrado)');
+set role anon;
+select runner_create_registration('BBBBBBBBBB', jsonb_build_object('name','Carrera Compartida','date', current_date + 21, 'modality','BTT'), 'Élite') as compart \gset
+select runner_join('codigo-valorador-uno-01', :'compart', 'Élite');
+reset role;
+select pg_temp.check((select count(*) from registration_entries where registration_id = :'compart'::uuid) = 2, 'prep: la carrera compartida tiene 2 apuntados');
+set role anon;
+select runner_leave('BBBBBBBBBB', :'compart');
+reset role;
+select pg_temp.check(exists (select 1 from registrations where id = :'compart'), 'baja del creador con más apuntados: la carrera se queda');
 set role anon;
 \echo TODAS LAS PRUEBAS SQL OK

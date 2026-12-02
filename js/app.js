@@ -403,6 +403,7 @@ async function loadStories() {
 
 async function reload() {
   if (S.stories === undefined && S.session?.isAdmin) loadStories();
+  if (!S.chroPosts && S.session?.isAdmin) loadChroPosts();   // las crónicas publicadas cuentan para dar por publicados los resultados
   try { await api.autoPromote(); } catch { /* aún falta su SQL */ } // pasa solas a resultados las carreras ya disputadas con puestos
   S.data = await api.loadAll();
   try { S.stageAll = S.session?.isAdmin ? await api.adminStageData() : null; } catch { S.stageAll = null; }   // null = falta el SQL de resultados por etapa
@@ -1328,6 +1329,7 @@ function viewRunnerNew() {
   const mineCreated = editing && (isRace ? !!(S.runnerData.my_results || []).find((x) => x.race_id === d.id)?.mine_created : !!reg?.mine_created);
   const pv = rfPreview(d, editing), mk = formMarks(d, editing);
   const others = isRace ? d.others || 0 : reg ? reg.entries.filter((e) => e.runner_id !== S.runnerData.me.id).length : 0;
+  const withResult = isRace || !!(reg && (reg.my_result || reg.entries.some((e) => e.runner_id === S.runnerData.me.id && (e.self_position || e.self_dnf))));   // con resultado puesto, el corredor ya no puede borrarla
   if (!S.fed && !editing) loadFed().then(() => updateSearch('rname'));
   return frame(editing ? 'Editar mi carrera' : 'Añadir carrera', `<div class="ds2">
     <form class="stack rform" data-form="r-create" novalidate>
@@ -1365,6 +1367,7 @@ function viewRunnerNew() {
     </form>
     ${editing && !mineCreated ? '<p class="card hint">🗑️ Borrar la carrera solo puede hacerlo quien la añadió o la dirección del club.</p>' : editing ? (others
       ? `<p class="card hint">🗑️ No puedes borrarla: hay ${others} compañero${others === 1 ? '' : 's'} más ${isRace ? 'con resultado en ella' : 'apuntado' + (others === 1 ? '' : 's')}. Si hay que quitarla, pídeselo a la dirección del club.</p>`
+      : withResult ? '<p class="card hint">🗑️ No puedes borrarla: ya hay un resultado puesto. Si hay un error, díselo a la dirección del club.</p>'
       : '<div class="wf-acts"><button class="btn danger ghost" data-act="r-delete-mine">🗑️ Borrar esta carrera</button></div>') : ''}</div>`, { back: (editing && S.editFrom) || (isRace ? runnerHref('mi') : runnerHref('')) });
 }
 
@@ -2995,7 +2998,7 @@ function draftRegistration(id) {
   }
   const g = S.data.registrations.find((x) => x.id === id);
   if (!g) return null;
-  return { kind: 'reg', ...g, multi: !!g.end_date, people: g.entries.map((e) => ({ runner_id: e.runner_id, runner_name: runnerById(e.runner_id)?.name || '?', category: e.category || '', self_position: e.self_position || null })).sort((a, b) => a.runner_name.localeCompare(b.runner_name, 'es')) };
+  return { kind: 'reg', ...g, multi: !!g.end_date, people: g.entries.map((e) => ({ runner_id: e.runner_id, runner_name: runnerById(e.runner_id)?.name || '?', category: e.category || '', self_position: e.self_position || null, self_general: e.self_general_position || null, self_time: e.self_time_seconds || null, self_dnf: !!e.self_dnf })).sort((a, b) => a.runner_name.localeCompare(b.runner_name, 'es')) };
 }
 
 function raceFields(d) {
@@ -3045,7 +3048,7 @@ function viewRegistrationEdit() {
       <label class="check"><input type="checkbox" data-act-change="suspended" ${d.suspended ? 'checked' : ''}> ⛔ Carrera suspendida</label>
       <h3>Inscritos (${d.people.length})</h3>
       <ul class="edit-list">${d.people.map((p, i) => `<li>
-        <span class="name">${esc(p.runner_name)}${p.self_position ? ` <small class="self-res">📝 puso ${p.self_position}º</small>` : ''}</span>
+        <span class="name">${esc(p.runner_name)}${p.self_dnf ? ' <small class="self-res">📝 abandonó</small>' : p.self_position ? ` <small class="self-res">📝 puso ${p.self_position}º${p.self_general ? ` · ${p.self_general}º gral.` : ''}${p.self_time ? ` · ${formatTime(p.self_time)}` : ''}</small>` : ''}</span>
         ${catSelect(`data-p="${i}" data-pf="category" aria-label="Categoría"`, p.category)}
         <button type="button" class="icon-btn" data-act="del-person" data-i="${i}" aria-label="Quitar">✕</button></li>`).join('')}</ul>
       ${addRunnerSelect(d)}
@@ -3171,7 +3174,7 @@ async function loadChroPosts(force = false) {
   S.chroPosts = { loading: true };
   try { await api.collectChroAi?.(); } catch { /* sin el SQL de IA */ }
   try { const rows = await api.listChroPosts(); S.chroPosts = rows ? { rows } : { missing: true }; } catch (e) { S.chroPosts = { failed: friendlyError(e) }; }
-  if (parseRoute().view === 'cronicas') render();
+  if (S.session?.isAdmin && S.data && !searchActive()) render();   // Redes, Hoy y Crónicas dependen de qué crónicas están publicadas
 }
 const chroPending = () => (S.chroPosts?.rows || []).filter((p) => p.status === 'enviada').length;
 const sponsorHandles = () => (S.data?.settings?.sponsors?.handles || []).filter(Boolean);
@@ -3523,7 +3526,7 @@ function viewPublications() {
       <div class="rr-kpi warn${a.pending ? '' : ' zero'}"><b>${a.pending}</b><span>⏳ pendientes</span></div>
       <div class="rr-kpi bad${a.anomalies ? '' : ' zero'}"><b>${a.anomalies}</b><span>⚠️ anomalías</span></div>
     </div>
-    <p class="hint">Cada carrera tiene <b>dos publicaciones</b>: el <b>aviso</b> antes y los <b>resultados</b> unos días después. Marca ✓ cada una cuando esté hecha (el encargado de redes también las marca desde su enlace).</p>
+    <p class="hint">Cada carrera tiene <b>dos publicaciones</b>: el <b>aviso</b> antes y los <b>resultados</b> unos días después. Marca ✓ cada una cuando esté hecha (el encargado de redes también las marca desde su enlace). Si ya has publicado la <b>crónica</b> de una carrera, sus resultados se dan por publicados: la crónica los lleva dentro.</p>
     ${warn}
     ${anomalies.length ? `<h2 class="section">⚠️ Anomalías (${a.anomalies})</h2>${anomalies.map((x) => x.card || `<article class="card pen bad-box"><p>${x.icon} ${x.text}</p>
       ${x.storyKey ? `<button class="btn small" data-act="pub-story-manual" data-key="${esc(x.storyKey)}">Marcar como publicada</button>` : ''}${x.link ? `<a class="btn small" href="${x.link}">Abrir</a>` : ''}${x.orphan ? '<button class="btn small danger ghost" data-act="pub-orphans-del">Quitar esas marcas</button>' : ''}</article>`).join('')}` : '<p class="card pen ok">✅ Sin anomalías.</p>'}
@@ -3807,7 +3810,7 @@ function adminAlerts() {
     corrections: (S.data.corrections || []).filter((c) => c.status === 'pendiente'),
   };
 }
-const pubAudit = (year = new Date().getFullYear()) => socialAudit(year, S.data.races, S.data.registrations, Array.isArray(S.data.socialPosts) ? S.data.socialPosts : [...postedSet()].map((key) => ({ key })), todayISO(), S.stories?.byKey ? S.stories : null);
+const pubAudit = (year = new Date().getFullYear()) => socialAudit(year, S.data.races, S.data.registrations, Array.isArray(S.data.socialPosts) ? S.data.socialPosts : [...postedSet()].map((key) => ({ key })), todayISO(), S.stories?.byKey ? S.stories : null, new Set((S.chroPosts?.rows || []).filter((p) => p.status === 'publicada').map((p) => p.race_key)));
 /** Publicaciones que la dirección tiene por hacer: resultados con 3 o más días sin publicar y anomalías. */
 const pubDue = () => { const a = pubAudit(); return a.resPending.filter((x) => x.days >= 3).length + a.anomalies; };
 const alertCount = () => { const a = adminAlerts(); return a.circuits.length + a.backup.length + a.corrections.length; };   // lo de redes está en la pestaña Redes
@@ -3816,7 +3819,8 @@ const chronOpts = () => {
   if (!Array.isArray(S.data.chronicles)) return null;   // falta el SQL de crónicas
   const done = new Map();
   for (const x of S.data.chronicles) (done.get(x.race_key) || done.set(x.race_key, new Set()).get(x.race_key)).add(x.runner_id);
-  return { done, nameOf: (id) => runnerById(id)?.name };
+  const published = new Set((S.chroPosts?.rows || []).filter((p) => p.status === 'publicada').map((p) => p.race_key));   // crónicas ya publicadas en Instagram
+  return { done, published, nameOf: (id) => runnerById(id)?.name };
 };
 const netBoard = (opts) => socialBoard(S.data.races, S.data.registrations, postedSet(), todayISO(), S.stories?.byKey ? S.stories : null, { chron: chronOpts(), ...(opts || {}) });
 const socialPending = () => { try { return netBoard().counts.pend; } catch { return 0; } };

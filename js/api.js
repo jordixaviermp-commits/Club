@@ -21,6 +21,7 @@ export function friendlyError(e) {
   if (/tiempo_no_valido/.test(msg)) return 'Pon un tiempo válido, por ejemplo 2:05:30 (horas:minutos:segundos).';
   if (/PGRST202|runner_report_result/.test(msg) && /tiempo|schema cache|Could not find/i.test(msg)) return 'Para guardar el tiempo falta activarlo en la base de datos. Avisa a la dirección (o guarda el resultado sin tiempo).';
   if (/carrera_suspendida/.test(msg)) return 'Esta carrera se ha suspendido: no se puede poner resultado ni pasarla a resultados.';
+  if (/con_resultados/.test(msg)) return 'No puedes borrarla: ya hay un resultado puesto. Si hay un error, díselo a la dirección del club.';
   if (/otros_apuntados/.test(msg)) return 'No puedes borrarla: hay más compañeros apuntados. Pídeselo a la dirección del club.';
   if (/plus_confirmado/.test(msg)) return 'La dirección ya ha confirmado este plus, así que no se puede retirar. Si hay un error, díselo a la dirección.';
   if (/PGRST202|Could not find/i.test(msg) && /runner_(update|delete)_race/.test(msg)) return 'Para editar carreras ya pasadas a resultados falta activarlo en la base de datos. Avisa a la dirección.';
@@ -856,6 +857,7 @@ export function demoApi(storage = globalThis.localStorage) {
       const me = byCode(code); const d = load();
       if (!d.registrations.some((x) => x.id === id && x.created_by === me.id)) throw new Error('no_es_tuya');
       if (d.registration_entries.some((e) => e.registration_id === id && e.runner_id !== me.id)) throw new Error('otros_apuntados');
+      if (d.registration_entries.some((e) => e.registration_id === id && (e.self_position || e.self_dnf))) throw new Error('con_resultados');
       d.registrations = d.registrations.filter((x) => x.id !== id);
       d.registration_entries = d.registration_entries.filter((e) => e.registration_id !== id); save();
     },
@@ -876,6 +878,7 @@ export function demoApi(storage = globalThis.localStorage) {
       const r = d.races.find((x) => x.id === id && x.created_by === me.id);
       if (!r) throw new Error('no_es_tuya');
       if (d.results.some((x) => x.race_id === id && x.runner_id !== me.id)) throw new Error('otros_apuntados');
+      if (d.results.some((x) => x.race_id === id)) throw new Error('con_resultados');
       d.races = d.races.filter((x) => x.id !== id);
       d.results = d.results.filter((x) => x.race_id !== id);
       logc(me.name, 'delete', `borró la carrera ${r.name} (${r.date})`); save();
@@ -1251,6 +1254,13 @@ export function demoApi(storage = globalThis.localStorage) {
       const me = byCode(code); const g = openReg(regId); const d = load();
       if (g.date < todayISO() && d.registration_entries.some((e) => e.registration_id === regId && e.runner_id === me.id && (e.self_position || e.self_dnf))) throw new Error('inscripcion_cerrada');
       d.registration_entries = d.registration_entries.filter((e) => !(e.registration_id === regId && e.runner_id === me.id));
+      // si quien se borra la creó y ya no queda nadie apuntado, la carrera se borra entera (como en el servidor) y queda anotado
+      if (g.created_by === me.id && !d.registration_entries.some((e) => e.registration_id === regId)) {
+        d.registrations = d.registrations.filter((x) => x.id !== regId);
+        d.change_log = d.change_log || [];
+        d.change_log.push({ id: uuid(), at: new Date().toISOString(), actor: me.name, entity: 'registration', entity_id: regId, action: 'baja', summary: `se borró de ${g.name} (${g.date})` },
+          { id: uuid(), at: new Date().toISOString(), actor: me.name, entity: 'registration', entity_id: regId, action: 'delete', summary: `borró la inscripción ${g.name} (${g.date})` });
+      }
       save();
     },
   };
