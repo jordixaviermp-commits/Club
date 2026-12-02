@@ -3745,3 +3745,37 @@ main { will-change: auto; }
 /* Mi temporada: sin la franja de color a la izquierda de cada sección; en su lugar, una línea fina que rodea toda la tarjeta */
 .mt2 .card.ar-card::before, .mt2 .card.cal-card::before, .mt2 .card.nums-block::before { display: none !important; }
 .mt2 .sum-card, .mt2 .card.ar-card, .mt2 .card.cal-card, .mt2 .card.nums-block, .mt2 .part-card { box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(0,0,0,.06); }
+
+/* Ficha: arriba lo importante y grande (Inscrito, pagar, coche, hotel, editar); debajo, más pequeño, lo ocasional (web, pacing, calendario, notas y anular) */
+.rc-tg1 { gap: .4rem; flex-wrap: nowrap; }
+.rc-tg1 .rc-tool:not(.lab) { min-width: 40px; }
+.btn.joined-btn.rc-joined { width: auto; flex: none; min-height: 44px; padding: 0 .65rem; gap: .3rem; display: inline-flex; align-items: center; justify-content: center; font-size: .9rem; white-space: nowrap; }
+.rc-joined .ico { width: 16px; height: 16px; }
+.rc-tg2 { flex-wrap: nowrap; width: 100%; gap: .4rem; }
+.rc-tg2 .rc-tool.susp, .rc-tg2 .rc-susp { margin-left: auto; }
+.rc-tg2 .rc-tool.has-note { background: color-mix(in srgb, var(--warn) 22%, var(--card)); border-color: color-mix(in srgb, #c99400 55%, var(--line)); }
+.rc-tg1 .rc-tool.pay { flex: none; } .rc-tg1 .rc-tool.pay svg { display: none; }   /* pagar: solo el texto («Pagar» punteado en ámbar o «25 €» en verde) para que quepan los cinco */
+.rc-tg2 .rc-tool { flex: none; white-space: nowrap; padding: 0 .55rem; min-width: 36px; }
+.rc-tg2 .rc-tool .rc-tl { white-space: nowrap; }
+.rc-tg1 { gap: .3rem; } .btn.joined-btn.rc-joined { padding: 0 .55rem; }
+.rc-tg1 .rc-tool.pay { padding-left: .6rem; padding-right: .6rem; }
+/* No inscrito: una sola línea, todos iguales; anular a la derecha */
+.rc-solo { width: 100%; } .rc-solo .rc-tool { min-width: 44px; } .rc-solo .rc-susp { margin-left: auto; }
+.rc-solo .rc-tool, .rc-solo .star-btn { flex: none; width: 44px; min-width: 44px; padding: 0; }
+
+/* Botones de la ficha: misma forma para todos (cuadrado redondeado, borde fino, mismo alto por fila); solo cambia el color según su estado */
+.rc-tools .star-btn { border-radius: 12px; border-width: 1px; width: 44px; height: 44px; min-height: 44px; padding: 0; margin: 0; }
+.rc-tools .star-btn .ico { width: 20px; height: 20px; }
+.btn.joined-btn.rc-joined { border-radius: 12px; border-width: 1px; }
+.rc-tools .rc-tool, .rc-tools .btn.joined-btn { border-radius: 12px; }
+.rc-tg2 .rc-tool { border-radius: 10px; }
+
+/* Primera línea de la ficha: Inscrito ocupa lo que sobra; pagar, coche, hotel y editar miden todos lo mismo */
+.rc-tg1:not(.rc-solo) { width: 100%; gap: .3rem; }
+.rc-tg1:not(.rc-solo) .rc-tool, .rc-tg1:not(.rc-solo) .rc-edit-end .rc-tool { flex: none; width: 46px; min-width: 46px; max-width: 46px; padding: 0; overflow: hidden; }
+.rc-tg1:not(.rc-solo) .rc-tool.pay span { font-size: .78rem; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.rc-tg1:not(.rc-solo) .rc-edit-end { margin-left: 0; display: flex; flex: none; }
+.btn.joined-btn.rc-joined { flex: 1 1 auto; min-width: 88px; }
+.rc-tg1:not(.rc-solo) { gap: .25rem; }
+.rc-tg1:not(.rc-solo) .rc-tool, .rc-tg1:not(.rc-solo) .rc-edit-end .rc-tool { width: 44px; min-width: 44px; max-width: 44px; }
+.btn.joined-btn.rc-joined { padding: 0 .4rem; font-size: .86rem; gap: .25rem; } .rc-joined span { overflow: visible; text-overflow: clip; }

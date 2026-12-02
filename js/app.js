@@ -2308,6 +2308,11 @@ function runnerRegCard(g, opts = {}) {
     // una sola fila de herramientas con iconos: valorar, web, editar datos y suspender (antes eran cuatro filas con frases)
     const canSusp = !S.preview && g.date >= pastLimit();
     // orden: valorar, pagar, hotel, coche, editar y al final lo ocasional (web, anular)
+    const nir = !!(opts.notes && mine && S.notes && !S.preview && open && !g.suspended), joinedOn = !!(mine && open && !g.suspended);
+    const joinedT = joinedOn ? `<button type="button" class="btn joined-btn rc-joined" data-act="r-joined" data-id="${g.id}" aria-label="Estás inscrito${mine.category ? ' en ' + esc(mine.category) : ''}: cambiar categoría o borrarme">${ico('check')}<span>Inscrito</span></button>` : '';
+    const pacingT = joinedOn ? `<a class="rc-tool" href="pacing/?fecha=${esc(g.date)}" aria-label="Pacing de esta carrera: vatios por tramo y nutrición" title="Pacing: vatios por tramo y nutrición"><span class="rc-tl">⚡ Pacing</span></a>` : '';
+    const icsT = joinedOn ? `<button type="button" class="rc-tool" data-act="r-ics" data-id="${g.id}" aria-label="Añadir al calendario del móvil" title="Añadir al calendario del móvil">${ico('calplus')}</button>` : '';
+    const noteT = nir ? `<button type="button" class="rc-tool${noteOf(g) ? ' has-note' : ''}" data-act="note-edit" data-id="${g.id}" title="${noteOf(g) ? 'Editar mis notas' : 'Añadir una nota personal'}" aria-label="${noteOf(g) ? 'Editar mis notas' : 'Añadir una nota personal'}">${ico('book')}</button>` : '';
     const starT = open && !mine && !g.suspended && !S.preview ? starBtn(g, 'w-add-reg', ['id', g.id]) : '';
     const webT = g.url ? `<a class="rc-tool has-url" href="${esc(g.url)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir la web de la carrera" title="Web de la carrera">${ico('link')}<span class="rc-tl">Web</span></a>`
       : open && !g.suspended && !S.preview ? `<button type="button" class="rc-tool no-url" data-act="r-web" data-id="${g.id}" aria-label="Sin web: pulsa para añadirla" title="Aún sin web: pulsa para añadirla (para todos)">${ico('link')}<span class="rc-tl">Web</span></button>` : '';
@@ -2315,11 +2320,13 @@ function runnerRegCard(g, opts = {}) {
     const hotelT = mine && open && !g.suspended && !S.preview && S.plans && !planOf(g)?.hotel ? `<button type="button" class="rc-tool" data-act="plan-edit" data-id="${g.id}" aria-label="Alojamiento: ¿has contratado hotel?" title="Alojamiento: ¿has contratado hotel?">${ico('hotel')}</button>` : '';
     const editT = !S.preview ? `<a class="rc-tool" href="#/editar/${g.id}" aria-label="Editar los datos de ${esc(g.name)}" title="Editar datos${g.mine_created ? ' (la añadiste tú)' : ''}">${ico('pen')}</a>` : '';
     const suspT = canSusp ? (g.suspended
-      ? `<button type="button" class="rc-tool rc-susp" data-act="r-suspend" data-id="${g.id}" data-v="0" aria-label="Se vuelve a celebrar" title="Se vuelve a celebrar">${ico('check')}<span class="rc-tl">Se celebra</span></button>`
-      : `<button type="button" class="rc-tool susp rc-susp" data-act="r-suspend" data-id="${g.id}" data-v="1" aria-label="Marcar como suspendida" title="Marcar como suspendida">${ico('ban')}<span class="rc-tl">Anular</span></button>`) : '';
+      ? `<button type="button" class="rc-tool rc-susp" data-act="r-suspend" data-id="${g.id}" data-v="0" aria-label="Se vuelve a celebrar" title="Se vuelve a celebrar">${ico('check')}</button>`
+      : `<button type="button" class="rc-tool susp rc-susp" data-act="r-suspend" data-id="${g.id}" data-v="1" aria-label="Anular: marcar como suspendida" title="Anular: marcar como suspendida">${ico('ban')}</button>`) : '';
     // dos grupos: los habituales (valorar, pagar, hotel, coche, editar) y los ocasionales (web, anular, más pequeños); si caben juntos van en una línea y si no el segundo baja entero
-    const g1 = `${starT}${payT}${hotelT}${carTool(g, !!mine)}`, g2 = `${webT}${suspT}`;
-    const tools = `<div class="rc-tools"><div class="rc-tg rc-tg1">${g1}${editT ? `<span class="rc-edit-end">${editT}</span>` : ''}</div>${g2.trim() ? `<div class="rc-tg rc-tg2">${g2}</div>` : ''}</div>`;
+    const g1 = `${starT}${joinedT}${payT}${carTool(g, !!mine)}${hotelT}`, g2 = `${webT}${pacingT}${icsT}${noteT}${suspT}`;
+    // si no estoy inscrito, hay pocos botones (valorar, web, editar, anular): todos en una sola línea y del mismo tamaño
+    const tools = !mine ? `<div class="rc-tools"><div class="rc-tg rc-tg1 rc-solo">${starT}${webT}${editT}${suspT}</div></div>`
+      : `<div class="rc-tools"><div class="rc-tg rc-tg1">${g1}${editT ? `<span class="rc-edit-end">${editT}</span>` : ''}</div>${g2.trim() ? `<div class="rc-tg rc-tg2">${g2}</div>` : ''}</div>`;
     const matesFull = g.entries.length ? `<div class="club-row"><span class="count">${ico('users')}${g.entries.length} del club</span><ul class="people">${g.entries.map((e) =>
       `<li class="${e.runner_id === me.id ? 'me' : ''}${e.paid ? ' paid' : ''}">${esc(e.name)}${e.category ? ` <small>${esc(e.category)}</small>` : ''}${e.paid ? `<span class="paid-mark" title="Ha pagado la inscripción" aria-label="ha pagado la inscripción">${ico('euro')}</span>` : ''}</li>`).join('')}</ul></div>` : '';
     const matesCompact = g.entries.length ? `<details class="club-det" data-open-key="club-${g.id}"${(S.open?.['club-' + g.id] ?? opts.clubOpen) ? ' open' : ''}><summary>${ico('users')}${g.entries.length} del club${ico('chevd', 'cd-chev')}</summary><ul class="people">${g.entries.map((e) =>
@@ -2352,12 +2359,7 @@ function runnerRegCard(g, opts = {}) {
       ${opts.notes ? completeBox(g, 'reg', g.id) : ''}
       ${mates}
       ${!open || g.suspended ? '' : mine
-        ? `<div class="joined-acts${notesInRow ? ' n4' : ''}">
-             <button class="btn joined-btn" data-act="r-joined" data-id="${g.id}" aria-label="Estás inscrito${mine.category ? ' en ' + esc(mine.category) : ''}: cambiar categoría o borrarme">${ico('check')}<span>Inscrito</span>${ico('chevd', 'jb-more')}</button>
-             <a class="btn ghost small" href="pacing/?fecha=${esc(g.date)}" aria-label="Pacing de esta carrera: vatios por tramo y nutrición">⚡ Pacing</a>
-             <button class="btn ghost small" data-act="r-ics" data-id="${g.id}" aria-label="Añadir al calendario del móvil" title="Añadir al calendario del móvil">${ico('calplus')}<span class="lab">Calendario</span></button>
-             ${notesInRow ? `<button class="btn ghost small${noteOf(g) ? ' has-note' : ''}" data-act="note-edit" data-id="${g.id}" title="${noteOf(g) ? 'Editar mis notas' : 'Añadir una nota personal (hotel, coche…)'}" aria-label="${noteOf(g) ? 'Editar mis notas' : 'Añadir una nota personal (hotel, coche…)'}">${ico('book')}<span class="lab">Notas</span></button>` : ''}</div>
-           ${notesInRow && noteOf(g) ? `<button type="button" class="rc-note-line" data-act="note-edit" data-id="${g.id}">${ico('book')}<span>${esc(noteOf(g))}</span></button>` : ''}`
+        ? `${nir && noteOf(g) ? `<button type="button" class="rc-note-line" data-act="note-edit" data-id="${g.id}">${ico('book')}<span>${esc(noteOf(g))}</span></button>` : ''}`
         : `<div class="row join-row">${catSelect(`data-cat="${g.id}" aria-label="Tu categoría"`, myCatDefault(), 'Elige tu categoría')}
            <button class="btn primary" data-act="r-join" data-id="${g.id}">Apuntarme</button></div>`}
     `;
