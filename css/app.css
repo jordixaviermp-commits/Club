@@ -3697,3 +3697,13 @@ main { will-change: auto; }
 .rf-pb.on { color: #fff; border-color: transparent; } .rf-pb.p0.on { background: var(--muted); } .rf-pb.p1.on { background: var(--pr1); } .rf-pb.p2.on { background: var(--pr2); } .rf-pb.p3.on { background: var(--pr3); }
 .pl-t { font-weight: 600; color: var(--muted); }
 .rc-tools { flex-wrap: wrap; row-gap: .45rem; }
+/* Hotel compartido: la lista de compañeros va plegada */
+.dlg-plan details.pl-with { display: block; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); margin: .5rem 0; padding: 0; }
+.dlg-plan details.pl-with > summary { display: flex; align-items: center; gap: .5rem; min-height: 48px; padding: 0 .7rem; cursor: pointer; list-style: none; font-size: .86rem; }
+.dlg-plan details.pl-with > summary::-webkit-details-marker { display: none; }
+.dlg-plan details.pl-with .pl-with-t { font-weight: 700; white-space: nowrap; } .dlg-plan details.pl-with .pl-with-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; color: var(--hot); text-align: right; }
+.dlg-plan details.pl-with .pl-with-chev { width: 18px; height: 18px; flex: none; transition: transform .15s; } .dlg-plan details.pl-with[open] .pl-with-chev { transform: rotate(180deg); }
+.dlg-plan details.pl-with > .pl-with-q, .dlg-plan details.pl-with > .pl-with-list, .dlg-plan details.pl-with > .hint { margin-left: .7rem; margin-right: .7rem; width: auto; box-sizing: border-box; }
+.dlg-plan details.pl-with > .pl-with-q { display: block; width: calc(100% - 1.4rem); margin-bottom: .4rem; }
+.dlg-plan .pl-with-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 210px; overflow-y: auto; padding: 2px 0 6px; overscroll-behavior: contain; }
+.dlg-plan .pl-with-list label[hidden] { display: none !important; }

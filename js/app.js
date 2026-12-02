@@ -5900,7 +5900,9 @@ function askPlan(name, cur = null) {
         <div class="pl-2"><label>Reservado con<input name="platform" maxlength="80" placeholder="Booking, directo…" value="${v(p.platform)}"></label><label>Día de la reserva<input name="booked_on" type="date" max="${todayISO()}" value="${v(p.booked_on)}"></label></div>
         <label class="pl-chk"><input type="checkbox" name="free_cancel"${p.free_cancel ? ' checked' : ''}> Cancelación gratuita</label>
         <label class="pl-cu"${p.free_cancel ? '' : ' hidden'}>Cancelable gratis hasta<input name="cancel_until" type="date" value="${v(p.cancel_until)}"></label>
-        <fieldset class="pl-with"><legend>Comparto habitación con <small>(les saldrá la reserva sin meterla otra vez)</small></legend>${club.length ? club.map((r) => `<label><input type="checkbox" name="share" value="${esc(r.id)}"${sel.has(r.id) ? ' checked' : ''}><span>${esc(r.name)}</span></label>`).join('') : '<p class="muted small">No hay compañeros que elegir.</p>'}</fieldset>
+        <details class="pl-with"><summary><span class="pl-with-t">Comparto con</span><b class="pl-with-n">${sel.size ? esc([...sel].map((id) => firstName((club.find((r) => r.id === id) || {}).name)).join(', ')) : 'nadie'}</b>${ico('chevd', 'pl-with-chev')}</summary>
+          ${club.length ? `<input type="search" class="pl-with-q" placeholder="Buscar compañero…" aria-label="Buscar compañero" autocomplete="off"><div class="pl-with-list">${club.map((r) => `<label data-n="${esc(String(r.name).toLowerCase())}"><input type="checkbox" name="share" value="${esc(r.id)}" data-fn="${esc(firstName(r.name))}"${sel.has(r.id) ? ' checked' : ''}><span>${esc(r.name)}</span></label>`).join('')}</div>` : '<p class="muted small">No hay compañeros que elegir.</p>'}
+          <p class="hint" data-nofold>Les saldrá la reserva sin meterla otra vez.</p></details>
         <label>Precio por persona (€) <small class="muted">(vacío = a partes iguales)</small><input name="price_pp" type="number" inputmode="decimal" step="0.01" min="0" max="99999" placeholder="Total ÷ personas" value="${v(p.price_pp)}"></label>
         <label>Notas privadas <small class="muted">(solo tú)</small><textarea name="notes" rows="2" maxlength="1000" placeholder="Nº de reserva, quién comparte habitación…">${esc(p.notes || '')}</textarea></label>
         <p class="hint" data-nofold>Los compañeros verán el hotel, las fechas, las habitaciones y el precio por persona. Así saben dónde dormís los que vais.</p>
@@ -5909,6 +5911,9 @@ function askPlan(name, cur = null) {
       <div class="dlg-actions"><button value="ok" class="btn primary">Guardar</button>${sb ? '<button value="unshare" class="btn danger" formnovalidate>Quitarme de esta reserva</button>' : cur ? '<button value="del" class="btn danger" formnovalidate>Quitar mi hotel</button>' : ''}<button value="" class="btn" formnovalidate>Cancelar</button></div></form>`;
     const q = (n) => dlg.querySelector(`[name="${n}"]`), hot = q('hotel'), box = dlg.querySelector('.pl-hotel'), fc = q('free_cancel'), cu = dlg.querySelector('.pl-cu');
     if (hot) { hot.onchange = () => { box.hidden = !hot.checked; }; fc.onchange = () => { cu.hidden = !fc.checked; };
+      const wq = dlg.querySelector('.pl-with-q'), wn = dlg.querySelector('.pl-with-n');
+      if (wq) wq.oninput = () => { const t = wq.value.trim().toLowerCase(); dlg.querySelectorAll('.pl-with-list label').forEach((l) => { l.hidden = !!t && !l.dataset.n.includes(t); }); };
+      dlg.querySelector('.pl-with')?.addEventListener('change', () => { const n = [...dlg.querySelectorAll('[name="share"]:checked')].map((x) => x.dataset.fn); wn.textContent = n.length ? n.join(', ') : 'nadie'; });
       const ci = q('check_in'), co = q('check_out'); if (ci.value) co.min = ci.value;
       ci.oninput = () => { if (ci.value) { co.min = ci.value; if (!co.value || co.value < ci.value) co.value = nextDayISO(ci.value); } };   // la salida abre el calendario en el mes de la entrada
     }
