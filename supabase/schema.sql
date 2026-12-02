@@ -1334,6 +1334,9 @@ begin
   if exists (select 1 from registration_entries where registration_id = p_id and runner_id <> v_runner) then
     raise exception 'otros_apuntados';
   end if;
+  if exists (select 1 from registration_entries where registration_id = p_id and (self_position is not null or self_dnf)) then
+    raise exception 'con_resultados';
+  end if;
   delete from registrations where id = p_id;
 end $$;
 
@@ -1389,6 +1392,9 @@ begin
   end if;
   if exists (select 1 from results where race_id = p_id and runner_id is distinct from v_runner) then
     raise exception 'otros_apuntados';
+  end if;
+  if exists (select 1 from results where race_id = p_id) then
+    raise exception 'con_resultados';
   end if;
   perform set_config('app.actor', v_who, true);
   delete from races where id = p_id;

@@ -1328,6 +1328,7 @@ function viewRunnerNew() {
   const mineCreated = editing && (isRace ? !!(S.runnerData.my_results || []).find((x) => x.race_id === d.id)?.mine_created : !!reg?.mine_created);
   const pv = rfPreview(d, editing), mk = formMarks(d, editing);
   const others = isRace ? d.others || 0 : reg ? reg.entries.filter((e) => e.runner_id !== S.runnerData.me.id).length : 0;
+  const withResult = isRace || !!(reg && (reg.my_result || reg.entries.some((e) => e.runner_id === S.runnerData.me.id && (e.self_position || e.self_dnf))));   // con resultado puesto, el corredor ya no puede borrarla
   if (!S.fed && !editing) loadFed().then(() => updateSearch('rname'));
   return frame(editing ? 'Editar mi carrera' : 'Añadir carrera', `<div class="ds2">
     <form class="stack rform" data-form="r-create" novalidate>
@@ -1365,6 +1366,7 @@ function viewRunnerNew() {
     </form>
     ${editing && !mineCreated ? '<p class="card hint">🗑️ Borrar la carrera solo puede hacerlo quien la añadió o la dirección del club.</p>' : editing ? (others
       ? `<p class="card hint">🗑️ No puedes borrarla: hay ${others} compañero${others === 1 ? '' : 's'} más ${isRace ? 'con resultado en ella' : 'apuntado' + (others === 1 ? '' : 's')}. Si hay que quitarla, pídeselo a la dirección del club.</p>`
+      : withResult ? '<p class="card hint">🗑️ No puedes borrarla: ya hay un resultado puesto. Si hay un error, díselo a la dirección del club.</p>'
       : '<div class="wf-acts"><button class="btn danger ghost" data-act="r-delete-mine">🗑️ Borrar esta carrera</button></div>') : ''}</div>`, { back: (editing && S.editFrom) || (isRace ? runnerHref('mi') : runnerHref('')) });
 }
 

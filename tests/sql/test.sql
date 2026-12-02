@@ -151,8 +151,15 @@ select pg_temp.expect_fail($q$select runner_delete_registration('CCCCCCCCCC', '$
 select runner_join('CCCCCCCCCC', :'nueva', null);
 select pg_temp.expect_fail($q$select runner_delete_registration('BBBBBBBBBB', '$q$ || :'nueva' || $q$')$q$, 'no borra si hay otros apuntados');
 select runner_leave('CCCCCCCCCC', :'nueva');
+reset role;
+update registration_entries set self_position = 3 where registration_id = :'nueva' and runner_id = (select id from runners where code = 'BBBBBBBBBB');
+set role anon;
+select pg_temp.expect_fail($q$select runner_delete_registration('BBBBBBBBBB', '$q$ || :'nueva' || $q$')$q$, 'si ha puesto su resultado, ya no la borra');
+reset role;
+update registration_entries set self_position = null where registration_id = :'nueva';
+set role anon;
 select runner_delete_registration('BBBBBBBBBB', :'nueva');
-select pg_temp.check(runner_view('BBBBBBBBBB')::text not like '%Marxa Nova Editada%', 'borra la suya si va solo');
+select pg_temp.check(runner_view('BBBBBBBBBB')::text not like '%Marxa Nova Editada%', 'borra la suya si va solo y sin resultados');
 -- resultado propio
 reset role;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
@@ -665,9 +672,9 @@ select pg_temp.expect_fail($q$select runner_delete_race('BBBBBBBBBB', '$q$ || :'
 reset role;
 delete from results where race_id = :'rcreada' and runner_id = '10000000-0000-0000-0000-000000000003';
 set role anon;
-select runner_delete_race('BBBBBBBBBB', :'rcreada');
+select pg_temp.expect_fail($q$select runner_delete_race('BBBBBBBBBB', '$q$ || :'rcreada' || $q$')$q$, 'una carrera con resultados (aunque sea solo el suyo) ya no la borra el corredor');
 reset role;
-select pg_temp.check(not exists (select 1 from races where id = :'rcreada'), 'borra su carrera si solo está él');
+select pg_temp.check(exists (select 1 from races where id = :'rcreada'), 'y la carrera sigue ahí');
 -- crónicas de carrera: el corredor marca las suyas con su enlace; la dirección las lee; el resto, nada
 reset role;
 select code as crcode from runners order by name limit 1 \gset

@@ -22,3 +22,45 @@ begin
   end if;
 end $$;
 grant execute on function public.runner_leave(text, uuid) to anon, authenticated;
+
+-- Borrar la inscripción entera: solo quien la creó, sin más apuntados y sin que nadie (ni él) haya puesto resultado
+create or replace function public.runner_delete_registration(p_code text, p_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_runner uuid;
+begin
+  select id into v_runner from runners where code = p_code;
+  if v_runner is null then raise exception 'enlace_no_valido' using errcode = '28000'; end if;
+  if not exists (select 1 from registrations where id = p_id and created_by = v_runner) then
+    raise exception 'no_es_tuya' using errcode = '42501';
+  end if;
+  if exists (select 1 from registration_entries where registration_id = p_id and runner_id <> v_runner) then
+    raise exception 'otros_apuntados';
+  end if;
+  if exists (select 1 from registration_entries where registration_id = p_id and (self_position is not null or self_dnf)) then
+    raise exception 'con_resultados';
+  end if;
+  delete from registrations where id = p_id;
+end $$;
+grant execute on function public.runner_delete_registration(text, uuid) to anon, authenticated;
+
+-- Una carrera ya pasada a resultados ya tiene resultados: el corredor no la puede borrar (solo la dirección)
+create or replace function public.runner_delete_race(p_code text, p_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_runner uuid; v_who text;
+begin
+  select id, name into v_runner, v_who from runners where code = p_code;
+  if v_runner is null then raise exception 'enlace_no_valido' using errcode = '28000'; end if;
+  if not exists (select 1 from races where id = p_id and created_by = v_runner) then
+    raise exception 'no_es_tuya' using errcode = '42501';
+  end if;
+  if exists (select 1 from results where race_id = p_id and runner_id is distinct from v_runner) then
+    raise exception 'otros_apuntados';
+  end if;
+  if exists (select 1 from results where race_id = p_id) then
+    raise exception 'con_resultados';
+  end if;
+  perform set_config('app.actor', v_who, true);
+  delete from races where id = p_id;
+  perform set_config('app.actor', '', true);
+end $$;
+grant execute on function public.runner_delete_race(text, uuid) to anon, authenticated;
