@@ -2309,16 +2309,17 @@ function runnerRegCard(g, opts = {}) {
     const canSusp = !S.preview && g.date >= pastLimit();
     // orden: valorar, pagar, hotel, coche, editar y al final lo ocasional (web, anular)
     const starT = open && !mine && !g.suspended && !S.preview ? starBtn(g, 'w-add-reg', ['id', g.id]) : '';
-    const webT = g.url ? `<a class="rc-tool has-url" href="${esc(g.url)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir la web de la carrera" title="Web de la carrera">${ico('link')}</a>`
-      : open && !g.suspended && !S.preview ? `<button type="button" class="rc-tool no-url" data-act="r-web" data-id="${g.id}" aria-label="Sin web: pulsa para añadirla" title="Aún sin web: pulsa para añadirla (para todos)">${ico('link')}</button>` : '';
+    const webT = g.url ? `<a class="rc-tool has-url" href="${esc(g.url)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir la web de la carrera" title="Web de la carrera">${ico('link')}<span class="rc-tl">Web</span></a>`
+      : open && !g.suspended && !S.preview ? `<button type="button" class="rc-tool no-url" data-act="r-web" data-id="${g.id}" aria-label="Sin web: pulsa para añadirla" title="Aún sin web: pulsa para añadirla (para todos)">${ico('link')}<span class="rc-tl">Web</span></button>` : '';
     const payT = mine && !S.preview && !g.suspended && (open || !g.my_result) ? `<button type="button" class="rc-tool lab pay${mine.paid ? ' on' : ''}" data-act="r-paid" data-id="${g.id}" aria-label="${mine.paid ? 'Pagada: cambiar o quitar el pago' : 'Marcar como pagada'}" title="${mine.paid ? 'Pagada' : 'Marcar como pagada'}">${ico('euro')}<span>${mine.paid ? `${mine.paid_amount != null ? euros(mine.paid_amount) : 'Pagada'}` : 'Pagar'}</span>${mine.paid ? ico('check', 'pay-ok') : ''}</button>` : '';
     const hotelT = mine && open && !g.suspended && !S.preview && S.plans && !planOf(g)?.hotel ? `<button type="button" class="rc-tool" data-act="plan-edit" data-id="${g.id}" aria-label="Alojamiento: ¿has contratado hotel?" title="Alojamiento: ¿has contratado hotel?">${ico('hotel')}</button>` : '';
     const editT = !S.preview ? `<a class="rc-tool" href="#/editar/${g.id}" aria-label="Editar los datos de ${esc(g.name)}" title="Editar datos${g.mine_created ? ' (la añadiste tú)' : ''}">${ico('pen')}</a>` : '';
     const suspT = canSusp ? (g.suspended
-      ? `<button type="button" class="rc-tool rc-susp" data-act="r-suspend" data-id="${g.id}" data-v="0" aria-label="Se vuelve a celebrar" title="Se vuelve a celebrar">${ico('check')}</button>`
-      : `<button type="button" class="rc-tool susp rc-susp" data-act="r-suspend" data-id="${g.id}" data-v="1" aria-label="Marcar como suspendida" title="Marcar como suspendida">${ico('ban')}</button>`) : '';
-    // todo en una sola línea si cabe; si no, pasan a la segunda los últimos (web y anular), en este orden de importancia
-    const tools = `<div class="rc-tools">${starT}${payT}${hotelT}${carTool(g, !!mine)}${editT}${webT}${suspT}</div>`;
+      ? `<button type="button" class="rc-tool rc-susp" data-act="r-suspend" data-id="${g.id}" data-v="0" aria-label="Se vuelve a celebrar" title="Se vuelve a celebrar">${ico('check')}<span class="rc-tl">Se celebra</span></button>`
+      : `<button type="button" class="rc-tool susp rc-susp" data-act="r-suspend" data-id="${g.id}" data-v="1" aria-label="Marcar como suspendida" title="Marcar como suspendida">${ico('ban')}<span class="rc-tl">Anular</span></button>`) : '';
+    // dos grupos: los habituales (valorar, pagar, hotel, coche, editar) y los ocasionales (web, anular, más pequeños); si caben juntos van en una línea y si no el segundo baja entero
+    const g1 = `${starT}${payT}${hotelT}${carTool(g, !!mine)}`, g2 = `${webT}${suspT}`;
+    const tools = `<div class="rc-tools"><div class="rc-tg rc-tg1">${g1}${editT ? `<span class="rc-edit-end">${editT}</span>` : ''}</div>${g2.trim() ? `<div class="rc-tg rc-tg2">${g2}</div>` : ''}</div>`;
     const matesFull = g.entries.length ? `<div class="club-row"><span class="count">${ico('users')}${g.entries.length} del club</span><ul class="people">${g.entries.map((e) =>
       `<li class="${e.runner_id === me.id ? 'me' : ''}${e.paid ? ' paid' : ''}">${esc(e.name)}${e.category ? ` <small>${esc(e.category)}</small>` : ''}${e.paid ? `<span class="paid-mark" title="Ha pagado la inscripción" aria-label="ha pagado la inscripción">${ico('euro')}</span>` : ''}</li>`).join('')}</ul></div>` : '';
     const matesCompact = g.entries.length ? `<details class="club-det" data-open-key="club-${g.id}"${(S.open?.['club-' + g.id] ?? opts.clubOpen) ? ' open' : ''}><summary>${ico('users')}${g.entries.length} del club${ico('chevd', 'cd-chev')}</summary><ul class="people">${g.entries.map((e) =>
