@@ -417,6 +417,12 @@ function parseRoute() {
   return { view: parts[0] || '', id: parts[1] || null, rest: parts[2] || null };
 }
 const go = (hash) => { if (location.hash === hash) onRoute(); else location.hash = hash; };
+/** Terminar de editar una carrera: volver a la pantalla (y al punto) de donde se vino; si no se sabe, a la de siempre. */
+function editDone(fallback) {
+  const to = S.editFrom || fallback, y = S.editFromY || 0; S.editFrom = null; S.editFromY = 0;
+  go(to);
+  if (y) setTimeout(() => window.scrollTo(0, y), 120);
+}
 
 /** Mientras se precargan los datos de la primera pantalla, las funciones de carga no repintan (así no hay saltos al abrir la app). */
 let prefetching = false;
@@ -424,6 +430,9 @@ let landed = false;
 async function onRoute() {
   const { view, id } = parseRoute();
   if (S.lastHash !== location.hash) {      // al entrar en otra pantalla, las secciones plegables de los formularios vuelven a salir plegadas
+    const prev = S.lastHash || '';
+    if (/^#\/editar\//.test(location.hash)) { if (!/^#\/editar\//.test(prev) && prev) { S.editFrom = prev; S.editFromY = window.scrollY || 0; } }   // de dónde vengo, para volver ahí al guardar o salir
+    else S.editFrom = null;
     S.lastHash = location.hash; S.ntIdx = 0;   // la pila de «Próximas carreras» vuelve a empezar por la primera en celebrarse
     if (S.open) for (const k of Object.keys(S.open)) if (/^(wf|rf|af)\d$/.test(k)) delete S.open[k];
   }
@@ -1356,7 +1365,7 @@ function viewRunnerNew() {
     </form>
     ${editing && !mineCreated ? '<p class="card hint">🗑️ Borrar la carrera solo puede hacerlo quien la añadió o la dirección del club.</p>' : editing ? (others
       ? `<p class="card hint">🗑️ No puedes borrarla: hay ${others} compañero${others === 1 ? '' : 's'} más ${isRace ? 'con resultado en ella' : 'apuntado' + (others === 1 ? '' : 's')}. Si hay que quitarla, pídeselo a la dirección del club.</p>`
-      : '<div class="wf-acts"><button class="btn danger ghost" data-act="r-delete-mine">🗑️ Borrar esta carrera</button></div>') : ''}</div>`, { back: isRace ? runnerHref('mi') : runnerHref('') });
+      : '<div class="wf-acts"><button class="btn danger ghost" data-act="r-delete-mine">🗑️ Borrar esta carrera</button></div>') : ''}</div>`, { back: (editing && S.editFrom) || (isRace ? runnerHref('mi') : runnerHref('')) });
 }
 
 
@@ -7345,7 +7354,7 @@ const forms = {
         await saveDraftPlan(d, 'race', d.id, name).catch((e) => toast(friendlyError(e), true));
         await loadRunner(); if (S.team) await loadTeam(); return true;
       }, 'Carrera actualizada');
-      if (ok) { S.rdraft = null; go(runnerHref('mi')); }
+      if (ok) { S.rdraft = null; editDone(runnerHref('mi')); }
       return;
     }
     if (d.id) { // editar una carrera propia
@@ -7358,7 +7367,7 @@ const forms = {
         if (cleanWeb(d.url) !== '!' && (cleanWeb(d.url) || '') !== cur) await api.runnerSetUrl(S.code, d.id, cleanWeb(d.url));
         await loadRunner(); return true;
       }, 'Carrera actualizada');
-      if (ok) { S.rdraft = null; go('#/'); }
+      if (ok) { S.rdraft = null; editDone('#/'); }
       return;
     }
     // última comprobación: misma fecha y nombre parecido → ofrecer apuntarse a esa
