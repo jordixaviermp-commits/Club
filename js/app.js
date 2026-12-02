@@ -487,6 +487,12 @@ async function loadChron() {
   S.chronBy = null;
   try { const keys = await api.runnerChronicles(code); S.chron = Array.isArray(keys) ? new Set(keys) : null; } catch { S.chron = null; }
 }
+/** Plan de cada carrera (prioridad + hotel): el mío y los hoteles de los compañeros. null = falta el SQL. */
+async function loadPlan() {
+  const code = S.code || S.previewCode;
+  try { const l = await api.runnerPlans(code); S.plans = Array.isArray(l) ? new Map(l.map((x) => [x.key, x])) : null; } catch { S.plans = null; }
+  try { const l = S.plans ? await api.runnerLodgingTeam(code) : null; S.lodge = Array.isArray(l) ? l.reduce((m, x) => m.set(x.key, [...(m.get(x.key) || []), x]), new Map()) : new Map(); } catch { S.lodge = new Map(); }
+}
 /** Clasificación de la racha «al día» de todo el club (null = falta el SQL). */
 async function loadStreaks() {
   if (S.preview || !S.code || S.streaks !== undefined) return;   // ya cargada (la trae la precarga al abrir)
@@ -570,7 +576,7 @@ async function loadRunner() {
   try {
     S.moves = undefined; S.runnerData = await api.runnerView(S.code);
     // lo de cada corredor se pide a la vez (antes, una cosa detrás de otra)
-    await Promise.all([loadNews(), loadCorrections(), loadChron(), loadWatch(), loadNotes(), loadShift(), loadKit(), loadCars(), loadStageResults()]);
+    await Promise.all([loadNews(), loadCorrections(), loadChron(), loadPlan(), loadWatch(), loadNotes(), loadShift(), loadKit(), loadCars(), loadStageResults()]);
     if (!S.prefetched && !S.preview) {   // al abrir la app se precarga también lo de las pantallas, para que salgan ya completas y no «den un salto» al terminar de cargar
       S.prefetched = true; prefetching = true;
       const late = new Promise((r) => setTimeout(r, 1500));   // si algo tarda (p. ej. el registro de historias), no se espera más: se pintará al llegar
@@ -1414,6 +1420,7 @@ const ICO = {
   compass: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM16.2 7.8l-2.1 6.3-6.3 2.1 2.1-6.3z',
   trash: 'M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6',
   plus: 'M12 5v14M5 12h14',
+  bed: 'M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 17h20M6 8v9',
 };
 const ico = (k, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${ICO[k]}"/></svg>`;
 /** Medalla de podio dibujada (sin emoji): círculo oro / plata / bronce con el puesto. */
@@ -1423,7 +1430,7 @@ const mrow = (g, { below = '', end = '', hero = false, side = '', noDue = false,
   // Mi temporada usa la misma ficha desplegable que Carreras: al abrirla sale ya toda la información, sin otro menú
   const badge = hero ? '<span class="hero-badge">Próxima cita</span>' : '';
   const due = !noDue && g.entries && S.payDue?.has(g.id);   // pago que ya toca (la carrera es dentro de una semana): en rojo, como la casilla de Pendientes
-  if (g.entries && link) { const m = myEntry(g); return `<li class="mrow-fold mlink lt-${g.suspended ? 'none' : raceLightOf(g)}${due ? ' pay-due' : ''}">${due ? `<span class="due-badge">${ico('euro')}Pagar</span>` : ''}${raceLink(g, { href, mine: !!(m && !g.suspended), side: `${myPubChip(g)}${payBadge(g, { notes: true })}${carBadge(g)}<span class="rc-n" title="Inscritos del club" aria-label="${g.entries.length} del club inscrito${g.entries.length === 1 ? '' : 's'}">${ico('users')}${g.entries.length}</span>` })}</li>`; }
+  if (g.entries && link) { const m = myEntry(g); return `<li class="mrow-fold mlink lt-${g.suspended ? 'none' : raceLightOf(g)}${due ? ' pay-due' : ''}">${due ? `<span class="due-badge">${ico('euro')}Pagar</span>` : ''}${raceLink(g, { href, mine: !!(m && !g.suspended), side: `${myPubChip(g)}${payBadge(g, { notes: true })}${carBadge(g)}<span class="rc-n" title="Inscritos del club" aria-label="${g.entries.length} del club inscrito${g.entries.length === 1 ? '' : 's'}">${ico('users')}${g.entries.length}</span>` })}${planRowLine(g)}</li>`; }
   if (g.entries) return `<li class="mrow-fold${hero ? ' hero' : ''}${due ? ' pay-due' : ''}">${badge}${due ? `<span class="due-badge">${ico('euro')}Pagar</span>` : ''}${runnerRegCard(g, { cls: hero ? 'hero' : '', noPast: true, notes: true })}</li>`;
   // carrera ya disputada con mi resultado (la ficha de «resultados» + lo mío)
   const me = S.runnerData?.me?.id, race = S.team?.races?.find((x) => x.id === g.race_id), count = (race?.results || []).length;
@@ -1568,9 +1575,9 @@ function seasonStrip(marks, year, legend = [], { label = 'Tu temporada', extra =
   const MESN = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'], monthOf = (i) => (rolling ? (m0 + i) % 12 : i);
   const mxN = Math.max(...by.map((l) => l.length)), isPeak = (i) => peak && mxN >= 2 && by[i].length === mxN;   // el mes (o meses) con más carreras
   if (peak && mxN >= 2) extra = `${extra ? extra + ' · ' : ''}Más: ${by.map((l, i) => (l.length === mxN ? MESN[monthOf(i)] : '')).filter(Boolean).join(' y ')} (${mxN})`;
-  const col = (list, i) => `<div class="ss-c${i === curM ? ' now' : ''}${list.length ? ' has' : ''}${isPeak(i) ? ' peak' : ''}" title="${esc(list.map((x) => x.tip).join('\n'))}">${list.length > MAX ? `<b class="ss-n">${list.length}</b>` : `<div class="ss-dots">${list.map((x) => `<i class="ss-m ${x.cls}"></i>`).join('')}</div>`}</div>`;
+  const col = (list, i) => `<div class="ss-c${i === curM ? ' now' : ''}${list.length ? ' has' : ''}${isPeak(i) ? ' peak' : ''}" title="${esc(list.map((x) => x.tip).join('\n'))}">${list.length > MAX ? `<b class="ss-n">${list.length}</b>` : `<div class="ss-dots${list.some((x) => x.pr) ? ' has-pr' : ''}">${list.map((x) => `<i class="ss-m ${x.cls}${x.pr ? ' p' + x.pr : ''}"></i>`).join('')}</div>`}</div>`;
   const letter = (i) => { const m = monthOf(i); return rolling && m === 0 && i > 0 ? `<small>'${String(y0 + 1).slice(2)}</small>` : 'EFMAMJJASOND'[m]; };   // en enero del año siguiente, la marca del año
-  const leg = legend.filter(Boolean).filter(([k]) => ms.some((x) => x.cls === k) || ['m1', 'up'].includes(k));
+  const leg = legend.filter(Boolean).filter(([k]) => ms.some((x) => x.cls === k) || ['m1', 'up'].includes(k)).concat([1, 2, 3].filter((n) => ms.some((x) => x.pr === n)).map((n) => ['pr p' + n, `P${n} ${PRIO[n].toLowerCase()}`]));
   return `<div class="ss" role="img" aria-label="${esc(label)}${rolling ? ': próximos 12 meses' : ' ' + year}: ${ms.length} carrera${ms.length === 1 ? '' : 's'} por meses">
     <div class="ss-cols">${by.map(col).join('')}</div><div class="ss-ms">${Array.from({ length: 12 }, (_, i) => `<span class="${i === curM ? 'now' : ''}${isPeak(i) ? ' peak' : ''}${rolling && monthOf(i) === 0 && i > 0 ? ' yr' : ''}">${letter(i)}</span>`).join('')}</div>
     ${leg.length || extra ? `<p class="ss-leg">${leg.map(([k, t]) => `<span><i class="ss-m ${k}"></i>${esc(t)}</span>`).join('')}${extra ? `<b class="ss-next">${esc(extra)}</b>` : ''}</p>` : ''}</div>`;
@@ -1734,7 +1741,7 @@ function myRacesCard(d) {
     const pod = [1, 2, 3].map((k) => all.filter((x) => x.position === k).length), km = all.reduce((n, x) => n + (Number(x.km) || 0), 0), N = [['oro', 'oros'], ['plata', 'platas'], ['bronce', 'bronces']];
     return [...pod.map((n, i) => (n ? `${n} ${N[i][n === 1 ? 0 : 1]}` : '')), km ? kmText(Math.round(km)) : ''].filter(Boolean).join(' · '); })();
   const upYears = (() => { const by = new Map(); for (const g of upcoming) by.set(yearOf(g.date), (by.get(yearOf(g.date)) || 0) + 1); return by.size > 1 || (by.size === 1 && !by.has(S.myYear)) ? [...by].sort((x, y) => x[0] - y[0]).map(([y, n]) => `${n} de ${y}`).join(' + ') : ''; })();
-  const seasonMarks = [...hechas.map((r) => ({ date: r.date, cls: 'run', tip: `${r.name} · ${formatDate(r.date, false)} · hecha` })), ...asis.map((g) => ({ date: g.date, cls: 'asis', tip: `${g.name} · ${formatDate(g.date, false)} · asistiré` })), ...insc.map((g) => ({ date: g.date, cls: 'insc', tip: `${g.name} · ${formatDate(g.date, false)} · inscrito, falta pagar` }))];   // hechas · asistiré · inscrito, para la franja de Mi calendario y las barritas de arriba
+  const seasonMarks = [...hechas.map((r) => ({ date: r.date, cls: 'run', tip: `${r.name} · ${formatDate(r.date, false)} · hecha` })), ...asis.map((g) => ({ date: g.date, cls: 'asis', pr: planOf(g)?.priority || 0, tip: `${g.name} · ${formatDate(g.date, false)} · asistiré${planOf(g)?.priority ? ' · prioridad ' + planOf(g).priority : ''}` })), ...insc.map((g) => ({ date: g.date, cls: 'insc', pr: planOf(g)?.priority || 0, tip: `${g.name} · ${formatDate(g.date, false)} · inscrito, falta pagar` }))];   // hechas · asistiré · inscrito, para la franja de Mi calendario y las barritas de arriba
   const calendar = `<section class="card cal-card" id="sec-cal"><details class="chro-det" data-open-key="cal"${S.open?.cal ? ' open' : ''}>
     <summary class="mt-h">${ico('cal')}<h2>Mi calendario</h2><small class="mt-hs peek">${[asis.length ? `${asis.length} asistiré` : '', insc.length ? `${insc.length} inscrito` : '', ].filter(Boolean).join(' · ') || 'ninguna próxima'}</small><button type="button" class="mt-info" data-act="mt-info" data-k="cal" aria-label="Cómo funciona «Mi calendario»" title="Cómo funciona">${ico('info')}</button>${ico('chevd', 'mt-chev')}</summary>
     ${seasonStrip(seasonMarks.filter((x) => x.cls !== 'run'), S.myYear, [['asis', 'asistiré'], ['insc', 'inscrito']], { label: 'Mi calendario', rolling: true })}
@@ -1744,6 +1751,19 @@ function myRacesCard(d) {
         <ul class="mini-list">${L.map((g) => mrow(g, { link: true, href: `${runnerHref('carrera')}/${g.id}`, pill: `${dleft(g)}${myCat(g) ? ` · ${esc(myCat(g))}` : ''}`, edit: editMine(g), below: payChips(g) })).join('')}</ul>`
           : `<p class="empty small">${calTab === 'asis' ? (insc.length ? 'Aún no has pagado ninguna: cuando marques el pago, pasará aquí.' : 'No estás apuntado a ninguna. Búscalas en la pestaña Carreras.') : 'Nada pendiente de pagar: todas las que tienes están en «Asistiré».'}</p>`; })()}
   </details></section>`;
+  // «Mis reservas»: solo si hay algún hotel reservado en una carrera que aún no ha pasado
+  const reservas = (() => {
+    if (!S.plans) return '';
+    const today = todayISO(), L = [...S.plans.values()].filter((x) => x.hotel && (x.date || '9999') >= today).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    if (!L.length) return '';
+    const total = L.reduce((n, x) => n + (Number(x.price) || 0), 0), soon = L.filter((x) => cancelInfo(x)?.cls === 'soon').length;
+    const marks = L.map((x) => ({ date: x.check_in || x.date, cls: x.free_cancel && cancelInfo(x)?.cls !== 'no' ? 'hotf' : 'hot', tip: `${x.name} · ${hotelDetail(x)}` }));
+    return `<section class="card cal-card res-card" id="sec-res"><details class="chro-det" data-open-key="res"${S.open?.res ? ' open' : ''}>
+      <summary class="mt-h">${ico('bed')}<h2>Mis reservas</h2><small class="mt-hs peek">${L.length} hotel${L.length === 1 ? '' : 'es'}${total ? ` · ${euros(Math.round(total))}` : ''}${soon ? ` · ${soon} por decidir` : ''}</small>${ico('chevd', 'mt-chev')}</summary>
+      ${seasonStrip(marks, S.myYear, [['hotf', 'cancelable gratis'], ['hot', 'sin cancelación']], { label: 'Mis reservas', rolling: true })}
+      <ul class="res-list">${L.map((x) => { const ci = cancelInfo(x); return `<li><button type="button" class="res-i" data-act="plan-edit" data-key="${esc(x.key)}" aria-label="Editar la reserva de ${esc(x.name)}"><span class="res-d">${esc(dayMon(x.date))}</span><span class="res-m"><b>${esc(x.name)}</b><small>${hotelDetail(x)}</small>${ci ? `<em class="${ci.cls}">${esc(ci.t)}</em>` : ''}</span>${ico('go')}</button></li>`; }).join('')}</ul>
+    </details></section>`;
+  })();
   return `
   <section class="card sum-card"><div class="sum-head"><h2>${years.length > 1 ? 'Temporada' : `Temporada ${S.myYear}`}</h2>${years.length > 1 ? `<div class="mt-seg sm years" role="tablist">${years.slice(0, 3).map((y) => `<button type="button" role="tab" aria-selected="${y === S.myYear}" class="${y === S.myYear ? 'on' : ''}" data-act="my-year" data-y="${y}">${y}</button>`).join('')}</div>` : ''}</div>
     <div class="tiles">
@@ -1761,6 +1781,7 @@ function myRacesCard(d) {
 
 
   ${calendar}
+  ${reservas}
 
   ${participationCard({ rows: hechas, list, sent, ar })}
 
@@ -2309,6 +2330,8 @@ function runnerRegCard(g, opts = {}) {
       ${mine ? soloPairs(g, 'reg', { mine: true }) : ''}
       ${myPubLine(g)}
       ${opts.notes && mine && !S.preview && !notesInRow ? noteBlock(g) : ''}
+      ${mine && open && !g.suspended && !S.preview ? planBlock(g) : ''}
+      ${open && !g.suspended ? lodgeBlock(g) : ''}
       ${opts.notes ? completeBox(g, 'reg', g.id) : ''}
       ${mates}
       ${!open || g.suspended ? '' : mine
@@ -2321,7 +2344,7 @@ function runnerRegCard(g, opts = {}) {
         : `<div class="row join-row">${catSelect(`data-cat="${g.id}" aria-label="Tu categoría"`, myCatDefault(), 'Elige tu categoría')}
            <button class="btn primary" data-act="r-join" data-id="${g.id}">Apuntarme</button></div>`}
     `;
-    return raceFold(g, { key, id: key, mine: !!(mine && !g.suspended), open: !!opts.open, cls: opts.cls || '', noPast: !!opts.noPast, side: `${myPubChip(g)}${state}${payBadge(g, opts)}${carBadge(g)}<span class="rc-n" title="Inscritos del club" aria-label="${g.entries.length} del club inscrito${g.entries.length === 1 ? '' : 's'}">${ico('users')}${g.entries.length}</span>`, body, today });
+    return raceFold(g, { key, id: key, mine: !!(mine && !g.suspended), open: !!opts.open, cls: opts.cls || '', noPast: !!opts.noPast, side: `${myPubChip(g)}${state}${prioChip(mine && open ? planOf(g)?.priority : 0)}${payBadge(g, opts)}${carBadge(g)}${open && !g.suspended ? lodgeBadge(g) : ''}<span class="rc-n" title="Inscritos del club" aria-label="${g.entries.length} del club inscrito${g.entries.length === 1 ? '' : 's'}">${ico('users')}${g.entries.length}</span>`, body, today });
   }
 
 /** Barra de «participaciones futuras» del equipo: cuántas inscripciones hay ya en las próximas carreras, por mes (para animar a apuntarse y a crear carreras). */
@@ -2552,6 +2575,42 @@ async function loadNotes() {
   try { S.notes = (await api.runnerNotes(S.code)) || null; } catch { S.notes = null; }
 }
 const noteOf = (g) => (S.notes && S.notes[g.id]) || '';
+// ---------- plan de carrera: prioridad y hotel ----------
+const PRIO = { 1: 'Máxima', 2: 'Importante', 3: 'Tranquila' };
+const planOf = (g) => (S.plans && S.plans.get(postKeyOf(g))) || null;
+const nightsTxt = (p) => (p.check_in && p.check_out ? (p.check_in.slice(0, 7) === p.check_out.slice(0, 7) ? `${Number(p.check_in.slice(8))}–${dayMon(p.check_out)}` : `${dayMon(p.check_in)} – ${dayMon(p.check_out)}`) : p.check_in ? `desde el ${dayMon(p.check_in)}` : '');
+/** «Cancelación gratis hasta el 1 jul» (o que ya no se puede, o que no la tiene) y si hay que moverse pronto. */
+function cancelInfo(p) {
+  if (!p.hotel) return null;
+  if (!p.free_cancel) return { t: 'sin cancelación gratis', cls: 'no' };
+  if (!p.cancel_until) return { t: 'cancelación gratis', cls: 'ok' };
+  const n = daysTo(p.cancel_until);
+  return n < 0 ? { t: `la cancelación gratis acabó el ${dayMon(p.cancel_until)}`, cls: 'no' } : { t: `cancelable gratis hasta el ${dayMon(p.cancel_until)}${n <= 14 ? ` (${n === 0 ? 'hoy' : n + ' d'})` : ''}`, cls: n <= 14 ? 'soon' : 'ok' };
+}
+const prioChip = (n, full = false) => (n ? `<span class="pl-pr p${n}" title="Prioridad ${n}: ${PRIO[n]}">${n}${full ? `<small>${PRIO[n]}</small>` : ''}</span>` : '');
+const hotelDetail = (p, { who = '' } = {}) => [who, p.hotel_name || 'Hotel', nightsTxt(p), p.rooms ? `${p.rooms} hab.` : '', p.price != null ? euros(p.price) : '', p.platform || ''].filter(Boolean).map(esc).join(' · ');
+/** Debajo de cada fila de Mi calendario: prioridad y, si hay, el hotel reservado (con la cancelación). */
+function planRowLine(g) {
+  const p = planOf(g); if (!p || (!p.priority && !p.hotel)) return '';
+  const ci = cancelInfo(p), unpaid = !myEntry(g)?.paid && !(g.price !== null && g.price !== undefined && g.price !== '' && Number(g.price) === 0);
+  return `<div class="pl-row${p.hotel && unpaid && ci && ci.cls !== 'no' ? ' safe' : ''}">${prioChip(p.priority)}${p.hotel ? `<span class="pl-h">${ico('bed')}<b>${esc(p.hotel_name || 'Hotel reservado')}</b>${nightsTxt(p) ? ` · ${esc(nightsTxt(p))}` : ''}${ci ? ` · <em class="${ci.cls}">${esc(ci.t)}</em>` : ''}</span>` : ''}</div>`;
+}
+/** Bloque del plan en la ficha de una carrera mía: prioridad, hotel y lo que ven los demás. */
+function planBlock(g) {
+  if (!S.plans) return '';   // falta el SQL
+  const p = planOf(g), ci = p && cancelInfo(p);
+  if (!p) return `<button type="button" class="rc-note-add rc-plan-add" data-act="plan-edit" data-id="${g.id}">${ico('bed')}<span>Prioridad y hotel <small>· ¿has contratado hotel?</small></span><b>＋</b></button>`;
+  return `<div class="rc-plan"><div class="rc-note-h">${ico('bed')}<b>Mi plan</b>${prioChip(p.priority, true)}<button type="button" class="btn small ghost" data-act="plan-edit" data-id="${g.id}">Editar</button></div>
+    ${p.hotel ? `<p class="rc-plan-t"><b>${hotelDetail(p)}</b>${p.booked_on ? `<br><small>Reservado el ${esc(dayMon(p.booked_on))}</small>` : ''}${ci ? `<br><em class="${ci.cls}">${esc(ci.t)}</em>` : ''}</p><p class="rc-plan-v">Los compañeros ven el hotel, las fechas y el precio.</p>` : '<p class="rc-plan-t muted">Sin hotel contratado.</p>'}
+    ${p.notes ? `<p class="rc-plan-n">${esc(p.notes)}</p>` : ''}</div>`;
+}
+/** Dónde duermen los compañeros en esta carrera (para decidirse a ir). */
+function lodgeBlock(g) {
+  const l = S.lodge && S.lodge.get(postKeyOf(g)); if (!l || !l.length) return '';
+  return `<div class="rc-lodge"><p class="rc-lodge-h">${ico('bed')}<b>Alojamiento del club</b></p><ul>${l.map((x) => `<li><b>${esc((x.name || '').split(' ')[0])}</b> · ${hotelDetail(x)}</li>`).join('')}</ul></div>`;
+}
+/** Insignia de la cabecera de una ficha: cuántos compañeros ya tienen hotel. */
+const lodgeBadge = (g) => { const n = (S.lodge && S.lodge.get(postKeyOf(g)) || []).length; return n ? `<span class="rc-lodge-b" title="${n} del club con hotel reservado">${ico('bed')}${n}</span>` : ''; };
 /** Pestañita «Mis notas» de una inscripción mía (solo en Mi temporada): hotel, coche, quién va contigo… */
 const noteBlock = (g) => {
   if (!S.notes) return '';
@@ -5770,6 +5829,37 @@ function askCar(name, cur = null) {
   });
 }
 
+/** Plan de una carrera: prioridad 1/2/3 y, si hay, el hotel. Devuelve el plan, 'del' (quitarlo todo) o null (cancelar). */
+function askPlan(name, cur = null, { canPrio = true } = {}) {
+  return new Promise((resolve) => {
+    const dlg = document.getElementById('dialog'), p = cur || {}, v = (x) => esc(x ?? '');
+    dlg.innerHTML = `<form method="dialog" class="dlg dlg-plan"><h2>${ico('bed')} Mi plan</h2><p><b>${esc((name || '').toLocaleUpperCase('es'))}</b></p>
+      ${canPrio ? `<fieldset class="pl-prio"><legend>Prioridad <small>(solo la ves tú)</small></legend><div>${[[0, 'Sin', ''], [1, '1', 'Máxima'], [2, '2', 'Importante'], [3, '3', 'Tranquila']].map(([n, l, t]) => `<label class="p${n}"><input type="radio" name="prio" value="${n}"${(p.priority || 0) === n ? ' checked' : ''}><span><b>${l}</b>${t ? `<small>${t}</small>` : ''}</span></label>`).join('')}</div></fieldset>` : ''}
+      <label class="pl-chk"><input type="checkbox" name="hotel"${p.hotel ? ' checked' : ''}> <b>¿Has contratado hotel?</b></label>
+      <div class="pl-hotel"${p.hotel ? '' : ' hidden'}>
+        <label>Hotel o alojamiento<input name="hotel_name" maxlength="120" placeholder="Hotel, apartamento…" value="${v(p.hotel_name)}"></label>
+        <div class="pl-2"><label>Entrada<input name="check_in" type="date" value="${v(p.check_in)}"></label><label>Salida<input name="check_out" type="date" value="${v(p.check_out)}"></label></div>
+        <div class="pl-2"><label>Habitaciones<input name="rooms" type="number" inputmode="numeric" min="1" max="20" placeholder="2" value="${v(p.rooms)}"></label><label>Precio total (€)<input name="price" type="number" inputmode="decimal" step="0.01" min="0" max="99999" placeholder="180" value="${v(p.price)}"></label></div>
+        <div class="pl-2"><label>Reservado con<input name="platform" maxlength="80" placeholder="Booking, directo…" value="${v(p.platform)}"></label><label>Día de la reserva<input name="booked_on" type="date" max="${todayISO()}" value="${v(p.booked_on)}"></label></div>
+        <label class="pl-chk"><input type="checkbox" name="free_cancel"${p.free_cancel ? ' checked' : ''}> Cancelación gratuita</label>
+        <label class="pl-cu"${p.free_cancel ? '' : ' hidden'}>Cancelable gratis hasta<input name="cancel_until" type="date" value="${v(p.cancel_until)}"></label>
+        <p class="hint" data-nofold>Los compañeros verán el hotel, las fechas, las habitaciones y el precio. Así saben dónde dormís los que vais.</p>
+      </div>
+      <label>Notas privadas <small class="muted">(solo tú)</small><textarea name="notes" rows="2" maxlength="1000" placeholder="Nº de reserva, quién comparte habitación…">${esc(p.notes || '')}</textarea></label>
+      <div class="dlg-actions"><button value="ok" class="btn primary">Guardar</button>${cur ? '<button value="del" class="btn danger" formnovalidate>Quitar mi plan</button>' : ''}<button value="" class="btn" formnovalidate>Cancelar</button></div></form>`;
+    const q = (n) => dlg.querySelector(`[name="${n}"]`), hot = q('hotel'), box = dlg.querySelector('.pl-hotel'), fc = q('free_cancel'), cu = dlg.querySelector('.pl-cu');
+    hot.onchange = () => { box.hidden = !hot.checked; }; fc.onchange = () => { cu.hidden = !fc.checked; };
+    dlg.onclose = () => {
+      const r = dlg.returnValue; if (r === 'del') return resolve('del'); if (r !== 'ok') return resolve(null);
+      const num = (n) => { const t = q(n).value.trim().replace(',', '.'); return t === '' || !(Number(t) >= 0) ? null : Number(t); }, h = hot.checked;
+      resolve({ priority: Number(dlg.querySelector('[name="prio"]:checked')?.value || 0) || null, hotel: h, hotel_name: q('hotel_name').value.trim(), check_in: q('check_in').value || null, check_out: q('check_out').value || null,
+        rooms: num('rooms'), price: num('price'), platform: q('platform').value.trim(), booked_on: q('booked_on').value || null, free_cancel: fc.checked, cancel_until: fc.checked ? q('cancel_until').value || null : null, notes: q('notes').value.trim() });
+    };
+    dlg.returnValue = '';
+    if (!dlg.open) dlg.showModal();
+  });
+}
+
 function askNote(name, current = '') {
   return new Promise((resolve) => {
     const dlg = document.getElementById('dialog');
@@ -5829,7 +5919,7 @@ function askChronicle(x, post, group = null) {
       : inGrace ? `<div class="grp-row wait"><span class="grp-n"><b>${esc(g.name)}</b><small>${esc(g.category || '')} · falta su resultado</small></span><span class="grp-v">${ico('clock')}aún lo puede poner él</span></div>`
       : `<div class="grp-row" data-rid="${esc(g.runner_id)}"><span class="grp-n"><b>${esc(g.name)}</b><small>${esc(g.category || '')} · falta su resultado</small></span><span class="grp-in"><input inputmode="numeric" data-grp="pos" placeholder="Puesto" aria-label="Puesto de ${esc(g.name)}" value="${g.position || ''}"><input inputmode="numeric" data-grp="gen" placeholder="General" aria-label="Puesto en la general de ${esc(g.name)}" value="${g.general || ''}"><input data-grp="time" placeholder="h:mm:ss" aria-label="Tiempo de ${esc(g.name)}" value="${g.time ? esc(formatTime(g.time)) : ''}"></span><label class="check grp-dnf"><input type="checkbox" data-grp="dnf"> 🚫 Abandonó (sin puesto ni tiempo)</label></div>`;
     const groupHtml = others.length ? `<fieldset class="chro-group"><legend>Resultados de tus compañeros</legend><p class="muted small">${lockedByGrace ? `Los 2 primeros días cada uno pone su resultado. Si siguen sin ponerlo, desde el <b>${esc(formatDate(openOn, false))}</b> podrás ponerlo tú y enviar la crónica con todo.` : 'Si falta el de alguno, ponlo tú: así cuenta para todos y el post sale completo.'}</p>${!inGrace && others.some((g) => !grpDone(g)) ? '<div class="grp-head"><span>Puesto</span><span>General</span><span>Tiempo</span></div>' : ''}${others.map(grpRow).join('')}</fieldset>` : '';
-    const slot = (i) => `<label class="chro-ph" data-slot="${i}">${ico('camera')}<span>Foto ${i + 1}${i ? ' (opcional)' : ' (necesaria)'}</span><img alt="" hidden><button type="button" class="chro-ph-x" data-chro-del="${i}" aria-label="Quitar la foto ${i + 1}" title="Quitar esta foto" hidden>${icon('M18 6L6 18M6 6l12 12')}</button><input type="file" accept="image/*" data-chro-photo="${i}" hidden></label>`;
+    const slot = (i) => `<label class="chro-ph" data-slot="${i}">${ico('camera')}<span>Foto ${i + 1}${i ? ' (opcional)' : ' (necesaria)'}</span><img alt="" hidden><input type="file" accept="image/*" data-chro-photo="${i}" hidden><button type="button" class="chro-ph-x" data-chro-del="${i}" aria-label="Quitar la foto ${i + 1}" title="Quitar esta foto" hidden>${icon('M18 6L6 18M6 6l12 12')}</button></label>`;
     const blocked = !locked && data && !data.complete;
     const todo = blocked ? `<div class="chro-need"><p><b>Antes de escribirla falta completar:</b></p><ul>
         ${data.missRace.length ? `<li>${ico('flag')}<span>Datos de la carrera: <b>${esc(data.missRace.join(', '))}</b></span><a class="btn small" href="${data.raceHref}" data-chro-close>Completar</a></li>` : ''}
@@ -6328,7 +6418,7 @@ async function runnerDo(choice, r) {
     if (!view) return;
     S.preview = { name: r.name, sqlOk: Array.isArray(view.my_results) }; S.previewCode = r.code;
     S.myKit = null; S.myShift = null; S.shiftOn = false;   // lo del corredor anterior no se arrastra
-    S.runnerData = view; S.myOpen = true; await loadNews(); await loadChron(); await loadKit(); await loadShift();
+    S.runnerData = view; S.myOpen = true; await loadNews(); await loadChron(); await loadPlan(); await loadKit(); await loadShift();
     go('#/vista');
   } else if (choice === 'open') {
     await api.signOut(); S.session = null; S.data = null; go('#/c/' + r.code);
@@ -6593,6 +6683,18 @@ const actions = {
   },
   // Pago de la inscripción: lo marca el corredor (con el importe, opcional); los compañeros ven solo «pagada»
   'car-open'(el) { openCars(el.dataset.id); },
+  async 'plan-edit'(el) {
+    if (S.preview || !S.plans) return;
+    const d = S.runnerData, key = el.dataset.key, g = key ? d.registrations.find((x) => postKeyOf(x) === key) || (() => { const q = S.plans.get(key); return q ? { name: q.name, date: q.date } : null; })() : d.registrations.find((x) => x.id === el.dataset.id);
+    if (!g) return;
+    const k = postKeyOf(g), cur = S.plans.get(k) || null, mine = !!(g.entries && myEntry(g));
+    const r = await askPlan(g.name, cur, { canPrio: mine || !!cur?.priority });
+    if (r === null) return;
+    const body = r === 'del' ? { key: k, name: g.name, date: g.date } : { key: k, name: g.name, date: g.date, ...r };
+    if (r.hotel && r.check_in && r.check_out && r.check_out < r.check_in) return toast('La salida no puede ser antes de la entrada', true);
+    const ok = await run(async () => { await api.runnerPlanSave(S.code, body); await loadPlan(); return true; }, r === 'del' ? 'Plan quitado' : '✓ Plan guardado');
+    if (ok) render();
+  },
   async 'note-edit'(el) {
     const g = S.runnerData.registrations.find((x) => x.id === el.dataset.id); if (!g || S.preview) return;
     const t = await askNote(g.name, noteOf(g));
@@ -7426,7 +7528,7 @@ document.addEventListener('visibilitychange', async () => {
 
 // ---------- eventos (delegados) ----------
 
-const RUNNER_ACTIONS = new Set(['stages-edit', 'stage-res', 'pair-edit', 'pair-answer', 'chro-write', 'ar-open', 'cal-tab', 'ar-tab', 'eq-tab', 'circuit-pick', 'r-web', 'note-edit', 'car-open', 'w-sign', 'w-del', 'w-repeat', 'w-add-fed', 'w-add-reg', 'r-join', 'r-leave', 'r-new', 'r-new-fed', 'r-forget', 'r-refresh', 'r-joined', 'r-paid', 'r-join-go', 'r-delete-mine', 'r-join-race', 'circ-cancel', 'news-reply']);
+const RUNNER_ACTIONS = new Set(['plan-edit', 'stages-edit', 'stage-res', 'pair-edit', 'pair-answer', 'chro-write', 'ar-open', 'cal-tab', 'ar-tab', 'eq-tab', 'circuit-pick', 'r-web', 'note-edit', 'car-open', 'w-sign', 'w-del', 'w-repeat', 'w-add-fed', 'w-add-reg', 'r-join', 'r-leave', 'r-new', 'r-new-fed', 'r-forget', 'r-refresh', 'r-joined', 'r-paid', 'r-join-go', 'r-delete-mine', 'r-join-race', 'circ-cancel', 'news-reply']);
 // los enlaces de la ventana emergente (p. ej. las carreras de un compañero) cierran la ventana al navegar
 document.getElementById('dialog').addEventListener('click', (ev) => { if (ev.target.closest('a[href^="#/"]')) ev.currentTarget.close(); });
 $app.addEventListener('click', (ev) => {

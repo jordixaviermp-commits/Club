@@ -261,6 +261,10 @@ export function supabaseApi(url, key) {
     },
     async runnerRaceGroup(code, kind, id) { try { return ok(await sb.rpc('runner_race_group', { p_code: code, p_kind: kind, p_id: id })); } catch { return null; } },   // null = falta el SQL
     async runnerChroPosts(code) { try { return ok(await sb.rpc('runner_chronicle_posts', { p_code: code })); } catch { return null; } },   // null = falta el SQL
+    // Plan de carrera (prioridad + hotel). null = falta el SQL
+    async runnerPlans(code) { try { return ok(await sb.rpc('runner_plans', { p_code: code })); } catch { return null; } },
+    async runnerLodgingTeam(code) { try { return ok(await sb.rpc('runner_lodging_team', { p_code: code })); } catch { return null; } },
+    async runnerPlanSave(code, p) { ok(await sb.rpc('runner_plan_save', { p_code: code, p_key: p.key, p_name: p.name, p_date: p.date || null, p_priority: p.priority || null, p_hotel: !!p.hotel, p_hotel_name: p.hotel_name || null, p_booked_on: p.booked_on || null, p_check_in: p.check_in || null, p_check_out: p.check_out || null, p_rooms: p.rooms || null, p_price: p.price ?? null, p_platform: p.platform || null, p_free_cancel: p.hotel ? !!p.free_cancel : null, p_cancel_until: p.cancel_until || null, p_notes: p.notes || null })); },
     async listChroPosts() { const { data, error } = await sb.from('chronicle_posts').select('*').order('created_at', { ascending: false }); return error ? null : data; },
     async getChroPhotos(id) { return ok(await sb.from('chronicle_photos').select('ord,data').eq('post_id', id).order('ord')); },
     async updateChroPost(id, patch) { ok(await sb.from('chronicle_posts').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id)); },
@@ -1034,6 +1038,19 @@ export function demoApi(storage = globalThis.localStorage) {
       const me = byCode(code), d = load(), name = (rid) => (d.runners.find((r) => r.id === rid) || {}).name || 'Corredor';
       if (kind === 'reg') return (d.registration_entries || []).filter((e) => e.registration_id === id).map((e) => ({ runner_id: e.runner_id, name: name(e.runner_id), category: e.category || null, position: e.self_position || null, general: e.self_general_position || null, time: e.self_time_seconds || null, dnf: !!e.self_dnf, me: e.runner_id === me.id })).sort((a, b) => (b.me - a.me) || a.name.localeCompare(b.name));
       return (d.results || []).filter((x) => x.race_id === id && x.runner_id).map((x) => ({ runner_id: x.runner_id, name: x.runner_name || name(x.runner_id), category: x.category || null, position: x.position || null, general: x.general_position || null, time: x.time_seconds || null, dnf: !!x.dnf, me: x.runner_id === me.id })).sort((a, b) => (b.me - a.me) || a.name.localeCompare(b.name));
+    },
+    async runnerPlans(code) { const me = byCode(code); return (load().race_plan || []).filter((x) => x.runner_id === me.id).map(({ runner_id, ...r }) => r); },
+    async runnerLodgingTeam(code) { const me = byCode(code), d = load(), today = new Date().toISOString().slice(0, 10); return (d.race_plan || []).filter((x) => x.hotel && x.runner_id !== me.id && (x.date || today) >= today).map((x) => ({ key: x.key, runner_id: x.runner_id, name: (d.runners.find((r) => r.id === x.runner_id) || {}).name, hotel_name: x.hotel_name, check_in: x.check_in, check_out: x.check_out, rooms: x.rooms, price: x.price, platform: x.platform, free_cancel: x.free_cancel, cancel_until: x.cancel_until })); },
+    async runnerPlanSave(code, p) {
+      const me = byCode(code), d = load(); d.race_plan = d.race_plan || [];
+      d.race_plan = d.race_plan.filter((x) => !(x.runner_id === me.id && x.key === p.key));
+      if (p.priority && ![1, 2, 3].includes(+p.priority)) throw new Error('datos_no_validos');
+      if (p.hotel && p.check_in && p.check_out && p.check_out < p.check_in) throw new Error('datos_no_validos');
+      if (p.priority || p.hotel || (p.notes || '').trim()) d.race_plan.push({ runner_id: me.id, key: p.key, name: p.name, date: p.date || null, priority: p.priority ? +p.priority : null, hotel: !!p.hotel,
+        hotel_name: p.hotel ? p.hotel_name || null : null, booked_on: p.hotel ? p.booked_on || null : null, check_in: p.hotel ? p.check_in || null : null, check_out: p.hotel ? p.check_out || null : null,
+        rooms: p.hotel ? p.rooms || null : null, price: p.hotel ? p.price ?? null : null, platform: p.hotel ? p.platform || null : null, free_cancel: p.hotel ? !!p.free_cancel : null,
+        cancel_until: p.hotel && p.free_cancel ? p.cancel_until || null : null, notes: (p.notes || '').trim() || null });
+      save();
     },
     async runnerChroPosts(code) { const me = byCode(code); return (load().chronicle_posts || []).filter((x) => x.runner_id === me.id).map((x) => ({ key: x.race_key, name: x.race_name, body: x.body, status: x.status, photos: x.photos, final: ['lista', 'publicada'].includes(x.status) ? (x.final_text || null) : null, pub_at: x.published_at || null, edits: x.edits || 0 })); },
     async listChroPosts() { requireAdmin(); return clone((load().chronicle_posts || []).map((x) => ({ post_url: null, ...x })).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))); },

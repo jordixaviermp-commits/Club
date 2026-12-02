@@ -1409,5 +1409,20 @@ reset role;
 update chronicle_posts set status = 'lista' where race_key = '2026-06-06|prova dos envios';
 set role anon;
 select pg_temp.expect_fail($q$select runner_chronicle_send('codigo-valorador-dos-02', '2026-06-06|prova dos envios', 'Prova dos envios', '2026-06-06', 'Ya en proceso', null, null)$q$, 'crónica: en proceso tampoco se edita');
+-- ===== Plan de carrera: prioridad y hotel (solo el hotel lo ven los compañeros) =====
+reset role;
+set role anon;
+select runner_plan_save('codigo-valorador-dos-02', '2027-07-10|gran trail', 'Gran Trail', '2027-07-10', 1, true, 'Hotel Vista', '2026-12-01', '2027-07-09', '2027-07-11', 2, 180.50, 'Booking', true, '2027-07-01', 'nota privada');
+select pg_temp.check((select (j->0->>'priority')::int = 1 and j->0->>'hotel_name' = 'Hotel Vista' and (j->0->>'rooms')::int = 2 and j->0->>'notes' = 'nota privada' from (select runner_plans('codigo-valorador-dos-02') j) q), 'plan: el corredor ve el suyo completo');
+select pg_temp.check(runner_plans('codigo-valorador-uno-01') = '[]'::jsonb, 'plan: no ve el de otro');
+select pg_temp.check((select j->0->>'hotel_name' = 'Hotel Vista' and j->0->>'name' is not null and not (j->0 ? 'priority') and not (j->0 ? 'notes') from (select runner_lodging_team('codigo-valorador-uno-01') j) q), 'plan: el compañero ve el hotel pero no la prioridad ni las notas');
+select pg_temp.check(runner_lodging_team('codigo-valorador-dos-02') = '[]'::jsonb, 'plan: en el equipo no se ve a uno mismo');
+select pg_temp.expect_fail($q$select runner_plan_save('codigo-valorador-dos-02', '2027-07-10|gran trail', 'Gran Trail', '2027-07-10', 4, false, null, null, null, null, null, null, null, null, null, null)$q$, 'plan: prioridad solo 1, 2 o 3');
+select pg_temp.expect_fail($q$select runner_plan_save('codigo-valorador-dos-02', '2027-07-10|gran trail', 'Gran Trail', '2027-07-10', 2, true, 'H', null, '2027-07-12', '2027-07-11', 1, 10, null, false, null, null)$q$, 'plan: la salida no puede ser antes de la entrada');
+select pg_temp.expect_fail($q$select runner_plan_save('codigo-no-existe', '2027-07-10|gran trail', 'Gran Trail', '2027-07-10', 1, false, null, null, null, null, null, null, null, null, null, null)$q$, 'plan: enlace no válido');
+select pg_temp.expect_fail($q$select count(*) from runner_race_plan$q$, 'plan: el anónimo no lee la tabla');
+select runner_plan_save('codigo-valorador-dos-02', '2027-07-10|gran trail', 'Gran Trail', '2027-07-10', null, false, null, null, null, null, null, null, null, null, null, null);
+select pg_temp.check(runner_plans('codigo-valorador-dos-02') = '[]'::jsonb, 'plan: sin prioridad, hotel ni notas la fila desaparece');
+reset role;
 set role anon;
 \echo TODAS LAS PRUEBAS SQL OK
