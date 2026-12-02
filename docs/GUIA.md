@@ -539,3 +539,4 @@ Si algún día te paso una versión nueva de este archivo, se repite este mismo 
 - Mi plan · hotel: **«Comparto con»** es ahora un desplegable cerrado (muestra «nadie» o los nombres elegidos); al tocarlo sale un buscador y la lista con su propio scroll, para no alargar la ventana con todos los compañeros.
 - Ficha de carrera: la línea **«Individual · ¿por parejas?»** tampoco sale ya dentro de las carreras por etapas (solo si ya hay pareja o una invitación); se cambia en Editar carrera.
 - Hotel: el icono pasa a ser una **cama con una luna** (dormir fuera de casa). Al tocarlo se abre **directamente el formulario del hotel** (sin la casilla «¿Has contratado hotel?»): el nombre es obligatorio, «Guardar» lo guarda y «Cancelar» sale sin cambios; «Quitar mi hotel» solo aparece si ya había uno.
+- Mi temporada · **Mis reservas**: la flecha del desplegable queda al **fondo a la derecha**, igual que en las demás secciones (estaba pegada al texto).
