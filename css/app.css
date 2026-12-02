@@ -3745,3 +3745,17 @@ main { will-change: auto; }
 /* Mi temporada: sin la franja de color a la izquierda de cada sección; en su lugar, una línea fina que rodea toda la tarjeta */
 .mt2 .card.ar-card::before, .mt2 .card.cal-card::before, .mt2 .card.nums-block::before { display: none !important; }
 .mt2 .sum-card, .mt2 .card.ar-card, .mt2 .card.cal-card, .mt2 .card.nums-block, .mt2 .part-card { box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(0,0,0,.06); }
+
+/* Ficha: arriba lo importante y grande (Inscrito, pagar, coche, hotel, editar); debajo, más pequeño, lo ocasional (web, pacing, calendario, notas y anular) */
+.rc-tg1 { gap: .4rem; flex-wrap: nowrap; }
+.rc-tg1 .rc-tool:not(.lab) { min-width: 40px; }
+.btn.joined-btn.rc-joined { width: auto; flex: none; min-height: 44px; padding: 0 .65rem; gap: .3rem; display: inline-flex; align-items: center; justify-content: center; font-size: .9rem; white-space: nowrap; }
+.rc-joined .ico { width: 16px; height: 16px; }
+.rc-tg2 { flex-wrap: nowrap; width: 100%; gap: .4rem; }
+.rc-tg2 .rc-tool.susp, .rc-tg2 .rc-susp { margin-left: auto; }
+.rc-tg2 .rc-tool.has-note { background: color-mix(in srgb, var(--warn) 22%, var(--card)); border-color: color-mix(in srgb, #c99400 55%, var(--line)); }
+.rc-tg1 .rc-tool.pay { flex: none; } .rc-tg1 .rc-tool.pay svg { display: none; }   /* pagar: solo el texto («Pagar» punteado en ámbar o «25 €» en verde) para que quepan los cinco */
+.rc-tg2 .rc-tool { flex: none; white-space: nowrap; padding: 0 .55rem; min-width: 36px; }
+.rc-tg2 .rc-tool .rc-tl { white-space: nowrap; }
+.rc-tg1 { gap: .3rem; } .btn.joined-btn.rc-joined { padding: 0 .55rem; }
+.rc-tg1 .rc-tool.pay { padding-left: .6rem; padding-right: .6rem; }
