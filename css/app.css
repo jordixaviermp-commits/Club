@@ -3799,3 +3799,23 @@ main { will-change: auto; }
 .rc-car.rc-hotel .ico.hot-ic, .rc-lodge-b .ico.hot-ic { width: 20px; height: 20px; margin: -3px 0; }
 .rc-panel-h .ico.hot-ic, .rc-note-h .ico.hot-ic, .mt-h .ico.hot-ic { width: 22px; height: 22px; }
 .pl-h .ico.hot-ic, .rc-lodge-h .ico.hot-ic { width: 18px; height: 18px; }
+
+/* «N del club»: tres columnas fijas (nombre · categoría · pagada) para que todo quede alineado; sale abierto al entrar */
+.club-det .people li, .rcard .club-det .people li { display: grid; grid-template-columns: minmax(0, 1fr) 3rem 4.6rem; align-items: center; gap: .4rem; padding-right: .75rem !important; }
+.club-det .people li .pp-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.club-det .people li .pp-c { margin: 0 !important; text-align: center; color: var(--muted); font-weight: 600; }
+.club-det .people li .pp-s { display: flex; justify-content: flex-end; }
+.paid-st { display: inline-flex; align-items: center; gap: 3px; padding: 0 .45rem; height: 20px; border-radius: 99px; font-style: normal; font-size: .68rem; font-weight: 800; color: var(--ok-2, var(--ok)); background: color-mix(in srgb, var(--ok) 14%, var(--card)); white-space: nowrap; } .paid-st .ico { width: 12px; height: 12px; stroke-width: 3; }
+
+/* Insignias de la cabecera de una carrera (prioridad, pago, coche, hotel, nº de compañeros): todas del mismo alto y con iconos del mismo tamaño */
+.rc-side .rc-pay, .rc-side .rc-car, .rc-side .rc-lodge-b, .rc-side .pl-pr, .rc-sum .rc-pay, .rc-sum .rc-car, .rc-sum .rc-lodge-b, .rc-sum .pl-pr { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; height: 22px; padding: 0 .5rem; gap: .25rem; font-size: .74rem; font-weight: 800; line-height: 1; }
+.rc-sum .rc-pay .ico, .rc-sum .rc-car .ico, .rc-sum .rc-lodge-b .ico, .rc-side .rc-pay .ico, .rc-side .rc-car .ico, .rc-side .rc-lodge-b .ico { width: 15px; height: 15px; margin: 0; }
+.rc-sum .rc-car.rc-hotel .ico.hot-ic, .rc-sum .rc-lodge-b .ico.hot-ic, .rc-side .rc-car.rc-hotel .ico.hot-ic, .rc-side .rc-lodge-b .ico.hot-ic { width: 16px; height: 16px; margin: 0; }
+.rc-sum .rc-n .ico, .rc-side .rc-n .ico { width: 15px; height: 15px; }
+.rc-sum .rc-lodge-b, .rc-side .rc-lodge-b { border-width: 1.5px; }
+
+/* Iconos de la ficha: mismo tamaño en cada línea (22 px arriba, 18 px abajo, 20 px en los recuadros) */
+.rc-tg1 .rc-tool .ico, .rc-tg1 .rc-tool .ico.hot-ic { width: 22px; height: 22px; }
+.rc-tg2 .rc-tool .ico { width: 18px; height: 18px; }
+.rc-panel-h .ico, .rc-panel-h .ico.hot-ic, .rc-note-h .ico, .rc-note-h .ico.hot-ic { width: 20px; height: 20px; }
+.club-det .people { grid-auto-flow: row; } .club-det .people li { grid-template-columns: minmax(0, 1fr) 2.4rem 4.8rem; } .club-det .people li .pp-c { text-align: right; }
