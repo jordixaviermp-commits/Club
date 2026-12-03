@@ -1035,16 +1035,18 @@ function modFilterBar(regs, me = null) {
 }
 
 /** Lista de carreras agrupada por mes, con cabecera plegable («Diciembre 2026 · 4 carreras · 👥 6»). */
-function monthList(list, card) {
+function monthList(list, card, { stackIds = null } = {}) {
   const groups = new Map();
   for (const g of list) (groups.get(g.date.slice(0, 7)) || groups.set(g.date.slice(0, 7), []).get(g.date.slice(0, 7))).push(g);
   return [...groups].sort(([a], [b]) => a.localeCompare(b)).map(([ym, items]) => {
     const [y, m] = ym.split('-').map(Number);
-    const folded = S.fold.has(ym);
+    // un mes cuyas carreras ya salen todas en la pila de arriba sale plegado (con su cuenta, para que no parezca vacío); un toque lo abre
+    const auto = !!stackIds && items.length > 0 && items.every((g) => stackIds.has(g.id));
+    const folded = auto ? !S.open?.[`mf-${ym}`] : S.fold.has(ym);
     const people = new Set(items.flatMap((g) => (g.entries || []).map((e) => e.runner_id))).size;
-    return `<button class="month-head${folded ? ' folded' : ''}" data-act="month-fold" data-m="${ym}" aria-expanded="${!folded}">
+    return `<button class="month-head${folded ? ' folded' : ''}" data-act="month-fold" data-m="${ym}"${auto ? ' data-auto="1"' : ''} aria-expanded="${!folded}">
       <span class="mh-name">${MONTH_NAMES[m - 1][0].toUpperCase() + MONTH_NAMES[m - 1].slice(1)} ${y}</span>
-      <span class="mh-meta">${items.length} carrera${items.length === 1 ? '' : 's'}${people ? ` · 👥 ${people}` : ''}</span><i class="mh-arrow" aria-hidden="true">▾</i></button>
+      <span class="mh-meta">${items.length} carrera${items.length === 1 ? '' : 's'}${people ? ` · 👥 ${people}` : ''}${auto && folded ? ' · arriba' : ''}</span><i class="mh-arrow" aria-hidden="true">▾</i></button>
       ${folded ? '' : items.map(card).join('')}`;
   }).join('');
 }
@@ -2494,8 +2496,8 @@ function viewRunnerHome() {
   const calHtml = (gridOnly = false) => calendarView(regs, card, isMine, { done, doneCard: (r) => doneRaceCard(r, { meId: me.id }), shiftGroup: S.myShift, gridOnly, split: gridOnly });
   const listHtml = () => {
     // las carreras de la semana de arriba (pila de «Próximas carreras») no se repiten aquí: solo el resto
-    const stackOn = normalize(S.q.runner || '').length < 2, inStack = stackOn ? new Set(proxWeek(regs, today).races.map((g) => g.id)) : new Set(), rest = upcoming.filter((g) => !inStack.has(g.id));
-    return `${upcoming.length ? monthList(rest, card) : `<p class="empty">${filtersOn(me) ? 'Ninguna carrera próxima con estos filtros. <button class="link" data-act="filters-clear">Quitar filtros</button>' : 'Todavía no hay carreras abiertas.'}</p>`}`;
+    const stackOn = normalize(S.q.runner || '').length < 2, inStack = stackOn ? new Set(proxWeek(regs, today).races.map((g) => g.id)) : new Set(), rest = upcoming;
+    return `${upcoming.length ? monthList(rest, card, { stackIds: inStack }) : `<p class="empty">${filtersOn(me) ? 'Ninguna carrera próxima con estos filtros. <button class="link" data-act="filters-clear">Quitar filtros</button>' : 'Todavía no hay carreras abiertas.'}</p>`}`;
   };
   const searching = normalize(S.q.runner || '').length >= 2;
   // sin buscar: encima de las carreras, DOS páginas que se deslizan de lado (Movimientos · Calendario); las carreras salen siempre debajo, sea cual sea la página
@@ -6925,7 +6927,7 @@ const actions = {
     const head = $app.querySelector(`.month-head[data-m="${ym}"]`);
     if (head) head.scrollIntoView({ behavior: 'smooth', block: 'start' });
   },
-  'month-fold'(el) { const m = el.dataset.m; S.fold.has(m) ? S.fold.delete(m) : S.fold.add(m); render(); },
+  'month-fold'(el) { const m = el.dataset.m; if (el.dataset.auto) { (S.open ||= {})[`mf-${m}`] = !S.open[`mf-${m}`]; render(); return; } S.fold.has(m) ? S.fold.delete(m) : S.fold.add(m); render(); },
   'cal-month'(el) { S.calMonth = addMonths(S.calMonth, Number(el.dataset.n)); S.calDay = null; render(); },
   'cal-goto'(el) { S.calMonth = el.dataset.m; S.calDay = null; render(); },
   'cal-day'(el) {
