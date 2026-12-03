@@ -2448,12 +2448,12 @@ function teamPulse(d, part = 'all') {   // part: 'all' (todo en una tarjeta) · 
 /** Tarjeta «Planificar ruta» (herramienta ruta/): va en Carreras, justo bajo el buscador. */
 const rutaCard = () => `<a class="card ruta-card" href="ruta/">${ico('route', 'ruta-ic')}<span class="ruta-txt"><b>Planificar ruta <span class="new-tag">NUEVO</span></b><small class="muted">Sube tu track y mira viento, tiempo y subidas</small></span><span class="mrow-go" aria-hidden="true">${ico('go')}</span></a>`;
 
-/** La próxima carrera del equipo, bien resaltada: que se vea la semana en la que compite el club aunque quien mira no participe. */
+/** La próxima carrera del equipo, bien resaltada: que se vea la semana en la que compite el club aunque quien mira no participe. Solo salen las carreras donde hay alguien del club apuntado. */
 /** Las próximas carreras de la tarjeta de arriba: todas las que caen en los 7 días siguientes (contando desde hoy, o desde la primera carrera si hasta entonces no hay ninguna), incluidas las que ya han empezado. No se corta por semanas de calendario: una carrera a 3 días sale aunque sea de la semana que viene. */
 function proxWeek(list, today) {
   const addDay = (iso, n) => { const t = new Date(iso + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
   const last = (g) => g.end_date || g.date;
-  const all = list.filter((g) => !g.suspended && last(g) >= today).sort((a, b) => a.date.localeCompare(b.date) || String(a.name).localeCompare(String(b.name), 'es'));
+  const all = list.filter((g) => !g.suspended && last(g) >= today && (g.entries || []).length).sort((a, b) => a.date.localeCompare(b.date) || String(a.name).localeCompare(String(b.name), 'es'));
   if (!all.length) return { races: [] };
   const from = all[0].date <= addDay(today, 7) ? today : all[0].date, to = addDay(from, 7);
   return { races: all.filter((g) => g.date <= to) };
