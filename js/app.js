@@ -2483,10 +2483,12 @@ function nextRacesBanner(d, list) {
 
 function viewRunnerHome() {
   const d = S.runnerData, me = d.me, today = d.today || todayISO();
-  const regs = regFilter(d.registrations, me);
+  // Carreras enseña solo las carreras donde va alguien del club; las que no tienen a nadie apuntado solo salen al buscarlas (la lupa de arriba o el buscador)
+  const withTeam = (list) => (normalize(S.q.runner || '').length >= 2 ? list : list.filter((g) => (g.entries || []).length));
+  const regs = regFilter(withTeam(d.registrations), me);
   const upcoming = regs.filter((g) => g.date >= today);
   const card = (g) => runnerRegCard(g);
-  modFilterBar(d.registrations, me); // calcula S.fd (botón y ventana de filtros)
+  modFilterBar(withTeam(d.registrations), me); // calcula S.fd (botón y ventana de filtros)
   const isMine = (g) => (g.entries || []).some((e) => e.runner_id === me.id) || (g.results || []).some((x) => x.runner_id === me.id);
   const done = byMod((S.team?.races || []).filter((r) => (r.results || []).length));
   const calHtml = (gridOnly = false) => calendarView(regs, card, isMine, { done, doneCard: (r) => doneRaceCard(r, { meId: me.id }), shiftGroup: S.myShift, gridOnly, split: gridOnly });
