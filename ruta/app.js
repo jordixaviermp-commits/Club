@@ -53,6 +53,7 @@ const SVG = { up: 'M12 16V4M7 9l5-5 5 5M4 20h16', hist: 'M12 7v5l3 2M3 12a9 9 0 
 const svg = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SVG[k]}"/></svg>`;
 const S = {
   id: null, name: '', raw: null, reversed: false, track: null, climbs: [], samples: [], tl: null, etas: [], along: null,
+  surf: null, sLoading: false, sErr: '', sProg: '',
   eleSrc: 'file', dem: null, demLoading: false, demErr: '', fountains: null, fLoading: false, fErr: '',
   start: paramStart() || defaultStart(), stage: 'setup', range: null, climbView: 'medianas', profColor: 'subidas',
   pace: { mode: 'speed', kmh: 27, pFlat: 200, pClimb: 220, rider: 72, bike: 8, terrain: 'road', stopsPH: 0 },
@@ -188,6 +189,49 @@ async function fetchFountains(force = false) {
   store.set(K_FONT, all);
   update();
 }
+/** Firme de la ruta (carretera, pista, sendero) desde OpenStreetMap, por trozos de ~30 km; se guarda por ruta y sentido. */
+const K_SURF = 'ruta-superficie';
+const surfKey = () => `${S.id}|${S.reversed ? 'r' : 'n'}`;
+async function fetchSurface(force = false) {
+  if (S.sLoading || !S.full) return;
+  const cache = store.get(K_SURF, {});
+  if (!force && cache[surfKey()]) { S.surf = cache[surfKey()]; return update(); }
+  const key = surfKey(), P = S.full.points, chunks = R.surfaceChunks(P);
+  S.sLoading = true; S.sErr = ''; S.surf = { at: Date.now(), segs: [] };
+  for (let k = 0; k < chunks.length; k++) {
+    if (key !== surfKey()) { S.sLoading = false; return; } // se ha cambiado de ruta o de sentido
+    S.sProg = `Buscando en OpenStreetMap qué es carretera, pista o sendero (unos 30 a 45 segundos por cada 30 km). Van ${k + 1} de ${chunks.length} trozo${chunks.length > 1 ? 's' : ''} de unos ${Math.round((chunks[0][1] - chunks[0][0]) / 1000)} km.`;
+    surfStatus();
+    const [d0, d1] = chunks[k], body = `data=${encodeURIComponent(R.surfaceQuery(P, d0, d1))}`;
+    let json = null, err = '';
+    for (const url of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
+      try {
+        const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body });
+        if (!res.ok) throw new Error(`Error ${res.status}`);
+        json = await res.json(); break;
+      } catch (e) { err = e.message; }
+    }
+    if (!json) { S.sLoading = false; S.sProg = ''; S.sErr = `No se ha podido saber la superficie (${err}). OpenStreetMap a veces va saturado: prueba en un rato.`; return update(); }
+    S.surf.segs.push(...R.matchSurface(P, json.elements || [], d0, d1));
+    if (S.mode === 'superficie' || k === chunks.length - 1) update();
+  }
+  S.sLoading = false; S.sProg = '';
+  const all = { ...cache, [key]: S.surf }, keys = Object.keys(all);
+  while (keys.length > 10) delete all[keys.shift()];
+  store.set(K_SURF, all);
+  update();
+}
+/** Tramos de firme en las distancias del track que se planifica (por si es solo un tramo). */
+function surfSegs() {
+  if (!S.surf) return [];
+  const off = S.range ? S.range[0] : 0, len = S.track.distance;
+  return S.surf.segs.map((g) => ({ d0: Math.max(0, g.d0 - off), d1: Math.min(len, g.d1 - off), cls: g.cls })).filter((g) => g.d1 > g.d0);
+}
+const SURF = { carretera: 'Carretera', pista: 'Pista', sendero: 'Sendero', '': 'Sin datos' };
+const SURF_COL = { std: { carretera: '#4b5563', pista: '#b5651d', sendero: '#2e7d32', '': '#c7cdd3' }, cb: { carretera: '#4b5563', pista: '#e69f00', sendero: '#56b4e9', '': '#c7cdd3' } };
+const surfColor = (c) => (S.cb ? SURF_COL.cb : SURF_COL.std)[c];
+function surfStatus() { const el = document.getElementById('surfstatus'); if (el) el.innerHTML = S.sProg ? `<em>${esc(S.sProg)}</em>` : S.sErr ? `<span class="bad">${esc(S.sErr)}</span> <button class="linkbtn" data-act="surf-reload">Reintentar</button>` : ''; }
+
 const fountains = () => (S.fountains ? R.parseFountains({ elements: S.fountains.elements }, S.track.points) : []);
 
 /** Salida y puesta del sol del día de salida (en el primer punto), si la previsión las trae. */
@@ -303,7 +347,7 @@ async function readFile(file) {
 function openRoute(name, points, settings = null) {
   const pts = Array.isArray(points[0]) ? points : R.decimate(points, 4000);
   const id = settings?.id || `r${Date.now().toString(36)}`;
-  Object.assign(S, { id, name, raw: pts, dem: settings?.dem || null, eleSrc: 'file', demErr: '', fountains: null, fErr: '', reversed: false, range: null, stage: 'setup', wps: [], feeding: false, custom: null, wx: null, wxKey: '', wxErr: '', cursorD: null, tCursor: null });
+  Object.assign(S, { id, name, raw: pts, dem: settings?.dem || null, eleSrc: 'file', demErr: '', fountains: null, fErr: '', surf: null, sErr: '', sProg: '', reversed: false, range: null, stage: 'setup', wps: [], feeding: false, custom: null, wx: null, wxKey: '', wxErr: '', cursorD: null, tCursor: null });
   if (settings) {
     for (const k of ['start', 'pace', 'eleSrc', 'stage', 'range', 'climbView', 'profColor', 'reversed', 'wps', 'gph', 'every', 'feeding', 'view', 'mode', 'charts', 'bgProfile', 'profAxis', 'showFont', 'windAnim', 'open', 'feedMode', 'custom', 'carry']) if (settings[k] !== undefined) S[k] = settings[k];
     if (settings.flat && !settings.pace) S.pace = { ...S.pace, kmh: settings.flat }; // ajustes guardados por la versión anterior
@@ -393,8 +437,9 @@ function renderPlan() {
     <div id="top"></div>
     <div id="s1"></div>
     <div class="step"><b>2</b><h2>Mapa, perfil y subidas</h2></div>
-    <div class="seg" id="modes">${[['viento', 'Viento'], ['rachas', 'Rachas'], ['temp', 'Temperatura']].map(([k, l]) => `<button data-mode="${k}">${l}</button>`).join('')}</div>
+    <div class="seg" id="modes">${[['viento', 'Viento'], ['rachas', 'Rachas'], ['temp', 'Temp.'], ['superficie', 'Superficie']].map(([k, l]) => `<button data-mode="${k}">${l}</button>`).join('')}</div>
     <div id="legend" class="legend"></div>
+    <p class="hint" id="surfstatus"></p>
     <div class="map-wrap" id="mapwrap"><div id="map"></div><div class="hint-map" id="maphint" hidden>Toca el track donde quieras el waypoint · <button class="linkbtn" style="color:inherit" data-act="cancelwp">Cancelar</button></div>
       <div class="windbadge" id="windbadge" hidden></div></div>
     <label class="check"><input type="checkbox" id="windanim" ${S.windAnim ? 'checked' : ''}> Animación del viento</label>
@@ -420,7 +465,7 @@ function renderPlan() {
   document.body.classList.add('has-bar');
   initMap();
   update();
-  fetchFountains();
+  fetchFountains().then(() => fetchSurface());
 }
 
 function update() {
@@ -484,6 +529,11 @@ function renderSummary() {
     <details class="fact" data-k="viento"><summary><b>Viento</b> ${wind}</summary><p>A la hora a la que pasas por cada punto y respecto a tu dirección de marcha. «De cara» es si viene a menos de 45° de tu frente; con menos de 6 km/h cuenta como «poco viento». El porcentaje es de la distancia.</p></details>
     <details class="fact" data-k="temp"><summary><b>Temperatura</b> ${temp}</summary><p>Temperatura a 2 m en cada punto a tu hora de paso.</p></details>
     <details class="fact" data-k="lluvia"><summary><b>Lluvia</b> ${rain}</summary><p>La probabilidad más alta de precipitación a lo largo de la ruta.</p></details>
+    ${(() => {
+      if (!S.surf || (S.sLoading && !S.surf.segs.length)) return S.sLoading ? '<details class="fact" data-k="superficie"><summary><b>Superficie</b> <span class="muted">buscando en OpenStreetMap…</span></summary></details>' : '';
+      const sh = R.surfaceShare(surfSegs(), t.distance), parts = ['carretera', 'pista', 'sendero'].filter((k) => sh[k] >= 0.005).map((k) => `${int(sh[k] * 100)} % ${k}`);
+      return `<details class="fact" data-k="superficie"><summary><b>Superficie</b> ${parts.join(', ') || 'sin datos'}${S.sLoading ? ' <span class="muted">(aún buscando)</span>' : ''}</summary><p>Según OpenStreetMap: el camino más cercano al track que va en su misma dirección${sh[''] >= 0.01 ? `; sin datos en el ${int(sh[''] * 100)} %` : ''}. Datos del ${new Date(S.surf.at).toLocaleDateString('es-ES')}. <button class="linkbtn" data-act="surf-reload">Volver a buscar</button></p></details>`;
+    })()}
     <details class="fact" data-k="luz"><summary><b>Luz</b> ${light}</summary><p>Con la salida y la puesta de sol del día, en el punto de salida.</p></details>
     <details class="fact" data-k="subida"><summary><b>Subida más dura</b> ${h ? `${km(h.length)} km al ${pct(h.avg)}` : 'ninguna'}</summary>
       <p>${h ? `Empieza en el km ${km(h.start)}, la pasas entre las ${hm(at(h.start))} y las ${hm(at(h.end))}. Sube ${int(h.gain)} m, máx. ${pct(h.max)}.` : 'No hay subidas de 40 m o más al 2,5 % o más, ni puertos largos y tendidos.'}</p></details>`;
@@ -561,7 +611,9 @@ const sw = (c, l) => `<span><i style="background:${c}"></i>${l}</span>`;
 function renderLegend() {
   const el = document.getElementById('legend');
   const p = pal();
-  if (S.mode === 'temp') {
+  if (S.mode === 'superficie') {
+    el.innerHTML = `<b>Track</b>${['carretera', 'pista', 'sendero', ''].map((k) => sw(surfColor(k), SURF[k])).join('')}`;
+  } else if (S.mode === 'temp') {
     const [lo, hi] = tempRange();
     el.innerHTML = `<span>${int(lo)} °C</span><span class="scale" style="background:linear-gradient(90deg,${tempColor(lo)},${tempColor((lo + hi) / 2)},${tempColor(hi)})"></span><span>${int(hi)} °C</span>`;
   } else if (S.mode === 'rachas') el.innerHTML = `<span>0 km/h</span><span class="scale" style="background:linear-gradient(90deg,${gustColor(0)},${gustColor(30)},${gustColor(60)})"></span><span>60+ km/h</span>`;
@@ -571,7 +623,9 @@ function renderLegend() {
     el.innerHTML = `<b>Flechas</b><span>hacia dónde sopla; más grandes, más viento${rng}</span><br><b>Track</b>${sw(p.cara, 'De cara')}${sw(p.lateral, 'Lateral')}${sw(p.poco, 'Poco viento')}${sw(p.favor, 'Favorable')}`;
   }
   const exp = document.getElementById('mapexp');
-  if (exp) exp.textContent = S.mode === 'temp' ? 'El color del track es la temperatura estimada en cada tramo a tu hora de paso, de la más fría a la más cálida de la ruta.'
+  surfStatus();
+  if (exp) exp.textContent = S.mode === 'superficie' ? 'El color del track es el firme según OpenStreetMap: carretera asfaltada, pista de tierra o grava, o sendero. Puede faltar o estar mal etiquetado en algún tramo.'
+    : S.mode === 'temp' ? 'El color del track es la temperatura estimada en cada tramo a tu hora de paso, de la más fría a la más cálida de la ruta.'
     : S.mode === 'rachas' ? 'El color del track son las rachas de viento previstas en cada tramo a tu hora de paso.'
     : 'El color del track es cómo te pilla el viento en cada tramo: de cara, lateral, a favor o tan flojo que casi no se nota.';
 }
@@ -592,12 +646,15 @@ function drawMap() {
   const P = S.track.points;
   if (!fitted) { map.fitBounds(L.latLngBounds(P.map((p) => [p.lat, p.lon])), { padding: [16, 16] }); fitted = true; }
   const cuts = S.samples.map((s) => s.d);
-  // un tramo por punto de previsión, coloreado con el tiempo de ese punto
-  for (let k = 0; k < cuts.length - 1; k++) {
-    const a = R.indexAt(P, cuts[k]), b = R.indexAt(P, cuts[k + 1]);
-    const line = P.slice(Math.max(0, a - 1), b + 1).map((p) => [p.lat, p.lon]);
-    const w = S.along?.[k];
-    L.polyline(line, { color: segColor(w), weight: 6, opacity: .9 }).addTo(mapLayer);
+  const piece = (d0, d1, color) => { const a = R.indexAt(P, d0), b = R.indexAt(P, d1); L.polyline(P.slice(Math.max(0, a - 1), b + 1).map((p) => [p.lat, p.lon]), { color, weight: 6, opacity: .9 }).addTo(mapLayer); };
+  if (S.mode === 'superficie' && S.surf) {
+    // por firme: tramos de carretera, pista y sendero; lo que aún no se sabe, en gris claro
+    const segs = surfSegs(), known = segs.length ? segs[segs.length - 1].d1 : 0;
+    for (const g of segs) piece(g.d0, g.d1, surfColor(g.cls));
+    if (known < S.track.distance) piece(known, S.track.distance, '#c7cdd3');
+  } else {
+    // un tramo por punto de previsión, coloreado con el tiempo de ese punto
+    for (let k = 0; k < cuts.length - 1; k++) piece(cuts[k], cuts[k + 1], S.mode === 'superficie' ? '#c7cdd3' : segColor(S.along?.[k]));
   }
   drawArrows();
   shown().forEach((c) => {
@@ -676,7 +733,10 @@ function renderProfile() {
   const hl = hours.map(([d, l, a]) => `<text x="${x(d)}" y="${PAD.t - 10}" text-anchor="${a}" class="hr">${l}</text>`).join('');
   const nums = shown().map((c) => `<text x="${(x(c.start) + x(c.end)) / 2}" y="${y(c.top) - 6}" text-anchor="middle" style="font-weight:700;fill:var(--text)">${climbNo(c)}</text>`).join('');
   let strip = '';
-  if (S.along) {
+  if (S.mode === 'superficie') {
+    for (const g of surfSegs()) strip += `<rect x="${x(g.d0)}" y="${base + 20}" width="${x(g.d1) - x(g.d0) + .5}" height="9" fill="${surfColor(g.cls)}"/>`;
+    strip += `<text x="${PAD.l - 5}" y="${base + 28}" text-anchor="end">Firme</text>`;
+  } else if (S.along) {
     const cuts = S.samples.map((s) => s.d);
     for (let k = 0; k < cuts.length - 1; k++) strip += `<rect x="${x(cuts[k])}" y="${base + 20}" width="${x(cuts[k + 1]) - x(cuts[k]) + .5}" height="9" fill="${segColor(S.along[k])}"/>`;
     strip += `<text x="${PAD.l - 5}" y="${base + 28}" text-anchor="end">${S.mode === 'temp' ? 'Temp.' : S.mode === 'rachas' ? 'Rachas' : 'Viento'}</text>`;
@@ -699,7 +759,7 @@ function renderProfile() {
     ${S.profColor === 'pendiente'
       ? '<div class="legend"><b>Pendiente</b><span><i style="background:var(--g1)"></i>&lt; 3 % y bajadas</span><span><i style="background:var(--g2)"></i>3-6 %</span><span><i style="background:var(--g3)"></i>6-9 %</span><span><i style="background:var(--g4)"></i>9-12 %</span><span><i style="background:var(--g5)"></i>&gt; 12 %</span></div>'
       : catLegend()}
-    <div class="legend"><b>Viento</b><span><i style="background:var(--head)"></i>De cara</span><span><i style="background:var(--cross)"></i>Cruzado o flojo</span><span><i style="background:var(--tail)"></i>Favorable</span></div>`;
+    ${S.mode === 'superficie' ? `<div class="legend"><b>Firme</b>${['carretera', 'pista', 'sendero', ''].map((k) => sw(surfColor(k), SURF[k])).join('')}</div>` : `<div class="legend"><b>Viento</b>${sw(pal().cara, 'De cara')}${sw(pal().lateral, 'Lateral')}${sw(pal().poco, 'Poco viento')}${sw(pal().favor, 'Favorable')}</div>`}`;
   const pc = document.getElementById('profcolor');
   if (pc) pc.innerHTML = [['subidas', 'Subidas'], ['pendiente', 'Pendiente']].map(([k, l]) => `<button data-profcolor="${k}" class="${S.profColor === k ? 'on' : ''}">${l}</button>`).join('');
 }
@@ -835,7 +895,7 @@ function focusAt(d) {
   if (w && w.wind !== undefined) {
     txt += ` · Temperatura: ${int(w.temp)} °C${w.feels !== null && w.feels !== undefined ? ` (sensación ${int(w.feels)} °C)` : ''}`;
     const comp = Math.abs(w.rel.head) >= 0.5 ? ` (${int(Math.abs(w.rel.head))} km/h de componente)` : '';
-    txt += `<br>Viento: ${int(w.wind)} km/h del ${compass(w.windFrom)}, ${w.rel.kind === 'cara' ? 'de cara' : w.rel.kind === 'favor' ? 'favorable' : 'cruzado o flojo'}${comp} · rachas ${int(w.gust)} km/h`;
+    txt += `<br>Viento: ${int(w.wind)} km/h del ${compass(w.windFrom)}, ${w.rel.kind === 'cara' ? 'de cara' : w.rel.kind === 'favor' ? 'favorable' : w.rel.kind === 'poco' ? 'poco viento' : 'lateral'}${comp} · rachas ${int(w.gust)} km/h`;
   }
   document.getElementById('pinfo').innerHTML = txt;
   renderProfile();
@@ -975,7 +1035,7 @@ function chartsHtml() {
     return `<div class="wblock">
       <div class="whead"><select data-chart="${ci}" aria-label="Cambiar gráfica">${Object.entries(CHARTS).map(([k, v]) => `<option value="${k}" ${k === id ? 'selected' : ''}>${v.title}</option>`).join('')}</select>
         <button class="linkbtn small" data-act="chart-del" data-i="${ci}">Ocultar</button></div>
-      <div class="legend">${c.series.map(([, l], si) => `<span><i class="${si ? 'dash' : ''}" style="background:${SERIES_COLOR[si]}"></i>${l}</span>`).join('')}${c.daylight ? '<span><i style="background:#f5c518"></i>Luz diurna</span>' : ''}${S.bgProfile ? '<span><i style="background:#f3b4ae"></i>Viento de cara</span><span><i style="background:#f5e3a0"></i>Cruzado o flojo</span><span><i style="background:#a9dcb8"></i>Favorable</span>' : ''}</div>
+      <div class="legend">${c.series.map(([, l], si) => `<span><i class="${si ? 'dash' : ''}" style="background:${SERIES_COLOR[si]}"></i>${l}</span>`).join('')}${c.daylight ? '<span><i style="background:#f5c518"></i>Luz diurna</span>' : ''}${S.bgProfile ? ['cara', 'lateral', 'poco', 'favor'].map((k) => sw(KIND_BG[k], `Viento: ${KIND[k].toLowerCase()}`)).join('') : ''}</div>
       ${read}${chartSvg(id)}</div>`;
   }).join('');
   const left = Object.keys(CHARTS).filter((k) => !S.charts.includes(k));
@@ -1238,6 +1298,7 @@ document.addEventListener('click', async (e) => {
   else if (act === 'range-off') { setRange(null); }
   else if (act === 'fuentes-reload') fetchFountains(true);
   else if (act === 'fuente-go') { focusAt(+b.dataset.d); document.getElementById('profile').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  else if (act === 'surf-reload') fetchSurface(true);
   else if (act === 'bar-export') { S.view = 'completa'; S.open.export = true; update(); document.getElementById('sec-export')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   else if (act === 'cb') { S.cb = !S.cb; try { localStorage.setItem('ruta-daltonismo', S.cb ? '1' : '0'); } catch { /* sin almacenamiento */ } render(); }
   else if (act === 'prof-axis') { S.profAxis = S.profAxis === 'km' ? 'horas' : 'km'; b.textContent = S.profAxis === 'km' ? 'Ver por horas' : 'Ver por km'; saveLast(); renderProfile(); }
@@ -1251,7 +1312,7 @@ document.addEventListener('click', async (e) => {
     try { localStorage.setItem('pacing-route', JSON.stringify({ name: S.name || 'Mi ruta', pts: R.decimate(S.track.points, 3500) })); } catch { return toast('No se pudo pasar la ruta a Pacing'); }
     location.href = '../pacing/?de=ruta';
   }
-  else if (act === 'reverse') { S.range = null; S.reversed = !S.reversed; S.wps = S.wps.map((w) => ({ ...w, d: S.track.distance - w.d })).sort((a, c) => a.d - c.d); fitted = true; build(); update(); fetchWeather(); toast(S.reversed ? 'Ruta en sentido contrario' : 'Ruta en su sentido original'); }
+  else if (act === 'reverse') { S.surf = null; setTimeout(() => S.stage === 'plan' && fetchSurface(), 0); S.range = null; S.reversed = !S.reversed; S.wps = S.wps.map((w) => ({ ...w, d: S.track.distance - w.d })).sort((a, c) => a.d - c.d); fitted = true; build(); update(); fetchWeather(); toast(S.reversed ? 'Ruta en sentido contrario' : 'Ruta en su sentido original'); }
   else if (act === 'addwp') setAdding(true);
   else if (act === 'cancelwp') setAdding(false);
   else if (act === 'del-wp') { S.wps.splice(+b.dataset.i, 1); map?.closePopup(); update(); }

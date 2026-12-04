@@ -693,3 +693,73 @@ export function difficulty(track) {
   const label = points < 40 ? 'Muy suave' : points < 80 ? 'Suave' : points < 130 ? 'Moderada' : points < 200 ? 'Exigente' : points < 300 ? 'Muy exigente' : 'Extrema';
   return { points, label, steepKm: steep / 1000 };
 }
+
+// ---------- Superficie del camino (OpenStreetMap) ----------
+const PAVED = new Set(['asphalt', 'paved', 'concrete', 'concrete:plates', 'concrete:lanes', 'paving_stones', 'sett', 'chipseal', 'metal', 'wood', 'cobblestone']);
+const UNPAVED = new Set(['unpaved', 'gravel', 'fine_gravel', 'compacted', 'dirt', 'earth', 'ground', 'grass', 'sand', 'mud', 'pebblestone', 'rock', 'woodchips', 'grass_paver']);
+/** Clase de firme de un camino de OpenStreetMap: carretera, pista o sendero. */
+export function surfaceClass(tags = {}) {
+  const h = tags.highway || '', sf = (tags.surface || '').split(';')[0];
+  if (PAVED.has(sf)) return ['path', 'footway', 'bridleway', 'steps'].includes(h) && sf === 'wood' ? 'sendero' : 'carretera';
+  if (['path', 'footway', 'bridleway', 'steps'].includes(h)) return 'sendero';
+  if (h === 'track') return tags.tracktype === 'grade1' ? 'carretera' : 'pista';
+  if (UNPAVED.has(sf)) return 'pista';
+  if (h === 'cycleway') return 'carretera';
+  return 'carretera';
+}
+/** Trozos de la ruta (de unos `size` m) que se consultan por separado. */
+export function surfaceChunks(points, size = 30000) {
+  const total = points[points.length - 1].d, n = Math.max(1, Math.round(total / size)), out = [];
+  for (let k = 0; k < n; k++) out.push([(k / n) * total, ((k + 1) / n) * total]);
+  return out;
+}
+/** Consulta de Overpass: los caminos a menos de 20 m de la ruta entre d0 y d1, con su forma. */
+export function surfaceQuery(points, d0, d1) {
+  const n = Math.min(400, Math.max(2, Math.ceil((d1 - d0) / 100) + 1)), line = [];
+  for (let k = 0; k < n; k++) { const p = pointAt(points, d0 + ((d1 - d0) * k) / (n - 1)); line.push(`${p.lat.toFixed(5)},${p.lon.toFixed(5)}`); }
+  return `[out:json][timeout:120];way(around:20,${line.join(',')})["highway"];out tags geom;`;
+}
+/**
+ * Firme a lo largo de la ruta entre d0 y d1: cada `step` m se busca el camino más cercano (a menos de
+ * 25 m) que vaya en la misma dirección que la ruta (así un cruce no se confunde con la carretera).
+ * Devuelve tramos [{ d0, d1, cls }] con cls carretera, pista, sendero o '' (desconocido).
+ */
+export function matchSurface(points, ways, d0, d1, { step = 50, maxDist = 25 } = {}) {
+  const lat0 = points[0].lat, kx = 111320 * Math.cos(rad(lat0)), ky = 110540;
+  const segs = [];
+  for (const w of ways || []) {
+    const g = w.geometry || [], cls = surfaceClass(w.tags);
+    for (let i = 1; i < g.length; i++) {
+      const ax = g[i - 1].lon * kx, ay = g[i - 1].lat * ky, bx = g[i].lon * kx, by = g[i].lat * ky;
+      segs.push({ ax, ay, bx, by, cls, ang: Math.atan2(bx - ax, by - ay), minx: Math.min(ax, bx) - maxDist, maxx: Math.max(ax, bx) + maxDist, miny: Math.min(ay, by) - maxDist, maxy: Math.max(ay, by) + maxDist });
+    }
+  }
+  const out = [];
+  const push = (a, b, cls) => { const last = out[out.length - 1]; if (last && last.cls === cls && Math.abs(last.d1 - a) < 1e-6) last.d1 = b; else out.push({ d0: a, d1: b, cls }); };
+  for (let d = d0; d < d1; d += step) {
+    const dm = Math.min(d1, d + step), mid = (d + dm) / 2;
+    const p = pointAt(points, mid), px = p.lon * kx, py = p.lat * ky;
+    const q1 = pointAt(points, Math.max(0, mid - 30)), q2 = pointAt(points, Math.min(points[points.length - 1].d, mid + 30));
+    const head = Math.atan2((q2.lon - q1.lon) * kx, (q2.lat - q1.lat) * ky);
+    let best = '', bd = Infinity;
+    for (const s of segs) {
+      if (px < s.minx || px > s.maxx || py < s.miny || py > s.maxy) continue;
+      const vx = s.bx - s.ax, vy = s.by - s.ay, L2 = vx * vx + vy * vy || 1;
+      const t = Math.max(0, Math.min(1, ((px - s.ax) * vx + (py - s.ay) * vy) / L2));
+      let dist = Math.hypot(px - (s.ax + t * vx), py - (s.ay + t * vy));
+      const dAng = Math.abs(((s.ang - head + 3 * Math.PI) % (2 * Math.PI)) - Math.PI); // 0 = misma dirección o contraria
+      const off = Math.min(dAng, Math.PI - dAng);
+      if (off > 0.6) dist += 40; // casi perpendicular: es un cruce
+      if (dist < bd) { bd = dist; best = s.cls; }
+    }
+    push(d, dm, bd <= maxDist ? best : '');
+  }
+  return out;
+}
+/** Reparto en % de la distancia: { carretera, pista, sendero, '' }. */
+export function surfaceShare(segs, total) {
+  const r = { carretera: 0, pista: 0, sendero: 0, '': 0 };
+  for (const s of segs) r[s.cls] += s.d1 - s.d0;
+  for (const k of Object.keys(r)) r[k] = total ? r[k] / total : 0;
+  return r;
+}

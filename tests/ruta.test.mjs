@@ -219,3 +219,32 @@ test('dureza en puntos: desnivel, distancia y rampas', () => {
   assert.ok(muro.steepKm > 1.5, `${muro.steepKm}`);
   assert.ok(muro.points >= 20 + 6 + 8 && muro.points <= 45, `${muro.points}`);
 });
+
+test('superficie: clases de OpenStreetMap', () => {
+  assert.equal(R.surfaceClass({ highway: 'secondary' }), 'carretera');
+  assert.equal(R.surfaceClass({ highway: 'unclassified', surface: 'gravel' }), 'pista');
+  assert.equal(R.surfaceClass({ highway: 'track', tracktype: 'grade3' }), 'pista');
+  assert.equal(R.surfaceClass({ highway: 'track', surface: 'asphalt' }), 'carretera');
+  assert.equal(R.surfaceClass({ highway: 'path' }), 'sendero');
+  assert.equal(R.surfaceClass({ highway: 'path', surface: 'asphalt' }), 'carretera');
+});
+
+test('superficie: cada tramo de ruta toma el camino por el que va, no el que lo cruza', () => {
+  const t = perfil(3, () => 100); // ruta hacia el este, 3 km
+  const lon = (km) => 0.19 + (km * 1000) / 82900;
+  const ways = [
+    { tags: { highway: 'tertiary' }, geometry: [{ lat: 41.9, lon: lon(0) }, { lat: 41.9, lon: lon(1.5) }] },
+    { tags: { highway: 'track' }, geometry: [{ lat: 41.9, lon: lon(1.5) }, { lat: 41.9, lon: lon(3) }] },
+    { tags: { highway: 'path' }, geometry: [{ lat: 41.89, lon: lon(0.7) }, { lat: 41.91, lon: lon(0.7) }] }, // cruza en el km 0,7
+  ];
+  const segs = R.matchSurface(t.points, ways, 0, t.distance);
+  const at = (km) => segs.find((s) => s.d0 <= km * 1000 && s.d1 > km * 1000)?.cls;
+  assert.equal(at(0.7), 'carretera');
+  assert.equal(at(1), 'carretera');
+  assert.equal(at(2.5), 'pista');
+  const share = R.surfaceShare(segs, t.distance);
+  assert.ok(Math.abs(share.carretera - 0.5) < 0.05 && Math.abs(share.pista - 0.5) < 0.05, JSON.stringify(share));
+  assert.equal(R.matchSurface(t.points, [], 0, 1000)[0].cls, '');
+  assert.match(R.surfaceQuery(t.points, 0, 1000), /way\(around:20,41\.90000,0\.19000/);
+  assert.equal(R.surfaceChunks(perfil(70, () => 0).points).length, 2);
+});
