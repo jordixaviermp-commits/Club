@@ -3837,3 +3837,7 @@ main { will-change: auto; }
 .mt2 .ss-leg .ss-m.legpod1 { box-shadow: 0 0 0 2px #e0a800; } .mt2 .ss-leg .ss-m.legpod2 { box-shadow: 0 0 0 2px #8e9aa3; } .mt2 .ss-leg .ss-m.legpod3 { box-shadow: 0 0 0 2px #c0773a; }
 /* mes con muchas carreras (se enseña el número): el aro es el del mejor podio de ese mes */
 .mt2 .ss-n.pod1 { box-shadow: 0 0 0 1px var(--mt-soft), 0 0 0 3px #e0a800; } .mt2 .ss-n.pod2 { box-shadow: 0 0 0 1px var(--mt-soft), 0 0 0 3px #8e9aa3; } .mt2 .ss-n.pod3 { box-shadow: 0 0 0 1px var(--mt-soft), 0 0 0 3px #c0773a; }
+
+/* «2 dic» (día en que me inscribí) en la cabecera: mismo alto y tamaño de icono que el resto de insignias */
+.rc-joined-on { display: inline-flex; align-items: center; gap: .25rem; box-sizing: border-box; height: 22px; padding: 0 .5rem; border-radius: 999px; font-size: .74rem; font-weight: 800; line-height: 1; white-space: nowrap; color: var(--muted); background: color-mix(in srgb, var(--muted) 12%, var(--card)); }
+.rc-joined-on .ico { width: 15px; height: 15px; margin: 0; }

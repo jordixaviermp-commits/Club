@@ -1445,7 +1445,7 @@ const mrow = (g, { below = '', end = '', hero = false, side = '', noDue = false,
   // Mi temporada usa la misma ficha desplegable que Carreras: al abrirla sale ya toda la información, sin otro menú
   const badge = hero ? '<span class="hero-badge">Próxima cita</span>' : '';
   const due = !noDue && g.entries && S.payDue?.has(g.id);   // pago que ya toca (la carrera es dentro de una semana): en rojo, como la casilla de Pendientes
-  if (g.entries && link) { const m = myEntry(g); return `<li class="mrow-fold mlink lt-${g.suspended ? 'none' : raceLightOf(g)}${due ? ' pay-due' : ''}">${due ? `<span class="due-badge">${ico('euro')}Pagar</span>` : ''}${raceLink(g, { href, foot: planRowLine(g), mine: !!(m && !g.suspended), side: `${myPubChip(g)}${prioChip(planOf(g)?.priority)}${payBadge(g, { notes: true })}${carBadge(g)}${myHotelChip(g)}<span class="rc-n" title="Inscritos del club" aria-label="${g.entries.length} del club inscrito${g.entries.length === 1 ? '' : 's'}">${ico('users')}${g.entries.length}</span>` })}</li>`; }
+  if (g.entries && link) { const m = myEntry(g); return `<li class="mrow-fold mlink lt-${g.suspended ? 'none' : raceLightOf(g)}${due ? ' pay-due' : ''}">${due ? `<span class="due-badge">${ico('euro')}Pagar</span>` : ''}${raceLink(g, { href, foot: planRowLine(g), mine: !!(m && !g.suspended), side: `${myPubChip(g)}${prioChip(planOf(g)?.priority)}${payBadge(g, { notes: true })}${joinBadge(g)}${carBadge(g)}${myHotelChip(g)}<span class="rc-n" title="Inscritos del club" aria-label="${g.entries.length} del club inscrito${g.entries.length === 1 ? '' : 's'}">${ico('users')}${g.entries.length}</span>` })}</li>`; }
   if (g.entries) return `<li class="mrow-fold${hero ? ' hero' : ''}${due ? ' pay-due' : ''}">${badge}${due ? `<span class="due-badge">${ico('euro')}Pagar</span>` : ''}${runnerRegCard(g, { cls: hero ? 'hero' : '', noPast: true, notes: true })}</li>`;
   // carrera ya disputada con mi resultado (la ficha de «resultados» + lo mío)
   const me = S.runnerData?.me?.id, race = S.team?.races?.find((x) => x.id === g.race_id), count = (race?.results || []).length;
@@ -1472,6 +1472,8 @@ function payLineInline(list) {
   const paid = mine.filter((e) => e.paid).length, unpaid = mine.length - paid;
   return `<span class="ok">${ico('euro')}${paid} ${paid === 1 ? 'pagada' : 'pagadas'}</span>${unpaid ? `<span class="wait">${unpaid} sin pagar</span>` : ''}`;
 }
+/** «Inscrito 2 dic»: el día en que me apunté a la carrera, visible en la cabecera junto al pago (cada corredor ve el suyo). */
+const joinBadge = (g) => { const e = !g.suspended && g.date >= (S.runnerData?.today || todayISO()) ? myEntry(g) : null; return e?.joined_on ? `<span class="rc-joined-on" title="Te inscribiste el ${esc(formatDate(e.joined_on, false))}" aria-label="Inscrito el ${esc(formatDate(e.joined_on, false))}">${ico('calplus')}Inscrito ${esc(dayMon(e.joined_on))}</span>` : ''; };
 /** Estado de pago en la cabecera de cada inscripción de Mi temporada: de un vistazo cuáles faltan por pagar. */
 const payBadge = (g, opts = {}) => { const e = opts.notes && !g.suspended && g.date >= (S.runnerData?.today || todayISO()) ? myEntry(g) : null;
   if (e && !e.paid && g.price !== null && g.price !== undefined && g.price !== '' && Number(g.price) === 0) return `<span class="rc-pay on" title="Carrera gratis: no hay que pagar">${ico('check')}Gratis</span>`;   // gratis: nada que pagar
@@ -2382,7 +2384,7 @@ function runnerRegCard(g, opts = {}) {
         : `<div class="row join-row">${catSelect(`data-cat="${g.id}" aria-label="Tu categoría"`, myCatDefault(), 'Elige tu categoría')}
            <button class="btn primary" data-act="r-join" data-id="${g.id}">Apuntarme</button></div>`}
     `;
-    return raceFold(g, { key, id: key, mine: !!(mine && !g.suspended), open: !!opts.open, cls: opts.cls || '', noPast: !!opts.noPast, side: `${myPubChip(g)}${state}${prioChip(mine && open ? planOf(g)?.priority : 0)}${payBadge(g, opts)}${carBadge(g)}${mine ? myHotelChip(g) : ''}${open && !g.suspended ? lodgeBadge(g) : ''}<span class="rc-n" title="Inscritos del club" aria-label="${g.entries.length} del club inscrito${g.entries.length === 1 ? '' : 's'}">${ico('users')}${g.entries.length}</span>`, body, today });
+    return raceFold(g, { key, id: key, mine: !!(mine && !g.suspended), open: !!opts.open, cls: opts.cls || '', noPast: !!opts.noPast, side: `${myPubChip(g)}${state}${prioChip(mine && open ? planOf(g)?.priority : 0)}${payBadge(g, opts)}${mine && open ? joinBadge(g) : ''}${carBadge(g)}${mine ? myHotelChip(g) : ''}${open && !g.suspended ? lodgeBadge(g) : ''}<span class="rc-n" title="Inscritos del club" aria-label="${g.entries.length} del club inscrito${g.entries.length === 1 ? '' : 's'}">${ico('users')}${g.entries.length}</span>`, body, today });
   }
 
 /** Barra de «participaciones futuras» del equipo: cuántas inscripciones hay ya en las próximas carreras, por mes (para animar a apuntarse y a crear carreras). */
