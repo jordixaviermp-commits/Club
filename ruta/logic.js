@@ -321,25 +321,40 @@ export function timeAt(points, t, d) {
 }
 
 /**
- * Subidas.
- * 1) Tramos de subida: de un mínimo a una cima, cortando cuando se baja más de max(15 m, 25 % de lo subido), y nunca más de 40 m.
- * 2) Cada tramo se valora por su cuenta (repechos y puertos cortos): ≥ `minGain` m, ≥ `minLen` m y media ≥ `minAvg`.
- * 3) Aparte, se juntan los tramos seguidos de una misma subida larga (el siguiente llega más alto y la bajada
- *    entre medias es ≤ max(25 m, 15 % de lo subido hasta ahí)) y se valoran como puerto tendido: ≥ 150 m al 2 % o ≥ 300 m al 1,5 %.
- * 4) Se muestran las largas aceptadas y las cortas que no quedan dentro de una larga.
- * En todas se recortan la aproximación y el final llanos (< 1,5 % en 1 km).
+ * Subidas, en dos escalas:
+ * - Puertos: sobre el perfil muy suavizado (±400 m), de un punto bajo a una cima, admitiendo bajadas de hasta
+ *   max(35 m, 30 % de lo subido; como mucho 80 m). Así una subida larga que va «a escalones» cuenta entera.
+ * - Repechos: sobre el perfil normal, cortando en cuanto se baja max(15 m, 25 %; como mucho 40 m). Salen los
+ *   que no quedan dentro de un puerto.
+ * En todas se buscan el punto bajo y la cima exactos y se recortan la aproximación y el final llanos.
+ * Cuentan: ≥ 40 m con media ≥ 2,5 %; repechos ≥ 20 m al 3 % (en «Todas»); puertos tendidos ≥ 150 m al 2 % o ≥ 200 m al 1,5 %.
  */
 export function findClimbs(points, { minGain = 40, minLen = 500, minAvg = 0.025, flat = 0.015 } = {}) {
-  const es = (i) => points[i].es;
-  const segs = [];
-  let lo = 0, hi = 0;
-  for (let i = 1; i < points.length; i++) {
-    const e = es(i);
-    if (e > es(hi)) hi = i;
-    else if (es(hi) - e > Math.min(40, Math.max(15, 0.25 * (es(hi) - es(lo))))) { if (hi > lo) segs.push([lo, hi]); lo = hi = i; }
-    if (e < es(lo)) lo = hi = i;
-  }
-  if (hi > lo) segs.push([lo, hi]);
+  const n = points.length, es = (i) => points[i].es;
+  /** tramos de subida [punto bajo, cima] sobre los valores `v`, con la tolerancia de bajada `tol(subido)` */
+  const segment = (v, tol) => {
+    const segs = [];
+    let lo = 0, hi = 0;
+    for (let i = 1; i < n; i++) {
+      if (v[i] > v[hi]) hi = i;
+      else if (v[hi] - v[i] > tol(v[hi] - v[lo])) { if (hi > lo) segs.push([lo, hi]); lo = hi = i; }
+      if (v[i] < v[lo]) lo = hi = i;
+    }
+    if (hi > lo) segs.push([lo, hi]);
+    return segs;
+  };
+  const fine = points.map((p) => p.es);
+  const macro = smoothBy(points, fine, 400);
+  // en el perfil suavizado el punto bajo y la cima se desplazan un poco: se buscan los exactos cerca
+  const exact = ([l, h]) => {
+    let a = l, b = h;
+    const dl = points[l].d, dh = points[h].d;
+    for (let i = l; i >= 0 && points[i].d > dl - 500; i--) if (es(i) < es(a)) a = i;
+    for (let i = l; i < h && points[i].d < dl + 500; i++) if (es(i) < es(a)) a = i;
+    for (let i = h; i < n && points[i].d < dh + 500; i++) if (es(i) > es(b)) b = i;
+    for (let i = h; i > a && points[i].d > dh - 500; i--) if (es(i) > es(b)) b = i;
+    return [a, b];
+  };
 
   const measure = ([l, h]) => {
     let s = l, e = h;
@@ -354,37 +369,78 @@ export function findClimbs(points, { minGain = 40, minLen = 500, minAvg = 0.025,
     s = h;
     while (s > l && points[s - 1].es >= points[l].es + thr) s--;
     if (s > l) s--;
+    // inicio y final: los que dan a la subida más «peso» (desnivel² / longitud, o sea desnivel × pendiente);
+    // así un llano o un falso llano largo pegado delante o detrás queda fuera
+    const weight = (i, j) => { const g = points[j].es - points[i].es, L = points[j].d - points[i].d; return L > 0 && g > 0 ? (g * g) / L : 0; };
+    let bs = s, bw = weight(s, e);
+    for (let i = s + 1; i < e && points[e].d - points[i].d > 200; i++) { const w = weight(i, e); if (w > bw * 1.0001) { bw = w; bs = i; } }
+    s = bs;
+    let be = e; bw = weight(s, e);
+    for (let j = e - 1; j > s && points[j].d - points[s].d > 200; j--) { const w = weight(s, j); if (w > bw * 1.0001) { bw = w; be = j; } }
+    e = be;
     while (s < e && points[e].d - points[s].d > 200 && ahead(s) < flat) s++;
     while (e > s && points[e].d - points[s].d > 200 && behind(e) < flat) e--;
     const a = points[s], b = points[e];
     const gain = b.es - a.es, len = b.d - a.d;
     return { s, e, a, b, gain, len, avg: len > 0 ? gain / len : 0 };
   };
-  const make = (m) => {
+  const make = (m, kind) => {
     let maxG = 0;
     for (let d = m.a.d; d <= m.b.d - 100; d += 50) maxG = Math.max(maxG, gradeAt(points, d + 50, 50));
-    return { start: m.a.d, end: m.b.d, length: m.len, gain: m.gain, avg: m.avg, max: Math.max(maxG, m.avg), top: m.b.es, startIdx: m.s, endIdx: m.e };
+    return { start: m.a.d, end: m.b.d, length: m.len, gain: m.gain, avg: m.avg, max: Math.max(maxG, m.avg), top: m.b.es, startIdx: m.s, endIdx: m.e, kind };
   };
   const shortOk = (m) => m.len >= minLen && m.gain >= minGain && m.avg >= minAvg;
-  // repechos pequeños (sin categoría): salen en «Todas»
-  const minorOk = (m) => m.len >= 300 && m.gain >= 20 && m.avg >= 0.03;
-  const longOk = (m) => m.len >= minLen && ((m.gain >= 150 && m.avg >= 0.02) || (m.gain >= 300 && m.avg >= 0.015));
+  const minorOk = (m) => m.len >= 250 && m.gain >= 20 && m.avg >= 0.03;
+  const longOk = (m) => m.len >= minLen && ((m.gain >= 150 && m.avg >= 0.02) || (m.gain >= 200 && m.avg >= 0.015));
 
-  // subidas largas: tramos seguidos de una misma subida
-  const groups = [];
-  for (const sg of segs) {
-    const g = groups[groups.length - 1];
-    if (g) {
-      const drop = es(g[1]) - es(sg[0]);
-      if (es(sg[1]) > es(g[1]) && drop <= Math.max(25, 0.15 * (es(g[1]) - es(g[0])))) { g[1] = sg[1]; g.n++; continue; }
-    }
-    groups.push(Object.assign([...sg], { n: 1 }));
+  // 1) puertos, sobre el perfil suavizado
+  const big = segment(macro, (g) => Math.min(80, Math.max(35, 0.3 * g))).map(exact).map(measure)
+    .filter((m) => longOk(m) || (shortOk(m) && m.len >= 1500));
+  // dos puertos que se solapan (pasa con el ajuste al punto exacto): se queda el mayor
+  big.sort((x, y) => y.gain - x.gain);
+  const ports = [];
+  for (const m of big) if (!ports.some((p) => m.a.d < p.b.d && m.b.d > p.a.d)) ports.push(m);
+  const out = ports.map((m) => make(m, 'puerto'));
+  // 2) repechos, sobre el perfil normal, los que no caen dentro de un puerto
+  const inside = (m) => ports.some((L) => m.a.d >= L.a.d - 200 && m.b.d <= L.b.d + 200);
+  const overlaps = (m) => out.some((c) => m.a.d < c.end && m.b.d > c.start);
+  for (const m of segment(fine, (g) => Math.min(40, Math.max(15, 0.25 * g))).map(measure)) {
+    if ((shortOk(m) || longOk(m) || minorOk(m)) && !inside(m) && !overlaps(m)) out.push(make(m, 'repecho'));
   }
-  const longs = groups.map(measure).filter((m) => longOk(m) && (m.len > 3000 || !shortOk(m)));
-  const out = longs.map(make);
-  const inside = (m) => longs.some((L) => m.a.d >= L.a.d - 200 && m.b.d <= L.b.d + 200);
-  for (const m of segs.map(measure)) if ((shortOk(m) || longOk(m) || minorOk(m)) && !inside(m)) out.push(make(m));
   return out.sort((x, y) => x.start - y.start);
+}
+
+/** Media móvil por distancia (±w m) de una serie de valores. */
+function smoothBy(points, vals, w) {
+  const out = new Array(points.length);
+  let lo = 0, hi = 0, sum = 0;
+  for (let i = 0; i < points.length; i++) {
+    while (hi < points.length && points[hi].d <= points[i].d + w) sum += vals[hi++];
+    while (points[lo].d < points[i].d - w) sum -= vals[lo++];
+    out[i] = sum / (hi - lo);
+  }
+  return out;
+}
+
+/**
+ * Detalle de una subida para organizar: pendiente por tramos (de 1 km, o de 500 m si es corta) y el
+ * kilómetro y los 500 m más duros. Devuelve { splits: [{ d0, d1, grade }], hardest1k, hardest500 }.
+ */
+export function climbDetail(points, c) {
+  const len = c.end - c.start, step = len >= 3000 ? 1000 : len >= 1200 ? 500 : Math.max(100, Math.round(len / 4 / 50) * 50);
+  const splits = [];
+  for (let d = c.start; d < c.end - 1; d += step) {
+    const d1 = Math.min(c.end, d + step);
+    if (d1 - d < step * 0.3 && splits.length) { const last = splits[splits.length - 1]; last.d1 = d1; last.grade = (pointAt(points, d1).es - pointAt(points, last.d0).es) / (d1 - last.d0); continue; }
+    splits.push({ d0: d, d1, grade: (pointAt(points, d1).es - pointAt(points, d).es) / (d1 - d) });
+  }
+  const hardest = (w) => {
+    if (len < w) return null;
+    let best = null;
+    for (let d = c.start; d + w <= c.end + 1; d += 50) { const g = (pointAt(points, Math.min(c.end, d + w)).es - pointAt(points, d).es) / w; if (!best || g > best.grade) best = { d0: d, d1: d + w, grade: g }; }
+    return best;
+  };
+  return { splits, hardest1k: hardest(1000), hardest500: hardest(500) };
 }
 
 /** Puntos donde se consulta el tiempo: uno cada `step` m (como mucho `max`) más la llegada. */

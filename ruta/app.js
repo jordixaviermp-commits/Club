@@ -55,6 +55,7 @@ const S = {
   id: null, name: '', raw: null, reversed: false, track: null, climbs: [], samples: [], tl: null, etas: [], along: null,
   surf: null, sLoading: false, sErr: '', sProg: '',
   eleSrc: 'file', dem: null, demLoading: false, demErr: '', fountains: null, fLoading: false, fErr: '',
+  climbSel: null,
   start: paramStart() || defaultStart(), stage: 'setup', range: null, climbView: 'medianas', profColor: 'subidas',
   pace: { mode: 'speed', kmh: 27, pFlat: 200, pClimb: 220, rider: 72, bike: 8, terrain: 'road', stopsPH: 0 },
   wx: null, wxKey: '', wxErr: '', wxLoading: false,
@@ -535,6 +536,14 @@ function renderSummary() {
       return `<details class="fact" data-k="superficie"><summary><b>Superficie</b> ${parts.join(', ') || 'sin datos'}${S.sLoading ? ' <span class="muted">(aún buscando)</span>' : ''}</summary><p>Según OpenStreetMap: el camino más cercano al track que va en su misma dirección${sh[''] >= 0.01 ? `; sin datos en el ${int(sh[''] * 100)} %` : ''}. Datos del ${new Date(S.surf.at).toLocaleDateString('es-ES')}. <button class="linkbtn" data-act="surf-reload">Volver a buscar</button></p></details>`;
     })()}
     <details class="fact" data-k="luz"><summary><b>Luz</b> ${light}</summary><p>Con la salida y la puesta de sol del día, en el punto de salida.</p></details>
+    ${(() => {
+      if (!S.climbs.length) return '';
+      const byCat = {}; for (const c of S.climbs) { const k = catOf(c); byCat[k] = (byCat[k] || 0) + 1; }
+      const order = ['HC', '1', '2', '3', '4'], parts = order.filter((k) => byCat[k]).map((k) => `${byCat[k]} de ${k === 'HC' ? 'especial' : `${k}ª`}`);
+      if (byCat['']) parts.push(`${byCat['']} repecho${byCat[''] > 1 ? 's' : ''}`);
+      const asc = S.climbs.reduce((a, c) => a + c.gain, 0);
+      return `<details class="fact" data-k="puertos"><summary><b>Puertos</b> ${parts.join(', ')}</summary><p>En subidas se acumulan ${int(asc)} m de los ${int(t.gain)} m de desnivel de la ruta. Toca una subida en la lista de abajo para ver su perfil kilómetro a kilómetro.</p></details>`;
+    })()}
     <details class="fact" data-k="subida"><summary><b>Subida más dura</b> ${h ? `${km(h.length)} km al ${pct(h.avg)}` : 'ninguna'}</summary>
       <p>${h ? `Empieza en el km ${km(h.start)}, la pasas entre las ${hm(at(h.start))} y las ${hm(at(h.end))}. Sube ${int(h.gain)} m, máx. ${pct(h.max)}.` : 'No hay subidas de 40 m o más al 2,5 % o más, ni puertos largos y tendidos.'}</p></details>`;
 }
@@ -927,16 +936,55 @@ function renderClimbs() {
   if (!S.climbs.length) { el.innerHTML = '<p class="hint">Sin subidas: nada que suba 20 m o más al 3 % o más.</p>'; return; }
   const list = shown();
   const n = (w) => R.climbFilter(S.climbs, w).length;
+  if (S.climbSel === null || S.climbSel === undefined || !S.climbs[S.climbSel] || !list.includes(S.climbs[S.climbSel])) {
+    const h = list.reduce((b, c) => (!b || c.gain > b.gain ? c : b), null);
+    S.climbSel = h ? S.climbs.indexOf(h) : null;
+  }
   el.innerHTML = `<h3>Subidas ${list.length}</h3>
     <div class="seg tabs3">${[['todas', 'Todas'], ['medianas', 'Medianas y grandes'], ['grandes', 'Solo grandes']].map(([k, l]) => `<button data-climbview="${k}" class="${S.climbView === k ? 'on' : ''}">${l} (${n(k)})</button>`).join('')}</div>
-    <details class="more"><summary>Cómo se calculan</summary><p class="hint">Una subida va de un punto bajo a una cima; si en medio se baja poco (unos 25 m, o menos del 15 % de lo subido) sigue siendo la misma.
-      Se quitan la aproximación y el final llanos. La categoría sale de longitud × pendiente media, como en Strava: 4ª desde 8.000 (p. ej. 2 km al 4 %), 3ª desde 16.000, 2ª desde 32.000, 1ª desde 64.000 y especial desde 80.000.
-      «Todas» incluye los repechos pequeños (desde 20 m al 3 %); «Medianas y grandes», las de 40 m o más o con categoría; «Solo grandes», las que tienen categoría. Los puertos largos y tendidos (300 m al 1,5 %, o 150 m al 2 %) cuentan como una sola subida.</p></details>
+    <details class="more"><summary>Cómo se calculan</summary><p class="hint">Se buscan en dos escalas. <b>Puertos</b>: sobre el perfil suavizado, de un punto bajo a una cima, aunque por el camino haya bajaditas (hasta 35 m o el 30 % de lo subido, como mucho 80 m); así una subida larga que va «a escalones» cuenta entera. <b>Repechos</b>: las subidas cortas que quedan fuera de los puertos.
+      El inicio y el final son los que dan más peso a la subida (desnivel × pendiente): un llano largo delante o detrás queda fuera.
+      Cuentan desde 40 m al 2,5 %, los repechos pequeños desde 20 m al 3 % (en «Todas») y los puertos tendidos desde 150 m al 2 % o 200 m al 1,5 %.
+      La categoría sale de longitud × pendiente media, como en Strava: 4ª desde 8.000 (p. ej. 2 km al 4 %), 3ª desde 16.000, 2ª desde 32.000, 1ª desde 64.000 y especial desde 80.000.</p></details>
     ${list.length ? `<div class="climbs-row">${list.map((c) => {
-      const w = wxAt(c.end);
-      return `<button class="climb" data-act="climb-go" data-d="${c.start}"><span class="n" style="background:${catColor(c)};color:${catInk(c)}">${climbNo(c)}</span><span><b>km ${km(c.start)}</b>
+      const w = wxAt(c.end), i = S.climbs.indexOf(c);
+      return `<button class="climb${i === S.climbSel ? ' sel' : ''}" data-act="climb-go" data-i="${i}" data-d="${c.start}"><span class="n" style="background:${catColor(c)};color:${catInk(c)}">${climbNo(c)}</span><span><b>km ${km(c.start)}</b>
         <small>${km(c.length)} km · ${pct(c.avg)} · ${int(c.gain)} m</small><small>${hm(at(c.start))} → ${hm(at(c.end))}${w && w.wind !== undefined ? ` · ${int(w.temp)} °C` : ''}</small></span></button>`;
-    }).join('')}</div>` : '<p class="hint">Ninguna con este filtro.</p>'}`;
+    }).join('')}</div>${climbCard()}` : '<p class="hint">Ninguna con este filtro.</p>'}`;
+}
+/** Ficha de la subida elegida: datos, tramos más duros y perfil kilómetro a kilómetro con su pendiente. */
+function climbCard() {
+  const c = S.climbs[S.climbSel];
+  if (!c) return '';
+  const P = S.track.points, det = R.climbDetail(P, c), k = catOf(c);
+  const what = c.kind === 'puerto' || c.gain >= 100 ? 'Puerto' : 'Repecho';
+  const hard = [det.hardest1k && `Kilómetro más duro: <b>${pct(det.hardest1k.grade)}</b> (km ${km(det.hardest1k.d0)}–${km(det.hardest1k.d1)})`,
+    det.hardest500 && `500 m más duros: <b>${pct(det.hardest500.grade)}</b>`, `Rampa máx.: <b>${pct(c.max)}</b> (100 m)`].filter(Boolean);
+  // perfil del puerto: barras por tramo, coloreadas por pendiente y con el % encima
+  const W = 640, H = 220, L = 34, Rr = 8, T = 26, B = 30;
+  const lo = Math.floor((R.pointAt(P, c.start).es - 10) / 50) * 50, hi = Math.ceil((c.top + 25) / 50) * 50;
+  const x = (d) => L + ((d - c.start) / (c.end - c.start || 1)) * (W - L - Rr), y = (e) => T + (1 - (e - lo) / (hi - lo || 1)) * (H - T - B);
+  let bars = '';
+  for (const s of det.splits) {
+    const e0 = R.pointAt(P, s.d0).es, e1 = R.pointAt(P, s.d1).es, col = R.gradeColor(s.grade);
+    let pts = `${x(s.d0)},${H - B} `;
+    for (let d = s.d0; d < s.d1; d += 25) pts += `${x(d).toFixed(1)},${y(R.pointAt(P, d).es).toFixed(1)} `;
+    pts += `${x(s.d1)},${y(e1)} ${x(s.d1)},${H - B}`;
+    bars += `<polygon points="${pts}" fill="${col}" stroke="var(--card)" stroke-width="1.5"/>`;
+    if (x(s.d1) - x(s.d0) > 26) bars += `<text x="${(x(s.d0) + x(s.d1)) / 2}" y="${Math.min(y(e0), y(e1)) - 6}" text-anchor="middle" class="pc">${nf1.format(s.grade * 100)}</text>`;
+  }
+  const ticks = [];
+  for (let e = lo; e <= hi; e += Math.max(50, Math.ceil((hi - lo) / 4 / 50) * 50)) ticks.push(`<line x1="${L}" x2="${W - Rr}" y1="${y(e)}" y2="${y(e)}" stroke="var(--line)"/><text x="${L - 4}" y="${y(e) + 4}" text-anchor="end">${e}</text>`);
+  let lastX = -99;
+  const kms = det.splits.map((s) => { const xx = x(s.d0); if (xx - lastX < 34 || x(c.end) - xx < 40) return ''; lastX = xx; return `<text x="${xx}" y="${H - B + 14}" text-anchor="middle">${km(s.d0)}</text>`; }).join('') + `<text x="${x(c.end)}" y="${H - B + 14}" text-anchor="end">${km(c.end)}</text>`;
+  return `<div class="climbcard">
+    <div class="cc-head"><span class="n" style="background:${catColor(c)};color:${catInk(c)}">${climbNo(c)}</span><div><b>${what} ${k ? `de ${R.catLabel(k).toLowerCase()}` : 'sin categoría'}</b>
+      <small>km ${km(c.start)} → ${km(c.end)} · ${km(c.length)} km al ${pct(c.avg)} · ${int(c.gain)} m · cima a ${int(c.top)} m</small>
+      <small>Pasas de ${hm(at(c.start))} a ${hm(at(c.end))} (${dur(at(c.end) - at(c.start))})</small></div></div>
+    <p class="cc-hard">${hard.join(' · ')}</p>
+    <svg class="climbsvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Perfil de la subida con la pendiente de cada tramo">${ticks.join('')}${bars}${kms}</svg>
+    <div class="legend"><span><i style="background:var(--g1)"></i>&lt; 3 %</span><span><i style="background:var(--g2)"></i>3-6 %</span><span><i style="background:var(--g3)"></i>6-9 %</span><span><i style="background:var(--g4)"></i>9-12 %</span><span><i style="background:var(--g5)"></i>&gt; 12 %</span><span class="muted">Tramos de ${det.splits.length && det.splits[0].d1 - det.splits[0].d0 >= 950 ? '1 km' : `${int(det.splits[0]?.d1 - det.splits[0]?.d0 || 0)} m`}</span></div>
+  </div>`;
 }
 
 // ---------- Tiempo, avituallamiento y exportar ----------
@@ -1306,7 +1354,7 @@ document.addEventListener('click', async (e) => {
   else if (act === 'map-full') { e.preventDefault(); document.getElementById('mapwrap').classList.toggle('full'); document.body.classList.toggle('noscroll'); setTimeout(() => map.invalidateSize(), 50); }
   else if (act === 'map-font') { e.preventDefault(); S.showFont = !S.showFont; b.classList.toggle('on', S.showFont); const c = document.getElementById('showfont'); if (c) c.checked = S.showFont; saveLast(); drawMap(); renderProfile(); }
   else if (act === 'map-me') { e.preventDefault(); map.locate({ enableHighAccuracy: true, timeout: 10000 }); }
-  else if (act === 'climb-go') { focusAt(+b.dataset.d); document.getElementById('profile').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  else if (act === 'climb-go') { S.climbSel = +b.dataset.i; renderClimbs(); focusAt(+b.dataset.d); document.querySelector('.climbcard')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
   else if (act === 'shift') { S.start += +b.dataset.min * 60000; retime(); update(); fetchWeather(); }
   else if (act === 'to-pacing') {   // pasa el track (ya limpio, en su sentido y solo el tramo elegido) a Pacing: vatios, tiempo y nutrición
     try { localStorage.setItem('pacing-route', JSON.stringify({ name: S.name || 'Mi ruta', pts: R.decimate(S.track.points, 3500) })); } catch { return toast('No se pudo pasar la ruta a Pacing'); }
