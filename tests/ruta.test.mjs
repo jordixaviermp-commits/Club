@@ -52,9 +52,12 @@ test('distancia, desnivel y subida del ejemplo', async () => {
   assert.ok(Math.abs(t.distance / 1000 - 69.6) < 0.2);
   assert.ok(t.gain > 450 && t.gain < 650, `desnivel ${t.gain}`);
   const climbs = R.findClimbs(t.points);
-  assert.equal(climbs.length, 1);
-  assert.ok(climbs[0].avg >= 0.03 && climbs[0].gain > 250);
-  assert.equal(R.climbCategory(climbs[0]), '2'); // 10,4 km al 3,1 %
+  // a la ida, el puerto hasta Radiquero (≈ 6 km al 5 %); a la vuelta, el repecho de Alquézar a Radiquero (≈ 60 m)
+  assert.equal(climbs.length, 2);
+  assert.equal(climbs[0].kind, 'puerto');
+  assert.ok(climbs[0].avg >= 0.04 && climbs[0].gain > 250);
+  assert.equal(R.climbCategory(climbs[0]), '3');
+  assert.ok(climbs[1].gain > 40 && climbs[1].gain < 80);
 });
 
 test('modelo de velocidad: en llano da la media indicada, subiendo va más lento y bajando tiene tope', () => {
@@ -247,4 +250,24 @@ test('superficie: cada tramo de ruta toma el camino por el que va, no el que lo 
   assert.equal(R.matchSurface(t.points, [], 0, 1000)[0].cls, '');
   assert.match(R.surfaceQuery(t.points, 0, 1000), /way\(around:20,41\.90000,0\.19000/);
   assert.equal(R.surfaceChunks(perfil(70, () => 0).points).length, 2);
+});
+
+test('puertos que suben «a escalones»: el ascenso largo cuenta entero aunque tenga bajaditas', () => {
+  // de 150 m a 390 m entre los km 10 y 22, con tres bajaditas de 25-35 m por el camino
+  const K = [[0, 150], [10, 150], [13, 230], [13.8, 200], [16, 290], [16.8, 255], [19, 340], [19.7, 310], [22, 390], [30, 150]];
+  const t = perfil(30, (k) => { let i = 1; while (i < K.length - 1 && K[i][0] < k) i++; const [a, b] = [K[i - 1], K[i]]; return a[1] + (b[1] - a[1]) * ((k - a[0]) / (b[0] - a[0])); });
+  const c = R.findClimbs(t.points);
+  const big = c.find((x) => x.gain > 200);
+  assert.ok(big, JSON.stringify(c.map((x) => [x.start, x.end, Math.round(x.gain)])));
+  assert.ok(big.start < 11000 && big.end > 21500, `${big.start}-${big.end}`);
+  assert.equal(big.kind, 'puerto');
+});
+
+test('detalle de un puerto: pendiente por kilómetro y el kilómetro más duro', () => {
+  const t = perfil(10, (k) => (k < 2 ? 100 : k < 4 ? 100 + (k - 2) * 50 : k < 5 ? 200 + (k - 4) * 100 : k < 7 ? 300 + (k - 5) * 40 : 380));
+  const c = R.findClimbs(t.points).find((x) => x.gain > 200);
+  const det = R.climbDetail(t.points, c);
+  assert.ok(det.splits.length >= 4);
+  assert.ok(Math.abs(det.hardest1k.grade - 0.1) < 0.012, `${det.hardest1k.grade}`);
+  assert.ok(det.hardest1k.d0 > 3700 && det.hardest1k.d0 < 4300, `${det.hardest1k.d0}`);
 });

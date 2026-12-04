@@ -182,3 +182,13 @@ body.has-bar { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .barbtn { flex: 1; min-height: 50px; border-radius: 10px; font: inherit; font-weight: 800; font-size: .95rem; white-space: nowrap; cursor: pointer; padding: 0 .6rem; }
 .barbtn.cc { background: #e3f14b; border: 0; color: #111; }
 .barbtn.share { background: var(--card); color: var(--text); border: 1.5px solid var(--text); }
+/* Ficha de la subida elegida */
+.climbs-row .climb.sel { outline: 2.5px solid var(--accent); outline-offset: -1px; }
+.climbcard { background: var(--card); border-radius: 14px; box-shadow: var(--rs-shadow, 0 2px 8px rgb(0 0 0 / .08)); padding: .8rem .9rem; margin: .4rem 0 1rem; }
+.climbcard .cc-head { display: flex; gap: .7rem; align-items: flex-start; }
+.climbcard .cc-head .n { flex: none; width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; font-weight: 800; }
+.climbcard .cc-head small { display: block; color: var(--muted); font-size: .85rem; margin-top: .1rem; }
+.climbcard .cc-hard { font-size: .9rem; margin: .5rem 0; }
+.climbsvg { width: 100%; height: auto; display: block; }
+.climbsvg text { fill: var(--muted); font-size: 11px; }
+.climbsvg text.pc { fill: var(--text); font-size: 12px; font-weight: 700; }
