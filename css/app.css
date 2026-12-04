@@ -3841,3 +3841,10 @@ main { will-change: auto; }
 /* «2 dic» (día en que me inscribí) en la cabecera: mismo alto y tamaño de icono que el resto de insignias */
 .rc-joined-on { display: inline-flex; align-items: center; gap: .25rem; box-sizing: border-box; height: 22px; padding: 0 .5rem; border-radius: 999px; font-size: .74rem; font-weight: 800; line-height: 1; white-space: nowrap; color: var(--muted); background: color-mix(in srgb, var(--muted) 12%, var(--card)); }
 .rc-joined-on .ico { width: 15px; height: 15px; margin: 0; }
+
+/* Mi calendario: las tarjetas de cada carrera con el mismo estilo que las secciones de Mi temporada (fondo blanco, reborde fino y nada de color al lado) */
+.mt2 .cal-card a.card.rlink, .mt2 .mrow-fold.mlink a.card.rlink, .mt2 .mrow-fold.mlink.lt-red a.card.rlink, .mt2 .mrow-fold.mlink.lt-amber a.card.rlink, .mt2 .mrow-fold.mlink.lt-green a.card.rlink {
+  background: var(--card) !important; border: 1px solid var(--line) !important; border-left: 1px solid var(--line) !important; border-left-width: 1px !important; box-shadow: none !important; }
+.mt2 .cal-card a.card.rlink:active { background: color-mix(in srgb, var(--kpi) 8%, var(--card)) !important; }
+.mt2 .cal-card .mt-list > li.mt-row { background: var(--card); box-shadow: none; }
+.mt2 a.rlink .rc-foot .pl-row.safe .pl-h { background: none; padding: 0; }
