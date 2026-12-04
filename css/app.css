@@ -3848,3 +3848,7 @@ main { will-change: auto; }
 .mt2 .cal-card a.card.rlink:active { background: color-mix(in srgb, var(--kpi) 8%, var(--card)) !important; }
 .mt2 .cal-card .mt-list > li.mt-row { background: var(--card); box-shadow: none; }
 .mt2 a.rlink .rc-foot .pl-row.safe .pl-h { background: none; padding: 0; }
+
+/* Las carreras abiertas desde Mi temporada: reborde fino, sin la franja de color de la disciplina al lado */
+.mi-ficha .card.race, .mi-ficha details.rcard, .mi-ficha .card.rcard, .mi-ficha .rcard { border-left: 1px solid var(--line) !important; border-left-color: var(--line) !important; }
+.mi-ficha .card.race::before, .mi-ficha .rcard::before { display: none !important; }
