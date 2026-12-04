@@ -2552,7 +2552,7 @@ function viewRunnerDoneRace(raceId) {
   if (!r) return frame('Carrera', `${previewBanner()}<p class="empty">No encuentro esta carrera.</p>`, { back });
   const res = (team?.results || []).filter((x) => x.position).sort((a, b) => a.position - b.position);
   const meId = S.runnerData.me.id;
-  return frame('Carrera', `${previewBanner()}
+  return frame('Carrera', `<div class="${back === runnerHref('mi') ? 'mi-ficha' : ''}">${previewBanner()}
     <article class="card race done-race ${modClass(r.modality)}">${raceHead(r)}${typeTag(r)}
       ${my ? `<p class="joined-done">${my.dnf ? `🚫 Abandonaste esta carrera${S.preview ? '' : resultClosed(r) ? ` · ${lockTag}` : ` · <a href="#/resultado/race_${raceId}">✏️ Cambiar mi resultado</a>`}` : my.position ? `✓ Tu puesto: ${isPodium(my.position) ? medal(my.position) + ' ' : ''}${my.position}º${my.category ? ' · ' + esc(my.category) : ''}${my.self_reported ? ' · 📝 puesto por ti' : ''}
           ${S.preview ? '' : resultClosed(r) ? ` · ${lockTag}` : ` · <a href="#/resultado/race_${raceId}">✏️ Cambiar mi resultado</a>`}`
@@ -2563,7 +2563,7 @@ function viewRunnerDoneRace(raceId) {
         : '<p class="muted small">Cargando quién más corrió…</p>'}
       ${!S.preview ? `<p class="mine-created">${my?.mine_created ? 'Añadida por ti · ' : ''}<a href="#/editar/race_${raceId}">✏️ Editar datos${my?.mine_created ? ' o borrar' : ''}</a></p>` : ''}
     </article>
-    ${completeBox(r, 'race', raceId)}`, { back });
+    ${completeBox(r, 'race', raceId)}</div>`, { back });
 }
 
 /** Una inscripción abierta desde «Mi temporada»: la tarjeta completa con todas sus acciones. */
@@ -2572,7 +2572,7 @@ function viewRunnerRace(id) {
   const g = S.runnerData.registrations.find((x) => x.id === id);
   const back = raceBack();   // se vuelve a donde se vino
   if (!g) return frame('Carrera', `${previewBanner()}<p class="empty">Esta carrera ya no está entre las inscripciones: puede que la dirección ya la haya pasado a resultados. Mírala en «Carreras hechas».</p>`, { back });
-  return frame(cleanName(g.name), `${previewBanner()}${runnerRegCard(g, { open: true, notes: true, noPast: true })}
+  return frame(cleanName(g.name), `<div class="${back === runnerHref('mi') ? 'mi-ficha' : ''}">${previewBanner()}${runnerRegCard(g, { open: true, notes: true, noPast: true })}</div>
 `, { back });
 }
 
