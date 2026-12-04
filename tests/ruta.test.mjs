@@ -206,3 +206,16 @@ test('fuentes: consulta de Overpass y solo las que quedan a menos de 500 m', () 
   assert.equal(f[1].kind, 'Manantial');
   assert.equal(f[1].unsure, true);
 });
+
+test('viento flojo: «poco viento» venga de donde venga', () => {
+  assert.equal(R.windRelative(0, 0, 4).kind, 'poco');
+  assert.equal(R.windRelative(0, 0, 12).kind, 'cara');
+});
+
+test('dureza en puntos: desnivel, distancia y rampas', () => {
+  const llano = R.difficulty(perfil(40, () => 100));
+  assert.equal(llano.points, 20); assert.equal(llano.label, 'Muy suave');
+  const muro = R.difficulty(perfil(12, (k) => (k < 2 ? 100 : k < 4 ? 100 + (k - 2) * 100 : 300))); // 2 km al 10 %
+  assert.ok(muro.steepKm > 1.5, `${muro.steepKm}`);
+  assert.ok(muro.points >= 20 + 6 + 8 && muro.points <= 45, `${muro.points}`);
+});

@@ -4,7 +4,7 @@ import * as R from './logic.js';
 
 const W = 1080, M = 48;
 const C = { ink: '#1b2a36', muted: '#5f6b76', line: '#dfe5ea', accent: '#284556', cyan: '#00a9d6', sil: '#e4e9f0',
-  cara: '#d92d20', lateral: '#e0b000', favor: '#16a34a', none: '#284556', orange: '#e8711a' };
+  cara: '#d92d20', lateral: '#f08c2a', favor: '#16a34a', poco: '#9aa4ad', none: '#284556', orange: '#e8711a' };
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const hm = (ms) => new Date(ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 const kindColor = (w) => (w && w.wind !== undefined ? C[w.rel.kind] : C.none);
@@ -154,7 +154,7 @@ export async function buildCard(d) {
     }
     return x;
   };
-  if (d.along) { legend([[C.cara, 'De cara'], [C.lateral, 'Cruzado o flojo'], [C.favor, 'A favor'], [null, 'Flechas: hacia dónde sopla']], M, y); y += 44; }
+  if (d.along) { legend([[C.cara, 'De cara'], [C.lateral, 'Lateral'], [C.poco, 'Poco viento'], [C.favor, 'A favor']], M, y); y += 44; }
 
   // ejes comunes: x por distancia, alineado en el perfil y en las gráficas
   const P = d.track.points, total = d.track.distance, X0 = M + 86, X1 = W - M;

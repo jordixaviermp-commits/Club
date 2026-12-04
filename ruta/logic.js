@@ -401,11 +401,12 @@ export function samplePoints(points, { max = 40, minStep = 2000 } = {}) {
  * Viento respecto a la marcha. `fromDeg`: de dónde viene (convenio meteorológico).
  * head > 0 = de cara, < 0 = a favor; cross = componente lateral.
  */
-export function windRelative(headingDeg, fromDeg, speed) {
+export function windRelative(headingDeg, fromDeg, speed, calm = 6) {
   const diff = ((fromDeg - headingDeg + 540) % 360) - 180; // -180..180, 0 = viene de frente
   const head = speed * Math.cos(rad(diff));
   const cross = speed * Math.sin(rad(diff));
-  const kind = Math.abs(diff) <= 45 ? 'cara' : Math.abs(diff) >= 135 ? 'favor' : 'lateral';
+  // por debajo de `calm` km/h el viento casi no se nota: «poco viento», venga de donde venga
+  const kind = speed < calm ? 'poco' : Math.abs(diff) <= 45 ? 'cara' : Math.abs(diff) >= 135 ? 'favor' : 'lateral';
   return { head, cross, diff, kind, side: diff > 0 ? 'derecha' : 'izquierda' };
 }
 
@@ -502,6 +503,8 @@ export function climbCategory(c) {
 
 /** Color de cada categoría (la misma escala en el perfil, el mapa y las tarjetas). */
 export const CAT_COLOR = { '': '#9ccc65', 4: '#2e9e4f', 3: '#e6c229', 2: '#f08c2a', 1: '#d9342b', HC: '#8b1a1a' };
+/** Escala para daltonismo: un solo tono (morado) de claro a oscuro. */
+export const CAT_COLOR_CB = { '': '#d9d3ef', 4: '#ab9ddb', 3: '#8571c4', 2: '#6449a8', 1: '#45288a', HC: '#2a1460' };
 export const catLabel = (c) => (c === '' ? 'Sin categoría' : c === 'HC' ? 'Especial (HC)' : `${c}ª categoría`);
 /** Filtros de la lista: todas; medianas y grandes (con categoría o ≥ 40 m de desnivel); solo grandes (con categoría). */
 export function climbFilter(climbs, which) {
@@ -676,4 +679,17 @@ export function parseFountains(json, points, { radius = 500 } = {}) {
       unsure: t.drinking_water === 'conditional' || t.seasonal === 'yes' || t.disused === 'yes' });
   }
   return out.sort((a, b) => a.d - b.d);
+}
+
+/**
+ * Dureza de la ruta en puntos: 1 por cada 10 m de desnivel, 1 por cada 2 km y 5 más por cada km de
+ * rampa por encima del 8 % (medida en tramos de 100 m). Devuelve { points, label, steepKm }.
+ */
+export function difficulty(track) {
+  const P = track.points, total = track.distance;
+  let steep = 0;
+  for (let d = 0; d + 100 <= total; d += 100) if ((pointAt(P, d + 100).es - pointAt(P, d).es) / 100 > 0.08) steep += 100;
+  const points = Math.round(track.gain / 10 + total / 2000 + (steep / 1000) * 5);
+  const label = points < 40 ? 'Muy suave' : points < 80 ? 'Suave' : points < 130 ? 'Moderada' : points < 200 ? 'Exigente' : points < 300 ? 'Muy exigente' : 'Extrema';
+  return { points, label, steepKm: steep / 1000 };
 }
