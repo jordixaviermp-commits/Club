@@ -1472,8 +1472,8 @@ function payLineInline(list) {
   const paid = mine.filter((e) => e.paid).length, unpaid = mine.length - paid;
   return `<span class="ok">${ico('euro')}${paid} ${paid === 1 ? 'pagada' : 'pagadas'}</span>${unpaid ? `<span class="wait">${unpaid} sin pagar</span>` : ''}`;
 }
-/** «Inscrito 2 dic»: el día en que me apunté a la carrera, visible en la cabecera junto al pago (cada corredor ve el suyo). */
-const joinBadge = (g) => { const e = !g.suspended && g.date >= (S.runnerData?.today || todayISO()) ? myEntry(g) : null; return e?.joined_on ? `<span class="rc-joined-on" title="Te inscribiste el ${esc(formatDate(e.joined_on, false))}" aria-label="Inscrito el ${esc(formatDate(e.joined_on, false))}">${ico('calplus')}Inscrito ${esc(dayMon(e.joined_on))}</span>` : ''; };
+/** «Inscrito 3 dic»: la inscripción se confirma el día que se paga (ahí consta que va y que asistirá). Hasta entonces no sale; cada corredor ve el suyo. */
+const joinBadge = (g) => { const e = !g.suspended && g.date >= (S.runnerData?.today || todayISO()) ? myEntry(g) : null; return e?.paid && e.paid_on ? `<span class="rc-joined-on" title="Inscripción confirmada: pagaste el ${esc(formatDate(e.paid_on, false))}" aria-label="Inscrito el ${esc(formatDate(e.paid_on, false))}, día del pago">${ico('calplus')}Inscrito ${esc(dayMon(e.paid_on))}</span>` : ''; };
 /** Estado de pago en la cabecera de cada inscripción de Mi temporada: de un vistazo cuáles faltan por pagar. */
 const payBadge = (g, opts = {}) => { const e = opts.notes && !g.suspended && g.date >= (S.runnerData?.today || todayISO()) ? myEntry(g) : null;
   if (e && !e.paid && g.price !== null && g.price !== undefined && g.price !== '' && Number(g.price) === 0) return `<span class="rc-pay on" title="Carrera gratis: no hay que pagar">${ico('check')}Gratis</span>`;   // gratis: nada que pagar
@@ -1552,7 +1552,7 @@ function payChips(g) {
   if (!e) return '';
   const label = e.paid ? `Pagada${e.paid_on ? ` · ${dayMon(e.paid_on)}` : ''}${e.paid_amount != null ? ` · ${euros(e.paid_amount)}` : ''}` : 'Sin pagar';
   const chip = `${ico('euro')}${label}`;
-  return `${e.joined_on ? `<span class="ins-chip">${ico('check')}Inscrito ${dayMon(e.joined_on)}</span>` : ''}${S.preview ? `<span class="pay-chip${e.paid ? ' on' : ''}">${chip}</span>` : `<button type="button" class="pay-chip${e.paid ? ' on' : ''}" data-act="r-paid" data-id="${g.id}">${chip}</button>`}`;
+  return `${e.paid && e.paid_on ? `<span class="ins-chip">${ico('check')}Inscrito ${dayMon(e.paid_on)}</span>` : ''}${S.preview ? `<span class="pay-chip${e.paid ? ' on' : ''}">${chip}</span>` : `<button type="button" class="pay-chip${e.paid ? ' on' : ''}" data-act="r-paid" data-id="${g.id}">${chip}</button>`}`;
 }
 
 /** Tareas que le faltan al corredor (la misma cuenta que el recuadro «Pendiente» de Mi temporada): resultados, crónicas, pagos y datos. Sirve para el globo de la pestaña. */
