@@ -2619,12 +2619,23 @@ function miRopaSection() {
   const totals = orders.map((o) => ({ o, t: orderTotals(o.lines) }));
   const due = totals.filter(({ o, t }) => !o.paid && t.amount > 0).reduce((n, { t }) => n + t.amount, 0);
   const peek = `${orders.length} pedido${orders.length === 1 ? '' : 's'} · ${due ? `por pagar ${eur2(due)}` : 'todo pagado'}`;
+  const order = new Map(c.items.map((i, k) => [i.id, k]));
+  const sorted = (ls) => [...ls].sort((a, b) => (order.get(a.item) ?? 99) - (order.get(b.item) ?? 99) || String(a.size).localeCompare(String(b.size)));
+  const row = (l, inc) => `<li><span>${l.qty} × ${esc(byId.get(l.item)?.name || 'Prenda')} <small>talla ${esc(l.size || '—')}</small></span><b>${inc ? '' : eur2(l.qty * l.unit_price)}</b></li>`;
+  /** Primero lo incluido en el contrato y después lo que se paga, en dos bloques. */
+  const rowsOf = (o) => {
+    const inc = sorted(o.lines.filter((l) => l.included)), ext = sorted(o.lines.filter((l) => !l.included));
+    const list = (ls, inc2) => `<ul class="mr-rows">${ls.map((l) => row(l, inc2)).join('')}</ul>`;
+    if (!inc.length) return list(ext, false);
+    return `<h4 class="mrt-sub">Incluido en tu contrato <small>${inc.reduce((n, l) => n + l.qty, 0)} prendas · no se paga</small></h4>${list(inc, true)}
+      ${ext.length ? `<h4 class="mrt-sub pay">Lo que pagas tú <small>${ext.reduce((n, l) => n + l.qty, 0)} prendas de más</small></h4>${list(ext, false)}` : ''}`;
+  };
   const card = ({ o, t }) => {
     const L = c.lines.find((l) => l.line === o.line), edit = !o.paid && L?.is_open && !S.preview;
     const pay = o.paid ? `<span class="mr-pill ok">${ico('check')}Pagado</span>` : t.amount > 0 ? `<span class="mr-pill todo">Por pagar ${eur2(t.amount)}</span>` : `<span class="mr-pill ok">${ico('check')}Nada que pagar</span>`;
     return `<article class="mrt-order"><h3>${ROPA_ICON[o.line]} ${esc(L?.title || 'Pedido')}${o.campaign ? ` <small>${esc(o.campaign)}</small>` : ''}</h3>
       <p class="mrt-st">${pay}</p>
-      <ul class="mr-rows">${o.lines.map((l) => `<li><span>${l.qty} × ${esc(byId.get(l.item)?.name || 'Prenda')} <small>talla ${esc(l.size || '—')}</small></span><b>${l.included ? 'Incluida' : eur2(l.qty * l.unit_price)}</b></li>`).join('')}</ul>
+      ${rowsOf(o)}
       <p class="mr-big"><span>${o.line === 'equipo' ? 'Extras' : 'Total'}</span><b>${eur2(t.amount)}</b></p>
       ${o.note ? `<p class="hint">Observaciones: ${esc(o.note)}</p>` : ''}
       <a class="btn ghost small mrt-go" href="${runnerHref('ropa')}/${o.line}">${edit ? 'Cambiar el pedido' : 'Ver el pedido'} ›</a></article>`;
@@ -2906,26 +2917,16 @@ function ropaDraft(line) {
 }
 const ropaOrderLines = (line) => (S.clo?.orders.find((o) => o.line === line)?.lines || []);
 
-/** Tarjeta «Vestuario» (plegada) de la pestaña Contrato: cómo va cada pedido y botón para abrirlo. */
+/** Tarjeta «Vestuario» de la pestaña Contrato (enlace a la página de pedidos): cómo va cada pedido y botón para abrirlo. */
 function myClothesCard() {
   if (cloStale()) { S.clo = undefined; loadClothing(); }
   if (S.clo === undefined) return `<section class="card club-link"><h3>${ico('shirt')}Vestuario</h3><p class="hint">Cargando…</p></section>`;
   if (S.clo === null) return '';   // sin el SQL: sale el enlace al formulario de siempre (js/enlaces.js)
-  const st = (line) => {
-    const L = S.clo.lines.find((l) => l.line === line), o = S.clo.orders.find((x) => x.line === line);
-    if (!L || (!o && !S.clo.items.some((i) => i.line === line && i.active))) return '';   // sin prendas todavía: no sale
-    const t = o ? orderTotals(o.lines) : null;
-    const state = o ? `<span class="mr-ok">${ico('check')}Pedido hecho · ${t.units} ${t.units === 1 ? 'prenda' : 'prendas'}${t.amount ? ' · ' + eur2(t.amount) : ''}${o.paid ? ' · pagado' : ''}</span>`
-      : L.is_open ? `<span class="mr-todo">Sin pedir${L.deadline ? ` · hasta el ${esc(formatDate(L.deadline, false))}` : ''}</span>` : '<span class="muted">Cerrado</span>';
-    return `<li><a href="${runnerHref('ropa')}/${line}"><b>${ROPA_ICON[line]} ${esc(L.title)}</b>${state}<i aria-hidden="true">›</i></a></li>`;
-  };
   const act = ROPA_LINES.map(([l]) => l).filter((l) => S.clo.lines.some((x) => x.line === l) && (S.clo.orders.some((o) => o.line === l) || S.clo.items.some((i) => i.line === l && i.active)));
   const done = act.filter((l) => S.clo.orders.some((o) => o.line === l)).length, openN = act.filter((l) => !S.clo.orders.some((o) => o.line === l) && S.clo.lines.find((x) => x.line === l)?.is_open).length;
   const peek = [done ? `${done} ${done === 1 ? 'pedido hecho' : 'pedidos hechos'}` : '', openN ? `${openN} por pedir` : ''].filter(Boolean).join(' · ') || 'pedidos cerrados';
-  return `<div class="mt2"><section class="card cal-card mr-card" id="sec-vest"><details class="chro-det" data-open-key="vest"${S.open?.vest ? ' open' : ''}>
-    <summary class="mt-h">${ico('shirt')}<h2>Vestuario</h2><small class="mt-hs peek">${esc(peek)}</small>${ico('chevd', 'mt-chev')}</summary>
-    <p class="hint" data-nofold>Pide aquí la ropa del club y la del equipo. La dirección lo recibe directamente.</p>
-    <ul class="mr-sum">${ROPA_LINES.map(([l]) => st(l)).join('')}</ul></details></section></div>`;
+  return `<div class="mt2"><a class="card cal-card mr-card" id="sec-vest" href="${runnerHref('ropa')}">
+    <span class="mt-h">${ico('shirt')}<h2>Vestuario</h2><small class="mt-hs peek">${esc(peek)}</small><i class="mr-go" aria-hidden="true">›</i></span></a></div>`;
 }
 
 /** «Contrato › Mi ropa»: dos subpestañas, ropa de club y ropa de equipo. */
