@@ -126,3 +126,5 @@ export const kmShort = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace('.',
 export const euros = (n) => `${Number(n || 0).toLocaleString('es-ES')}\u00a0€`;
 
 export const dateEs = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
+
+export const msgBtn = (kind, ref = '', label = 'Recordar por WhatsApp') => `<a class="btn small wa" href="#/mensajes/${kind}${ref ? '/' + ref : ''}">${ico('msg')}${label}</a>`;
