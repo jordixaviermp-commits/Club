@@ -2785,7 +2785,7 @@ grant execute on function public.is_admin(), public.require_admin(),
 -- ---------- Mi ropa: pedidos de ropa de club y de equipo (cambio 2026-12-24-mi-ropa.sql) ----------
 -- ===== TROZO 1: tablas y prendas de partida =====
 create table if not exists public.clothing_lines (
-  line       text primary key check (line in ('club', 'equipo')),
+  line       text primary key check (line in ('verano', 'invierno', 'calle', 'equipo')),   -- verano, invierno y calle son la ropa de club
   title      text not null check (length(btrim(title)) between 1 and 80),
   campaign   text not null check (length(btrim(campaign)) between 1 and 40),   -- «2027»: al cambiarlo empieza un pedido nuevo (los anteriores se guardan)
   is_open    boolean not null default true,
@@ -2806,6 +2806,7 @@ create table if not exists public.clothing_items (
   incl_sin_licencia int not null default 0 check (incl_sin_licencia between 0 and 5),
   max_extra         int not null default 10 check (max_extra between 0 and 20),
   kit_col           text check (kit_col is null or kit_col in ('kit_jersey', 'kit_bibs', 'kit_socks')),   -- la talla pedida se copia a la ficha del corredor
+  info              text check (info is null or length(info) <= 120),   -- «Regular fit · -2 a 12 ºC»
   sort              int not null default 0,
   active            boolean not null default true,
   created_at        timestamptz not null default now()
@@ -2846,17 +2847,51 @@ end $$;
 revoke all on public.clothing_lines, public.clothing_items, public.clothing_orders, public.clothing_order_lines from anon, public;
 grant select, insert, update, delete on public.clothing_lines, public.clothing_items, public.clothing_orders, public.clothing_order_lines to authenticated;
 
-insert into public.clothing_lines (line, title, campaign, info) values
-  ('club', 'Ropa de club', '2026-27', 'Pantalón, chaqueta, bermuda y anorak del club a precio de corredor.'),
-  ('equipo', 'Ropa de equipo', '2027', 'Lo que incluye tu contrato no se paga; solo los extras.')
+insert into public.clothing_lines (line, title, campaign, is_open, info) values
+  ('verano', 'Ropa de verano', '2027', false, 'Maillots, culottes, guantes, gorras y más ropa de verano del club. Precio de socio (tarifa 2026). También tallas de niño.'),
+  ('invierno', 'Ropa de invierno', '2026-27', false, 'Chaquetas, maillot y culotte largos y guantes de invierno del club. Precio de socio.'),
+  ('calle', 'Ropa de calle', '2026-27', true, 'Pantalón, chaqueta, bermuda y anorak del club a precio de corredor.'),
+  ('equipo', 'Ropa de equipo', '2027', true, 'Lo que incluye tu contrato no se paga; solo los extras.')
 on conflict (line) do nothing;
 insert into public.clothing_items (line, name, ref, price, old_price, sort)
 select * from (values
-  ('club', 'Pantalón largo Nilo marino', '100165.300', 15.00, 27.00, 1),
-  ('club', 'Chaqueta Winner marino-blanco', '103816.332', 15.00, 25.00, 2),
-  ('club', 'Bermuda Open III marino', '102252.331', 10.00, 20.00, 3),
-  ('club', 'Anorak Urban V marino', '103798.331', 35.00, 63.00, 4)) v(line, name, ref, price, old_price, sort)
-where not exists (select 1 from public.clothing_items where line = 'club');
+  ('calle', 'Pantalón largo Nilo marino', '100165.300', 15.00, 27.00, 1),
+  ('calle', 'Chaqueta Winner marino-blanco', '103816.332', 15.00, 25.00, 2),
+  ('calle', 'Bermuda Open III marino', '102252.331', 10.00, 20.00, 3),
+  ('calle', 'Anorak Urban V marino', '103798.331', 35.00, 63.00, 4)) v(line, name, ref, price, old_price, sort)
+where not exists (select 1 from public.clothing_items where line = 'calle');
+insert into public.clothing_items (line, name, price, sizes, info, sort)
+select * from (values
+  ('verano', 'Maillot Rocket', 35.00, array['2XS','XS','S','M','L','XL','2XL','3XL','4XL','5XL','6XL'], 'Regular fit · 20 a 35 ºC', 1),
+  ('verano', 'Maillot CX Pro 4.0', 35.00, array['3XS','2XS','XS','S','M','L','XL','2XL','3XL','4XL'], 'Perfect fit · 22 a 35 ºC', 2),
+  ('verano', 'Maillot Carrera 3.0', 40.00, array['2XS','XS','S','M','L','XL','2XL','3XL','4XL'], 'Ultra fit · 25 a 38 ºC', 3),
+  ('verano', 'Maillot manga larga Vanquish', 40.00, array['3XS','2XS','XS','S','M','L','XL','2XL','3XL','4XL'], 'Perfect fit · 15 a 23 ºC', 4),
+  ('verano', 'Maillot manga larga Hyder', 50.00, array['2XS','XS','S','M','L','XL','2XL','3XL','4XL'], 'Perfect fit · 8 a 16 ºC', 5),
+  ('verano', 'Chaleco Plus 2.0', 30.00, array['2XS','XS','S','M','L','XL','2XL'], 'Perfect fit · 10 a 18 ºC', 6),
+  ('verano', 'Cortavientos/lluvia ligera Selkie', 55.00, array['2XS','XS','S','M','L','XL','2XL','3XL','4XL'], 'Regular fit · 8 a 16 ºC', 7),
+  ('verano', 'Culotte Absolute K10', 50.00, array['2XS','XS','S','M','L','XL','2XL','3XL','4XL'], '17 a 35 ºC', 8),
+  ('verano', 'Camiseta interior sin mangas Second Skin', 20.00, array['2XS','XS','S','M','L','XL','2XL'], '15 a 30 ºC', 9),
+  ('verano', 'Guantes verano Viper', 20.00, array['XS','S','M','L','XL','2XL'], '15 a 35 ºC', 10),
+  ('verano', 'Guante entretiempo Eagle 2.0', 15.00, array['XS','S','M','L','XL','2XL'], '12 a 27 ºC', 11),
+  ('verano', 'Rodilleras térmicas Kaba', 15.00, array['2XS','XS','S','M','L','XL','2XL'], '8 a 18 ºC', 12),
+  ('verano', 'Pernera térmica Kaba', 20.00, array['2XS','XS','S','M','L','XL','2XL'], '8 a 18 ºC', 13),
+  ('verano', 'Manguitos Natsu (ligero verano)', 15.00, array['2XS','XS','S','M','L','XL','2XL'], '15 a 25 ºC', 14),
+  ('verano', 'Calcetín Climb (18 cm)', 8.00, array['XS','S-M','L-XL'], '20 a 38 ºC', 15),
+  ('verano', 'Gorra Vintage', 12.00, array['Única'], null, 16),
+  ('verano', 'Gorra Trucker 3.0', 15.00, array['Única'], null, 17),
+  ('verano', 'Camiseta Essential manga corta', 15.00, array['XS','S','M','L','XL','2XL'], null, 18),
+  ('verano', 'Maillot Rocket (niño)', 25.00, array['2 años','4 años','6 años','8 años','10 años','12 años','14 años','16 años'], 'Regular fit · 20 a 35 ºC', 19),
+  ('verano', 'Culotte corto Avant con tirantes (niño)', 30.00, array['4 años','6 años','8 años','10 años','12 años','14 años','16 años'], '15 a 35 ºC', 20)) v(line, name, price, sizes, info, sort)
+where not exists (select 1 from public.clothing_items where line = 'verano');
+insert into public.clothing_items (line, name, price, sizes, info, sort)
+select * from (values
+  ('invierno', 'Chaqueta Artic', 65.00, array['2XS','XS','S','M','L','XL','2XL','3XL','4XL','5XL','6XL'], 'Regular fit · -2 a 12 ºC', 1),
+  ('invierno', 'Chaqueta Skimo', 80.00, array['2XS','XS','S','M','L','XL','2XL','3XL','4XL','5XL','6XL'], 'Perfect fit · 0 a 12 ºC', 2),
+  ('invierno', 'Maillot largo Hyder', 50.00, array['2XS','XS','S','M','L','XL','2XL','3XL','4XL'], 'Perfect fit · 8 a 16 ºC', 3),
+  ('invierno', 'Chaqueta contra lluvia ligera Selkie', 60.00, array['2XS','XS','S','M','L','XL','2XL','3XL','4XL'], 'Regular fit · 8 a 16 ºC', 4),
+  ('invierno', 'Culotte largo Absolute', 65.00, array['2XS','XS','S','M','L','XL','2XL','3XL','4XL'], '0 a 15 ºC', 5),
+  ('invierno', 'Guante invierno Grizzly', 25.00, array['2XS','XS','S','M','L','XL','2XL'], '5 a 12 ºC', 6)) v(line, name, price, sizes, info, sort)
+where not exists (select 1 from public.clothing_items where line = 'invierno');
 insert into public.clothing_items (line, name, price, sizes, incl_nuevo, incl_renovacion, incl_sin_licencia, max_extra, kit_col, sort)
 select * from (values
   ('equipo', 'Maillot', 25.00, array['XS','S','M','L','XL','XXL','3XL'], 2, 1, 0, 3, 'kit_jersey', 1),
@@ -2884,7 +2919,7 @@ begin
     'lines', coalesce((select jsonb_agg(jsonb_build_object('line', l.line, 'title', l.title, 'campaign', l.campaign, 'is_open', l.is_open and (l.deadline is null or l.deadline >= current_date),
                  'deadline', l.deadline, 'info', l.info) order by l.line) from clothing_lines l), '[]'::jsonb),
     'items', coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'line', i.line, 'name', i.name, 'ref', i.ref, 'price', i.price, 'old_price', i.old_price, 'sizes', to_jsonb(i.sizes),
-                 'included', public.clothing_allowance(i, r.contract), 'max_extra', i.max_extra, 'kit_col', i.kit_col, 'active', i.active) order by i.line, i.sort, i.name)
+                 'included', public.clothing_allowance(i, r.contract), 'max_extra', i.max_extra, 'kit_col', i.kit_col, 'info', i.info, 'active', i.active) order by i.line, i.sort, i.name)
                from clothing_items i
               where i.active or exists (select 1 from clothing_order_lines ol join clothing_orders o on o.id = ol.order_id
                                          join clothing_lines l on l.line = o.line and l.campaign = o.campaign

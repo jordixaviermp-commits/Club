@@ -1487,24 +1487,24 @@ set role anon;
 select pg_temp.expect_fail($q$select count(*) from clothing_orders$q$, 'ropa: el anónimo no lee los pedidos');
 select pg_temp.expect_fail($q$select count(*) from clothing_items$q$, 'ropa: el anónimo no lee el catálogo directamente');
 select pg_temp.expect_fail($q$select runner_clothing('NOEXISTE00')$q$, 'ropa: sin enlace válido no hay nada');
-select pg_temp.check(jsonb_array_length(runner_clothing('codigo-valorador-uno-01')->'lines') = 2, 'ropa: el corredor ve las dos secciones (club y equipo)');
+select pg_temp.check(jsonb_array_length(runner_clothing('codigo-valorador-uno-01')->'lines') = 4, 'ropa: el corredor ve las cuatro secciones (verano, invierno, calle y equipo)');
 select pg_temp.check((select (x->>'included')::int = 2 from jsonb_array_elements(runner_clothing('codigo-valorador-uno-01')->'items') x where x->>'name' = 'Maillot'), 'ropa: contrato nuevo incluye 2 maillots');
 select pg_temp.check((select (x->>'included')::int = 0 from jsonb_array_elements(runner_clothing('BBBBBBBBBB')->'items') x where x->>'name' = 'Maillot'), 'ropa: sin licencia no incluye maillot');
 select (select x->>'id' from jsonb_array_elements(runner_clothing('codigo-valorador-uno-01')->'items') x where x->>'name' = 'Maillot') as it_mai,
        (select x->>'id' from jsonb_array_elements(runner_clothing('codigo-valorador-uno-01')->'items') x where x->>'name' = 'Camiseta del sponsor') as it_spo,
        (select x->>'id' from jsonb_array_elements(runner_clothing('codigo-valorador-uno-01')->'items') x where x->>'name' = 'Anorak Urban V marino') as it_ano \gset
-select runner_clothing_save('codigo-valorador-uno-01', 'club', jsonb_build_array(jsonb_build_object('item', :'it_ano', 'size', 'L', 'qty', 1), jsonb_build_object('item', :'it_ano', 'size', 'M', 'qty', 2)), 'para mi hijo la M');
+select runner_clothing_save('codigo-valorador-uno-01', 'calle', jsonb_build_array(jsonb_build_object('item', :'it_ano', 'size', 'L', 'qty', 1), jsonb_build_object('item', :'it_ano', 'size', 'M', 'qty', 2)), 'para mi hijo la M');
 select runner_clothing_save('codigo-valorador-uno-01', 'equipo', jsonb_build_array(jsonb_build_object('item', :'it_mai', 'size', 'M', 'qty', 1, 'included', true), jsonb_build_object('item', :'it_mai', 'size', 'L', 'qty', 1, 'included', true),
   jsonb_build_object('item', :'it_mai', 'size', 'M', 'qty', 1, 'included', false)), null);
 reset role;
-select pg_temp.check((select sum(qty * unit_price) from clothing_order_lines ol join clothing_orders o on o.id = ol.order_id where o.line = 'club') = 105, 'ropa club: 3 anoraks a 35 € = 105 €');
+select pg_temp.check((select sum(qty * unit_price) from clothing_order_lines ol join clothing_orders o on o.id = ol.order_id where o.line = 'calle') = 105, 'ropa calle: 3 anoraks a 35 € = 105 €');
 select pg_temp.check((select sum(qty * unit_price) from clothing_order_lines ol join clothing_orders o on o.id = ol.order_id where o.line = 'equipo') = 25, 'ropa equipo: los incluidos no se cobran, solo el extra (25 €)');
 select pg_temp.check((select kit_jersey = 'M' from runners where code = 'codigo-valorador-uno-01'), 'ropa equipo: la talla del maillot pasa a la ficha');
 set role anon;
 select pg_temp.expect_fail($q$select runner_clothing_save('codigo-valorador-uno-01', 'equipo', jsonb_build_array(jsonb_build_object('item', '$q$ || :'it_mai' || $q$', 'size', 'M', 'qty', 3, 'included', true)), null)$q$, 'ropa: no se pueden pedir más incluidas que las del contrato');
 select pg_temp.expect_fail($q$select runner_clothing_save('BBBBBBBBBB', 'equipo', jsonb_build_array(jsonb_build_object('item', '$q$ || :'it_mai' || $q$', 'size', 'M', 'qty', 1, 'included', true)), null)$q$, 'ropa: sin licencia no hay maillot incluido');
-select pg_temp.expect_fail($q$select runner_clothing_save('codigo-valorador-uno-01', 'club', jsonb_build_array(jsonb_build_object('item', '$q$ || :'it_ano' || $q$', 'size', '9XL', 'qty', 1)), null)$q$, 'ropa: talla que no existe rechazada');
-select pg_temp.expect_fail($q$select runner_clothing_save('codigo-valorador-uno-01', 'equipo', jsonb_build_array(jsonb_build_object('item', '$q$ || :'it_ano' || $q$', 'size', 'M', 'qty', 1)), null)$q$, 'ropa: una prenda de club no se pide en equipo');
+select pg_temp.expect_fail($q$select runner_clothing_save('codigo-valorador-uno-01', 'calle', jsonb_build_array(jsonb_build_object('item', '$q$ || :'it_ano' || $q$', 'size', '9XL', 'qty', 1)), null)$q$, 'ropa: talla que no existe rechazada');
+select pg_temp.expect_fail($q$select runner_clothing_save('codigo-valorador-uno-01', 'equipo', jsonb_build_array(jsonb_build_object('item', '$q$ || :'it_ano' || $q$', 'size', 'M', 'qty', 1)), null)$q$, 'ropa: una prenda de calle no se pide en equipo');
 select pg_temp.expect_fail($q$select runner_clothing_save('codigo-valorador-uno-01', 'equipo', jsonb_build_array(jsonb_build_object('item', '$q$ || :'it_spo' || $q$', 'size', 'M', 'qty', 1)), null)$q$, 'ropa: la camiseta del sponsor no se vende como extra');
 select runner_clothing_save('BBBBBBBBBB', 'equipo', jsonb_build_array(jsonb_build_object('item', :'it_spo', 'size', 'S', 'qty', 1, 'included', true)), null);
 select pg_temp.check(jsonb_array_length(runner_clothing('BBBBBBBBBB')->'orders') = 1 and runner_clothing('BBBBBBBBBB')::text not like '%para mi hijo%', 'ropa: cada corredor ve solo su pedido');
@@ -1512,10 +1512,12 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
 select pg_temp.check((select count(*) from clothing_orders) = 3, 'ropa: la dirección ve todos los pedidos');
-update clothing_orders set paid = true, paid_on = current_date where line = 'club';
+update clothing_orders set paid = true, paid_on = current_date where line = 'calle';
 reset role;
 set role anon;
-select pg_temp.expect_fail($q$select runner_clothing_save('codigo-valorador-uno-01', 'club', '[]'::jsonb, null)$q$, 'ropa: un pedido ya pagado no se puede cambiar');
+select pg_temp.expect_fail($q$select runner_clothing_save('codigo-valorador-uno-01', 'calle', '[]'::jsonb, null)$q$, 'ropa: un pedido ya pagado no se puede cambiar');
+select pg_temp.expect_fail($q$select runner_clothing_save('codigo-valorador-uno-01', 'invierno', '[]'::jsonb, null)$q$, 'ropa: invierno empieza cerrado');
+select pg_temp.check((select count(*) = 6 from jsonb_array_elements(runner_clothing('codigo-valorador-uno-01')->'items') x where x->>'line' = 'invierno' and x ? 'info'), 'ropa: las 6 prendas de invierno con su ajuste y temperatura');
 select runner_clothing_save('BBBBBBBBBB', 'equipo', '[]'::jsonb, null);
 select pg_temp.check(jsonb_array_length(runner_clothing('BBBBBBBBBB')->'orders') = 0, 'ropa: lista vacía anula el pedido');
 reset role;

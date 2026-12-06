@@ -3967,3 +3967,29 @@ main { will-change: auto; }
 .mr-acc-b.anim { animation: mrDrop .38s ease-out both; transform-origin: top; }
 @keyframes mrDrop { from { opacity: 0; transform: translateY(-14px) scaleY(.96); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .mr-acc-b.anim { animation: none; } .mr-acc-h, .mr-acc-ch i { transition: none; } }
+/* dentro de ropa de club: verano, invierno y calle */
+.mr-pick { margin: 0 0 .6rem; font-weight: 700; font-size: var(--fs-4); }
+.mr-sacc { --sc: #e0a800; --sc-2: #fff6d6; margin: 0 0 10px; border: 2px solid var(--line); border-radius: var(--radius); background: var(--card); overflow: hidden; scroll-margin-top: 80px; transition: border-color .25s; }
+.mr-sacc.invierno { --sc: #3f8fd8; --sc-2: #e4f1fc; } .mr-sacc.calle { --sc: #5f6b78; --sc-2: #eceff2; }
+:root[data-theme="dark"] .mr-sacc { --sc-2: #33290c; } :root[data-theme="dark"] .mr-sacc.invierno { --sc-2: #132a40; } :root[data-theme="dark"] .mr-sacc.calle { --sc-2: #262d35; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mr-sacc { --sc-2: #33290c; } :root:not([data-theme="light"]) .mr-sacc.invierno { --sc-2: #132a40; } :root:not([data-theme="light"]) .mr-sacc.calle { --sc-2: #262d35; } }
+.mr-sacc.open { border-color: var(--sc); }
+.mr-sacc-h { width: 100%; display: flex; align-items: center; gap: .7rem; padding: 12px; border: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; min-height: 76px; }
+.mr-sacc.open .mr-sacc-h { background: var(--sc-2); }
+.mr-sacc-ic { flex: none; width: 46px; height: 46px; border-radius: 12px; background: var(--sc-2); display: grid; place-items: center; font-size: 24px; }
+.mr-sacc.open .mr-sacc-ic { background: var(--card); }
+.mr-sacc .mr-acc-t b { font-size: var(--fs-5); }
+.mr-sacc .mr-acc-ch { color: var(--sc); }
+.mr-sacc.open .mr-acc-ch i { transform: rotate(-90deg); }
+.mr-sacc .mr-pill { background: var(--sc-2); }
+.mr-sacc.open .mr-pill { background: var(--card); }
+.mr-sacc-b { padding: 10px 8px 2px; border-top: 2px solid var(--sc); }
+.mr-sacc-b .mr-you { background: var(--sc-2); color: var(--text); }
+.mr-sacc-b.anim { animation: mrDrop .38s ease-out both; transform-origin: top; }
+@media (prefers-reduced-motion: reduce) { .mr-sacc-b.anim { animation: none; } }
+.mr-acc.open .mr-sacc .mr-acc-ch { color: var(--sc); }
+.mr-acc.open .mr-sacc:not(.open) .mr-acc-ch i { transform: rotate(90deg); }
+.mr-plist { list-style: none; margin: .4rem 0 0; padding: 0; font-size: var(--fs-3); }
+.mr-plist li { display: flex; justify-content: space-between; gap: .6rem; padding: .3rem 0; border-bottom: 1px dashed var(--line); }
+.mr-plist small { display: block; color: var(--muted); font-size: var(--fs-2); }
+.mr-plist b { white-space: nowrap; }

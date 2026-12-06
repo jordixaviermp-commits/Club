@@ -12,7 +12,7 @@ import { FEDERACIONES, ORDEN_FEDERACIONES } from './seguros.js';
 import { ENLACES_CONTRATO } from './enlaces.js';
 import { ORIGEN, FACTOR_CARRETERA, distanceKm, placeCoords, geoKey, pickGeocode } from './viajes.js';
 import { VERSION } from './version.js';
-import { ROPA_LINES, CONTRACT_LABEL, DEFAULT_SIZES, draftFromOrder, linesFromDraft, draftProblem, orderTotals, clothingSheet, sheetWorkbook, parseSizes, round2 } from './ropa.js';
+import { ROPA_LINES, ROPA_GROUPS, ROPA_ICON, groupOf, CONTRACT_LABEL, DEFAULT_SIZES, draftFromOrder, linesFromDraft, draftProblem, orderTotals, clothingSheet, sheetWorkbook, parseSizes, round2 } from './ropa.js';
 import { makeXlsx } from './xlsx.js';
 const VIEW_KEY = 'monzon-regview';
 const FED_KEY = 'monzon-federacion';
@@ -2878,11 +2878,11 @@ function myClothesCard() {
   if (S.clo === null) return '';   // sin el SQL: sale el enlace al formulario de siempre (js/enlaces.js)
   const st = (line) => {
     const L = S.clo.lines.find((l) => l.line === line), o = S.clo.orders.find((x) => x.line === line);
-    if (!L) return '';
+    if (!L || (!o && !S.clo.items.some((i) => i.line === line && i.active))) return '';   // sin prendas todavía: no sale
     const t = o ? orderTotals(o.lines) : null;
     const state = o ? `<span class="mr-ok">${ico('check')}Pedido hecho · ${t.units} ${t.units === 1 ? 'prenda' : 'prendas'}${t.amount ? ' · ' + eur2(t.amount) : ''}${o.paid ? ' · pagado' : ''}</span>`
       : L.is_open ? `<span class="mr-todo">Sin pedir${L.deadline ? ` · hasta el ${esc(formatDate(L.deadline, false))}` : ''}</span>` : '<span class="muted">Cerrado</span>';
-    return `<li><a href="${runnerHref('ropa')}/${line}"><b>${esc(L.title)}</b>${state}<i aria-hidden="true">›</i></a></li>`;
+    return `<li><a href="${runnerHref('ropa')}/${line}"><b>${ROPA_ICON[line]} ${esc(L.title)}</b>${state}<i aria-hidden="true">›</i></a></li>`;
   };
   return `<section class="card club-link mr-card"><h3>${ico('shirt')}Mi ropa</h3>
     <p class="hint">Pide aquí la ropa del club y la del equipo. La dirección lo recibe directamente.</p>
@@ -2892,34 +2892,71 @@ function myClothesCard() {
 /** «Contrato › Mi ropa»: dos subpestañas, ropa de club y ropa de equipo. */
 function viewRunnerClothes() {
   const r = parseRoute(), want = S.session?.isAdmin && S.preview ? r.rest : r.id;
-  if (S.ropaRoute !== location.hash) { S.ropaRoute = location.hash; S.ropaOpen = ['club', 'equipo'].includes(want) ? want : null; S.ropaAnim = S.ropaOpen; }
+  if (S.ropaRoute !== location.hash) {
+    S.ropaRoute = location.hash;
+    const isLine = ROPA_LINES.some(([k]) => k === want);
+    S.ropaOpen = isLine ? groupOf(want) : ROPA_GROUPS.some(([g]) => g === want) ? want : null;
+    S.ropaSub = isLine && groupOf(want) === 'club' ? want : null;
+    S.ropaAnim = S.ropaSub || S.ropaOpen;
+  }
   const wrap = (inner) => frame('Mi ropa', `${previewBanner()}${inner}`, { back: runnerHref('contrato'), rtab: 'contrato' });
   if (S.clo === undefined || cloStale()) { S.clo = undefined; loadClothing(); return wrap('<p class="empty">Cargando…</p>'); }
   if (S.clo === null) {
     const f = ENLACES_CONTRATO.find((x) => x.ropa);
     return wrap(`<p class="card warn">Mi ropa aún no está activada en la app.${f ? ` De momento, haz el pedido con el <a href="${esc(f.href)}" target="_blank" rel="noopener noreferrer">formulario de siempre ↗</a>.` : ' Avisa a la dirección del club.'}</p>`);
   }
-  return wrap(`<p class="mr-intro">Son <b>dos pedidos distintos</b> y cada uno se envía por separado. Toca el que quieras hacer para abrirlo.</p>
-    ${ROPA_LINES.map(([line]) => ropaAccordion(line)).join('')}`);
+  return wrap(`<p class="mr-intro">Cada pedido se hace y se envía <b>por separado</b>. Toca el que quieras hacer para abrirlo.</p>
+    ${ROPA_GROUPS.map(([g]) => ropaAccordion(g)).join('')}`);
 }
 
-/** Uno de los dos pedidos como bloque desplegable, cada uno con su color. */
-function ropaAccordion(line) {
-  const L = S.clo.lines.find((l) => l.line === line);
-  if (!L) return '';
-  const items = S.clo.items.filter((i) => i.line === line && i.active), order = S.clo.orders.find((o) => o.line === line), open = S.ropaOpen === line;
-  const t = order ? orderTotals(order.lines) : null;
-  const state = order ? `<span class="mr-pill ok">${ico('check')}Pedido hecho${t.amount ? ' · ' + eur2(t.amount) : ''}${order.paid ? ' · pagado' : ''}</span>`
-    : L.is_open ? '<span class="mr-pill todo">Sin pedir</span>' : '<span class="mr-pill off">Cerrado</span>';
-  const anim = S.ropaAnim === line;
-  if (anim) setTimeout(() => { if (S.ropaAnim === line) S.ropaAnim = null; }, 500);
-  return `<section class="mr-acc ${line}${open ? ' open' : ''}">
-    <button type="button" class="mr-acc-h" data-act="mr-open" data-line="${line}" aria-expanded="${open}">
-      <span class="mr-acc-ic" aria-hidden="true">${line === 'club' ? '🧥' : '🚴'}</span>
-      <span class="mr-acc-t"><b>${esc(L.title)}</b><small>${esc(items.map((i) => i.name.split(' ')[0]).join(' · '))}</small>${state}</span>
+const ropaCanEdit = (line) => { const L = S.clo.lines.find((l) => l.line === line), o = S.clo.orders.find((x) => x.line === line); return !!L?.is_open && !o?.paid && !S.preview; };
+/** Estado corto de un pedido: hecho (con importe), sin pedir o cerrado. */
+function ropaPill(line) {
+  const L = S.clo.lines.find((l) => l.line === line), o = S.clo.orders.find((x) => x.line === line);
+  if (o) { const t = orderTotals(o.lines); return `<span class="mr-pill ok">${ico('check')}Pedido hecho${t.amount ? ' · ' + eur2(t.amount) : ''}${o.paid ? ' · pagado' : ''}</span>`; }
+  if (!S.clo.items.some((i) => i.line === line && i.active)) return '<span class="mr-pill off">Aún sin prendas</span>';
+  return L?.is_open ? '<span class="mr-pill todo">Sin pedir</span>' : '<span class="mr-pill off">Cerrado</span>';
+}
+const ropaAnimOnce = (k) => { const a = S.ropaAnim === k; if (a) setTimeout(() => { if (S.ropaAnim === k) S.ropaAnim = null; }, 500); return a; };
+
+/** Ropa de club o ropa de equipo, como bloque desplegable con su color. */
+function ropaAccordion(group) {
+  const [, title, lines] = ROPA_GROUPS.find(([g]) => g === group);
+  const present = lines.filter((l) => S.clo.lines.some((x) => x.line === l));
+  if (!present.length) return '';
+  const open = S.ropaOpen === group;
+  let sub, pill;
+  if (group === 'club') {
+    sub = present.map((l) => esc(ropaLineTitle(l).replace(/^Ropa de /, '').replace(/^\w/, (c) => c.toUpperCase()))).join(' · ');
+    const done = present.filter((l) => S.clo.orders.some((o) => o.line === l)).length, openN = present.filter((l) => S.clo.lines.find((x) => x.line === l)?.is_open && S.clo.items.some((i) => i.line === l && i.active)).length;
+    pill = done ? `<span class="mr-pill ok">${ico('check')}${done} ${done === 1 ? 'pedido hecho' : 'pedidos hechos'}</span>` : openN ? `<span class="mr-pill todo">${openN} ${openN === 1 ? 'pedido abierto' : 'pedidos abiertos'}</span>` : '<span class="mr-pill off">Cerrado</span>';
+  } else {
+    sub = esc(S.clo.items.filter((i) => i.line === 'equipo' && i.active).map((i) => i.name.split(' ')[0]).join(' · '));
+    pill = ropaPill('equipo');
+  }
+  const body = !open ? '' : group === 'club'
+    ? `<p class="mr-pick">¿Qué ropa de club quieres pedir?</p>${present.map(ropaSubAccordion).join('')}`
+    : `<p class="mr-you">${ropaCanEdit('equipo') ? 'Estás pidiendo' : 'Estás viendo'} <b>ROPA DE EQUIPO</b></p>${ropaLineBody('equipo')}`;
+  return `<section class="mr-acc ${group}${open ? ' open' : ''}">
+    <button type="button" class="mr-acc-h" data-act="mr-open" data-g="${group}" aria-expanded="${open}">
+      <span class="mr-acc-ic" aria-hidden="true">${ROPA_ICON[group]}</span>
+      <span class="mr-acc-t"><b>${esc(title)}</b><small>${sub}</small>${pill}</span>
       <span class="mr-acc-ch" aria-hidden="true">${open ? 'Cerrar' : 'Abrir'}<i>›</i></span>
     </button>
-    ${open ? `<div class="mr-acc-b${anim ? ' anim' : ''}"><p class="mr-you">Estás pidiendo <b>${esc(L.title.toUpperCase())}</b></p>${ropaLineBody(line)}</div>` : ''}
+    ${open ? `<div class="mr-acc-b${ropaAnimOnce(group) ? ' anim' : ''}">${body}</div>` : ''}
+  </section>`;
+}
+/** Dentro de ropa de club: verano, invierno o calle, cada uno desplegable. */
+function ropaSubAccordion(line) {
+  const L = S.clo.lines.find((l) => l.line === line), open = S.ropaSub === line;
+  const names = S.clo.items.filter((i) => i.line === line && i.active).map((i) => i.name.split(' ')[0]);
+  return `<section class="mr-sacc ${line}${open ? ' open' : ''}">
+    <button type="button" class="mr-sacc-h" data-act="mr-sub" data-line="${line}" aria-expanded="${open}">
+      <span class="mr-sacc-ic" aria-hidden="true">${ROPA_ICON[line]}</span>
+      <span class="mr-acc-t"><b>${esc(L.title)}</b>${names.length ? `<small>${esc((u => u.slice(0, 6).join(' · ') + (u.length > 6 ? ' y más' : ''))([...new Set(names)]))}</small>` : ''}${ropaPill(line)}</span>
+      <span class="mr-acc-ch" aria-hidden="true"><i>›</i></span>
+    </button>
+    ${open ? `<div class="mr-sacc-b${ropaAnimOnce(line) ? ' anim' : ''}"><p class="mr-you">${ropaCanEdit(line) ? 'Estás pidiendo' : 'Estás viendo'} <b>ROPA DE CLUB · ${esc(L.title.replace(/^Ropa de /i, '').toUpperCase())}</b></p>${ropaLineBody(line)}</div>` : ''}
   </section>`;
 }
 
@@ -2949,8 +2986,8 @@ function ropaLineBody(line) {
   const sizeSel = (attrs, sizes, cur, opts = '') => `<select ${attrs}>${opts}${sizes.map((z) => `<option${z === cur ? ' selected' : ''}>${esc(z)}</option>`).join('')}</select>`;
   const card = (it) => {
     const n = it.included || 0, ext = extraBy(it.id), nExt = ext.reduce((s, [e]) => s + e.qty, 0);
-    const canExtra = it.max_extra > 0 && (line === 'club' || it.price > 0);
-    const price = line === 'club'
+    const canExtra = it.max_extra > 0 && (line !== 'equipo' || it.price > 0);
+    const price = line !== 'equipo'
       ? `<span class="mr-price">${it.old_price ? `<s>${eur2(it.old_price)}</s>` : ''}<b>${eur2(it.price)}</b></span>`
       : canExtra ? `<span class="mr-price"><small>extra</small><b>${eur2(it.price)}</b></span>` : '';
     const incHtml = n ? `<div class="mr-inc"><span class="mr-lab">Incluida${n > 1 ? 's' : ''} en tu contrato</span>${d.inc[it.id].map((z, k) =>
@@ -2962,7 +2999,7 @@ function ropaLineBody(line) {
         <button type="button" class="icon-btn" data-act="mr-del" data-line="${line}" data-i="${i}" aria-label="Quitar">${ico('trash')}</button></div>`).join('')}
       ${nExt < it.max_extra ? `<button type="button" class="btn small ghost mr-add" data-act="mr-add" data-line="${line}" data-item="${esc(it.id)}">${ico('plus')}${ext.length ? 'Otra talla' : n ? 'Pedir de más' : 'Añadir'}</button>` : `<p class="muted small">Máximo ${it.max_extra} de más.</p>`}</div>` : '';
     const sub = nExt ? ext.reduce((s, [e]) => s + e.qty * it.price, 0) : 0;
-    return `<article class="card mr-item"><div class="mr-ih"><span class="mr-ic">${ico('shirt')}</span><span class="mr-in"><b>${esc(it.name)}</b>${it.ref ? `<small>Ref. ${esc(it.ref)}</small>` : ''}</span>${price}</div>
+    return `<article class="card mr-item"><div class="mr-ih"><span class="mr-ic">${ico('shirt')}</span><span class="mr-in"><b>${esc(it.name)}</b>${it.info || it.ref ? `<small>${[it.info, it.ref ? 'Ref. ' + it.ref : ''].filter(Boolean).map(esc).join(' · ')}</small>` : ''}</span>${price}</div>
       ${incHtml}${extHtml}${sub ? `<p class="mr-sub">Subtotal ${eur2(sub)}</p>` : ''}</article>`;
   };
   const lines = linesFromDraft(d), t = orderTotals(lines, items), byId = new Map(items.map((i) => [i.id, i]));
@@ -2974,11 +3011,15 @@ function ropaLineBody(line) {
     <button class="btn primary block big-save" data-act="mr-save" data-line="${line}">${order ? 'Guardar cambios' : 'Enviar pedido'} de ${esc(L.title.toLowerCase())}</button>
     ${order ? `<button class="btn danger ghost block" data-act="mr-cancel" data-line="${line}">Anular mi pedido</button>` : ''}
     <p class="hint">${L.deadline ? `Puedes cambiarlo hasta el ${esc(formatDate(L.deadline, false))}` : 'Puedes cambiarlo mientras el pedido esté abierto'} y no esté pagado.</p></section>`;
-  return `${head}${contract}${items.length ? items.map(card).join('') : '<p class="empty">Todavía no hay prendas en este pedido.</p>'}${items.length ? summary : ''}`;
+  return `${head}${contract}${items.length ? items.map(card).join('') : '<p class="empty">Todavía no hay prendas en este pedido. Cuando la dirección las ponga, saldrán aquí.</p>'}${items.length ? summary : ''}`;
 }
 /** Pedido sin poder cambiarlo (cerrado, pagado o vista previa). */
 function ropaReadOnly(items, order, line) {
-  if (!order) return `<p class="empty">${S.preview ? 'Este corredor aún no ha hecho el pedido.' : 'No hiciste pedido.'}</p>`;
+  if (!order) {
+    const L = S.clo.lines.find((l) => l.line === line);
+    const msg = S.preview ? 'Este corredor no ha hecho este pedido.' : L?.is_open ? 'No has hecho este pedido.' : 'Ahora mismo está cerrado: la dirección avisará cuando se abra. Mientras, puedes ver las prendas y los precios.';
+    return `<section class="card"><p class="muted" style="margin:0">${msg}</p>${items.length ? `<ul class="mr-plist">${items.filter((i) => i.active).map((i) => `<li><span>${esc(i.name)}${i.info ? `<small>${esc(i.info)}</small>` : ''}<small>Tallas: ${esc(i.sizes.join(' · '))}</small></span><b>${line === 'equipo' && i.included ? 'Incluida' : eur2(i.price)}</b></li>`).join('')}</ul>` : ''}</section>`;
+  }
   const byId = new Map(items.map((i) => [i.id, i])), t = orderTotals(order.lines);
   return `<section class="card mr-total"><h3>${S.preview ? 'Su pedido' : 'Tu pedido'}</h3><ul class="mr-rows">${order.lines.map((l) => `<li><span>${l.qty} × ${esc(byId.get(l.item)?.name || 'Prenda')} <small>(${esc(l.size)})</small></span><b>${l.included ? 'Incluida' : eur2(l.qty * l.unit_price)}</b></li>`).join('')}</ul>
     <p class="mr-big"><span>${line === 'equipo' ? 'A pagar (extras)' : 'Total'}</span><b>${eur2(t.amount)}</b></p>${order.note ? `<p class="hint">Observaciones: ${esc(order.note)}</p>` : ''}</section>`;
@@ -2996,8 +3037,8 @@ function adminRopaSheet(line, camp) {
 const ropaCamp = (line) => { const L = S.cloAdmin?.lines.find((l) => l.line === line); return (S.cloCamp && S.cloCamp[line]) || L?.campaign || ''; };
 
 function viewClothingAdmin() {
-  const line = parseRoute().id === 'equipo' ? 'equipo' : 'club';
-  const tabs = `<div class="years subtabs no-print">${ROPA_LINES.map(([k, l]) => `<a class="chip${k === line ? ' on' : ''}" href="#/ropa/${k}" aria-current="${k === line}">${k === 'club' ? '🧥' : '🚴'} ${l}</a>`).join('')}</div>`;
+  const line = ROPA_LINES.some(([k]) => k === parseRoute().id) ? parseRoute().id : 'calle';
+  const tabs = `<div class="years subtabs no-print">${ROPA_LINES.map(([k, l]) => `<a class="chip${k === line ? ' on' : ''}" href="#/ropa/${k}" aria-current="${k === line}">${ROPA_ICON[k]} ${k === 'equipo' ? l : l.replace(/^Ropa de /, 'Club · ').replace(/· (\w)/, (m, c) => '· ' + c.toUpperCase())}</a>`).join('')}</div>`;
   const wrap = (inner) => frame('Corredores', `<div class="no-print">${runnersTabs('ropa')}</div>${tabs}${inner}`);
   if (S.cloAdmin === undefined) { loadClothingAdmin(); return wrap('<p class="empty">Cargando…</p>'); }
   if (S.cloAdmin === null) return wrap('<p class="card warn">Mi ropa aún no está activada: falta ejecutar en Supabase <code>supabase/cambios/2026-12-24-mi-ropa.sql</code> (3 trozos, uno a uno).</p>');
@@ -3029,7 +3070,7 @@ function viewClothingAdmin() {
   const missing = camp === L.campaign && sh.missing.length ? `<details class="card no-print mr-missing"><summary><b>Sin pedido (${sh.missing.length})</b></summary><p>${sh.missing.map((r) => `<span class="kit-chip">${esc(r.name)}</span>`).join(' ')}</p></details>` : '';
   const items = S.cloAdmin.items.filter((i) => i.line === line).sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name, 'es'));
   const catalog = `<details class="card no-print mr-cat"${S.cloCatOpen ? ' open' : ''}><summary><b>Prendas y precios (${items.filter((i) => i.active).length})</b></summary>
-    <ul class="mr-cat-l">${items.map((i) => `<li class="${i.active ? '' : 'off'}"><span><b>${esc(i.name)}</b><small>${[i.ref ? 'Ref. ' + esc(i.ref) : '', eur2(i.price) + (i.old_price ? ` (antes ${eur2(i.old_price)})` : ''), esc(i.sizes.join(' · ')),
+    <ul class="mr-cat-l">${items.map((i) => `<li class="${i.active ? '' : 'off'}"><span><b>${esc(i.name)}</b><small>${[i.info ? esc(i.info) : '', i.ref ? 'Ref. ' + esc(i.ref) : '', eur2(i.price) + (i.old_price ? ` (antes ${eur2(i.old_price)})` : ''), esc(i.sizes.join(' · ')),
       eq ? `incluye: nuevo ${i.incl_nuevo} · renov. ${i.incl_renovacion} · sin lic. ${i.incl_sin_licencia}` : '', i.active ? '' : 'desactivada'].filter(Boolean).join(' · ')}</small></span>
       <button class="icon-btn" data-act="ra-item" data-line="${line}" data-id="${esc(i.id)}" aria-label="Cambiar ${esc(i.name)}">${ico('pen')}</button></li>`).join('')}</ul>
     <button class="btn small" data-act="ra-item" data-line="${line}">${ico('plus')}Añadir prenda</button>
@@ -7255,8 +7296,12 @@ const actions = {
   'print-report'() { window.print(); },
   // ---- Mi ropa (corredor) ----
   'mr-open'(el) {
-    const line = el.dataset.line; S.ropaOpen = S.ropaOpen === line ? null : line; S.ropaAnim = S.ropaOpen; render();
-    requestAnimationFrame(() => $app.querySelector(`.mr-acc.${line}`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }));
+    const g = el.dataset.g; S.ropaOpen = S.ropaOpen === g ? null : g; S.ropaAnim = S.ropaOpen; render();
+    requestAnimationFrame(() => $app.querySelector(`.mr-acc.${g}`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }));
+  },
+  'mr-sub'(el) {
+    const line = el.dataset.line; S.ropaSub = S.ropaSub === line ? null : line; S.ropaAnim = S.ropaSub; render();
+    requestAnimationFrame(() => $app.querySelector(`.mr-sacc.${line}`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }));
   },
   'mr-add'(el) { const d = S.cloDraft[el.dataset.line]; d.ext.push({ item: el.dataset.item, size: '', qty: 1 }); render(); },
   'mr-qty'(el) {
@@ -7324,6 +7369,7 @@ const actions = {
         ${num('sort', 'Orden', it ? it.sort : S.cloAdmin.items.filter((i) => i.line === line).length + 1, 'min="0" max="999" step="1"')}</div>
       <div class="grid2">${num('price', eq ? 'Precio del extra (€)' : 'Precio (€)', it ? it.price : '', 'min="0" max="10000" step="0.01" required inputmode="decimal"')}
         ${num('old_price', 'Precio tachado (€)', it?.old_price ?? '', 'min="0" max="10000" step="0.01" inputmode="decimal"')}</div>
+      <label class="flabel-l">Detalle <small class="muted">(opcional: ajuste, temperatura…)</small><input name="info" maxlength="120" value="${v('info')}" placeholder="Regular fit · -2 a 12 ºC"></label>
       <label class="flabel-l">Tallas <small class="muted">(separadas por comas)</small><input name="sizes" required value="${esc((it?.sizes || DEFAULT_SIZES).join(', '))}"></label>
       ${eq ? `<p class="flabel">Unidades que incluye cada contrato</p><div class="grid3">${num('incl_nuevo', 'Nuevo', it?.incl_nuevo ?? 0, 'min="0" max="5" step="1"')}${num('incl_renovacion', 'Renovación', it?.incl_renovacion ?? 0, 'min="0" max="5" step="1"')}${num('incl_sin_licencia', 'Sin licencia', it?.incl_sin_licencia ?? 0, 'min="0" max="5" step="1"')}</div>
         <label class="flabel-l">La talla pasa a la ficha como<select name="kit_col"><option value="">—</option>${[['kit_jersey', 'Maillot'], ['kit_bibs', 'Culot'], ['kit_socks', 'Calcetines']].map(([k, l]) => `<option value="${k}"${it?.kit_col === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
@@ -7338,7 +7384,7 @@ const actions = {
     const n = (k, d = 0) => { const x = fd.get(k); return x === null || x === '' ? d : Number(x); };
     const sizes = parseSizes(fd.get('sizes'));
     if (!sizes.length) return toast('Pon al menos una talla.', true);
-    const row = { line, name: String(fd.get('name')).trim(), ref: String(fd.get('ref') || '').trim() || null, price: round2(n('price')), old_price: fd.get('old_price') ? round2(n('old_price')) : null,
+    const row = { line, name: String(fd.get('name')).trim(), ref: String(fd.get('ref') || '').trim() || null, info: String(fd.get('info') || '').trim() || null, price: round2(n('price')), old_price: fd.get('old_price') ? round2(n('old_price')) : null,
       sizes, max_extra: Math.round(n('max_extra', 10)), sort: Math.round(n('sort')), active: fd.get('active') === 'on',
       ...(eq ? { incl_nuevo: Math.round(n('incl_nuevo')), incl_renovacion: Math.round(n('incl_renovacion')), incl_sin_licencia: Math.round(n('incl_sin_licencia')), kit_col: fd.get('kit_col') || null } : {}) };
     if (it) row.id = it.id;

@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { allowance, draftFromOrder, linesFromDraft, draftProblem, orderTotals, clothingSheet, sheetWorkbook, sortSizes, parseSizes } from '../js/ropa.js';
+import { groupOf, allowance, draftFromOrder, linesFromDraft, draftProblem, orderTotals, clothingSheet, sheetWorkbook, sortSizes, parseSizes } from '../js/ropa.js';
 import { makeXlsx } from '../js/xlsx.js';
 
 const mai = { id: 'mai', line: 'equipo', name: 'Maillot', price: 25, sizes: ['S', 'M', 'L'], incl_nuevo: 2, incl_renovacion: 1, incl_sin_licencia: 0, max_extra: 3, sort: 1 };
 const cul = { id: 'cul', line: 'equipo', name: 'Culotte', price: 40, sizes: ['S', 'M', 'L'], incl_nuevo: 2, incl_renovacion: 1, incl_sin_licencia: 0, max_extra: 3, sort: 2 };
-const ano = { id: 'ano', line: 'club', name: 'Anorak Urban V marino', ref: '103798.331', price: 35, old_price: 63, sizes: ['S', 'M', 'L'], max_extra: 10, sort: 4 };
-const pan = { id: 'pan', line: 'club', name: 'Pantalón largo Nilo marino', ref: '100165.300', price: 15, sizes: ['S', 'M', 'L'], max_extra: 10, sort: 1 };
+const ano = { id: 'ano', line: 'calle', name: 'Anorak Urban V marino', ref: '103798.331', price: 35, old_price: 63, sizes: ['S', 'M', 'L'], max_extra: 10, sort: 4 };
+const pan = { id: 'pan', line: 'calle', name: 'Pantalón largo Nilo marino', ref: '100165.300', price: 15, sizes: ['S', 'M', 'L'], max_extra: 10, sort: 1 };
 
 test('lo que incluye cada contrato', () => {
   assert.equal(allowance(mai, 'nuevo'), 2);
@@ -50,10 +50,10 @@ const data = {
   items: [mai, cul, ano, pan],
   runners: [{ id: 'r1', name: 'Pere Soler', contract: 'nuevo' }, { id: 'r2', name: 'Anna Puig', contract: 'renovacion' }, { id: 'r3', name: 'Joan Ferrer' }],
   orders: [
-    { id: 'o1', runner_id: 'r1', line: 'club', campaign: '2026-27', paid: true, note: 'la M es para mi hijo' },
-    { id: 'o2', runner_id: 'r2', line: 'club', campaign: '2026-27', paid: false },
+    { id: 'o1', runner_id: 'r1', line: 'calle', campaign: '2026-27', paid: true, note: 'la M es para mi hijo' },
+    { id: 'o2', runner_id: 'r2', line: 'calle', campaign: '2026-27', paid: false },
     { id: 'o3', runner_id: 'r1', line: 'equipo', campaign: '2027', paid: false },
-    { id: 'o9', runner_id: 'r2', line: 'club', campaign: '2025-26', paid: true },   // campaña anterior: no cuenta
+    { id: 'o9', runner_id: 'r2', line: 'calle', campaign: '2025-26', paid: true },   // campaña anterior: no cuenta
   ],
   orderLines: [
     { order_id: 'o1', item_id: 'ano', size: 'L', qty: 1, included: false, unit_price: 35 },
@@ -67,7 +67,7 @@ const data = {
 };
 
 test('hoja de ropa de club: detalle por corredor, por prenda y talla, totales y quién falta', () => {
-  const s = clothingSheet(data, 'club', '2026-27');
+  const s = clothingSheet(data, 'calle', '2026-27');
   assert.deepEqual(s.people.map((p) => [p.name, p.units, p.amount, p.paid]), [['Anna Puig', 1, 35, false], ['Pere Soler', 4, 100, true]]);
   assert.deepEqual(s.people[1].rows.map((x) => `${x.name} ${x.size} ${x.qty}`), ['Pantalón largo Nilo marino L 2', 'Anorak Urban V marino M 1', 'Anorak Urban V marino L 1'], 'por orden del catálogo y de talla');
   assert.deepEqual(s.perItem.map((a) => [a.name, a.bySize, a.units, a.amount]), [['Pantalón largo Nilo marino', { L: 2 }, 2, 30], ['Anorak Urban V marino', { L: 1, M: 1, S: 1 }, 3, 105]]);
@@ -84,7 +84,7 @@ test('hoja de ropa de equipo: lo incluido no se cobra', () => {
 });
 
 test('Excel: fórmulas de subtotal y total, y archivo .xlsx válido', () => {
-  const wb = sheetWorkbook(clothingSheet(data, 'club', '2026-27'), 'Ropa de club 2026-27');
+  const wb = sheetWorkbook(clothingSheet(data, 'calle', '2026-27'), 'Ropa de club 2026-27');
   const det = wb[0].rows;
   const anna = det.findIndex((r) => r[0]?.v === 'Total Anna Puig');
   assert.equal(det[anna][6].f, `SUM(G${anna}:G${anna})`);
@@ -94,4 +94,9 @@ test('Excel: fórmulas de subtotal y total, y archivo .xlsx válido', () => {
   const bytes = makeXlsx(wb);
   assert.equal(String.fromCharCode(bytes[0], bytes[1]), 'PK');
   assert.ok(new TextDecoder().decode(bytes).includes('Pere Soler'));
+});
+
+test('grupos: verano, invierno y calle son ropa de club', () => {
+  assert.deepEqual(['verano', 'invierno', 'calle', 'equipo'].map(groupOf), ['club', 'club', 'club', 'equipo']);
+  assert.deepEqual(sortSizes(['6XL', '2XS', 'XL', '2XL']), ['2XS', 'XL', '2XL', '6XL']);
 });
