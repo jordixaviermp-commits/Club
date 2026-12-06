@@ -3939,3 +3939,31 @@ main { will-change: auto; }
 .mr-tools .ico, .mr-acts .ico, .mr-add .ico, .mr-cat .btn .ico { width: 18px; height: 18px; flex: none; }
 .mr-tools .btn, .mr-acts .btn, .mr-add, .mr-cat .btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; }
 .mr-line .icon-btn .ico { width: 20px; height: 20px; }
+/* Mi ropa del corredor: los dos pedidos como bloques desplegables, cada uno con su color (azul = club, naranja = equipo) */
+.mr-intro { margin: 0 0 .8rem; font-size: var(--fs-4); }
+.mr-acc { --mc: #1f6fd1; --mc-2: #e8f1fc; margin: 0 0 14px; border-radius: var(--radius); border: 2px solid var(--mc); background: var(--card); overflow: hidden; scroll-margin-top: 80px; }
+.mr-acc.equipo { --mc: #e07800; --mc-2: #fdf0e1; }
+:root[data-theme="dark"] .mr-acc { --mc-2: #16273b; } :root[data-theme="dark"] .mr-acc.equipo { --mc-2: #33230f; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mr-acc { --mc-2: #16273b; } :root:not([data-theme="light"]) .mr-acc.equipo { --mc-2: #33230f; } }
+.mr-acc-h { width: 100%; display: flex; align-items: center; gap: .8rem; padding: 14px; border: 0; background: var(--mc-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; min-height: 88px; transition: background .25s, color .25s; }
+.mr-acc.open .mr-acc-h { background: var(--mc); color: #fff; }
+.mr-acc-ic { flex: none; width: 54px; height: 54px; border-radius: 14px; background: var(--mc); display: grid; place-items: center; font-size: 28px; transition: background .25s; }
+.mr-acc.open .mr-acc-ic { background: rgba(255,255,255,.22); }
+.mr-acc-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
+.mr-acc-t b { font-size: var(--fs-6); line-height: 1.15; }
+.mr-acc-t small { font-size: var(--fs-2); opacity: .8; }
+.mr-pill { align-self: flex-start; display: inline-flex; align-items: center; gap: .25rem; margin-top: .25rem; padding: .1rem .55rem; border-radius: 999px; font-size: var(--fs-2); font-weight: 700; background: var(--card); color: var(--text); }
+.mr-pill .ico { width: 14px; height: 14px; }
+.mr-pill.ok { color: var(--ok); } .mr-pill.todo { color: var(--warn-t); } .mr-pill.off { color: var(--bad); }
+.mr-acc-ch { flex: none; display: flex; flex-direction: column; align-items: center; font-size: var(--fs-1); font-weight: 700; color: var(--mc); }
+.mr-acc.open .mr-acc-ch { color: #fff; }
+.mr-acc-ch i { font-style: normal; font-size: 30px; line-height: 1; transform: rotate(90deg); transition: transform .3s; }
+.mr-acc.open .mr-acc-ch i { transform: rotate(-90deg); }
+.mr-acc-b { padding: 12px 10px 4px; border-top: 2px solid var(--mc); }
+.mr-acc-b .card { border-left: 4px solid var(--mc); }
+.mr-acc-b .mr-ic { background: var(--mc-2); color: var(--mc); }
+.mr-acc-b .big-save { background: var(--mc); border-color: var(--mc); color: #fff; }
+.mr-you { margin: 0 0 10px; padding: .45rem .7rem; border-radius: var(--r-sm); background: var(--mc-2); color: var(--mc); font-size: var(--fs-3); text-align: center; letter-spacing: .02em; }
+.mr-acc-b.anim { animation: mrDrop .38s ease-out both; transform-origin: top; }
+@keyframes mrDrop { from { opacity: 0; transform: translateY(-14px) scaleY(.96); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .mr-acc-b.anim { animation: none; } .mr-acc-h, .mr-acc-ch i { transition: none; } }

@@ -2891,20 +2891,46 @@ function myClothesCard() {
 
 /** «Contrato › Mi ropa»: dos subpestañas, ropa de club y ropa de equipo. */
 function viewRunnerClothes() {
-  const r = parseRoute(), line = ((S.session?.isAdmin && S.preview ? r.rest : r.id) === 'equipo') ? 'equipo' : 'club';
-  const wrap = (inner) => frame('Mi ropa', `${previewBanner()}<div class="years subtabs mr-tabs">${ROPA_LINES.map(([k, l]) =>
-    `<a class="chip${k === line ? ' on' : ''}" href="${runnerHref('ropa')}/${k}" aria-current="${k === line}">${k === 'club' ? '🧥' : '🚴'} ${l}</a>`).join('')}</div>${inner}`, { back: runnerHref('contrato'), rtab: 'contrato' });
+  const r = parseRoute(), want = S.session?.isAdmin && S.preview ? r.rest : r.id;
+  if (S.ropaRoute !== location.hash) { S.ropaRoute = location.hash; S.ropaOpen = ['club', 'equipo'].includes(want) ? want : null; S.ropaAnim = S.ropaOpen; }
+  const wrap = (inner) => frame('Mi ropa', `${previewBanner()}${inner}`, { back: runnerHref('contrato'), rtab: 'contrato' });
   if (S.clo === undefined || cloStale()) { S.clo = undefined; loadClothing(); return wrap('<p class="empty">Cargando…</p>'); }
   if (S.clo === null) {
     const f = ENLACES_CONTRATO.find((x) => x.ropa);
     return wrap(`<p class="card warn">Mi ropa aún no está activada en la app.${f ? ` De momento, haz el pedido con el <a href="${esc(f.href)}" target="_blank" rel="noopener noreferrer">formulario de siempre ↗</a>.` : ' Avisa a la dirección del club.'}</p>`);
   }
+  return wrap(`<p class="mr-intro">Son <b>dos pedidos distintos</b> y cada uno se envía por separado. Toca el que quieras hacer para abrirlo.</p>
+    ${ROPA_LINES.map(([line]) => ropaAccordion(line)).join('')}`);
+}
+
+/** Uno de los dos pedidos como bloque desplegable, cada uno con su color. */
+function ropaAccordion(line) {
   const L = S.clo.lines.find((l) => l.line === line);
-  if (!L) return wrap('<p class="empty">Este pedido no está disponible.</p>');
+  if (!L) return '';
+  const items = S.clo.items.filter((i) => i.line === line && i.active), order = S.clo.orders.find((o) => o.line === line), open = S.ropaOpen === line;
+  const t = order ? orderTotals(order.lines) : null;
+  const state = order ? `<span class="mr-pill ok">${ico('check')}Pedido hecho${t.amount ? ' · ' + eur2(t.amount) : ''}${order.paid ? ' · pagado' : ''}</span>`
+    : L.is_open ? '<span class="mr-pill todo">Sin pedir</span>' : '<span class="mr-pill off">Cerrado</span>';
+  const anim = S.ropaAnim === line;
+  if (anim) setTimeout(() => { if (S.ropaAnim === line) S.ropaAnim = null; }, 500);
+  return `<section class="mr-acc ${line}${open ? ' open' : ''}">
+    <button type="button" class="mr-acc-h" data-act="mr-open" data-line="${line}" aria-expanded="${open}">
+      <span class="mr-acc-ic" aria-hidden="true">${line === 'club' ? '🧥' : '🚴'}</span>
+      <span class="mr-acc-t"><b>${esc(L.title)}</b><small>${esc(items.map((i) => i.name.split(' ')[0]).join(' · '))}</small>${state}</span>
+      <span class="mr-acc-ch" aria-hidden="true">${open ? 'Cerrar' : 'Abrir'}<i>›</i></span>
+    </button>
+    ${open ? `<div class="mr-acc-b${anim ? ' anim' : ''}"><p class="mr-you">Estás pidiendo <b>${esc(L.title.toUpperCase())}</b></p>${ropaLineBody(line)}</div>` : ''}
+  </section>`;
+}
+
+/** Contenido de un pedido (club o equipo). */
+function ropaLineBody(line) {
+  const L = S.clo.lines.find((l) => l.line === line);
+  if (!L) return '<p class="empty">Este pedido no está disponible.</p>';
   const items = S.clo.items.filter((i) => i.line === line), order = S.clo.orders.find((o) => o.line === line);
   const d = S.cloDraft[line] || (S.cloDraft[line] = ropaDraft(line));
   const editable = L.is_open && !order?.paid && !S.preview;
-  const head = `<section class="card mr-head"><h2>${esc(L.title)} <small>${esc(L.campaign)}</small></h2>
+  const head = `<section class="card mr-head"><h2>Pedido ${esc(L.campaign)}</h2>
     ${L.info ? `<p class="hint">${esc(L.info)}</p>` : ''}
     <p class="mr-state">${L.is_open ? `<span class="mr-open">Abierto${L.deadline ? ` hasta el ${esc(formatDate(L.deadline))}` : ''}</span>` : '<span class="mr-closed">Pedido cerrado</span>'}
       ${order ? `<span class="mr-ok">${ico('check')}Tu pedido está enviado${order.paid ? ' y pagado' : ''}</span>` : ''}</p>
@@ -2917,7 +2943,7 @@ function viewRunnerClothes() {
           <p>${inc.length ? `Incluye ${inc.map((i) => `${i.included} ${esc(i.name.charAt(0).toLowerCase() + i.name.slice(1))}`).join(', ')}. No lo pagas: solo eliges la talla.` : 'Tu contrato no incluye ropa: puedes pedir lo que necesites como extra.'}</p></section>`
       : '<p class="card warn">La dirección aún no ha puesto tu tipo de contrato, así que no sale la ropa incluida. De momento puedes pedir extras; si te falta algo, díselo a la dirección.</p>';
   }
-  if (!editable) return wrap(`${head}${contract}${ropaReadOnly(items, order, line)}`);
+  if (!editable) return `${head}${contract}${ropaReadOnly(items, order, line)}`;
 
   const extraBy = (id) => d.ext.map((e, i) => [e, i]).filter(([e]) => e.item === id);
   const sizeSel = (attrs, sizes, cur, opts = '') => `<select ${attrs}>${opts}${sizes.map((z) => `<option${z === cur ? ' selected' : ''}>${esc(z)}</option>`).join('')}</select>`;
@@ -2931,7 +2957,7 @@ function viewRunnerClothes() {
       `<label class="mr-unit">${n > 1 ? `${k + 1}ª` : 'Talla'}${sizeSel(`data-mr-inc="${esc(it.id)}" data-k="${k}" aria-label="Talla de ${esc(it.name)} ${k + 1}"`, it.sizes, z,
         `<option value="__"${z === null ? ' selected' : ''}>Elige talla…</option><option value=""${z === '' ? ' selected' : ''}>No la necesito</option>`)}</label>`).join('')}</div>` : '';
     const extHtml = canExtra ? `<div class="mr-ext">${n ? '<span class="mr-lab">De más (pagando)</span>' : ''}${ext.map(([e, i]) => `<div class="mr-line">
-        ${sizeSel(`data-mr-ext="${i}" aria-label="Talla"`, it.sizes, e.size, `<option value=""${e.size ? '' : ' selected'}>Talla…</option>`)}
+        ${sizeSel(`data-mr-ext="${i}" data-line="${line}" aria-label="Talla"`, it.sizes, e.size, `<option value=""${e.size ? '' : ' selected'}>Talla…</option>`)}
         <span class="mr-step"><button type="button" data-act="mr-qty" data-line="${line}" data-i="${i}" data-d="-1" aria-label="Una menos">−</button><b>${e.qty}</b><button type="button" data-act="mr-qty" data-line="${line}" data-i="${i}" data-d="1" aria-label="Una más"${nExt >= it.max_extra ? ' disabled' : ''}>+</button></span>
         <button type="button" class="icon-btn" data-act="mr-del" data-line="${line}" data-i="${i}" aria-label="Quitar">${ico('trash')}</button></div>`).join('')}
       ${nExt < it.max_extra ? `<button type="button" class="btn small ghost mr-add" data-act="mr-add" data-line="${line}" data-item="${esc(it.id)}">${ico('plus')}${ext.length ? 'Otra talla' : n ? 'Pedir de más' : 'Añadir'}</button>` : `<p class="muted small">Máximo ${it.max_extra} de más.</p>`}</div>` : '';
@@ -2945,10 +2971,10 @@ function viewRunnerClothes() {
     ${lines.length ? `<ul class="mr-rows">${lines.map((l) => `<li><span>${l.qty} × ${esc(byId.get(l.item)?.name || '')} <small>(${esc(l.size)})</small></span><b>${l.included ? 'Incluida' : eur2(l.qty * (byId.get(l.item)?.price || 0))}</b></li>`).join('')}</ul>` : '<p class="muted">Aún no has elegido nada.</p>'}
     <p class="mr-big"><span>${line === 'equipo' ? 'A pagar (extras)' : 'Total'}</span><b>${eur2(t.amount)}</b></p>
     <label class="flabel-l">Observaciones <small class="muted">(opcional)</small><textarea data-mr-note="${line}" rows="2" maxlength="300" placeholder="Ej.: la M es para mi hijo…">${esc(d.note)}</textarea></label>
-    <button class="btn primary block big-save" data-act="mr-save" data-line="${line}">${order ? 'Guardar cambios' : 'Enviar pedido'}</button>
+    <button class="btn primary block big-save" data-act="mr-save" data-line="${line}">${order ? 'Guardar cambios' : 'Enviar pedido'} de ${esc(L.title.toLowerCase())}</button>
     ${order ? `<button class="btn danger ghost block" data-act="mr-cancel" data-line="${line}">Anular mi pedido</button>` : ''}
     <p class="hint">${L.deadline ? `Puedes cambiarlo hasta el ${esc(formatDate(L.deadline, false))}` : 'Puedes cambiarlo mientras el pedido esté abierto'} y no esté pagado.</p></section>`;
-  return wrap(`${head}${contract}${items.length ? items.map(card).join('') : '<p class="empty">Todavía no hay prendas en este pedido.</p>'}${items.length ? summary : ''}`);
+  return `${head}${contract}${items.length ? items.map(card).join('') : '<p class="empty">Todavía no hay prendas en este pedido.</p>'}${items.length ? summary : ''}`;
 }
 /** Pedido sin poder cambiarlo (cerrado, pagado o vista previa). */
 function ropaReadOnly(items, order, line) {
@@ -7228,6 +7254,10 @@ const actions = {
   async 'pub-orphans-del'() { await setPostedKeys(pubAudit(S.year).orphans.map((o) => o.key), false); toast('Marcas quitadas'); },
   'print-report'() { window.print(); },
   // ---- Mi ropa (corredor) ----
+  'mr-open'(el) {
+    const line = el.dataset.line; S.ropaOpen = S.ropaOpen === line ? null : line; S.ropaAnim = S.ropaOpen; render();
+    requestAnimationFrame(() => $app.querySelector(`.mr-acc.${line}`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }));
+  },
   'mr-add'(el) { const d = S.cloDraft[el.dataset.line]; d.ext.push({ item: el.dataset.item, size: '', qty: 1 }); render(); },
   'mr-qty'(el) {
     const line = el.dataset.line, d = S.cloDraft[line], e = d.ext[Number(el.dataset.i)]; if (!e) return;
@@ -8072,7 +8102,7 @@ $app.addEventListener('change', async (ev) => {
     const d = S.cloDraft?.[S.clo?.items.find((i) => i.id === t.dataset.mrInc)?.line]; if (!d) return;
     d.inc[t.dataset.mrInc][Number(t.dataset.k)] = t.value === '__' ? null : t.value; render();
   } else if (t.dataset.mrExt !== undefined) {
-    const line = parseRoute()[S.session?.isAdmin ? 'rest' : 'id'] === 'equipo' ? 'equipo' : 'club', e = S.cloDraft?.[line]?.ext[Number(t.dataset.mrExt)];
+    const e = S.cloDraft?.[t.dataset.line]?.ext[Number(t.dataset.mrExt)];
     if (e) { e.size = t.value; render(); }
   } else if (t.dataset.raCamp) {
     S.cloCamp = { ...(S.cloCamp || {}), [t.dataset.raCamp]: t.value }; render();
