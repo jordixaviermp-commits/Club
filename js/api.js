@@ -53,6 +53,14 @@ export function friendlyError(e) {
   if (/km_no_validos|runner_watch_km_check/.test(msg)) return 'La distancia tiene que estar entre 0 y 1000 km.';
   if (/demasiadas_guardadas/.test(msg)) return 'Ya tienes 60 carreras guardadas. Descarta alguna para poder guardar más.';
   if (/no_encontrada/.test(msg)) return 'Esa carrera guardada ya no existe.';
+  if (/pedido_cerrado/.test(msg)) return 'El pedido de ropa ya está cerrado. Si necesitas algo, díselo a la dirección del club.';
+  if (/pedido_pagado/.test(msg)) return 'Tu pedido ya está pagado, así que no se puede cambiar. Si necesitas algo, díselo a la dirección.';
+  if (/incluidas_de_mas/.test(msg)) return 'Has pedido más prendas incluidas de las que te tocan por contrato. Pide el resto como extra.';
+  if (/demasiadas_unidades/.test(msg)) return 'Has pedido demasiadas unidades de una prenda.';
+  if (/talla_no_valida/.test(msg)) return 'Hay una talla que ya no existe para esa prenda. Vuelve a elegirla.';
+  if (/prenda_no_valida/.test(msg)) return 'Alguna prenda ya no está disponible. Actualiza y vuelve a hacer el pedido.';
+  if (/PGRST202|Could not find/i.test(msg) && /runner_clothing/.test(msg)) return 'Mi ropa aún no está activada en la base de datos. Avisa a la dirección del club.';
+  if (/clothing_order_lines_item_id_fkey|violates foreign key.*clothing/i.test(msg)) return 'Esa prenda ya está en algún pedido: no se puede borrar. Desactívala para que no salga más.';
   if (/solo_direccion|permission denied|42501/.test(msg)) return 'No tienes permiso para hacer esto.';
   if (/Invalid login credentials/i.test(msg)) return 'Email o contraseña incorrectos.';
   if (/duplicate key|unique/i.test(msg)) return 'Hay un corredor repetido en la misma carrera.';
@@ -252,6 +260,20 @@ export function supabaseApi(url, key) {
     async runnerSocialImpact(code) { try { return ok(await sb.rpc('runner_social_impact', { p_code: code })); } catch { return null; } },
     async runnerMyShift(code) { try { return ok(await sb.rpc('runner_my_shift', { p_code: code })) || null; } catch { return null; } },
     async runnerMyKit(code) { try { return ok(await sb.rpc('runner_my_kit', { p_code: code })) || null; } catch { return null; } },
+    // Mi ropa (pedidos de ropa de club y de equipo). null = falta el SQL «mi-ropa»
+    async runnerClothing(code) { try { return ok(await sb.rpc('runner_clothing', { p_code: code })); } catch (e) { if (/enlace_no_valido/.test(String(e?.message))) throw e; return null; } },
+    async runnerClothingSave(code, line, lines, note) { ok(await sb.rpc('runner_clothing_save', { p_code: code, p_line: line, p_lines: lines, p_note: note || null })); },
+    async adminClothing() {
+      try {
+        const [lines, items, orders, orderLines] = await Promise.all(['clothing_lines', 'clothing_items', 'clothing_orders', 'clothing_order_lines'].map((t) => all(t)));
+        return { lines, items, orders, orderLines };
+      } catch { return null; }
+    },
+    async saveClothingLine(line, patch) { ok(await sb.from('clothing_lines').update({ ...patch, updated_at: new Date().toISOString() }).eq('line', line)); },
+    async saveClothingItem(row) { const { id, ...r } = row; if (id) ok(await sb.from('clothing_items').update(r).eq('id', id)); else ok(await sb.from('clothing_items').insert(r)); },
+    async deleteClothingItem(id) { ok(await sb.from('clothing_items').delete().eq('id', id)); },
+    async setClothingPaid(id, paid) { ok(await sb.from('clothing_orders').update({ paid, paid_on: paid ? todayISO() : null }).eq('id', id)); },
+    async deleteClothingOrder(id) { ok(await sb.from('clothing_orders').delete().eq('id', id)); },
     async runnerSetMyShift(code, group) { ok(await sb.rpc('runner_set_my_shift', { p_code: code, p_group: group || null })); },
     async runnerShiftInfo(code) { try { return ok(await sb.rpc('runner_shift_info', { p_code: code })) || null; } catch { return null; } },
     async runnerSetChronicle(code, key, done) { ok(await sb.rpc('runner_chronicle_set', { p_code: code, p_key: key, p_done: !!done })); },
@@ -445,6 +467,23 @@ export function demoApi(storage = globalThis.localStorage) {
   let admin = false;
   try { admin = storage.getItem(DEMO_KEY + '-admin') === '1'; } catch { /* nada */ }
   const requireAdmin = () => { if (!admin) throw new Error('solo_direccion'); };
+  /** Mi ropa en la demostración: catálogo de partida (el mismo que crea el SQL) y pedidos. */
+  const clothing = () => {
+    const d = load();
+    if (!d.clothing_lines) {
+      const sz = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'], it = (line, name, ref, price, old_price, sort, x = {}) => ({ id: uuid(), line, name, ref, price, old_price, sizes: sz, incl_nuevo: 0, incl_renovacion: 0, incl_sin_licencia: 0, max_extra: 10, kit_col: null, sort, active: true, ...x });
+      d.clothing_lines = [{ line: 'club', title: 'Ropa de club', campaign: '2026-27', is_open: true, deadline: null, info: 'Pantalón, chaqueta, bermuda y anorak del club a precio de corredor.' },
+        { line: 'equipo', title: 'Ropa de equipo', campaign: '2027', is_open: true, deadline: null, info: 'Lo que incluye tu contrato no se paga; solo los extras.' }];
+      d.clothing_items = [it('club', 'Pantalón largo Nilo marino', '100165.300', 15, 27, 1), it('club', 'Chaqueta Winner marino-blanco', '103816.332', 15, 25, 2), it('club', 'Bermuda Open III marino', '102252.331', 10, 20, 3), it('club', 'Anorak Urban V marino', '103798.331', 35, 63, 4),
+        it('equipo', 'Maillot', null, 25, null, 1, { incl_nuevo: 2, incl_renovacion: 1, max_extra: 3, kit_col: 'kit_jersey' }), it('equipo', 'Culotte', null, 40, null, 2, { incl_nuevo: 2, incl_renovacion: 1, max_extra: 3, kit_col: 'kit_bibs' }),
+        it('equipo', 'Manga larga Hyder', null, 45, null, 3, { incl_nuevo: 1, max_extra: 3 }), it('equipo', 'Calcetines aero (par)', null, 15, null, 4, { sizes: sz.slice(0, 6), incl_nuevo: 1, incl_renovacion: 1, max_extra: 3, kit_col: 'kit_socks' }),
+        it('equipo', 'Camiseta del sponsor', null, 0, null, 5, { sizes: sz.slice(0, 6), incl_nuevo: 1, incl_renovacion: 1, incl_sin_licencia: 1, max_extra: 0 })];
+      d.clothing_orders = []; d.clothing_order_lines = []; save();
+    }
+    return { lines: d.clothing_lines, items: d.clothing_items, orders: d.clothing_orders, orderLines: d.clothing_order_lines };
+  };
+  const persistClothing = (c) => { const d = load(); d.clothing_lines = c.lines; d.clothing_items = c.items; d.clothing_orders = c.orders; d.clothing_order_lines = c.orderLines; save(); };
+  const clothingIncluded = (i, contract) => Number({ nuevo: i.incl_nuevo, renovacion: i.incl_renovacion, renovacion_sin_licencia: i.incl_sin_licencia }[contract]) || 0;
   /** Apunta una línea en el historial de la demostración. */
   const logc = (actor, action, summary) => {
     const d = load(); d.change_log = d.change_log || [];
@@ -1002,6 +1041,52 @@ export function demoApi(storage = globalThis.localStorage) {
     async runnerChronicles(code) { const me = byCode(code); return clone((load().chronicles || []).filter((x) => x.runner_id === me.id).map((x) => x.race_key)); },
     async runnerMyShift(code) { return byCode(code).shift_group || null; },
     async runnerMyKit(code) { const r = byCode(code); return { jersey: r.kit_jersey || null, bibs: r.kit_bibs || null, socks: r.kit_socks || null }; },
+    async runnerClothing(code) {
+      const me = byCode(code), c = clothing(), inc = (i) => clothingIncluded(i, me.contract);
+      const cur = (o) => c.lines.some((l) => l.line === o.line && l.campaign === o.campaign);
+      const mine = c.orders.filter((o) => o.runner_id === me.id && cur(o));
+      const used = new Set(c.orderLines.filter((l) => mine.some((o) => o.id === l.order_id)).map((l) => l.item_id));
+      return clone({
+        contract: me.contract || null,
+        lines: c.lines.map((l) => ({ ...l, is_open: l.is_open && (!l.deadline || l.deadline >= todayISO()) })),
+        items: c.items.filter((i) => i.active || used.has(i.id)).sort((a, b) => a.line.localeCompare(b.line) || a.sort - b.sort)
+          .map((i) => ({ id: i.id, line: i.line, name: i.name, ref: i.ref, price: i.price, old_price: i.old_price, sizes: i.sizes, included: inc(i), max_extra: i.max_extra, kit_col: i.kit_col, active: i.active })),
+        orders: mine.map((o) => ({ line: o.line, campaign: o.campaign, note: o.note, paid: o.paid, updated_at: o.updated_at,
+          lines: c.orderLines.filter((l) => l.order_id === o.id).map((l) => ({ item: l.item_id, size: l.size, qty: l.qty, included: l.included, unit_price: l.unit_price })) })),
+      });
+    },
+    async runnerClothingSave(code, line, lines, note) {
+      const me = byCode(code), c = clothing(), l = c.lines.find((x) => x.line === line);
+      if (!l) throw new Error('datos_no_validos');
+      if (!l.is_open || (l.deadline && l.deadline < todayISO())) throw new Error('pedido_cerrado');
+      let o = c.orders.find((x) => x.runner_id === me.id && x.line === line && x.campaign === l.campaign);
+      if (o?.paid) throw new Error('pedido_pagado');
+      if (!lines.length) { if (o) { c.orders = c.orders.filter((x) => x !== o); c.orderLines = c.orderLines.filter((x) => x.order_id !== o.id); } persistClothing(c); return; }
+      const per = new Map();
+      for (const x of lines) {
+        const it = c.items.find((i) => i.id === x.item);
+        if (!it || it.line !== line || !it.active) throw new Error('prenda_no_valida');
+        if (!it.sizes.includes(x.size)) throw new Error('talla_no_valida');
+        if (!(x.qty >= 1 && x.qty <= 20)) throw new Error('datos_no_validos');
+        const p = per.get(it.id) || per.set(it.id, { it, inc: 0, ext: 0 }).get(it.id); p[x.included ? 'inc' : 'ext'] += x.qty;
+      }
+      for (const { it, inc, ext } of per.values()) { if (inc > clothingIncluded(it, me.contract)) throw new Error('incluidas_de_mas'); if (ext > it.max_extra) throw new Error('demasiadas_unidades'); }
+      const now = new Date().toISOString();
+      if (o) Object.assign(o, { note: note || null, updated_at: now }); else c.orders.push(o = { id: uuid(), runner_id: me.id, line, campaign: l.campaign, note: note || null, paid: false, paid_on: null, created_at: now, updated_at: now });
+      c.orderLines = c.orderLines.filter((x) => x.order_id !== o.id);
+      for (const x of lines) { const it = c.items.find((i) => i.id === x.item); c.orderLines.push({ order_id: o.id, item_id: x.item, size: x.size, qty: x.qty, included: !!x.included, unit_price: x.included ? 0 : it.price }); }
+      for (const col of ['kit_jersey', 'kit_bibs', 'kit_socks']) {
+        const hit = lines.filter((x) => c.items.find((i) => i.id === x.item)?.kit_col === col).sort((a, b) => Number(b.included) - Number(a.included))[0];
+        if (hit) me[col] = hit.size;
+      }
+      persistClothing(c);
+    },
+    async adminClothing() { requireAdmin(); const c = clothing(); return clone({ lines: c.lines, items: c.items, orders: c.orders, orderLines: c.orderLines }); },
+    async saveClothingLine(line, patch) { requireAdmin(); const c = clothing(); Object.assign(c.lines.find((x) => x.line === line), patch); persistClothing(c); },
+    async saveClothingItem(row) { requireAdmin(); const c = clothing(); if (row.id) Object.assign(c.items.find((x) => x.id === row.id), row); else c.items.push({ incl_nuevo: 0, incl_renovacion: 0, incl_sin_licencia: 0, max_extra: 10, kit_col: null, active: true, ...row, id: uuid() }); persistClothing(c); },
+    async deleteClothingItem(id) { requireAdmin(); const c = clothing(); if (c.orderLines.some((l) => l.item_id === id)) throw new Error('clothing_order_lines_item_id_fkey'); c.items = c.items.filter((x) => x.id !== id); persistClothing(c); },
+    async setClothingPaid(id, paid) { requireAdmin(); const c = clothing(); Object.assign(c.orders.find((x) => x.id === id), { paid, paid_on: paid ? todayISO() : null }); persistClothing(c); },
+    async deleteClothingOrder(id) { requireAdmin(); const c = clothing(); c.orders = c.orders.filter((x) => x.id !== id); c.orderLines = c.orderLines.filter((x) => x.order_id !== id); persistClothing(c); },
     async runnerSetMyShift(code, group) { const r = byCode(code); if (!r.shift_enabled) throw new Error('no_permitido'); if (group && !/^E[1-5]$/.test(group)) throw new Error('datos_no_validos'); r.shift_group = group || null; save(); },
     async runnerShiftInfo(code) { const r = byCode(code); return { enabled: !!r.shift_enabled, group: r.shift_group || null }; },
     async runnerSocialImpact(code) {

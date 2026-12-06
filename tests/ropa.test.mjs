@@ -1,0 +1,97 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { allowance, draftFromOrder, linesFromDraft, draftProblem, orderTotals, clothingSheet, sheetWorkbook, sortSizes, parseSizes } from '../js/ropa.js';
+import { makeXlsx } from '../js/xlsx.js';
+
+const mai = { id: 'mai', line: 'equipo', name: 'Maillot', price: 25, sizes: ['S', 'M', 'L'], incl_nuevo: 2, incl_renovacion: 1, incl_sin_licencia: 0, max_extra: 3, sort: 1 };
+const cul = { id: 'cul', line: 'equipo', name: 'Culotte', price: 40, sizes: ['S', 'M', 'L'], incl_nuevo: 2, incl_renovacion: 1, incl_sin_licencia: 0, max_extra: 3, sort: 2 };
+const ano = { id: 'ano', line: 'club', name: 'Anorak Urban V marino', ref: '103798.331', price: 35, old_price: 63, sizes: ['S', 'M', 'L'], max_extra: 10, sort: 4 };
+const pan = { id: 'pan', line: 'club', name: 'Pantalón largo Nilo marino', ref: '100165.300', price: 15, sizes: ['S', 'M', 'L'], max_extra: 10, sort: 1 };
+
+test('lo que incluye cada contrato', () => {
+  assert.equal(allowance(mai, 'nuevo'), 2);
+  assert.equal(allowance(mai, 'renovacion'), 1);
+  assert.equal(allowance(mai, 'renovacion_sin_licencia'), 0);
+  assert.equal(allowance(mai, null), 0);
+  assert.equal(allowance({ ...mai, included: 1 }, 'nuevo'), 1, 'si el servidor ya lo calculó, manda eso');
+});
+
+test('borrador: una talla por unidad incluida, sin decidir hasta que se elige', () => {
+  const items = [{ ...mai, included: 2 }, { ...cul, included: 0 }];
+  const d = draftFromOrder(items, null);
+  assert.deepEqual(d.inc, { mai: [null, null] });
+  assert.match(draftProblem(items, d), /talla de Maillot/);
+  d.inc.mai = ['M', ''];                                  // el segundo: «no lo necesito»
+  d.ext.push({ item: 'mai', size: 'L', qty: 1 }, { item: 'mai', size: 'M', qty: 2 });
+  assert.equal(draftProblem(items, d), '');
+  const lines = linesFromDraft(d);
+  assert.deepEqual(lines, [{ item: 'mai', size: 'M', qty: 1, included: true }, { item: 'mai', size: 'L', qty: 1, included: false }, { item: 'mai', size: 'M', qty: 2, included: false }]);
+  assert.deepEqual(orderTotals(lines, items), { units: 4, included: 1, amount: 75 });
+  d.ext.push({ item: 'mai', size: 'S', qty: 1 });
+  assert.match(draftProblem(items, d), /como mucho 3/);
+});
+
+test('borrador desde un pedido guardado (y vuelta)', () => {
+  const items = [{ ...mai, included: 2 }];
+  const order = { note: 'hola', lines: [{ item: 'mai', size: 'M', qty: 1, included: true }, { item: 'mai', size: 'L', qty: 2, included: false }] };
+  const d = draftFromOrder(items, order);
+  assert.deepEqual(d.inc.mai, ['M', ''], 'la unidad incluida no pedida queda como «no la necesito»');
+  assert.deepEqual(d.ext, [{ item: 'mai', size: 'L', qty: 2 }]);
+  assert.equal(d.note, 'hola');
+  assert.equal(draftProblem(items, { inc: {}, ext: [], note: '' }), 'No has elegido ninguna prenda.');
+});
+
+test('tallas: orden de pequeña a grande y lista escrita a mano', () => {
+  assert.deepEqual(sortSizes(['XL', 'S', '3XL', 'M', 'Rara', '10 años']), ['10 años', 'S', 'M', 'XL', '3XL', 'Rara']);
+  assert.deepEqual(parseSizes(' S, M ,,L; S\nXL'), ['S', 'M', 'L', 'XL']);
+});
+
+const data = {
+  items: [mai, cul, ano, pan],
+  runners: [{ id: 'r1', name: 'Pere Soler', contract: 'nuevo' }, { id: 'r2', name: 'Anna Puig', contract: 'renovacion' }, { id: 'r3', name: 'Joan Ferrer' }],
+  orders: [
+    { id: 'o1', runner_id: 'r1', line: 'club', campaign: '2026-27', paid: true, note: 'la M es para mi hijo' },
+    { id: 'o2', runner_id: 'r2', line: 'club', campaign: '2026-27', paid: false },
+    { id: 'o3', runner_id: 'r1', line: 'equipo', campaign: '2027', paid: false },
+    { id: 'o9', runner_id: 'r2', line: 'club', campaign: '2025-26', paid: true },   // campaña anterior: no cuenta
+  ],
+  orderLines: [
+    { order_id: 'o1', item_id: 'ano', size: 'L', qty: 1, included: false, unit_price: 35 },
+    { order_id: 'o1', item_id: 'ano', size: 'M', qty: 1, included: false, unit_price: 35 },
+    { order_id: 'o1', item_id: 'pan', size: 'L', qty: 2, included: false, unit_price: 15 },
+    { order_id: 'o2', item_id: 'ano', size: 'S', qty: 1, included: false, unit_price: 35 },
+    { order_id: 'o3', item_id: 'mai', size: 'M', qty: 2, included: true, unit_price: 0 },
+    { order_id: 'o3', item_id: 'mai', size: 'M', qty: 1, included: false, unit_price: 25 },
+    { order_id: 'o9', item_id: 'ano', size: 'S', qty: 9, included: false, unit_price: 35 },
+  ],
+};
+
+test('hoja de ropa de club: detalle por corredor, por prenda y talla, totales y quién falta', () => {
+  const s = clothingSheet(data, 'club', '2026-27');
+  assert.deepEqual(s.people.map((p) => [p.name, p.units, p.amount, p.paid]), [['Anna Puig', 1, 35, false], ['Pere Soler', 4, 100, true]]);
+  assert.deepEqual(s.people[1].rows.map((x) => `${x.name} ${x.size} ${x.qty}`), ['Pantalón largo Nilo marino L 2', 'Anorak Urban V marino M 1', 'Anorak Urban V marino L 1'], 'por orden del catálogo y de talla');
+  assert.deepEqual(s.perItem.map((a) => [a.name, a.bySize, a.units, a.amount]), [['Pantalón largo Nilo marino', { L: 2 }, 2, 30], ['Anorak Urban V marino', { L: 1, M: 1, S: 1 }, 3, 105]]);
+  assert.deepEqual(s.sizes, ['S', 'M', 'L']);
+  assert.deepEqual(s.totals, { people: 2, units: 5, included: 0, amount: 135, paid: 100, pending: 35, paidPeople: 1 });
+  assert.deepEqual(s.missing.map((r) => r.name), ['Joan Ferrer']);
+});
+
+test('hoja de ropa de equipo: lo incluido no se cobra', () => {
+  const s = clothingSheet(data, 'equipo', '2027');
+  assert.equal(s.people[0].amount, 25);
+  assert.deepEqual(s.perItem[0], { item_id: 'mai', name: 'Maillot', ref: '', bySize: { M: 3 }, units: 3, included: 2, extra: 1, amount: 25 });
+  assert.equal(s.totals.included, 2);
+});
+
+test('Excel: fórmulas de subtotal y total, y archivo .xlsx válido', () => {
+  const wb = sheetWorkbook(clothingSheet(data, 'club', '2026-27'), 'Ropa de club 2026-27');
+  const det = wb[0].rows;
+  const anna = det.findIndex((r) => r[0]?.v === 'Total Anna Puig');
+  assert.equal(det[anna][6].f, `SUM(G${anna}:G${anna})`);
+  const gt = det.find((r) => r[0]?.v === 'TOTAL GENERAL');
+  assert.equal(gt[6].v, 135);
+  assert.match(gt[6].f, /^G\d+\+G\d+$/);
+  const bytes = makeXlsx(wb);
+  assert.equal(String.fromCharCode(bytes[0], bytes[1]), 'PK');
+  assert.ok(new TextDecoder().decode(bytes).includes('Pere Soler'));
+});
