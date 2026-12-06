@@ -11,7 +11,8 @@ import { FEDERACIONES, ORDEN_FEDERACIONES } from './seguros.js';
 import { ENLACES_CONTRATO } from './enlaces.js';
 import { ORIGEN, FACTOR_CARRETERA, distanceKm, placeCoords, geoKey, pickGeocode } from './viajes.js';
 import { VERSION } from './version.js';
-import { store, CODE_KEY, VIEW_KEY, FED_KEY, MOD_KEY, FAVMOD_KEY, S, esc, icon, ICO, ico, runnerHref, parseRoute, go, toast, choose, confirmAction, download, run, ui } from './core.js';
+import { store, CODE_KEY, VIEW_KEY, FED_KEY, MOD_KEY, FAVMOD_KEY, S, esc, icon, ICO, ico, runnerHref, parseRoute, go, toast, choose, confirmAction, download, run, ui, screenViews, infoDialog, yearPicker, photoToJpeg } from './core.js';
+import * as medios from './pantallas/medios.js';
 import * as ropa from './pantallas/ropa.js';
 import { ROPA_LINES, ROPA_GROUPS, ROPA_ICON, groupOf, CONTRACT_LABEL, DEFAULT_SIZES, draftFromOrder, linesFromDraft, draftProblem, orderTotals, clothingSheet, sheetWorkbook, parseSizes, round2 } from './ropa.js';
 import { makeXlsx } from './xlsx.js';
@@ -748,9 +749,10 @@ function render() {
       '': viewToday, hoy: viewToday, movimientos: viewMovements, mensajes: viewMessages, calidad: viewQuality, actividad: viewActivity,
       inscripciones: S.draft ? viewRegistrationEdit : viewRegistrations,
       carreras: S.draft ? viewRaceEdit : viewRaces,
-      resumen: viewSummary, temporada: viewSummary, memoria: viewMemoria, dossier: viewIgDossier, instagram: viewInstagram, redes: viewNetworks, cronicas: viewChronicles, medios: viewMedia, corredores: viewRunners, contratos: viewContracts, computo: viewSeasonCount, informe: viewSeasonReport, publicaciones: viewPublications, datos: viewData, federaciones: viewFed, bonos: viewBonus, avisos: viewAlerts, noticias: viewAdminNews, semana: viewWeek, historial: viewHistory, corredor: () => viewRunnerCard(parseRoute().id), docs: () => viewDocs(parseRoute().id), ropa: ropa.viewClothingAdmin,
+      resumen: viewSummary, temporada: viewSummary, memoria: viewMemoria, dossier: viewIgDossier, instagram: viewInstagram, redes: viewNetworks, cronicas: viewChronicles, corredores: viewRunners, contratos: viewContracts, computo: viewSeasonCount, informe: viewSeasonReport, publicaciones: viewPublications, datos: viewData, federaciones: viewFed, bonos: viewBonus, avisos: viewAlerts, noticias: viewAdminNews, semana: viewWeek, historial: viewHistory, corredor: () => viewRunnerCard(parseRoute().id), docs: () => viewDocs(parseRoute().id), ropa: ropa.viewClothingAdmin,
       vista: () => (S.preview && S.runnerData ? runnerScreen(parseRoute().id || '') : viewRunners()),
       equipo: () => (S.preview ? viewTeam() : viewSummary()),
+      ...screenViews.admin,
     }[view] || viewToday)();
   } else if (view === 'redes' && store.get(SOCIAL_KEY)) html = viewSocial();
   else if (S.code && S.runnerData) html = runnerScreen(view);
@@ -1782,16 +1784,6 @@ function impactBody(d) {
       <ul class="imp-list">${imp.rows.map(rowHtml).join('')}</ul></details>`;
   }
 
-/** Ventana flotante informativa (misma caja que las demás): título, contenido libre y botones. Devuelve el valor del botón pulsado o null. */
-function infoDialog(title, html, options = []) {
-  return new Promise((resolve) => {
-    const dlg = document.getElementById('dialog');
-    dlg.innerHTML = `<form method="dialog" class="dlg dlg-info"><h2>${esc(title)}</h2><div class="dlg-body">${html}</div>
-      <div class="dlg-actions">${options.map((o, i) => `<button value="${i}" class="btn ${o.kind || ''}">${esc(o.label)}</button>`).join('')}<button value="" class="btn ghost">Cerrar</button></div></form>`;
-    dlg.onclose = () => { const v = dlg.returnValue; resolve(v === '' ? null : options[Number(v)]?.value ?? null); };
-    dlg.returnValue = ''; dlg.showModal();
-  });
-}
 /** Lo que se enseña al tocar «Resultado» o «Crónica» de una carrera: mi resultado y el texto de la crónica. */
 function raceDetail(key) {
   const d = S.runnerData; if (!d) return null;
@@ -3230,74 +3222,6 @@ function askSponsors(current) {
   });
 }
 
-// ======================================================================
-//  Medios de comunicación (dirección): en qué medio salió cada carrera y qué día
-// ======================================================================
-
-const MEDIA_LABEL = Object.fromEntries(MEDIA_KINDS);
-const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
-function mediaCsv(year) {
-  const rows = (S.data.media || []).filter((m) => yearOf(m.race_date) === year).sort((a, b) => a.race_date.localeCompare(b.race_date) || a.published_on.localeCompare(b.published_on));
-  return toCsv(rows.map((m) => [m.race_name, m.race_date, m.medium, MEDIA_LABEL[m.kind] || m.kind, m.published_on, m.url || '', m.has_photo ? 'Sí' : '', m.notes || '']), ['Carrera', 'Fecha de la carrera', 'Medio', 'Tipo', 'Fecha de publicación', 'Enlace', 'Foto', 'Notas']);
-}
-/** Ventana para anotar (o cambiar) una aparición en medios. Devuelve los datos (con `photo`: undefined = sin cambios, texto «data:image…» = foto nueva, null = quitarla), 'del' para borrarla o null si cancela. */
-function askMedia(race, cur) {
-  return new Promise((resolve) => {
-    const dlg = document.getElementById('dialog'), known = [...new Set((S.data.media || []).map((m) => m.medium.trim()))].sort((a, b) => a.localeCompare(b, 'es'));
-    let photo, shown = null;   // photo: lo que se devolverá; shown: la que se ve ahora (la ya guardada o la nueva)
-    dlg.innerHTML = `<form method="dialog" class="dlg dlg-media"><h2>${ico('share')} ${cur ? 'Cambiar la aparición' : 'Salió en medios'}</h2><p><b>${esc(race.name)}</b> · ${esc(formatDate(race.date, false))}</p>
-      <label>Medio<input name="medium" required maxlength="120" list="media-known" autocomplete="off" placeholder="Diario del Alto Aragón, Radio Monzón…" value="${esc(cur?.medium || '')}"><datalist id="media-known">${known.map((k) => `<option value="${esc(k)}">`).join('')}</datalist></label>
-      <div class="grid2"><label>Tipo<select name="kind">${MEDIA_KINDS.map(([k, l]) => `<option value="${k}"${(cur?.kind || 'prensa') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-        <label>Día de publicación<input type="date" name="day" required min="${esc(race.date)}" value="${esc(cur?.published_on || (todayISO() >= race.date ? todayISO() : race.date))}"></label></div>
-      <fieldset class="md-proof"><legend>Prueba <small class="muted">(enlace, foto o las dos)</small></legend>
-        <label>Enlace<input name="url" type="text" inputmode="url" maxlength="500" placeholder="https://…" value="${esc(cur?.url || '')}"></label>
-        <div class="md-photo"><label class="md-ph" data-empty="1">${ico('camera')}<span>Foto de la noticia<small>se guarda con poca calidad</small></span><img alt="" hidden><input type="file" accept="image/*" name="photo" hidden></label>
-          <button type="button" class="md-ph-x" data-md-del aria-label="Quitar la foto" title="Quitar la foto" hidden>${icon('M18 6L6 18M6 6l12 12')}</button></div>
-        <p class="muted small md-ph-note">La foto sale en la memoria de la temporada como prueba. Una captura de la noticia basta.</p></fieldset>
-      <label>Nota <small class="muted">(opcional)</small><input name="notes" maxlength="500" placeholder="Foto grande, entrevista, mención en portada…" value="${esc(cur?.notes || '')}"></label>
-      <div class="dlg-actions"><button value="ok" class="btn primary">Guardar</button>${cur ? '<button value="del" class="btn danger ghost" formnovalidate>Borrar</button>' : ''}<button value="" class="btn ghost" formnovalidate>Cancelar</button></div></form>`;
-    const lab = dlg.querySelector('.md-ph'), img = lab.querySelector('img'), x = dlg.querySelector('[data-md-del]');
-    const paint = (src) => { shown = src; img.hidden = !src; if (src) img.src = src; else img.removeAttribute('src'); lab.classList.toggle('has', !!src); lab.dataset.empty = src ? '' : '1'; x.hidden = !src; };
-    if (cur?.has_photo) api.getMediaPhoto(cur.id).then((d) => { if (d && photo === undefined && dlg.open) paint(d); }).catch(() => {});
-    dlg.onchange = async (ev) => { const f = ev.target.closest('input[name="photo"]')?.files?.[0]; if (!f) return;
-      try { photo = await photoToJpeg(f, 1000, { limit: 300000, q0: 0.55, qMin: 0.35, tries: 7 }); paint(photo); } catch (e) { toast(e?.message || 'No se pudo leer la foto', true); } };
-    dlg.onclick = (ev) => { if (!ev.target.closest('[data-md-del]')) return; ev.preventDefault(); photo = null; lab.querySelector('input').value = ''; paint(null); };   // quitar la foto (la ya guardada o la recién elegida)
-    dlg.onclose = () => {
-      dlg.onchange = null; dlg.onclick = null;
-      const v = dlg.returnValue; if (v === 'del') return resolve('del'); if (v !== 'ok') return resolve(null);
-      const f = (n) => dlg.querySelector(`[name="${n}"]`).value.trim();
-      resolve({ medium: f('medium'), kind: f('kind'), published_on: f('day'), url: cleanWebUrl(f('url')) || null, notes: f('notes') || null, photo });
-    };
-    dlg.returnValue = '';
-    dlg.showModal(); dlg.querySelector('input[name="medium"]')?.focus();
-  });
-}
-/** Guarda (o quita) la foto de una aparición; si falta el SQL de las fotos, avisa sin perder la aparición. */
-async function saveMediaPhotoSafe(id, photo) { try { await api.saveMediaPhoto(id, photo); } catch (e) { toast('La aparición se guardó, pero falta activar las fotos: ejecuta 2026-12-17-medios-foto.sql en Supabase.', true); } }
-/** Carga las fotos de las apariciones para la memoria (una vez) y repinta. */
-async function loadMediaPhotos(ids) { S.mediaPhotos = {}; try { S.mediaPhotos = await api.listMediaPhotos(ids); } catch { S.mediaPhotos = {}; } if (parseRoute().view === 'memoria') render(); }
-const cleanWebUrl = (u) => { const t = String(u || '').trim(); if (!t) return ''; return /^https?:\/\//i.test(t) ? t : `https://${t}`; };
-
-function viewMedia() {
-  const head = (inner) => frame('Redes', `${netTabs('med')}${inner}`, { actions: S.data.media ? `<button class="icon-btn" data-act="media-csv" aria-label="Descargar la lista en CSV" title="Descargar CSV">${ico('download')}</button>` : '' });
-  if (S.data.media === null || S.data.media === undefined) return head('<p class="card warn">Aún no está activado: falta ejecutar en Supabase <code>supabase/cambios/2026-12-06-medios.sql</code> (1 trozo).</p>');
-  const years = availableYears(S.data.races); if (!years.includes(S.year)) S.year = years[0];
-  const year = S.year, today = todayISO(), races = seasonRaces(S.data.races, S.data.registrations, year, today), st = mediaStats(S.data.media, races, year);
-  const f = S.mediaF || 'all', by = new Map(); for (const m of st.rows) (by.get(m.race_key) || by.set(m.race_key, []).get(m.race_key)).push(m);
-  const list = races.filter((r) => (f === 'with' ? by.has(r.key) : f === 'without' ? !by.has(r.key) : true)).sort((a, b) => b.date.localeCompare(a.date));
-  const tile = (ic, label, val, sub = '') => `<div class="md-tile">${ico(ic)}<b>${val}</b><span>${label}</span>${sub ? `<em>${sub}</em>` : ''}</div>`;
-  const row = (m) => `<li><span class="md-k ${esc(m.kind)}">${esc(MEDIA_LABEL[m.kind] || m.kind)}</span><span class="md-n"><b>${esc(m.medium)}</b><small class="muted">${esc(formatDate(m.published_on, false))}${m.notes ? ' · ' + esc(m.notes) : ''}</small></span>${m.has_photo ? `<button type="button" class="icon-btn" data-act="media-photo" data-id="${esc(m.id)}" aria-label="Ver la foto de la noticia" title="Ver la foto">${ico('camera')}</button>` : ''}${m.url ? `<a class="icon-btn" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir la noticia en ${esc(hostOf(m.url) || 'la web')}" title="${esc(hostOf(m.url))}">${ico('ext')}</a>` : ''}<button type="button" class="icon-btn" data-act="media-edit" data-id="${esc(m.id)}" aria-label="Cambiar">${ico('pen')}</button></li>`;
-  const card = (r) => { const ms = by.get(r.key) || [];
-    return `<article class="card md-race${ms.length ? ' has' : ''}"><div class="md-h"><span class="md-ck">${ms.length ? ico('check') : ico('ban')}</span><span class="md-t"><b>${esc(r.name)}</b><small class="muted">${esc(formatDate(r.date, false))}${r.place ? ' · ' + esc(r.place) : ''}</small></span>
-      <button type="button" class="btn small${ms.length ? '' : ' primary'}" data-act="media-add" data-key="${esc(r.key)}">${ico('plus')}${ms.length ? 'Otra' : 'Salió en medios'}</button></div>
-      ${ms.length ? `<ul class="md-list">${ms.map(row).join('')}</ul>` : '<p class="muted small md-none">Sin apariciones en medios.</p>'}</article>`; };
-  return head(`${yearPicker(years)}
-    <div class="md-tiles">${tile('share', st.total === 1 ? 'aparición' : 'apariciones', st.total)}${tile('book', st.media === 1 ? 'medio' : 'medios', st.media)}${tile('flag', 'carreras con medios', `${st.coveredN}/${st.racesN}`, st.racesN ? `${st.pct} %` : '')}</div>
-    <div class="years md-f">${[['all', 'Todas'], ['with', `Con medios (${st.coveredN})`], ['without', `Sin medios (${st.racesN - st.coveredN})`]].map(([k, l]) => `<button class="chip${f === k ? ' on' : ''}" data-act="media-f" data-f="${k}">${l}</button>`).join('')}</div>
-    ${list.length ? list.map(card).join('') : `<p class="empty">${st.racesN ? 'Nada en esta lista.' : 'Aún no hay carreras en ' + year + '.'}</p>`}
-    ${st.byMedium.length ? `<h2 class="sec-h">${ico('bars')} Por medio <small>(${year})</small></h2><ol class="md-rank">${st.byMedium.map((x) => `<li><b>${esc(x.name)}</b><span>${x.n}</span></li>`).join('')}</ol>
-      <p class="muted small">${MEDIA_KINDS.filter(([k]) => st.byKind[k]).map(([k, l]) => `${l}: ${st.byKind[k]}`).join(' · ')}. La estadística completa sale también en la Memoria para patrocinadores.</p>` : '<p class="muted small">Cuando anotes apariciones saldrá aquí el resumen por medio, y en la Memoria para patrocinadores.</p>'}`);
-}
 
 function netTabs(on) {
   if (S.session?.isAdmin && !S.chroPosts) loadChroPosts();
@@ -3998,10 +3922,6 @@ function viewRaces() {
     <div id="race-list">${raceListHtml()}</div>`);
 }
 
-function yearPicker(years) {
-  return `<div class="years" role="tablist">${years.map((y) =>
-    `<button class="chip${y === S.year ? ' on' : ''}" data-act="year" data-y="${y}">${y}</button>`).join('')}</div>`;
-}
 
 function draftRace(id) {
   if (id === 'nueva') return { kind: 'race', id: null, name: '', date: '', place: '', province: '', country: DEFAULT_COUNTRY, modality: 'Carretera', race_type: 'suelta', circuit: '', subtype: '', km: '', url: '', elevation: '', price: '', notes: '', people: [], stages: [] };
@@ -4835,9 +4755,9 @@ function viewMemoria() {
   if (mst && mst.total) ch('medios', 'share', 'Presencia en medios', `<b>${plural(mst.total, 'aparición', 'apariciones')}</b> en <b>${plural(mst.media, 'medio')}</b>; ${mst.coveredN} de las ${mst.racesN} carreras (${mst.pct} %) tuvieron eco en los medios de comunicación.`,
     `<div class="rp-kpis"><div class="rp-kpi"><b>${nfEs(mst.total)}</b><span>apariciones</span></div><div class="rp-kpi"><b>${nfEs(mst.media)}</b><span>medios</span></div><div class="rp-kpi"><b>${mst.coveredN}/${mst.racesN}</b><span>carreras con eco</span></div></div>
     ${box('Por medio', `<ol class="rs-rank">${mst.byMedium.slice(0, 8).map((x, k) => `<li><span class="pos">${k + 1}</span><div><b>${esc(x.name)}</b></div><span class="rk-m">${x.n}</span></li>`).join('')}</ol>${MEDIA_KINDS.some(([k]) => mst.byKind[k]) ? `<p class="rp-note">${MEDIA_KINDS.filter(([k]) => mst.byKind[k]).map(([k, l]) => `${l}: ${mst.byKind[k]}`).join(' · ')}</p>` : ''}`)}
-    ${(() => { const withPh = mst.rows.filter((m) => m.has_photo); if (!withPh.length) return ''; if (S.mediaPhotos === undefined) loadMediaPhotos(withPh.map((m) => m.id)); const ph = S.mediaPhotos || {};
+    ${(() => { const withPh = mst.rows.filter((m) => m.has_photo); if (!withPh.length) return ''; if (S.mediaPhotos === undefined) medios.loadMediaPhotos(withPh.map((m) => m.id)); const ph = S.mediaPhotos || {};
       return box('Pruebas', `<div class="md-proofs">${[...withPh].reverse().map((m) => `<figure>${ph[m.id] ? `<img src="${esc(ph[m.id])}" alt="Noticia en ${esc(m.medium)}">` : '<div class="md-proof-load">Cargando…</div>'}<figcaption><b>${esc(m.medium)}</b><span>${esc(formatDate(m.published_on, false))} · ${esc(m.race_name)}</span></figcaption></figure>`).join('')}</div>`); })()}
-    ${box('Una a una', `<div class="tp-scroll"><table class="tp-table"><thead><tr><th class="l">Día</th><th class="l">Medio</th><th class="l">Carrera</th></tr></thead><tbody>${[...mst.rows].reverse().map((m) => `<tr><td class="l nw">${Number(m.published_on.slice(8))} ${MES3[Number(m.published_on.slice(5, 7)) - 1]}</td><td class="l"><b>${esc(m.medium)}</b><br><small class="muted">${esc(MEDIA_LABEL[m.kind] || m.kind)}${m.url ? ' · ' + esc(hostOf(m.url)) : ''}</small></td><td class="l">${esc(m.race_name)}</td></tr>`).join('')}</tbody></table></div>`)}`);
+    ${box('Una a una', `<div class="tp-scroll"><table class="tp-table"><thead><tr><th class="l">Día</th><th class="l">Medio</th><th class="l">Carrera</th></tr></thead><tbody>${[...mst.rows].reverse().map((m) => `<tr><td class="l nw">${Number(m.published_on.slice(8))} ${MES3[Number(m.published_on.slice(5, 7)) - 1]}</td><td class="l"><b>${esc(m.medium)}</b><br><small class="muted">${esc(medios.MEDIA_LABEL[m.kind] || m.kind)}${m.url ? ' · ' + esc(medios.hostOf(m.url)) : ''}</small></td><td class="l">${esc(m.race_name)}</td></tr>`).join('')}</tbody></table></div>`)}`);
 
   const num = (k) => String(k + 1).padStart(2, '0');
   return frame('Memoria de la temporada', `
@@ -5853,19 +5773,6 @@ function askNote(name, current = '') {
   });
 }
 
-/** Foto a JPEG reducido (máx. 1280 px) como data-URL: unos 150–250 KB, para no gastar espacio. */
-async function photoToJpeg(file, max = 1280, { limit = 800000, q0 = 0.8, qMin = 0.6, tries = 4 } = {}) {   // limit: tamaño máximo del texto de la foto; q0/qMin: calidad JPEG
-  const img = await createImageBitmap(file);
-  let k = Math.min(1, max / Math.max(img.width, img.height)), q = q0, out = '';
-  for (let i = 0; i < tries; i++) {
-    const c = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * k), height: Math.round(img.height * k) });
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    out = c.toDataURL('image/jpeg', q);
-    if (out.length <= limit) return out;
-    k *= 0.8; q = Math.max(qMin, q - 0.05);
-  }
-  throw new Error('La foto es demasiado grande: prueba con otra.');
-}
 /** Datos de la carrera y del resultado del corredor que acompañan a su crónica (los pone la app, no hay que escribirlos). */
 function chroDataOf(x) {
   const d = S.runnerData; if (!d) return null;
@@ -6621,31 +6528,10 @@ const actions = {
     render();
   },
   'cro-filter'(el) { S.chroF = el.dataset.f; render(); },
-  'media-f'(el) { S.mediaF = el.dataset.f; render(); },
   'circuit-pick'(el) {
     const inp = $app.querySelector('input[data-rf="circuit"], input[data-f="circuit"]'); if (!inp) return;
     inp.value = el.dataset.v; (S.rdraft && inp.dataset.rf ? S.rdraft : S.draft).circuit = el.dataset.v;
     const box = $app.querySelector('[data-circ-assist]'); if (box) box.innerHTML = circuitAssist(el.dataset.v);
-  },
-  'media-csv'() { download(`monzon-medios-${S.year}.csv`, mediaCsv(S.year), 'text/csv;charset=utf-8'); },
-  async 'media-add'(el) {
-    const r = seasonRaces(S.data.races, S.data.registrations, S.year, todayISO()).find((x) => x.key === el.dataset.key); if (!r) return;
-    const v = await askMedia(r, null); if (!v || v === 'del') return;
-    const { photo, ...row } = v;
-    await run(async () => { const id = await api.saveMedia({ race_key: r.key, race_name: r.name, race_date: r.date, ...row }); if (photo) await saveMediaPhotoSafe(id, photo); await reload(); }, '📰 Aparición anotada');
-    render();
-  },
-  async 'media-edit'(el) {
-    const m = (S.data.media || []).find((x) => x.id === el.dataset.id); if (!m) return;
-    const v = await askMedia({ name: m.race_name, date: m.race_date }, m); if (!v) return;
-    if (v === 'del') { if (!await confirmAction('Borrar la aparición', `Se quitará <b>${esc(m.medium)}</b> de «${esc(m.race_name)}».`, 'Sí, borrar')) return; await run(async () => { await api.deleteMedia(m.id); await reload(); }, 'Aparición borrada'); }
-    else { const { photo, ...row } = v; await run(async () => { await api.saveMedia({ id: m.id, ...row }); if (photo !== undefined && (photo || m.has_photo)) await saveMediaPhotoSafe(m.id, photo); S.mediaPhotos = undefined; await reload(); }, 'Aparición guardada'); }
-    render();
-  },
-  async 'media-photo'(el) {   // la foto de una aparición, en grande
-    const m = (S.data.media || []).find((x) => x.id === el.dataset.id); if (!m) return;
-    const d = await api.getMediaPhoto(m.id).catch(() => null); if (!d) return toast('No se pudo cargar la foto', true);
-    await infoDialog(m.medium, `<p class="muted small">${esc(m.race_name)} · ${esc(formatDate(m.published_on, false))}</p><img class="md-big" src="${esc(d)}" alt="Foto de la noticia en ${esc(m.medium)}">${m.url ? `<p><a href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">${ico('link')} Abrir el enlace</a></p>` : ''}`);
   },
   async 'cro-refresh'() { await loadChroPosts(true); render(); },
   async 'cro-open'(el) { await openChroPost(el.dataset.id); },
@@ -7920,8 +7806,8 @@ window.addEventListener('hashchange', onRoute);
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); S.installEvt = e; if (S.runnerData) render(); });
 
 // Lo que las pantallas de js/pantallas/ necesitan de este archivo y el núcleo (js/core.js) no puede importar.
-Object.assign(ui, { api, render, frame, previewBanner, onRoute, loadKit, runnersTabs });
-Object.assign(actions, ropa.actions);
+Object.assign(ui, { api, render, frame, previewBanner, onRoute, loadKit, runnersTabs, reload, netTabs });
+for (const m of [ropa, medios]) { Object.assign(actions, m.actions); Object.assign(screenViews.admin, m.views?.admin); }
 
 // ---------- arranque ----------
 

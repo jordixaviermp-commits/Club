@@ -143,8 +143,40 @@ export async function run(fn, okMsg) {
   finally { S.busy = false; document.body.classList.remove('busy'); }
 }
 
+/** Ventana flotante informativa (misma caja que las demás): título, contenido libre y botones. Devuelve el valor del botón pulsado o null. */
+export function infoDialog(title, html, options = []) {
+  return new Promise((resolve) => {
+    const dlg = document.getElementById('dialog');
+    dlg.innerHTML = `<form method="dialog" class="dlg dlg-info"><h2>${esc(title)}</h2><div class="dlg-body">${html}</div>
+      <div class="dlg-actions">${options.map((o, i) => `<button value="${i}" class="btn ${o.kind || ''}">${esc(o.label)}</button>`).join('')}<button value="" class="btn ghost">Cerrar</button></div></form>`;
+    dlg.onclose = () => { const v = dlg.returnValue; resolve(v === '' ? null : options[Number(v)]?.value ?? null); };
+    dlg.returnValue = ''; dlg.showModal();
+  });
+}
+
+export function yearPicker(years) {
+  return `<div class="years" role="tablist">${years.map((y) =>
+    `<button class="chip${y === S.year ? ' on' : ''}" data-act="year" data-y="${y}">${y}</button>`).join('')}</div>`;
+}
+
+/** Foto a JPEG reducido (máx. 1280 px) como data-URL: unos 150–250 KB, para no gastar espacio. */
+export async function photoToJpeg(file, max = 1280, { limit = 800000, q0 = 0.8, qMin = 0.6, tries = 4 } = {}) {   // limit: tamaño máximo del texto de la foto; q0/qMin: calidad JPEG
+  const img = await createImageBitmap(file);
+  let k = Math.min(1, max / Math.max(img.width, img.height)), q = q0, out = '';
+  for (let i = 0; i < tries; i++) {
+    const c = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * k), height: Math.round(img.height * k) });
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    out = c.toDataURL('image/jpeg', q);
+    if (out.length <= limit) return out;
+    k *= 0.8; q = Math.max(qMin, q - 0.05);
+  }
+  throw new Error('La foto es demasiado grande: prueba con otra.');
+}
+
 // Lo que vive en app.js y las pantallas necesitan: se enchufa una vez al arrancar (ver el final de app.js).
-export const ui = { api: null, render: null, frame: null, previewBanner: null, onRoute: null, loadKit: null, runnersTabs: null };
+export const ui = { api: null, render: null, frame: null, previewBanner: null, onRoute: null, loadKit: null, runnersTabs: null, reload: null, netTabs: null };
+// Pantallas de la dirección por ruta (#/medios…): cada módulo de js/pantallas/ aporta las suyas y render() las suma a su tabla.
+export const screenViews = { admin: {} };
 export const api = new Proxy({}, { get: (_, k) => ui.api[k] });
 export const render = (...a) => ui.render(...a);
 export const frame = (...a) => ui.frame(...a);
