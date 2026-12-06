@@ -4016,3 +4016,12 @@ a.mr-link { display: block; color: inherit; text-decoration: none; }
 .mrt-go { min-height: 44px; }
 .mt2 > #sec-vest { margin-bottom: 12px; }
 .mr-price .mr-club-pays { color: var(--ok, #1f7a3d); font-size: var(--fs-1); font-weight: 600; }
+/* Contrato: Vestuario es un enlace a su página; las tarjetas con wrapper .mt2 separadas del resto */
+a.mr-card { display: block; color: inherit; text-decoration: none; }
+.mr-card .mt-h { cursor: pointer; }
+.mr-card .mr-go { margin-left: auto; font-style: normal; font-size: 30px; line-height: 1; color: var(--muted); }
+.ds2 > .mt2 { margin-bottom: 12px; }
+.mr-card .mt-h { display: flex; align-items: center; gap: .6rem; }
+.mr-card .mt-h h2 { margin: 0; font-size: var(--fs-6); }
+.mr-card .mt-hs { margin-left: .2rem; }
+.ds2 > .mt2 > .card { margin: 0 !important; }
