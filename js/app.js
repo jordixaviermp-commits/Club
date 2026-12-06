@@ -2326,10 +2326,17 @@ function viewRunnerRace(id) {
 
 /** «Mi temporada»: bono, mis carreras e instalación. */
 /** Enlaces del club (pedido de ropa…): se editan en js/enlaces.js. */
-const clubLinksCard = () => ENLACES_CONTRATO.filter((l) => !l.ropa || S.clo === null).map((l) => `<section class="card club-link">
-  <h3>${l.icono === '👕' ? ico('shirt') : ICO[l.icono] ? ico(l.icono) : esc(l.icono || '🔗')}${esc(l.titulo)}</h3>
-  ${l.texto ? `<p class="hint" data-nofold>${esc(l.texto)}</p>` : ''}${l.lista ? `<ul class="club-link-list">${l.lista.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${l.pie ? `<p class="hint" data-nofold>${esc(l.pie)}</p>` : ''}
-  <a class="btn primary block" href="${esc(l.href)}" target="_blank" rel="noopener noreferrer">${esc(l.boton || 'Abrir')} ↗</a></section>`).join('');
+const clubLinksCard = () => ENLACES_CONTRATO.filter((l) => !l.ropa || S.clo === null).map((l, n) => {
+  const ic = l.icono === '👕' ? ico('shirt') : ICO[l.icono] ? ico(l.icono) : esc(l.icono || '🔗');
+  const body = `${l.texto ? `<p class="hint" data-nofold>${esc(l.texto)}</p>` : ''}${l.lista ? `<ul class="club-link-list">${l.lista.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${l.pie ? `<p class="hint" data-nofold>${esc(l.pie)}</p>` : ''}
+  <a class="btn primary block" href="${esc(l.href)}" target="_blank" rel="noopener noreferrer">${esc(l.boton || 'Abrir')} ↗</a>`;
+  // las fichas largas (con lista de ventajas) van plegadas: se usan pocas veces
+  if (l.lista) return `<div class="mt2"><section class="card cal-card club-link" id="sec-link${n}"><details class="chro-det" data-open-key="link${n}"${S.open?.['link' + n] ? ' open' : ''}>
+    <summary class="mt-h">${ic}<h2>${esc(l.titulo)}</h2>${ico('chevd', 'mt-chev')}</summary>${body}</details></section></div>`;
+  return `<section class="card club-link">
+  <h3>${ic}${esc(l.titulo)}</h3>
+  ${body}</section>`;
+}).join('');
 
 /** «Mi licencia»: enlaces a la web de cada federación, donde el corredor ve su licencia digital con su propia cuenta. */
 function licenseCard() {
