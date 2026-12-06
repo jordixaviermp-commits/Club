@@ -13,6 +13,7 @@ import { ORIGEN, FACTOR_CARRETERA, distanceKm, placeCoords, geoKey, pickGeocode 
 import { VERSION } from './version.js';
 import { store, CODE_KEY, VIEW_KEY, FED_KEY, MOD_KEY, FAVMOD_KEY, S, esc, icon, ICO, ico, runnerHref, parseRoute, go, toast, choose, confirmAction, download, run, ui, screenViews, infoDialog, yearPicker, photoToJpeg, copyText } from './core.js';
 import * as accidente from './pantallas/accidente.js';
+import { agoText, avatar, bar, byName, catSelect, dateEs, dayMon, daysSince, discClass, discLabel, euros, fsec, fsecD, kmShort, medal, MES3, MOD_ICON, modClass, modText, nameFit, nextDayISO, opt, pctOf, perDayText, place, postKey, raceCd, raceDays, raceFold, raceMeta, raceSub, raceTile, ratioX, resKey, runnerById, scopeLabel, slug, speedText, typeTag, when } from './piezas.js';
 import * as medios from './pantallas/medios.js';
 import * as ropa from './pantallas/ropa.js';
 import { ROPA_LINES, ROPA_GROUPS, ROPA_ICON, groupOf, CONTRACT_LABEL, DEFAULT_SIZES, draftFromOrder, linesFromDraft, draftProblem, orderTotals, clothingSheet, sheetWorkbook, parseSizes, round2 } from './ropa.js';
@@ -124,16 +125,10 @@ const POSTED_KEY = 'monzon-posted'; // marcas de «publicada» si aún falta el 
 const SOCIAL_KEY = 'monzon-social';  // enlace propio del encargado de redes (en su móvil)
 const BACKUP_KEY = 'monzon-backup-data', BACKUP_DOCS_KEY = 'monzon-backup-docs', BACKUP_SNOOZE_KEY = 'monzon-backup-snooze'; // fechas de las últimas copias (en este móvil)
 const $app = document.getElementById('app');
-const opt = (value, label, sel) => `<option value="${esc(value)}"${value === sel ? ' selected' : ''}>${esc(label)}</option>`;
-/** Clase de color de una modalidad: «m-carretera», «m-btt»… (colores en css/app.css). */
-const modClass = (m) => 'm-' + normalize(m || 'Otra').replace(/[^a-z]/g, '');
 /** «Editar ›» visible en las tarjetas de carrera que se abren para editar (dirección). */
 const editCta = () => `<span class="edit-cta">${ico('pen')}Editar${ico('go')}</span>`;
 /** Etiqueta de modalidad con su formato: «BTT · XCO», «Carretera · Critérium»… */
 const modTag = (m, sub) => `<span class="tag ${modClass(m)}">${esc(m)}${sub ? ` · <b>${esc(sub)}</b>` : ''}</span>`;
-/** Clase de color de una disciplina (modalidad + formato): «d-btt-xco». */
-const slug = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const discClass = (m, sub) => `d-${slug(m)}-${slug(sub) || 'sin'}`;
 /** Nombre corto de una disciplina: «XCO»; si el formato no la identifica sola, «BTT · Otra». */
 /** Tiempo para escribir desde el móvil: tres casillas numéricas (h · min · s), sin dos puntos. El valor se guarda en un campo oculto como «h:mm:ss». */
 const timeFields = (value, hiddenAttrs) => {
@@ -142,8 +137,6 @@ const timeFields = (value, hiddenAttrs) => {
   const part = (k, v, lab, max, ml) => `<label class="tf-p"><input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="${ml}" data-tpart="${k}" data-max="${max}" value="${v === '' ? '' : v}" placeholder="0" aria-label="${lab}"><span>${lab}</span></label>`;
   return `<span class="tinput" data-sec="${x}" role="group" aria-label="Tiempo: horas y minutos">${part('h', h, 'horas', 99, 2)}<b>:</b>${part('m', m, 'min', 59, 2)}<input type="hidden" ${hiddenAttrs} data-tvalue value="${sec ? esc(formatTime(sec)) : ''}"></span>`;
 };
-const discLabel = (m, sub) => (!sub ? (SUBTYPES[m] ? `${m} · sin formato` : m) : sub === 'Otra' ? `${m} · Otra` : sub);
-const modText = (x) => [x.modality, x.subtype].filter(Boolean).join(' · ');
 const modLegend = (mods) => `<div class="mod-legend">${MODALITIES.filter((m) => !mods || mods.includes(m))
   .map((m) => `<span class="${modClass(m)}"><i></i>${esc(m)}</span>`).join('')}</div>`;
 /** Texto de una noticia: escapado, con enlaces pulsables y saltos de línea. */
@@ -166,17 +159,6 @@ function newsBell() {
   const n = unreadNews().length;
   return `<a class="icon-btn bell news-bell${n ? ' on' : ''}" href="${runnerHref('noticias')}" aria-label="Noticias del club${n ? `: ${n} nueva${n === 1 ? '' : 's'}` : ''}" title="Noticias del club">${icon(ICON_BELL)}${n ? `<span class="bell-n">${n}</span>` : ''}</a>`;
 }
-/** Etiqueta del tipo de carrera (campeonato o circuito). */
-const typeTag = (x) => {
-  const chips = [];
-  if (x.race_type === 'campeonato') chips.push(`<span class="tag t-champ">${ico('trophy', 't-i')}Campeonato</span>`);
-  else if (x.race_type === 'circuito') chips.push(`<span class="tag t-circ">${ico('link', 't-i')}${esc(x.circuit || 'Circuito')}</span>`);
-  return chips.length ? `<p class="type-line">${chips.join('')}</p>` : '';
-};
-/** Campos «Disciplina» (según la modalidad: obligatoria en BTT y Carretera) y «Distancia» de los formularios. `attr` = data-f (dirección) o data-rf (corredor). */
-/** Sección numerada de un formulario (cabecera de color con icono) para que se encuentre cada cosa de un vistazo. */
-/** Sección plegable de un formulario: título con su resumen a la derecha; se abre al tocar (y recuerda si estaba abierta). */
-const fsecD = (key, n, icon, title, preview, body, color, openDefault = false, mark = null) => `<details class="fsec fsec-d" style="--sc:${color}" data-open-key="${key}"${(S.open?.[key] ?? openDefault) ? ' open' : ''}><summary class="fsec-h"><span class="fsec-n">${n}</span>${ico(icon)}<span class="fsec-tx"><span class="fsec-t">${title}</span><span class="fsec-p">${preview ? esc(preview) : ''}</span></span>${mark !== null ? `<span class="fsec-mk ${mark}" data-mk>${mark === 'ok' ? '✓' : mark === 'todo' ? 'Falta' : ''}</span>` : ''}${ico('chevd', 'fsec-chev')}</summary><div class="fsec-b">${body}</div></details>`;
 /** Resumen de una línea de cada sección del formulario de carrera (lo que se ve con la sección plegada). */
 const racePreview = (d) => [
   d.name,
@@ -226,7 +208,6 @@ function refreshRaceForm() {
     const pe = sec.querySelector('.fsec-p'); if (pe) pe.textContent = pv[i - 1] || '';
   }
 }
-const fsec = (n, icon, title, body, color = '#1f6fd1') => `<section class="fsec" style="--sc:${color}"><h3 class="fsec-h"><span class="fsec-n">${n}</span>${ico(icon)}<span>${title}</span></h3><div class="fsec-b">${body}</div></section>`;
 /** Fichas para elegir una opción (en vez de un desplegable): un toque y queda marcada. Son «radio» ocultos, así que todo lo demás funciona igual. */
 const radioChips = (attr, field, options, cur, { required = false, extra = '' } = {}) => `<div class="chips-pick" role="radiogroup">${options.map(([v, l, cls = '', optExtra = '']) =>
   `<label class="cpick ${cls}"><input type="radio" name="${attr.replace('data-', '')}-${field}" ${attr}="${field}" value="${esc(v)}"${v === (cur ?? '') ? ' checked' : ''}${required ? ' required' : ''}${extra}${optExtra}><span>${l}</span></label>`).join('')}</div>`;
@@ -280,50 +261,15 @@ const typeFields = (d, attr, { compact = false } = {}) => `
     ${d.race_type === 'circuito' ? `${compact ? `<label>Circuito, copa u open<input ${attr}="circuit" value="${esc(d.circuit || '')}" placeholder="Escribe las iniciales o el nombre" maxlength="120" required autocomplete="off"></label><div class="circ-assist" data-circ-assist>${circuitAssist(d.circuit)}</div>` : `<label>Nombre del circuito<input ${attr}="circuit" list="dl-circuit" value="${esc(d.circuit || '')}" placeholder="Copa Aragón XCM" maxlength="120" required autocomplete="off"></label>${circuitList()}<div class="circ-assist" data-circ-assist>${circuitAssist(d.circuit)}</div>`}
       <p class="hint">Escríbelo igual en todas sus pruebas. El podio en la <b>general final</b> de la liga da el <b>plus de bonificación</b> (carreras extra para la bonificación, no para el mínimo).</p>` : ''}
     ${d.race_type === 'campeonato' ? '<p class="hint">Los podios de esta carrera se guardarán como podios de campeonato.</p>' : ''}`;
-const scopeLabel = (id) => (CIRCUIT_SCOPES.find((x) => x.id === id) || CIRCUIT_SCOPES[0]).label.toLowerCase();
 const contractSelect = (attrs, sel) =>
   `<select ${attrs}>${opt('', 'Contrato: sin indicar', sel || '')}${CONTRACTS.map((c) => opt(c.id, c.label, sel)).join('')}</select>`;
 const myCatDefault = () => { const k = store.get(CAT_KEY); return (CATEGORIES.includes(k) ? k : '') || S.runnerData?.me?.category || ''; };   // la que elijo en mi perfil o, si no, la que puso la dirección
-const catSelect = (attrs, sel, emptyLabel = 'Sin categoría') =>
-  `<select ${attrs}>${opt('', emptyLabel, sel || '')}${CATEGORIES.map((c) => opt(c, c, sel)).join('')}</select>`;
-const byName = (a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' });
-const runnerById = (id) => S.data?.runners.find((r) => r.id === id);
 const linkFor = (code) => `${location.origin}${location.pathname}#/c/${code}`;
-/** Fecha de una carrera: un día, o «sáb 12 – lun 14 jun 2027 · 3 días» si es por etapas. */
-const when = (x) => x.end_date && x.end_date > x.date ? `${formatRange(x.date, x.end_date)} · ${numDays(x.date, x.end_date)} días` : formatDate(x.date);
-const place = (x) => [...new Set([x.place, x.province, x.country && x.country !== DEFAULT_COUNTRY ? x.country : ''].filter(Boolean))].join(' · ');
 
 // ---------- Casilla de carrera: la misma en toda la app (fecha en cajita, nombre, datos clave y cuenta atrás) ----------
-const MES3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-const raceDays = (x) => (x.end_date && x.end_date > x.date ? numDays(x.date, x.end_date) : 0);
-/** Cajita con el día y el mes (color de la disciplina); con ✓ verde si participas o estás inscrito. */
-const raceTile = (x, { mine = false } = {}) => { const dt = new Date(`${x.date}T12:00:00Z`), n = raceDays(x);
-  return `<span class="rc-date ${modClass(x.modality)}${mine ? ' mine' : ''}" aria-hidden="true"><b>${dt.getUTCDate()}</b><i>${MES3[dt.getUTCMonth()]}</i>${n ? `<small>${n} días</small>` : ''}${mine ? `<em class="rc-tick">${ico('check')}</em>` : ''}</span>${mine ? '<span class="sr-only">Participas. </span>' : ''}`; };
-const raceSub = (x) => { const wd = new Date(`${x.date}T12:00:00Z`).toLocaleDateString('es-ES', { weekday: 'short', timeZone: 'UTC' }).replace('.', '');
-  return `${raceDays(x) ? when(x) : wd}${place(x) ? ' · ' + place(x) : ''}`; };
-/** Disciplina (en su color), km, desnivel y precio: lo que falte se omite. */
-const raceMeta = (x) => [`<span class="rc-dis">${esc(x.modality === 'Otra' ? 'Carrera' : x.modality)}${x.subtype && x.subtype !== 'Otra' ? ' · ' + esc(x.subtype) : ''}</span>`,
-  x.km ? `${ico('ruler')}${esc(kmText(x.km))}` : '', x.elevation ? `${ico('mountain')}${esc(elevText(x.elevation))}` : '',
-  x.price !== null && x.price !== undefined && x.price !== '' ? (Number(x.price) === 0 ? 'Gratis' : esc(euros(x.price))) : ''].filter(Boolean).map((y) => `<span class="rc-mi">${y}</span>`).join(' ');/** Cuenta atrás con color: rojo hasta 7 días, ámbar hasta 30. Solo para carreras que aún no se han corrido. */
-const raceCd = (x, today = todayISO()) => { if (x.suspended || x.date < today) return ''; const n = daysTo(x.date);
-  return `<span class="rc-cd${n <= 2 ? ' now' : n <= 7 ? ' soon' : ''}">${n <= 0 ? 'hoy' : n === 1 ? 'mañana' : n < 100 ? `en ${n} d` : `en ${Math.round(n / 30)} m`}</span>`; };
-/** Cabecera de una casilla de carrera (se usa en todas las listas). */
-/** Nombres con una palabra muy larga (MEGATAMPANADA): se achican un punto en vez de partirse a mitad de palabra. */
-const nameFit = (n) => { const m = Math.max(0, ...String(n).split(/[\s\-–/]+/).map((w) => w.length)); return m >= 16 ? ' xlong' : m >= 11 ? ' long' : ''; };
 function raceHead(x, { mine = false, side = '', today } = {}) {
   const t = today || S.runnerData?.today || todayISO();
   return `<div class="race-head rh2">${raceTile(x, { mine })}<div class="rh-main"><h3 class="${nameFit(x.name).trim()}">${esc(x.name)}</h3><p class="rh-sub">${esc(raceSub(x))}</p><p class="rc-meta">${raceMeta(x)}</p></div>${raceCd(x, t) || side ? `<div class="rc-side">${raceCd(x, t)}${side}</div>` : ''}</div>`;
-}
-/** Casilla de carrera plegable (la misma de Carreras): cabecera con fecha, nombre, datos y cuenta atrás; al tocar se despliega `body`. */
-function raceFold(x, { key, mine = false, side = '', body = '', today, open = false, id = '', cls = '', noPast = false } = {}) {
-  const t = today || S.runnerData?.today || todayISO(), isOpen = open || !!S.open?.[key];
-  return `<details class="card race rcard ${x.date < t && !noPast ? 'past-reg ' : ''}${modClass(x.modality)}${cls ? ' ' + cls : ''}"${id ? ` id="${id}"` : ''} data-open-key="${esc(key)}"${isOpen ? ' open' : ''}>
-      <summary class="rc-sum">${raceTile(x, { mine })}
-        <span class="rc-main"><b class="rc-name${nameFit(x.name)}">${esc(x.name)}</b><span class="rc-sub">${esc(raceSub(x))}</span><span class="rc-meta">${raceMeta(x)}</span></span>
-        <span class="rc-side">${raceCd(x, t)}${side}</span><span class="rc-chev" aria-hidden="true">${ico('chevd')}</span>
-      </summary>
-      <div class="rc-body">${body}</div>
-    </details>`;
 }
 
 /** Fila de «Mi calendario»: tarjeta tocable que abre la ficha de la carrera en su propia pantalla (sin desplegarse debajo). */
@@ -836,7 +782,6 @@ function viewWelcome() {
 }
 
 // ---------- Filtros rápidos bajo la lupa: modalidad, formato y situación ----------
-const MOD_ICON = { Carretera: '🚴', BTT: '⛰️', Gravel: '🪨', Ciclocross: '🌲', Pista: '🏟️', Otra: '🏁' };
 /** Deja solo las carreras de la modalidad elegida (todas si no hay filtro). */
 const byMod = (list) => (S.mod === 'all' ? list : list.filter((x) => x.modality === S.mod));
 /** Modalidad + formato (+ «con compañeros» / «aún no estoy apuntado» si se indica `me`). */
@@ -1265,8 +1210,6 @@ const mrow = (g, { below = '', end = '', hero = false, side = '', noDue = false,
   return `<li class="mrow-fold">${raceFold(g, { key: `mr-r${g.race_id}`, side: `${myPubChip({ ...g, entries: undefined })}${side || (race ? `<span class="rc-n" title="Del club" aria-label="${count} del club">${ico('users')}${count}</span>` : '')}`, body, noPast: true, cls: 'done-race' })}</li>`;
 };
 
-/** «Mis carreras»: sus carreras con resultados por temporada y las apuntadas pendientes de resultado. */
-const dayMon = (iso) => (iso ? `${Number(iso.slice(8, 10))} ${['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][Number(iso.slice(5, 7)) - 1]}` : '');
 /** Mi entrada en una carrera (la del corredor que mira). */
 const myEntry = (g) => (g.entries || []).find((e) => e.runner_id === S.runnerData?.me?.id);
 /** Semáforo de una carrera mía que aún no se ha corrido (por cuántos días faltan y si falta el pago). */
@@ -2443,8 +2386,6 @@ async function saveDraftPlan(d, kind, id, name) {
     await loadStageResults().catch(() => {});
   }
 }
-/** El día siguiente (ISO): para que la segunda fecha de un par abra el calendario en el mes de la primera. */
-const nextDayISO = (iso, n = 1) => { const t = new Date(iso + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 /** Al elegir el primer día: el último queda en el día siguiente (si estaba vacío o antes) y su calendario no deja elegir antes, así no hay que volver a recorrer los meses. */
 function followEnd(first, endInput, draft, key) {
   if (!endInput || !first) return;
@@ -3496,10 +3437,6 @@ function circuitsCard(d) {
 //  Avisos de la dirección (campanita)
 // ======================================================================
 
-/** Cosas pendientes de la dirección. */
-/** Días desde una fecha guardada (null si nunca). */
-const daysSince = (key) => { const v = store.get(key); const t = v ? Date.parse(v) : NaN; return Number.isFinite(t) ? Math.max(0, Math.floor((Date.now() - t) / 864e5)) : null; };
-const agoText = (d) => (d === null ? 'nunca desde este móvil' : d === 0 ? 'hoy' : d === 1 ? 'ayer' : `hace ${d} días`);
 /** Copias de seguridad que tocan: datos cada 30 días, contratos cada 60 (si los hay). Se puede posponer 7 días. */
 function backupDue() {
   const snooze = store.get(BACKUP_SNOOZE_KEY);
@@ -3509,10 +3446,6 @@ function backupDue() {
   if ((S.docs || []).length && (c === null || c > 60)) out.push({ kind: 'docs', days: c });
   return out;
 }
-/** Clave estable de una carrera para la marca de «publicada» (no cambia al pasar de inscripción a resultados). */
-const postKey = (g) => `${g.date}|${normalize(g.name)}`;
-/** Clave de la publicación de resultados (el aviso previo y los resultados son dos publicaciones distintas). */
-const resKey = resKeyOf;
 /** Marcas de «publicada en redes»: compartidas en la base de datos (o, si falta el SQL, solo en este móvil). */
 const postedSet = () => {
   if (Array.isArray(S.data?.socialPosts)) return new Set(S.data.socialPosts.map((x) => x.key));
@@ -3608,13 +3541,6 @@ function viewAlerts() {
 const board = () => directorBoard({ races: S.data.races, registrations: S.data.registrations, runners: S.data.runners }, todayISO());
 /** Lo urgente que marca la pestaña Hoy. */
 const todayCount = () => { try { return alertCount() + board().pendingResults.length; } catch { return 0; } };
-/** Iniciales con un color propio por nombre (siempre el mismo). */
-function avatar(name, cls = '') {
-  const n = cleanName(name) || '?';
-  const ini = n.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
-  let h = 0; for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) % 360;
-  return `<span class="av ${cls}" style="--h:${h}" aria-hidden="true">${esc(ini)}</span>`;
-}
 const avatars = (ids, max = 5) => { const names = ids.map((id) => runnerById(id)?.name).filter(Boolean).sort((a, b) => a.localeCompare(b, 'es'));
   return `<span class="avs">${names.slice(0, max).map((n) => avatar(n)).join('')}${names.length > max ? `<span class="av more">+${names.length - max}</span>` : ''}</span>`; };
 const namesOf = (ids) => ids.map((id) => runnerById(id)?.name).filter(Boolean).sort((a, b) => a.localeCompare(b, 'es'));
@@ -3791,7 +3717,6 @@ const carTabs = (cur) => { const today = todayISO(); const up = S.data.registrat
 //  Carreras con resultados (dirección)
 // ======================================================================
 
-const medal = (p) => ['', '🥇', '🥈', '🥉'][p] || '';
 
 /** Qué le falta a una carrera para que las estadísticas salgan bien. */
 function raceIssues(r) {
@@ -4763,8 +4688,6 @@ const personTag = (key, name) => (viewerIsAdmin() ? `<a href="#/corredor/${esc(k
   : S.runnerData && mateIds().has(key) ? `<button type="button" class="mate-link" data-act="mate-open" data-id="${esc(key)}" aria-label="Ver en qué carreras ha participado ${esc(name)}"><b>${esc(name)}</b></button>` : `<b>${esc(name)}</b>`);
 const RES_TABS = [['pan', 'Panorama', 'bars'], ['pod', 'Podios', 'trophy'], ['eq', 'Equipo', 'users'], ['alc', 'Alcance', 'flag']];
 const cap1 = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
-const pctOf = (n, d) => (d ? Math.round((n / d) * 100) : 0);
-const bar = (pct, cls = '') => `<span class="rs-bar ${cls}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></span>`;
 /** «▲ 4» o «▼ 2» (sobre fondo claro u oscuro) frente al año anterior; vacío si no hay año anterior. */
 const rsDelta = (pk, cur, old, fmt = (n) => n) => (!pk.hasPrev || (cur === 0 && old === 0) ? '' : `<em class="rs-d ${cur > old ? 'up' : cur < old ? 'down' : ''}" title="frente a ${pk.year - 1}">${cur > old ? '▲' : cur < old ? '▼' : '='}${cur === old ? '' : ' ' + fmt(Math.abs(cur - old))}</em>`);
 
@@ -5168,10 +5091,6 @@ const EQ_METRICS = [
 /** Cifra compacta para las barras de cada mes: 4,3k, 840… */
 /** Formatos de los ratios: «7:35/km», «28,6 km/h», «67,5 km/día», «1,6×», «80 km». */
 const paceText = (secPerKm) => { const t = Math.round(secPerKm), m = Math.floor(t / 60), x = t % 60; return `${m}:${String(x).padStart(2, '0')}/km`; };
-const speedText = (n) => `${(Math.round(n * 10) / 10).toLocaleString('es-ES')} km/h`;
-const perDayText = (n) => `${(Math.round(n * 10) / 10).toLocaleString('es-ES')} km/día`;
-const ratioX = (n) => `${(n < 1 ? Math.round(n * 100) / 100 : Math.round(n * 10) / 10).toLocaleString('es-ES')}×`;
-const kmShort = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace('.', ',')}k` : `${Math.round(n)}`);
 /** Barras de un dato mes a mes (suma de todo el equipo). */
 function monthBars(pk, key, mfmt, cls = '') {
   const m = pk.s.byMonth, mx = Math.max(1, ...m.map((x) => x[key] || 0));
@@ -5253,7 +5172,6 @@ async function loadTeam() {
 //  Bonos por carreras de la temporada
 // ======================================================================
 
-const euros = (n) => `${Number(n || 0).toLocaleString('es-ES')}\u00a0€`;
 const bonusCfg = (year) => bonusConfigFor(S.data?.settings?.bonus, year);
 
 /** Barra de progreso con las marcas de los tramos y del mínimo. */
@@ -5891,7 +5809,6 @@ function sinceClosing(live, frozen) {
 }
 
 const signEuros = (n) => (n > 0 ? `+${euros(n)}` : n < 0 ? `−${euros(-n)}` : euros(0));
-const dateEs = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
 const podText = (r) => (r.podiums ? `${r.p[0] ? '🥇' + r.p[0] + ' ' : ''}${r.p[1] ? '🥈' + r.p[1] + ' ' : ''}${r.p[2] ? '🥉' + r.p[2] : ''}` : '—');
 const barOf = (b) => `<div class="rp-bar ${b.reach ? (b.tier ? 'ok' : 'mid') : 'low'}"><i style="width:${Math.min(100, Math.round((b.count / b.top) * 100))}%"></i></div>`;
 const barText = (b) => `${b.count}${b.extra ? ` (+${b.extra} plus)` : ''} · ${b.reach ? '✅ mínimo' : `⚠️ faltan ${b.missing}`}${b.tier ? ` · tramo ${b.tier}` : ''}${b.planned ? ` · ${b.planned} inscrita${b.planned === 1 ? '' : 's'}` : ''}`;
