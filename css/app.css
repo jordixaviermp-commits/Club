@@ -3999,3 +3999,8 @@ main { will-change: auto; }
 .mr-contract { border-left: 1px solid var(--line); }
 /* Mi ropa: abierto, el marco del desplegable es fino y neutro (la cabecera ya lleva el color) */
 .mr-acc.open { border-width: 1px; border-color: var(--line); }
+/* Mi ropa: cada bloque es un enlace a su propia página (no desplegable) */
+a.mr-link { display: block; color: inherit; text-decoration: none; }
+.mr-link .mr-acc-h, .mr-link .mr-sacc-h { display: flex; box-sizing: border-box; }
+.mr-link .mr-acc-ch i, .mr-sacc.mr-link .mr-acc-ch i { transform: none; }
+.mr-sacc.mr-link { border-color: var(--line); }
