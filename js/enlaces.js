@@ -4,6 +4,8 @@
 // y quita de ellos lo que no hace falta (en los de Google Forms, los parámetros «?usp=sharing&ouid=…», que incluyen un identificador de la cuenta de quien lo creó).
 export const ENLACES_CONTRATO = [
   {
+    // ropa: true → solo sale si «Mi ropa» aún no está activada en la base de datos (cuando lo está, el pedido se hace dentro de la app)
+    ropa: true,
     icono: '👕',
     titulo: 'Pedido de ropa del club',
     texto: 'Formulario para pedir la equipación del club.',

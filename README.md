@@ -13,6 +13,7 @@ App web instalable en el móvil para que la dirección del club gestione inscrip
 | `js/config.js` | URL y clave pública de Supabase. Vacío = modo demostración (localStorage) |
 | `js/logic.js` | Reglas puras: alta masiva, resumen anual, CSV, fechas |
 | `js/api.js` | Acceso a datos: Supabase o demostración, con la misma interfaz |
+| `js/ropa.js`, `js/xlsx.js` | Mi ropa: reglas de los pedidos de ropa de club y de equipo, y el Excel de la hoja de pedidos (sin dependencias) |
 | `supabase/schema.sql` | Tablas, seguridad (RLS) y funciones. Se puede volver a ejecutar |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Instalación como app y apertura sin conexión |
 | `scripts/calendarios.mjs`, `data/calendarios.json` | Lector de los calendarios de las federaciones catalana y aragonesa y su resultado (lo actualiza `.github/workflows/calendarios.yml`) |

@@ -1,0 +1,167 @@
+// «Mi ropa»: reglas puras de los pedidos de ropa (de club y de equipo). Sin DOM, para poder probarlas (tests/ropa.test.mjs).
+// Una prenda del catálogo: { id, line, name, ref, price, old_price, sizes[], incl_nuevo, incl_renovacion, incl_sin_licencia, max_extra, sort, active }
+// (el corredor la recibe ya con «included» = unidades que le incluye su contrato).
+// Una línea de pedido: { item, size, qty, included } — «included» = la incluye el contrato y no se cobra.
+
+export const ROPA_LINES = [['verano', 'Ropa de verano'], ['invierno', 'Ropa de invierno'], ['calle', 'Ropa de calle'], ['equipo', 'Ropa de equipo']];
+/** Cómo se agrupan para el corredor: la ropa de club tiene tres pedidos (verano, invierno y calle); la de equipo, uno. */
+export const ROPA_GROUPS = [['club', 'Ropa de club', ['verano', 'invierno', 'calle']], ['equipo', 'Ropa de equipo', ['equipo']]];
+export const ROPA_ICON = { club: '🧥', verano: '☀️', invierno: '❄️', calle: '👟', equipo: '🚴' };
+export const groupOf = (line) => (ROPA_GROUPS.find(([, , ls]) => ls.includes(line)) || ROPA_GROUPS[0])[0];
+export const CONTRACT_LABEL = { nuevo: 'Nuevo', renovacion: 'Renovación', renovacion_sin_licencia: 'Renovación sin licencia' };
+export const DEFAULT_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'];
+const SIZE_ORDER = ['2 años', '4 años', '6 años', '8 años', '10 años', '12 años', '14 años', '16 años', '4XS', '3XS', '2XS', 'XXS', 'XS', 'S', 'S-M', 'M', 'L', 'L-XL', 'XL', 'XXL', '2XL', '3XL', 'XXXL', '4XL', '5XL', '6XL', 'Única'];
+
+/** Unidades de una prenda que incluye un tipo de contrato. */
+export function allowance(item, contract) {
+  if (item.included !== undefined) return Number(item.included) || 0;   // ya calculado por el servidor
+  return Number({ nuevo: item.incl_nuevo, renovacion: item.incl_renovacion, renovacion_sin_licencia: item.incl_sin_licencia }[contract]) || 0;
+}
+
+/** Ordena tallas de pequeña a grande (las desconocidas, al final y por orden alfabético). */
+export function sortSizes(list) {
+  const pos = (s) => { const i = SIZE_ORDER.indexOf(s); return i < 0 ? 999 : i; };
+  return [...new Set(list)].sort((a, b) => pos(a) - pos(b) || String(a).localeCompare(String(b), 'es'));
+}
+
+/** «XS, S, M» → ['XS','S','M'] (sin repetir ni vacíos, como mucho 20). */
+export function parseSizes(text) {
+  return [...new Set(String(text || '').split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean))].slice(0, 20);
+}
+
+export const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+
+/** Borrador editable a partir del pedido guardado: una talla por cada unidad incluida y las líneas de extras. */
+export function draftFromOrder(items, order) {
+  const inc = {}, ext = [];
+  for (const it of items) {
+    const n = allowance(it);
+    if (!n) continue;
+    const got = [];
+    for (const l of (order?.lines || []).filter((x) => x.item === it.id && x.included)) for (let k = 0; k < l.qty; k++) got.push(l.size);
+    inc[it.id] = Array.from({ length: n }, (_, k) => (order ? got[k] || '' : got[k] || null));   // null = aún sin decidir; '' = «no lo necesito»
+  }
+  for (const l of (order?.lines || []).filter((x) => !x.included)) ext.push({ item: l.item, size: l.size, qty: l.qty });
+  return { inc, ext, note: order?.note || '' };
+}
+
+/** Líneas para guardar (agrupadas por prenda, talla e incluida). */
+export function linesFromDraft(draft) {
+  const m = new Map();
+  const add = (item, size, qty, included) => { const k = `${item}|${size}|${included}`; const x = m.get(k); if (x) x.qty += qty; else m.set(k, { item, size, qty, included }); };
+  for (const [item, sizes] of Object.entries(draft.inc || {})) for (const s of sizes) if (s) add(item, s, 1, true);
+  for (const e of draft.ext || []) if (e.size && e.qty > 0) add(e.item, e.size, Number(e.qty), false);
+  return [...m.values()];
+}
+
+/** Mensaje si el borrador no se puede enviar; '' si está bien. */
+export function draftProblem(items, draft) {
+  const byId = new Map(items.map((i) => [i.id, i]));
+  for (const [id, sizes] of Object.entries(draft.inc || {})) {
+    if (sizes.some((s) => s === null || s === undefined)) return `Elige la talla de ${byId.get(id)?.name || 'cada prenda incluida'} (o «No la necesito»).`;
+  }
+  for (const e of draft.ext || []) if (!e.size) return `Elige la talla de ${byId.get(e.item)?.name || 'cada prenda'}.`;
+  const ext = new Map();
+  for (const e of draft.ext || []) ext.set(e.item, (ext.get(e.item) || 0) + Number(e.qty || 0));
+  for (const [id, n] of ext) { const it = byId.get(id); if (it && n > (it.max_extra ?? 10)) return `De ${it.name} puedes pedir como mucho ${it.max_extra} de más.`; }
+  if (!linesFromDraft(draft).length) return 'No has elegido ninguna prenda.';
+  return '';
+}
+
+/** Unidades, unidades incluidas e importe a pagar de unas líneas (los precios salen del catálogo si la línea no lo trae). */
+export function orderTotals(lines, items = []) {
+  const byId = new Map(items.map((i) => [i.id, i]));
+  let units = 0, included = 0, amount = 0;
+  for (const l of lines) {
+    units += l.qty;
+    if (l.included) { included += l.qty; continue; }
+    amount += l.qty * Number(l.unit_price ?? byId.get(l.item)?.price ?? 0);
+  }
+  return { units, included, amount: round2(amount) };
+}
+
+/**
+ * Hoja de un pedido para la dirección.
+ * data: { items, orders, orderLines, runners } (filas de las tablas). Devuelve el detalle por corredor, el resumen por prenda y talla y los totales.
+ */
+export function clothingSheet(data, line, campaign) {
+  const items = (data.items || []).filter((i) => i.line === line).sort((a, b) => (a.sort - b.sort) || a.name.localeCompare(b.name, 'es'));
+  const byItem = new Map(items.map((i) => [i.id, i]));
+  const runners = new Map((data.runners || []).map((r) => [r.id, r]));
+  const orders = (data.orders || []).filter((o) => o.line === line && o.campaign === campaign);
+  const linesBy = new Map();
+  for (const l of data.orderLines || []) (linesBy.get(l.order_id) || linesBy.set(l.order_id, []).get(l.order_id)).push(l);
+  const itemPos = (id) => { const i = items.findIndex((x) => x.id === id); return i < 0 ? 999 : i; };
+  const sizeIdx = (s) => sortSizes([s, ...SIZE_ORDER]).indexOf(s);
+
+  const people = orders.map((o) => {
+    const r = runners.get(o.runner_id) || { name: '¿?' };
+    const rows = (linesBy.get(o.id) || []).map((l) => {
+      const it = byItem.get(l.item_id) || { name: 'Prenda borrada', ref: '' };
+      const unit = l.included ? 0 : Number(l.unit_price);
+      return { item_id: l.item_id, name: it.name, ref: it.ref || '', size: l.size, qty: l.qty, included: !!l.included, unit_price: unit, amount: round2(unit * l.qty) };
+    }).sort((a, b) => itemPos(a.item_id) - itemPos(b.item_id) || Number(b.included) - Number(a.included) || sizeIdx(a.size) - sizeIdx(b.size));
+    return { order_id: o.id, runner_id: o.runner_id, name: r.name, contract: r.contract || null, paid: !!o.paid, paid_on: o.paid_on || null, note: o.note || '', updated_at: o.updated_at,
+      rows, units: rows.reduce((s, x) => s + x.qty, 0), amount: round2(rows.reduce((s, x) => s + x.amount, 0)) };
+  }).filter((p) => p.rows.length).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+
+  const agg = new Map();
+  for (const p of people) for (const x of p.rows) {
+    const a = agg.get(x.item_id) || agg.set(x.item_id, { item_id: x.item_id, name: x.name, ref: x.ref, bySize: {}, units: 0, included: 0, extra: 0, amount: 0 }).get(x.item_id);
+    a.bySize[x.size] = (a.bySize[x.size] || 0) + x.qty; a.units += x.qty; a[x.included ? 'included' : 'extra'] += x.qty; a.amount = round2(a.amount + x.amount);
+  }
+  const perItem = [...agg.values()].sort((a, b) => itemPos(a.item_id) - itemPos(b.item_id));
+  const sizes = sortSizes(perItem.flatMap((a) => Object.keys(a.bySize)));
+  const amount = round2(people.reduce((s, p) => s + p.amount, 0)), paid = round2(people.filter((p) => p.paid).reduce((s, p) => s + p.amount, 0));
+  const ordered = new Set(people.map((p) => p.runner_id));
+  return {
+    line, campaign, items, people, perItem, sizes,
+    totals: { people: people.length, units: people.reduce((s, p) => s + p.units, 0), included: perItem.reduce((s, a) => s + a.included, 0), amount, paid, pending: round2(amount - paid),
+      paidPeople: people.filter((p) => p.paid || p.amount === 0).length },
+    missing: [...runners.values()].filter((r) => !ordered.has(r.id)).sort((a, b) => a.name.localeCompare(b.name, 'es')),
+  };
+}
+
+/** Celdas del Excel (dos hojas). Formato del escritor de js/xlsx.js: número, texto o { v, f, s }. */
+export function sheetWorkbook(sheet, title) {
+  const eq = sheet.line === 'equipo';
+  const H = (v) => ({ v, s: 'head' }), M = (v, f) => ({ v, f, s: 'money' }), MB = (v, f) => ({ v, f, s: 'moneyBold' }), B = (v, f) => ({ v, f, s: 'bold' });
+  const det = [[{ v: title, s: 'title' }], [], [H('Corredor'), H('Prenda'), H('Ref.'), H('Talla'), H('Uds'), H('Precio'), H('Importe'), H(eq ? 'Contrato / pago' : 'Pago')]];
+  const subs = [];
+  for (const p of sheet.people) {
+    const first = det.length + 1;
+    for (const x of p.rows) {
+      const r = det.length + 1;
+      det.push([p.name, x.name, x.ref, x.size, x.qty, x.included ? { v: 'Incluida', s: 'muted' } : M(x.unit_price), M(x.amount, x.included ? undefined : `E${r}*F${r}`), '']);
+    }
+    const last = det.length, r = det.length + 1;
+    det.push([B(`Total ${p.name}`), '', '', '', B(p.units, `SUM(E${first}:E${last})`), '', MB(p.amount, `SUM(G${first}:G${last})`),
+      B([eq && p.contract ? CONTRACT_LABEL[p.contract] : '', p.amount ? (p.paid ? 'Pagado' : 'Pendiente') : 'Nada que pagar'].filter(Boolean).join(' · '))]);
+    if (p.note) det.push([{ v: `Nota: ${p.note}`, s: 'muted' }]);
+    subs.push(r);
+  }
+  det.push([]);
+  const gt = det.length + 1;
+  det.push([{ v: 'TOTAL GENERAL', s: 'total' }, '', '', '', { v: sheet.totals.units, f: subs.length ? subs.map((r) => `E${r}`).join('+') : undefined, s: 'total' }, '',
+    { v: sheet.totals.amount, f: subs.length ? subs.map((r) => `G${r}`).join('+') : undefined, s: 'totalMoney' }, '']);
+  det.push([B('Cobrado'), '', '', '', '', '', MB(sheet.totals.paid), '']);
+  det.push([B('Pendiente'), '', '', '', '', '', MB(sheet.totals.pending, `G${gt}-G${gt + 1}`), '']);
+
+  const S = sheet.sizes, col = (i) => String.fromCharCode(66 + i);   // B, C…
+  const pr = [[{ v: `${title} · por prenda y talla`, s: 'title' }], [], [H('Prenda'), ...S.map(H), H('Total uds'), ...(eq ? [H('Incluidas'), H('Extras')] : []), H('Importe')]];
+  for (const a of sheet.perItem) {
+    const r = pr.length + 1;
+    pr.push([a.name + (a.ref ? ` (${a.ref})` : ''), ...S.map((s) => a.bySize[s] || ''), B(a.units, S.length ? `SUM(B${r}:${col(S.length - 1)}${r})` : undefined), ...(eq ? [a.included, a.extra] : []), M(a.amount)]);
+  }
+  const first = 4, last = pr.length, tr = [{ v: 'TOTAL', s: 'total' }];
+  const nCols = S.length + 1 + (eq ? 2 : 0) + 1;
+  for (let i = 0; i < nCols; i++) { const c = col(i); tr.push({ v: null, f: last >= first ? `SUM(${c}${first}:${c}${last})` : undefined, s: i === nCols - 1 ? 'totalMoney' : 'total' }); }
+  // valores ya calculados (para quien abra el archivo sin recalcular)
+  const vals = [...S.map((s) => sheet.perItem.reduce((t, a) => t + (a.bySize[s] || 0), 0)), sheet.totals.units, ...(eq ? [sheet.totals.included, sheet.totals.units - sheet.totals.included] : []), sheet.totals.amount];
+  vals.forEach((v, i) => { tr[i + 1].v = v; });
+  pr.push(tr);
+  return [
+    { name: 'Por corredor', cols: [24, 30, 13, 8, 7, 10, 11, 26], rows: det },
+    { name: 'Por prenda', cols: [36, ...S.map(() => 7), 10, ...(eq ? [10, 8] : []), 12], rows: pr },
+  ];
+}
