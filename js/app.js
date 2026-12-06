@@ -2587,7 +2587,7 @@ function viewRunnerRace(id) {
 /** Enlaces del club (pedido de ropa…): se editan en js/enlaces.js. */
 const clubLinksCard = () => ENLACES_CONTRATO.filter((l) => !l.ropa || S.clo === null).map((l) => `<section class="card club-link">
   <h3>${l.icono === '👕' ? ico('shirt') : ICO[l.icono] ? ico(l.icono) : esc(l.icono || '🔗')}${esc(l.titulo)}</h3>
-  ${l.texto ? `<p class="hint" data-nofold>${esc(l.texto)}</p>` : ''}
+  ${l.texto ? `<p class="hint" data-nofold>${esc(l.texto)}</p>` : ''}${l.lista ? `<ul class="club-link-list">${l.lista.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${l.pie ? `<p class="hint" data-nofold>${esc(l.pie)}</p>` : ''}
   <a class="btn primary block" href="${esc(l.href)}" target="_blank" rel="noopener noreferrer">${esc(l.boton || 'Abrir')} ↗</a></section>`).join('');
 
 /** «Mi licencia»: enlaces a la web de cada federación, donde el corredor ve su licencia digital con su propia cuenta. */

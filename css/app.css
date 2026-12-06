@@ -3993,3 +3993,6 @@ main { will-change: auto; }
 .mr-plist li { display: flex; justify-content: space-between; gap: .6rem; padding: .3rem 0; border-bottom: 1px dashed var(--line); }
 .mr-plist small { display: block; color: var(--muted); font-size: var(--fs-2); }
 .mr-plist b { white-space: nowrap; }
+
+/* Contrato · «Hazte socio del club»: lista de ventajas dentro de la tarjeta de enlace */
+.club-link-list { margin: .3rem 0 .6rem; padding-left: 1.1rem; font-size: .9rem; display: grid; gap: .25rem; } .club-link-list li::marker { color: var(--kpi); }
