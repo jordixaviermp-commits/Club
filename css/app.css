@@ -3993,3 +3993,16 @@ main { will-change: auto; }
 .mr-plist li { display: flex; justify-content: space-between; gap: .6rem; padding: .3rem 0; border-bottom: 1px dashed var(--line); }
 .mr-plist small { display: block; color: var(--muted); font-size: var(--fs-2); }
 .mr-plist b { white-space: nowrap; }
+
+/* Mi ropa: las tarjetas de cada prenda, sin la franja de color al lado (ocupaba sitio): solo el reborde fino de siempre */
+.mr-acc-b .card, .mr-sacc-b .card { border-left: 1px solid var(--line); }
+.mr-contract { border-left: 1px solid var(--line); }
+/* Mi ropa: abierto, el marco del desplegable es fino y neutro (la cabecera ya lleva el color) */
+.mr-acc.open { border-width: 1px; border-color: var(--line); }
+/* Mi ropa: cada bloque es un enlace a su propia página (no desplegable) */
+a.mr-link { display: block; color: inherit; text-decoration: none; }
+.mr-link .mr-acc-h, .mr-link .mr-sacc-h { display: flex; box-sizing: border-box; }
+.mr-link .mr-acc-ch i, .mr-sacc.mr-link .mr-acc-ch i { transform: none; }
+.mr-sacc.mr-link { border-color: var(--line); }
+/* Contrato · «Hazte socio del club»: lista de ventajas dentro de la tarjeta de enlace */
+.club-link-list { margin: .3rem 0 .6rem; padding-left: 1.1rem; font-size: .9rem; display: grid; gap: .25rem; } .club-link-list li::marker { color: var(--kpi); }

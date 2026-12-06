@@ -2586,8 +2586,8 @@ function viewRunnerRace(id) {
 /** «Mi temporada»: bono, mis carreras e instalación. */
 /** Enlaces del club (pedido de ropa…): se editan en js/enlaces.js. */
 const clubLinksCard = () => ENLACES_CONTRATO.filter((l) => !l.ropa || S.clo === null).map((l) => `<section class="card club-link">
-  <h3>${l.icono === '👕' ? ico('shirt') : esc(l.icono || '🔗')}${esc(l.titulo)}</h3>
-  ${l.texto ? `<p class="hint">${esc(l.texto)}</p>` : ''}
+  <h3>${l.icono === '👕' ? ico('shirt') : ICO[l.icono] ? ico(l.icono) : esc(l.icono || '🔗')}${esc(l.titulo)}</h3>
+  ${l.texto ? `<p class="hint" data-nofold>${esc(l.texto)}</p>` : ''}${l.lista ? `<ul class="club-link-list">${l.lista.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${l.pie ? `<p class="hint" data-nofold>${esc(l.pie)}</p>` : ''}
   <a class="btn primary block" href="${esc(l.href)}" target="_blank" rel="noopener noreferrer">${esc(l.boton || 'Abrir')} ↗</a></section>`).join('');
 
 /** «Mi licencia»: enlaces a la web de cada federación, donde el corredor ve su licencia digital con su propia cuenta. */
@@ -2892,20 +2892,18 @@ function myClothesCard() {
 /** «Contrato › Mi ropa»: dos subpestañas, ropa de club y ropa de equipo. */
 function viewRunnerClothes() {
   const r = parseRoute(), want = S.session?.isAdmin && S.preview ? r.rest : r.id;
-  if (S.ropaRoute !== location.hash) {
-    S.ropaRoute = location.hash;
-    const isLine = ROPA_LINES.some(([k]) => k === want);
-    S.ropaOpen = isLine ? groupOf(want) : ROPA_GROUPS.some(([g]) => g === want) ? want : null;
-    S.ropaSub = isLine && groupOf(want) === 'club' ? want : null;
-    S.ropaAnim = S.ropaSub || S.ropaOpen;
-  }
-  const wrap = (inner) => frame('Mi ropa', `${previewBanner()}${inner}`, { back: runnerHref('contrato'), rtab: 'contrato' });
+  const isLine = ROPA_LINES.some(([k]) => k === want), isGroup = ROPA_GROUPS.some(([g]) => g === want);
+  const level = isLine && want !== 'equipo' ? 'line' : want === 'club' ? 'club' : want === 'equipo' ? 'equipo' : 'hub';
+  const wrap = (inner, title = 'Mi ropa') => frame(title, `${previewBanner()}${inner}`, { back: level === 'line' ? `${runnerHref('ropa')}/club` : level === 'hub' ? runnerHref('contrato') : runnerHref('ropa'), rtab: 'contrato' });
   if (S.clo === undefined || cloStale()) { S.clo = undefined; loadClothing(); return wrap('<p class="empty">Cargando…</p>'); }
   if (S.clo === null) {
     const f = ENLACES_CONTRATO.find((x) => x.ropa);
     return wrap(`<p class="card warn">Mi ropa aún no está activada en la app.${f ? ` De momento, haz el pedido con el <a href="${esc(f.href)}" target="_blank" rel="noopener noreferrer">formulario de siempre ↗</a>.` : ' Avisa a la dirección del club.'}</p>`);
   }
-  return wrap(`<p class="mr-intro">Cada pedido se hace y se envía <b>por separado</b>. Toca el que quieras hacer para abrirlo.</p>
+  if (level === 'equipo') return wrap(ropaLineBody('equipo'), 'Ropa de equipo');
+  if (level === 'line') { const L = S.clo.lines.find((l) => l.line === want); return wrap(`<p class="mr-you">${ropaCanEdit(want) ? 'Estás pidiendo' : 'Estás viendo'} <b>ROPA DE CLUB · ${esc((L?.title || want).replace(/^Ropa de /i, '').toUpperCase())}</b></p>${ropaLineBody(want)}`, L?.title || 'Ropa de club'); }
+  if (level === 'club') return wrap(`<p class="mr-intro">¿Qué ropa de club quieres pedir?</p>${ROPA_GROUPS.find(([g]) => g === 'club')[2].filter((l) => S.clo.lines.some((x) => x.line === l)).map(ropaSubLink).join('')}`, 'Ropa de club');
+  return wrap(`<p class="mr-intro">Cada pedido se hace y se envía <b>por separado</b>. Toca el que quieras hacer.</p>
     ${ROPA_GROUPS.map(([g]) => ropaAccordion(g)).join('')}`);
 }
 
@@ -2917,14 +2915,12 @@ function ropaPill(line) {
   if (!S.clo.items.some((i) => i.line === line && i.active)) return '<span class="mr-pill off">Aún sin prendas</span>';
   return L?.is_open ? '<span class="mr-pill todo">Sin pedir</span>' : '<span class="mr-pill off">Cerrado</span>';
 }
-const ropaAnimOnce = (k) => { const a = S.ropaAnim === k; if (a) setTimeout(() => { if (S.ropaAnim === k) S.ropaAnim = null; }, 500); return a; };
 
 /** Ropa de club o ropa de equipo, como bloque desplegable con su color. */
 function ropaAccordion(group) {
   const [, title, lines] = ROPA_GROUPS.find(([g]) => g === group);
   const present = lines.filter((l) => S.clo.lines.some((x) => x.line === l));
   if (!present.length) return '';
-  const open = S.ropaOpen === group;
   let sub, pill;
   if (group === 'club') {
     sub = present.map((l) => esc(ropaLineTitle(l).replace(/^Ropa de /, '').replace(/^\w/, (c) => c.toUpperCase()))).join(' · ');
@@ -2934,30 +2930,25 @@ function ropaAccordion(group) {
     sub = esc(S.clo.items.filter((i) => i.line === 'equipo' && i.active).map((i) => i.name.split(' ')[0]).join(' · '));
     pill = ropaPill('equipo');
   }
-  const body = !open ? '' : group === 'club'
-    ? `<p class="mr-pick">¿Qué ropa de club quieres pedir?</p>${present.map(ropaSubAccordion).join('')}`
-    : `<p class="mr-you">${ropaCanEdit('equipo') ? 'Estás pidiendo' : 'Estás viendo'} <b>ROPA DE EQUIPO</b></p>${ropaLineBody('equipo')}`;
-  return `<section class="mr-acc ${group}${open ? ' open' : ''}">
-    <button type="button" class="mr-acc-h" data-act="mr-open" data-g="${group}" aria-expanded="${open}">
+  return `<a class="mr-acc mr-link ${group}" href="${runnerHref('ropa')}/${group}">
+    <span class="mr-acc-h">
       <span class="mr-acc-ic" aria-hidden="true">${ROPA_ICON[group]}</span>
       <span class="mr-acc-t"><b>${esc(title)}</b><small>${sub}</small>${pill}</span>
-      <span class="mr-acc-ch" aria-hidden="true">${open ? 'Cerrar' : 'Abrir'}<i>›</i></span>
-    </button>
-    ${open ? `<div class="mr-acc-b${ropaAnimOnce(group) ? ' anim' : ''}">${body}</div>` : ''}
-  </section>`;
+      <span class="mr-acc-ch" aria-hidden="true">Abrir<i>›</i></span>
+    </span>
+  </a>`;
 }
 /** Dentro de ropa de club: verano, invierno o calle, cada uno desplegable. */
-function ropaSubAccordion(line) {
-  const L = S.clo.lines.find((l) => l.line === line), open = S.ropaSub === line;
+function ropaSubLink(line) {
+  const L = S.clo.lines.find((l) => l.line === line);
   const names = S.clo.items.filter((i) => i.line === line && i.active).map((i) => i.name.split(' ')[0]);
-  return `<section class="mr-sacc ${line}${open ? ' open' : ''}">
-    <button type="button" class="mr-sacc-h" data-act="mr-sub" data-line="${line}" aria-expanded="${open}">
+  return `<a class="mr-sacc mr-link ${line}" href="${runnerHref('ropa')}/${line}">
+    <span class="mr-sacc-h">
       <span class="mr-sacc-ic" aria-hidden="true">${ROPA_ICON[line]}</span>
       <span class="mr-acc-t"><b>${esc(L.title)}</b>${names.length ? `<small>${esc((u => u.slice(0, 6).join(' · ') + (u.length > 6 ? ' y más' : ''))([...new Set(names)]))}</small>` : ''}${ropaPill(line)}</span>
       <span class="mr-acc-ch" aria-hidden="true"><i>›</i></span>
-    </button>
-    ${open ? `<div class="mr-sacc-b${ropaAnimOnce(line) ? ' anim' : ''}"><p class="mr-you">${ropaCanEdit(line) ? 'Estás pidiendo' : 'Estás viendo'} <b>ROPA DE CLUB · ${esc(L.title.replace(/^Ropa de /i, '').toUpperCase())}</b></p>${ropaLineBody(line)}</div>` : ''}
-  </section>`;
+    </span>
+  </a>`;
 }
 
 /** Contenido de un pedido (club o equipo). */
@@ -7295,14 +7286,6 @@ const actions = {
   async 'pub-orphans-del'() { await setPostedKeys(pubAudit(S.year).orphans.map((o) => o.key), false); toast('Marcas quitadas'); },
   'print-report'() { window.print(); },
   // ---- Mi ropa (corredor) ----
-  'mr-open'(el) {
-    const g = el.dataset.g; S.ropaOpen = S.ropaOpen === g ? null : g; S.ropaAnim = S.ropaOpen; render();
-    requestAnimationFrame(() => $app.querySelector(`.mr-acc.${g}`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }));
-  },
-  'mr-sub'(el) {
-    const line = el.dataset.line; S.ropaSub = S.ropaSub === line ? null : line; S.ropaAnim = S.ropaSub; render();
-    requestAnimationFrame(() => $app.querySelector(`.mr-sacc.${line}`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }));
-  },
   'mr-add'(el) { const d = S.cloDraft[el.dataset.line]; d.ext.push({ item: el.dataset.item, size: '', qty: 1 }); render(); },
   'mr-qty'(el) {
     const line = el.dataset.line, d = S.cloDraft[line], e = d.ext[Number(el.dataset.i)]; if (!e) return;

@@ -12,4 +12,19 @@ export const ENLACES_CONTRATO = [
     boton: 'Pedir ropa del club',
     href: 'https://docs.google.com/forms/d/e/1FAIpQLScTPkYkF04lv5wwHDTUpEFIqzXpRi3f2orhJntCJpkEFRQDTw/viewform',
   },
+  {
+    icono: 'users',   // nombre de un icono de la app (o un emoji)
+    titulo: 'Hazte socio del club',
+    texto: 'Disfruta de todos los beneficios de ser miembro del Club Ciclista Monzón:',
+    lista: [
+      'Comunidad: forma parte de una familia de más de 150 ciclistas apasionados.',
+      'Salidas organizadas: acceso a todas las salidas grupales semanales del club.',
+      'Competición: participa en carreras regionales y nacionales con los colores del club.',
+      'Equipación oficial del club.',
+    ],
+    // los importes y los requisitos pueden cambiar: la web del club manda
+    pie: 'Cuota del primer año según la web: 50 € (20 € de cuota anual + 30 € de matrícula). El alta se pide con un formulario (datos personales, DNI/NIE, foto carnet y datos bancarios) y se confirma por email cuando se paga la cuota. Si eres menor de 18 años, hace falta la autorización firmada de tu padre, madre o tutor.',
+    boton: 'Hacerme socio',
+    href: 'https://www.clubciclistamonzon.com/hazte-socio/',
+  },
 ];
