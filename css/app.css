@@ -3993,3 +3993,9 @@ main { will-change: auto; }
 .mr-plist li { display: flex; justify-content: space-between; gap: .6rem; padding: .3rem 0; border-bottom: 1px dashed var(--line); }
 .mr-plist small { display: block; color: var(--muted); font-size: var(--fs-2); }
 .mr-plist b { white-space: nowrap; }
+
+/* Mi ropa: las tarjetas de cada prenda, sin la franja de color al lado (ocupaba sitio): solo el reborde fino de siempre */
+.mr-acc-b .card, .mr-sacc-b .card { border-left: 1px solid var(--line); }
+.mr-contract { border-left: 1px solid var(--line); }
+/* Mi ropa: abierto, el marco del desplegable es fino y neutro (la cabecera ya lleva el color) */
+.mr-acc.open { border-width: 1px; border-color: var(--line); }
