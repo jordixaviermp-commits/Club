@@ -466,7 +466,7 @@ async function onRoute() {
       if ((sub === 'equipo' || (sub === '' && S.regView === 'cal')) && !S.team) loadTeam();
       if (sub === 'federaciones' && !S.fed) loadFed();
       if (sub === 'contrato') loadMyDocs();
-      if (sub === 'contrato' || sub === 'ropa') loadClothing();
+      if (sub === 'contrato' || sub === 'ropa' || sub === 'mi') loadClothing();
       if ((sub === 'mi' || sub === '') && !S.preview && S.watch === undefined) loadWatch().then(() => { if (['mi', ''].includes(parseRoute().view) && !S.rdraft?.wk) render(); });
       if (sub === 'noticias') enterNews();
       if (sub === 'nueva' && !S.team) loadTeam();
@@ -1843,7 +1843,9 @@ function myRacesCard(d) {
         <ul class="imp-list">${imp.map((x) => `<li>${medalBadge(x.position && x.position <= 3 ? x.position : x.general)}<span><b>${esc(x.race.name)}</b><small>${x.kinds.map((k) => IMP_L[k] + (k === 'absoluto' ? ` (general ${x.general}.º)` : '')).join(' · ')}${x.race.date ? ` · ${formatDate(x.race.date, false)}` : ''}</small></span></li>`).join('')}</ul></details>` : '';
       const podTop = (pod.some(Boolean) ? `<div class="pod-row" aria-label="Podios ${S.myYear}"><b class="pod-title">Podios ${S.myYear}:</b>${pod.map((n, i) => (n ? `<span class="pod-pill m${i + 1}"><i class="medal m${i + 1}"></i>${n} ${NAMES[i][n === 1 ? 0 : 1]}</span>` : '')).join('')}</div>` : '') + genRow + impBlock;
       return numbersGrid({ d, year: S.myYear, list, sent, ad, upN: upcomingYear.length, upcoming: upcomingYear, top: podTop }); })()}
-  </details>`;
+  </details>
+
+  ${miRopaSection()}`;
 }
 
 
@@ -2601,6 +2603,32 @@ function licenseCard() {
     <div class="lic-row">${ORDEN_FEDERACIONES.map(link).join('')}</div></section>`;
 }
 
+/** «Mi ropa» dentro de Mi temporada: lo que he pedido (prendas, tallas, lo que queda por pagar), para tenerlo a mano al recoger la ropa. */
+function miRopaSection() {
+  const c = S.clo;
+  if (!c || !c.orders?.length) return '';
+  const orders = ROPA_LINES.map(([l]) => c.orders.find((o) => o.line === l)).filter(Boolean);
+  const byId = new Map(c.items.map((i) => [i.id, i]));
+  const totals = orders.map((o) => ({ o, t: orderTotals(o.lines) }));
+  const due = totals.filter(({ o, t }) => !o.paid && t.amount > 0).reduce((n, { t }) => n + t.amount, 0);
+  const peek = `${orders.length} pedido${orders.length === 1 ? '' : 's'} · ${due ? `por pagar ${eur2(due)}` : 'todo pagado'}`;
+  const card = ({ o, t }) => {
+    const L = c.lines.find((l) => l.line === o.line), edit = !o.paid && L?.is_open && !S.preview;
+    const pay = o.paid ? `<span class="mr-pill ok">${ico('check')}Pagado</span>` : t.amount > 0 ? `<span class="mr-pill todo">Por pagar ${eur2(t.amount)}</span>` : `<span class="mr-pill ok">${ico('check')}Nada que pagar</span>`;
+    return `<article class="mrt-order"><h3>${ROPA_ICON[o.line]} ${esc(L?.title || 'Pedido')}${o.campaign ? ` <small>${esc(o.campaign)}</small>` : ''}</h3>
+      <p class="mrt-st">${pay}</p>
+      <ul class="mr-rows">${o.lines.map((l) => `<li><span>${l.qty} × ${esc(byId.get(l.item)?.name || 'Prenda')} <small>talla ${esc(l.size || '—')}</small></span><b>${l.included ? 'Incluida' : eur2(l.qty * l.unit_price)}</b></li>`).join('')}</ul>
+      <p class="mr-big"><span>${o.line === 'equipo' ? 'Extras' : 'Total'}</span><b>${eur2(t.amount)}</b></p>
+      ${o.note ? `<p class="hint">Observaciones: ${esc(o.note)}</p>` : ''}
+      <a class="btn ghost small mrt-go" href="${runnerHref('ropa')}/${o.line}">${edit ? 'Cambiar el pedido' : 'Ver el pedido'} ›</a></article>`;
+  };
+  return `<section class="card cal-card mrt-card" id="sec-ropa"><details class="chro-det" data-open-key="ropa"${S.open?.ropa ? ' open' : ''}>
+    <summary class="mt-h">${ico('shirt')}<h2>Mi ropa</h2><small class="mt-hs peek">${esc(peek)}</small>${ico('chevd', 'mt-chev')}</summary>
+    <p class="hint" data-nofold>Lo que has pedido, con tus tallas y lo que te queda por pagar, para tenerlo a mano cuando llegue la ropa.</p>
+    ${totals.map(card).join('')}
+  </details></section>`;
+}
+
 function viewRunnerMine() {
   const d = S.runnerData, me = d.me;
   if (!S.preview && parseRoute().id === 'valorar') return viewWatch();
@@ -2860,7 +2888,7 @@ async function loadClothing(force = false) {
   S.clo = data;
   S.cloDraft = {};
   if (S.clo) for (const [line] of ROPA_LINES) S.cloDraft[line] = ropaDraft(line);
-  if (['contrato', 'ropa'].includes(S.session?.isAdmin ? parseRoute().id : parseRoute().view)) render();
+  if (['contrato', 'ropa', 'mi'].includes(S.session?.isAdmin ? parseRoute().id : parseRoute().view)) render();
 }
 /** Borrador de un pedido: lo guardado o, si no hay pedido, las tallas de la ficha en lo que incluye el contrato. */
 function ropaDraft(line) {

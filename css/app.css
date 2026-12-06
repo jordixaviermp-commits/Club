@@ -4008,3 +4008,9 @@ a.mr-link { display: block; color: inherit; text-decoration: none; }
 .club-link-list { margin: .3rem 0 .6rem; padding-left: 1.1rem; font-size: .9rem; display: grid; gap: .25rem; } .club-link-list li::marker { color: var(--kpi); }
 /* Carreras: tarjetas de carrera sin franja de color de la disciplina (reborde fino neutro) */
 .card.race, .card.race[class*="m-"], .ds2 details.rcard, details.rcard.wcard.urgent { border-left: 1px solid var(--line); }
+/* Mi temporada › Mi ropa: mis pedidos a mano */
+.mrt-card .mrt-order { padding: .6rem 0; border-top: 1px solid var(--line); }
+.mrt-card .mrt-order h3 { margin: 0 0 .3rem; font-size: var(--fs-4); }
+.mrt-card .mrt-order h3 small { color: var(--muted); font-weight: 400; }
+.mrt-card .mrt-st { margin: 0 0 .4rem; }
+.mrt-go { min-height: 44px; }
