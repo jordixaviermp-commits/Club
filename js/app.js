@@ -670,7 +670,7 @@ const runnerScreens = () => [
   ['🏁', 'Federaciones y ligas', runnerHref('federaciones'), 'federaciones ligas calendario fcc fac catalana aragonesa'],
   ['⭐', 'Por valorar: carreras guardadas para decidir', '#/mi/valorar', 'por valorar guardar guardadas carrera favorita estrella decidir inscribirme plazo precio lista pendiente'],
   ['🧍', 'Mi temporada', runnerHref('mi'), 'mi temporada resultados carreras hechas puesto tiempo bono'],
-  ['👕', 'Mi ropa: pedir ropa de club y de equipo', runnerHref('ropa'), 'ropa pedido mi ropa maillot culotte anorak chaqueta pantalon bermuda tallas'],
+  ['👕', 'Vestuario: pedir ropa de club y de equipo', runnerHref('ropa'), 'ropa pedido mi ropa maillot culotte anorak chaqueta pantalon bermuda tallas'],
   ['📄', 'Contrato y bonificación', runnerHref('contrato'), 'contrato bonificacion bono licencia ropa pedido documentos plus'],
   ['📊', 'Equipo', runnerHref('equipo'), 'equipo ranking estadistica categorias km tiempo podios'],
   ['📣', 'Noticias del club', runnerHref('noticias'), 'noticias avisos comunicados quedada'],
@@ -2899,10 +2899,10 @@ function ropaDraft(line) {
 }
 const ropaOrderLines = (line) => (S.clo?.orders.find((o) => o.line === line)?.lines || []);
 
-/** Tarjeta «Mi ropa» de la pestaña Contrato: cómo va cada pedido y botón para abrirlo. */
+/** Tarjeta «Vestuario» (plegada) de la pestaña Contrato: cómo va cada pedido y botón para abrirlo. */
 function myClothesCard() {
   if (cloStale()) { S.clo = undefined; loadClothing(); }
-  if (S.clo === undefined) return `<section class="card club-link"><h3>${ico('shirt')}Mi ropa</h3><p class="hint">Cargando…</p></section>`;
+  if (S.clo === undefined) return `<section class="card club-link"><h3>${ico('shirt')}Vestuario</h3><p class="hint">Cargando…</p></section>`;
   if (S.clo === null) return '';   // sin el SQL: sale el enlace al formulario de siempre (js/enlaces.js)
   const st = (line) => {
     const L = S.clo.lines.find((l) => l.line === line), o = S.clo.orders.find((x) => x.line === line);
@@ -2912,9 +2912,13 @@ function myClothesCard() {
       : L.is_open ? `<span class="mr-todo">Sin pedir${L.deadline ? ` · hasta el ${esc(formatDate(L.deadline, false))}` : ''}</span>` : '<span class="muted">Cerrado</span>';
     return `<li><a href="${runnerHref('ropa')}/${line}"><b>${ROPA_ICON[line]} ${esc(L.title)}</b>${state}<i aria-hidden="true">›</i></a></li>`;
   };
-  return `<section class="card club-link mr-card"><h3>${ico('shirt')}Mi ropa</h3>
-    <p class="hint">Pide aquí la ropa del club y la del equipo. La dirección lo recibe directamente.</p>
-    <ul class="mr-sum">${ROPA_LINES.map(([l]) => st(l)).join('')}</ul></section>`;
+  const act = ROPA_LINES.map(([l]) => l).filter((l) => S.clo.lines.some((x) => x.line === l) && (S.clo.orders.some((o) => o.line === l) || S.clo.items.some((i) => i.line === l && i.active)));
+  const done = act.filter((l) => S.clo.orders.some((o) => o.line === l)).length, openN = act.filter((l) => !S.clo.orders.some((o) => o.line === l) && S.clo.lines.find((x) => x.line === l)?.is_open).length;
+  const peek = [done ? `${done} ${done === 1 ? 'pedido hecho' : 'pedidos hechos'}` : '', openN ? `${openN} por pedir` : ''].filter(Boolean).join(' · ') || 'pedidos cerrados';
+  return `<div class="mt2"><section class="card cal-card mr-card" id="sec-vest"><details class="chro-det" data-open-key="vest"${S.open?.vest ? ' open' : ''}>
+    <summary class="mt-h">${ico('shirt')}<h2>Vestuario</h2><small class="mt-hs peek">${esc(peek)}</small>${ico('chevd', 'mt-chev')}</summary>
+    <p class="hint" data-nofold>Pide aquí la ropa del club y la del equipo. La dirección lo recibe directamente.</p>
+    <ul class="mr-sum">${ROPA_LINES.map(([l]) => st(l)).join('')}</ul></details></section></div>`;
 }
 
 /** «Contrato › Mi ropa»: dos subpestañas, ropa de club y ropa de equipo. */
@@ -2922,11 +2926,11 @@ function viewRunnerClothes() {
   const r = parseRoute(), want = S.session?.isAdmin && S.preview ? r.rest : r.id;
   const isLine = ROPA_LINES.some(([k]) => k === want), isGroup = ROPA_GROUPS.some(([g]) => g === want);
   const level = isLine && want !== 'equipo' ? 'line' : want === 'club' ? 'club' : want === 'equipo' ? 'equipo' : 'hub';
-  const wrap = (inner, title = 'Mi ropa') => frame(title, `${previewBanner()}${inner}`, { back: level === 'line' ? `${runnerHref('ropa')}/club` : level === 'hub' ? runnerHref('contrato') : runnerHref('ropa'), rtab: 'contrato' });
+  const wrap = (inner, title = 'Vestuario') => frame(title, `${previewBanner()}${inner}`, { back: level === 'line' ? `${runnerHref('ropa')}/club` : level === 'hub' ? runnerHref('contrato') : runnerHref('ropa'), rtab: 'contrato' });
   if (S.clo === undefined || cloStale()) { S.clo = undefined; loadClothing(); return wrap('<p class="empty">Cargando…</p>'); }
   if (S.clo === null) {
     const f = ENLACES_CONTRATO.find((x) => x.ropa);
-    return wrap(`<p class="card warn">Mi ropa aún no está activada en la app.${f ? ` De momento, haz el pedido con el <a href="${esc(f.href)}" target="_blank" rel="noopener noreferrer">formulario de siempre ↗</a>.` : ' Avisa a la dirección del club.'}</p>`);
+    return wrap(`<p class="card warn">El vestuario aún no está activado en la app.${f ? ` De momento, haz el pedido con el <a href="${esc(f.href)}" target="_blank" rel="noopener noreferrer">formulario de siempre ↗</a>.` : ' Avisa a la dirección del club.'}</p>`);
   }
   if (level === 'equipo') return wrap(ropaLineBody('equipo'), 'Ropa de equipo');
   if (level === 'line') { const L = S.clo.lines.find((l) => l.line === want); return wrap(`<p class="mr-you">${ropaCanEdit(want) ? 'Estás pidiendo' : 'Estás viendo'} <b>ROPA DE CLUB · ${esc((L?.title || want).replace(/^Ropa de /i, '').toUpperCase())}</b></p>${ropaLineBody(want)}`, L?.title || 'Ropa de club'); }

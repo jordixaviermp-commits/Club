@@ -4014,3 +4014,4 @@ a.mr-link { display: block; color: inherit; text-decoration: none; }
 .mrt-card .mrt-order h3 small { color: var(--muted); font-weight: 400; }
 .mrt-card .mrt-st { margin: 0 0 .4rem; }
 .mrt-go { min-height: 44px; }
+.mt2 > #sec-vest { margin-bottom: 12px; }
