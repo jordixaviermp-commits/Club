@@ -7,31 +7,27 @@ import {
   isLapRace, circuitTotals, preLight, postLight, lightRank, directorBoard, defaultStages, cleanStages, stageTotals, seasonRaces, mediaStats, MEDIA_KINDS, raceImpact, alDia, tierRanges, nextTeamRace, igLastUpdate, avgSpeed, postKeyOf, groupMessage, watchInfo, sortWatch, watchTbc, nextYearWatch, projectLeagueRaces, WATCH_TBC, watchMatch, parseElev, parsePrice, elevText, SOFT_GAPS, modalityTree, subLabel, fullLabel, yearInsights, WEEKDAYS, seenDays, seenText, seenLevel, extractCode, newCode, todayISO, pastLimit, formatDate, searchRaces, matchPeople, cleanGoogleLink, CONTRACTS, contractLabel, bonusConfigFor, bonusStatus, tiersFor, yearBonuses, MONTH_NAMES, igSummary, igPrevTotals, igPeriods, igHeadline, importantOf, IMPORTANT_KINDS, generalOf, uspacShift, USPAC_GROUPS, USPAC_NAMES, socialBoard, chronicleStatus, monthGrid, monthGridFull, addMonths, formatRange, daysOf, numDays,
 } from './logic.js';
 
-const CODE_KEY = 'monzon-code';
 import { FEDERACIONES, ORDEN_FEDERACIONES } from './seguros.js';
 import { ENLACES_CONTRATO } from './enlaces.js';
 import { ORIGEN, FACTOR_CARRETERA, distanceKm, placeCoords, geoKey, pickGeocode } from './viajes.js';
 import { VERSION } from './version.js';
+import { store, CODE_KEY, VIEW_KEY, FED_KEY, MOD_KEY, FAVMOD_KEY, S, esc, icon, ICO, ico, runnerHref, parseRoute, go, toast, choose, confirmAction, download, run, ui, screenViews, infoDialog, yearPicker, photoToJpeg, copyText } from './core.js';
+import * as accidente from './pantallas/accidente.js';
+import { agoText, avatar, bar, byName, catSelect, dateEs, dayMon, daysSince, discClass, discLabel, euros, fsec, fsecD, kmShort, medal, MES3, MOD_ICON, modClass, modText, nameFit, nextDayISO, opt, pctOf, perDayText, place, postKey, raceCd, raceDays, raceFold, raceMeta, raceSub, raceTile, ratioX, resKey, runnerById, scopeLabel, slug, speedText, typeTag, when } from './piezas.js';
+import * as medios from './pantallas/medios.js';
+import * as ropa from './pantallas/ropa.js';
 import { ROPA_LINES, ROPA_GROUPS, ROPA_ICON, groupOf, CONTRACT_LABEL, DEFAULT_SIZES, draftFromOrder, linesFromDraft, draftProblem, orderTotals, clothingSheet, sheetWorkbook, parseSizes, round2 } from './ropa.js';
 import { makeXlsx } from './xlsx.js';
-const VIEW_KEY = 'monzon-regview';
-const FED_KEY = 'monzon-federacion';
-const MOD_KEY = 'monzon-modfilter';
 const FED_CALENDARS = [
   { label: 'Calendario Federació Catalana', url: 'https://www.ciclisme.cat/calendari/tot' },
   { label: 'Calendario Federación Aragonesa', url: 'https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL' },
 ];
 const fedLinks = () => `<div class="fed-links">${FED_CALENDARS.map((c) =>
   `<a class="btn small" href="${c.url}" target="_blank" rel="noopener noreferrer">${esc(c.label)} ↗</a>`).join('')}</div>`;
-const store = {
-  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k, v) { try { localStorage.setItem(k, v); } catch { /* modo privado */ } },
-  del(k) { try { localStorage.removeItem(k); } catch { /* modo privado */ } },
-};
 
 /** Aspecto: automático (el del sistema), claro u oscuro. Lo elige cada persona en su móvil. */
 const THEME_KEY = 'monzon-theme';
-const CAT_KEY = 'monzon-cat', FAVMOD_KEY = 'monzon-favmod';   // preferencias de este móvil: categoría al apuntarme y modalidad con la que se abre Carreras
+const CAT_KEY = 'monzon-cat';   // preferencia de este móvil: categoría al apuntarme
 const getTheme = () => (['light', 'dark'].includes(store.get(THEME_KEY)) ? store.get(THEME_KEY) : 'auto');
 function applyTheme(t) {
   if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
@@ -128,26 +124,11 @@ const NEWS_KEY = 'monzon-news-seen';
 const POSTED_KEY = 'monzon-posted'; // marcas de «publicada» si aún falta el SQL de redes (en este móvil)
 const SOCIAL_KEY = 'monzon-social';  // enlace propio del encargado de redes (en su móvil)
 const BACKUP_KEY = 'monzon-backup-data', BACKUP_DOCS_KEY = 'monzon-backup-docs', BACKUP_SNOOZE_KEY = 'monzon-backup-snooze'; // fechas de las últimas copias (en este móvil)
-const S = {
-  session: null, code: store.get(CODE_KEY), news: null, newsFresh: new Set(),
-  data: null, runnerData: null,
-  year: new Date().getFullYear(), draft: null, busy: false, showPast: false, installEvt: null,
-  fedSeguro: FEDERACIONES[store.get(FED_KEY)] ? store.get(FED_KEY) : null, mod: store.get(FAVMOD_KEY) || store.get(MOD_KEY) || 'all', sub: 'all', who: 'all', fsub: 'all', kind: 'all', fold: new Set(), regView: store.get(VIEW_KEY) === 'cal' ? 'cal' : 'list', calMonth: null, calDay: null,
-  q: { runner: '', admin: '', rlist: '' }, rdraft: null,
-};
-
 const $app = document.getElementById('app');
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const opt = (value, label, sel) => `<option value="${esc(value)}"${value === sel ? ' selected' : ''}>${esc(label)}</option>`;
-/** Clase de color de una modalidad: «m-carretera», «m-btt»… (colores en css/app.css). */
-const modClass = (m) => 'm-' + normalize(m || 'Otra').replace(/[^a-z]/g, '');
 /** «Editar ›» visible en las tarjetas de carrera que se abren para editar (dirección). */
 const editCta = () => `<span class="edit-cta">${ico('pen')}Editar${ico('go')}</span>`;
 /** Etiqueta de modalidad con su formato: «BTT · XCO», «Carretera · Critérium»… */
 const modTag = (m, sub) => `<span class="tag ${modClass(m)}">${esc(m)}${sub ? ` · <b>${esc(sub)}</b>` : ''}</span>`;
-/** Clase de color de una disciplina (modalidad + formato): «d-btt-xco». */
-const slug = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const discClass = (m, sub) => `d-${slug(m)}-${slug(sub) || 'sin'}`;
 /** Nombre corto de una disciplina: «XCO»; si el formato no la identifica sola, «BTT · Otra». */
 /** Tiempo para escribir desde el móvil: tres casillas numéricas (h · min · s), sin dos puntos. El valor se guarda en un campo oculto como «h:mm:ss». */
 const timeFields = (value, hiddenAttrs) => {
@@ -156,8 +137,6 @@ const timeFields = (value, hiddenAttrs) => {
   const part = (k, v, lab, max, ml) => `<label class="tf-p"><input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="${ml}" data-tpart="${k}" data-max="${max}" value="${v === '' ? '' : v}" placeholder="0" aria-label="${lab}"><span>${lab}</span></label>`;
   return `<span class="tinput" data-sec="${x}" role="group" aria-label="Tiempo: horas y minutos">${part('h', h, 'horas', 99, 2)}<b>:</b>${part('m', m, 'min', 59, 2)}<input type="hidden" ${hiddenAttrs} data-tvalue value="${sec ? esc(formatTime(sec)) : ''}"></span>`;
 };
-const discLabel = (m, sub) => (!sub ? (SUBTYPES[m] ? `${m} · sin formato` : m) : sub === 'Otra' ? `${m} · Otra` : sub);
-const modText = (x) => [x.modality, x.subtype].filter(Boolean).join(' · ');
 const modLegend = (mods) => `<div class="mod-legend">${MODALITIES.filter((m) => !mods || mods.includes(m))
   .map((m) => `<span class="${modClass(m)}"><i></i>${esc(m)}</span>`).join('')}</div>`;
 /** Texto de una noticia: escapado, con enlaces pulsables y saltos de línea. */
@@ -180,17 +159,6 @@ function newsBell() {
   const n = unreadNews().length;
   return `<a class="icon-btn bell news-bell${n ? ' on' : ''}" href="${runnerHref('noticias')}" aria-label="Noticias del club${n ? `: ${n} nueva${n === 1 ? '' : 's'}` : ''}" title="Noticias del club">${icon(ICON_BELL)}${n ? `<span class="bell-n">${n}</span>` : ''}</a>`;
 }
-/** Etiqueta del tipo de carrera (campeonato o circuito). */
-const typeTag = (x) => {
-  const chips = [];
-  if (x.race_type === 'campeonato') chips.push(`<span class="tag t-champ">${ico('trophy', 't-i')}Campeonato</span>`);
-  else if (x.race_type === 'circuito') chips.push(`<span class="tag t-circ">${ico('link', 't-i')}${esc(x.circuit || 'Circuito')}</span>`);
-  return chips.length ? `<p class="type-line">${chips.join('')}</p>` : '';
-};
-/** Campos «Disciplina» (según la modalidad: obligatoria en BTT y Carretera) y «Distancia» de los formularios. `attr` = data-f (dirección) o data-rf (corredor). */
-/** Sección numerada de un formulario (cabecera de color con icono) para que se encuentre cada cosa de un vistazo. */
-/** Sección plegable de un formulario: título con su resumen a la derecha; se abre al tocar (y recuerda si estaba abierta). */
-const fsecD = (key, n, icon, title, preview, body, color, openDefault = false, mark = null) => `<details class="fsec fsec-d" style="--sc:${color}" data-open-key="${key}"${(S.open?.[key] ?? openDefault) ? ' open' : ''}><summary class="fsec-h"><span class="fsec-n">${n}</span>${ico(icon)}<span class="fsec-tx"><span class="fsec-t">${title}</span><span class="fsec-p">${preview ? esc(preview) : ''}</span></span>${mark !== null ? `<span class="fsec-mk ${mark}" data-mk>${mark === 'ok' ? '✓' : mark === 'todo' ? 'Falta' : ''}</span>` : ''}${ico('chevd', 'fsec-chev')}</summary><div class="fsec-b">${body}</div></details>`;
 /** Resumen de una línea de cada sección del formulario de carrera (lo que se ve con la sección plegada). */
 const racePreview = (d) => [
   d.name,
@@ -240,7 +208,6 @@ function refreshRaceForm() {
     const pe = sec.querySelector('.fsec-p'); if (pe) pe.textContent = pv[i - 1] || '';
   }
 }
-const fsec = (n, icon, title, body, color = '#1f6fd1') => `<section class="fsec" style="--sc:${color}"><h3 class="fsec-h"><span class="fsec-n">${n}</span>${ico(icon)}<span>${title}</span></h3><div class="fsec-b">${body}</div></section>`;
 /** Fichas para elegir una opción (en vez de un desplegable): un toque y queda marcada. Son «radio» ocultos, así que todo lo demás funciona igual. */
 const radioChips = (attr, field, options, cur, { required = false, extra = '' } = {}) => `<div class="chips-pick" role="radiogroup">${options.map(([v, l, cls = '', optExtra = '']) =>
   `<label class="cpick ${cls}"><input type="radio" name="${attr.replace('data-', '')}-${field}" ${attr}="${field}" value="${esc(v)}"${v === (cur ?? '') ? ' checked' : ''}${required ? ' required' : ''}${extra}${optExtra}><span>${l}</span></label>`).join('')}</div>`;
@@ -294,50 +261,15 @@ const typeFields = (d, attr, { compact = false } = {}) => `
     ${d.race_type === 'circuito' ? `${compact ? `<label>Circuito, copa u open<input ${attr}="circuit" value="${esc(d.circuit || '')}" placeholder="Escribe las iniciales o el nombre" maxlength="120" required autocomplete="off"></label><div class="circ-assist" data-circ-assist>${circuitAssist(d.circuit)}</div>` : `<label>Nombre del circuito<input ${attr}="circuit" list="dl-circuit" value="${esc(d.circuit || '')}" placeholder="Copa Aragón XCM" maxlength="120" required autocomplete="off"></label>${circuitList()}<div class="circ-assist" data-circ-assist>${circuitAssist(d.circuit)}</div>`}
       <p class="hint">Escríbelo igual en todas sus pruebas. El podio en la <b>general final</b> de la liga da el <b>plus de bonificación</b> (carreras extra para la bonificación, no para el mínimo).</p>` : ''}
     ${d.race_type === 'campeonato' ? '<p class="hint">Los podios de esta carrera se guardarán como podios de campeonato.</p>' : ''}`;
-const scopeLabel = (id) => (CIRCUIT_SCOPES.find((x) => x.id === id) || CIRCUIT_SCOPES[0]).label.toLowerCase();
 const contractSelect = (attrs, sel) =>
   `<select ${attrs}>${opt('', 'Contrato: sin indicar', sel || '')}${CONTRACTS.map((c) => opt(c.id, c.label, sel)).join('')}</select>`;
 const myCatDefault = () => { const k = store.get(CAT_KEY); return (CATEGORIES.includes(k) ? k : '') || S.runnerData?.me?.category || ''; };   // la que elijo en mi perfil o, si no, la que puso la dirección
-const catSelect = (attrs, sel, emptyLabel = 'Sin categoría') =>
-  `<select ${attrs}>${opt('', emptyLabel, sel || '')}${CATEGORIES.map((c) => opt(c, c, sel)).join('')}</select>`;
-const byName = (a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' });
-const runnerById = (id) => S.data?.runners.find((r) => r.id === id);
 const linkFor = (code) => `${location.origin}${location.pathname}#/c/${code}`;
-/** Fecha de una carrera: un día, o «sáb 12 – lun 14 jun 2027 · 3 días» si es por etapas. */
-const when = (x) => x.end_date && x.end_date > x.date ? `${formatRange(x.date, x.end_date)} · ${numDays(x.date, x.end_date)} días` : formatDate(x.date);
-const place = (x) => [...new Set([x.place, x.province, x.country && x.country !== DEFAULT_COUNTRY ? x.country : ''].filter(Boolean))].join(' · ');
 
 // ---------- Casilla de carrera: la misma en toda la app (fecha en cajita, nombre, datos clave y cuenta atrás) ----------
-const MES3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-const raceDays = (x) => (x.end_date && x.end_date > x.date ? numDays(x.date, x.end_date) : 0);
-/** Cajita con el día y el mes (color de la disciplina); con ✓ verde si participas o estás inscrito. */
-const raceTile = (x, { mine = false } = {}) => { const dt = new Date(`${x.date}T12:00:00Z`), n = raceDays(x);
-  return `<span class="rc-date ${modClass(x.modality)}${mine ? ' mine' : ''}" aria-hidden="true"><b>${dt.getUTCDate()}</b><i>${MES3[dt.getUTCMonth()]}</i>${n ? `<small>${n} días</small>` : ''}${mine ? `<em class="rc-tick">${ico('check')}</em>` : ''}</span>${mine ? '<span class="sr-only">Participas. </span>' : ''}`; };
-const raceSub = (x) => { const wd = new Date(`${x.date}T12:00:00Z`).toLocaleDateString('es-ES', { weekday: 'short', timeZone: 'UTC' }).replace('.', '');
-  return `${raceDays(x) ? when(x) : wd}${place(x) ? ' · ' + place(x) : ''}`; };
-/** Disciplina (en su color), km, desnivel y precio: lo que falte se omite. */
-const raceMeta = (x) => [`<span class="rc-dis">${esc(x.modality === 'Otra' ? 'Carrera' : x.modality)}${x.subtype && x.subtype !== 'Otra' ? ' · ' + esc(x.subtype) : ''}</span>`,
-  x.km ? `${ico('ruler')}${esc(kmText(x.km))}` : '', x.elevation ? `${ico('mountain')}${esc(elevText(x.elevation))}` : '',
-  x.price !== null && x.price !== undefined && x.price !== '' ? (Number(x.price) === 0 ? 'Gratis' : esc(euros(x.price))) : ''].filter(Boolean).map((y) => `<span class="rc-mi">${y}</span>`).join(' ');/** Cuenta atrás con color: rojo hasta 7 días, ámbar hasta 30. Solo para carreras que aún no se han corrido. */
-const raceCd = (x, today = todayISO()) => { if (x.suspended || x.date < today) return ''; const n = daysTo(x.date);
-  return `<span class="rc-cd${n <= 2 ? ' now' : n <= 7 ? ' soon' : ''}">${n <= 0 ? 'hoy' : n === 1 ? 'mañana' : n < 100 ? `en ${n} d` : `en ${Math.round(n / 30)} m`}</span>`; };
-/** Cabecera de una casilla de carrera (se usa en todas las listas). */
-/** Nombres con una palabra muy larga (MEGATAMPANADA): se achican un punto en vez de partirse a mitad de palabra. */
-const nameFit = (n) => { const m = Math.max(0, ...String(n).split(/[\s\-–/]+/).map((w) => w.length)); return m >= 16 ? ' xlong' : m >= 11 ? ' long' : ''; };
 function raceHead(x, { mine = false, side = '', today } = {}) {
   const t = today || S.runnerData?.today || todayISO();
   return `<div class="race-head rh2">${raceTile(x, { mine })}<div class="rh-main"><h3 class="${nameFit(x.name).trim()}">${esc(x.name)}</h3><p class="rh-sub">${esc(raceSub(x))}</p><p class="rc-meta">${raceMeta(x)}</p></div>${raceCd(x, t) || side ? `<div class="rc-side">${raceCd(x, t)}${side}</div>` : ''}</div>`;
-}
-/** Casilla de carrera plegable (la misma de Carreras): cabecera con fecha, nombre, datos y cuenta atrás; al tocar se despliega `body`. */
-function raceFold(x, { key, mine = false, side = '', body = '', today, open = false, id = '', cls = '', noPast = false } = {}) {
-  const t = today || S.runnerData?.today || todayISO(), isOpen = open || !!S.open?.[key];
-  return `<details class="card race rcard ${x.date < t && !noPast ? 'past-reg ' : ''}${modClass(x.modality)}${cls ? ' ' + cls : ''}"${id ? ` id="${id}"` : ''} data-open-key="${esc(key)}"${isOpen ? ' open' : ''}>
-      <summary class="rc-sum">${raceTile(x, { mine })}
-        <span class="rc-main"><b class="rc-name${nameFit(x.name)}">${esc(x.name)}</b><span class="rc-sub">${esc(raceSub(x))}</span><span class="rc-meta">${raceMeta(x)}</span></span>
-        <span class="rc-side">${raceCd(x, t)}${side}</span><span class="rc-chev" aria-hidden="true">${ico('chevd')}</span>
-      </summary>
-      <div class="rc-body">${body}</div>
-    </details>`;
 }
 
 /** Fila de «Mi calendario»: tarjeta tocable que abre la ficha de la carrera en su propia pantalla (sin desplegarse debajo). */
@@ -352,43 +284,6 @@ function raceLink(x, { href, side = '', mine = false, foot = '' } = {}) {
 
 // ---------- utilidades de interfaz ----------
 
-let toastTimer;
-function toast(msg, isError = false) {
-  const el = document.getElementById('toast');
-  el.textContent = msg; el.className = 'toast show' + (isError ? ' error' : '');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.className = 'toast'; }, isError ? 6000 : 2800);
-}
-
-/** Ventana con opciones. Devuelve el `value` elegido o null. */
-function choose(title, text, options) {
-  return new Promise((resolve) => {
-    const dlg = document.getElementById('dialog');
-    dlg.innerHTML = `<form method="dialog" class="dlg">
-      <h2>${esc(title)}</h2>${text ? `<p>${text}</p>` : ''}
-      <div class="dlg-actions">${options.map((o, i) =>
-        `<button value="${i}" class="btn ${o.kind || ''}">${esc(o.label)}</button>`).join('')}
-        <button value="" class="btn ghost">Cancelar</button></div></form>`;
-    dlg.onclose = () => { const v = dlg.returnValue; resolve(v === '' ? null : options[Number(v)]?.value ?? null); };
-    dlg.returnValue = '';
-    dlg.showModal();
-  });
-}
-const confirmAction = async (title, text, label, kind = 'danger') => (await choose(title, text, [{ label, value: true, kind }])) === true;
-
-function download(filename, content, type) {
-  const blob = new Blob([content], { type });
-  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: filename });
-  document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-}
-
-async function run(fn, okMsg) {
-  if (S.busy) return;
-  S.busy = true; document.body.classList.add('busy');
-  try { const r = await fn(); if (okMsg) toast(okMsg); return r; }
-  catch (e) { console.error(e); toast(friendlyError(e), true); return undefined; }
-  finally { S.busy = false; document.body.classList.remove('busy'); }
-}
 
 /** Registro de historias previas publicadas por la tarea automática (archivo público, sin datos personales). */
 const STORY_LOG_URLS = ['https://raw.githubusercontent.com/jordixaviermp-commits/Club/claude/historias-instagram/historias/registro.json'];
@@ -415,11 +310,6 @@ async function reload() {
 
 // ---------- rutas ----------
 
-function parseRoute() {
-  const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
-  return { view: parts[0] || '', id: parts[1] || null, rest: parts[2] || null };
-}
-const go = (hash) => { if (location.hash === hash) onRoute(); else location.hash = hash; };
 /** Terminar de editar una carrera: volver a la pantalla (y al punto) de donde se vino; si no se sabe, a la de siempre. */
 function editDone(fallback) {
   const to = S.editFrom || fallback, y = S.editFromY || 0; S.editFrom = null; S.editFromY = 0;
@@ -466,7 +356,7 @@ async function onRoute() {
       if ((sub === 'equipo' || (sub === '' && S.regView === 'cal')) && !S.team) loadTeam();
       if (sub === 'federaciones' && !S.fed) loadFed();
       if (sub === 'contrato') loadMyDocs();
-      if (sub === 'contrato' || sub === 'ropa' || sub === 'mi') loadClothing();
+      if (sub === 'contrato' || sub === 'ropa' || sub === 'mi') ropa.loadClothing();
       if ((sub === 'mi' || sub === '') && !S.preview && S.watch === undefined) loadWatch().then(() => { if (['mi', ''].includes(parseRoute().view) && !S.rdraft?.wk) render(); });
       if (sub === 'noticias') enterNews();
       if (sub === 'nueva' && !S.team) loadTeam();
@@ -477,7 +367,7 @@ async function onRoute() {
     }
   }
   if (S.session?.isAdmin && view === 'historial') loadChanges();
-  if (S.session?.isAdmin && view === 'ropa' && S.cloAdmin === undefined) loadClothingAdmin();
+  if (S.session?.isAdmin && view === 'ropa' && S.cloAdmin === undefined) ropa.loadClothingAdmin();
   if (S.session?.isAdmin && ['', 'hoy', 'movimientos'].includes(view)) loadMovements();
   if (S.session?.isAdmin && ['resumen', 'temporada', 'calidad', 'memoria'].includes(view)) geocodeMissing();
   if (S.session?.isAdmin && view === 'corredores' && id && RFILTERS.some(([f]) => f === id)) S.rfilter = id;
@@ -621,7 +511,6 @@ const ADMIN_GROUP = { '': 'hoy', hoy: 'hoy', movimientos: 'hoy', avisos: 'hoy', 
   resumen: 'resumen', instagram: 'redes', dossier: 'redes', datos: 'hoy', temporada: 'resumen', memoria: 'hoy', vista: 'corredores', equipo: 'resumen',
   redes: 'redes', semana: 'redes', publicaciones: 'redes', cronicas: 'redes', medios: 'redes' };
 const SEC_OF = { hoy: 'hoy', inscripciones: 'car', corredores: 'eq', resumen: 'res', redes: 'red', '': 'car', federaciones: 'fed', mi: 'hoy', contrato: 'eq', ropa: 'eq', equipo: 'res', noticias: 'hoy', carrera: 'car', nueva: 'car' };
-const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 // Menú de pie de página de los corredores (y de la vista previa de la dirección).
 const RUNNER_TABS = [
   ['', 'Carreras', 'M6 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM9 16h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15'],
@@ -630,8 +519,6 @@ const RUNNER_TABS = [
   ['contrato', 'Contrato', 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M16 13H8M16 17H8M10 9H8'],
   ['equipo', 'Equipo', 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75'],
 ];
-const runnerBase = () => (S.session?.isAdmin && S.preview ? '#/vista' : '#');
-const runnerHref = (sub) => (sub ? `${runnerBase()}/${sub}` : `${runnerBase()}/`);
 
 // ---------- Búsqueda rápida (lupa de la cabecera) ----------
 const adminScreens = () => [
@@ -803,15 +690,16 @@ function render() {
   const admin = S.session?.isAdmin;
   let html;
   if (view === 'entrar') html = viewLogin();
-  else if (view === 'accidente' && (admin || S.code)) html = viewAccident();
+  else if (view === 'accidente' && (admin || S.code)) html = accidente.viewAccident();
   else if (admin) {
     html = ({
       '': viewToday, hoy: viewToday, movimientos: viewMovements, mensajes: viewMessages, calidad: viewQuality, actividad: viewActivity,
       inscripciones: S.draft ? viewRegistrationEdit : viewRegistrations,
       carreras: S.draft ? viewRaceEdit : viewRaces,
-      resumen: viewSummary, temporada: viewSummary, memoria: viewMemoria, dossier: viewIgDossier, instagram: viewInstagram, redes: viewNetworks, cronicas: viewChronicles, medios: viewMedia, corredores: viewRunners, contratos: viewContracts, computo: viewSeasonCount, informe: viewSeasonReport, publicaciones: viewPublications, datos: viewData, federaciones: viewFed, bonos: viewBonus, avisos: viewAlerts, noticias: viewAdminNews, semana: viewWeek, historial: viewHistory, corredor: () => viewRunnerCard(parseRoute().id), docs: () => viewDocs(parseRoute().id), ropa: viewClothingAdmin,
+      resumen: viewSummary, temporada: viewSummary, memoria: viewMemoria, dossier: viewIgDossier, instagram: viewInstagram, redes: viewNetworks, cronicas: viewChronicles, corredores: viewRunners, contratos: viewContracts, computo: viewSeasonCount, informe: viewSeasonReport, publicaciones: viewPublications, datos: viewData, federaciones: viewFed, bonos: viewBonus, avisos: viewAlerts, noticias: viewAdminNews, semana: viewWeek, historial: viewHistory, corredor: () => viewRunnerCard(parseRoute().id), docs: () => viewDocs(parseRoute().id), ropa: ropa.viewClothingAdmin,
       vista: () => (S.preview && S.runnerData ? runnerScreen(parseRoute().id || '') : viewRunners()),
       equipo: () => (S.preview ? viewTeam() : viewSummary()),
+      ...screenViews.admin,
     }[view] || viewToday)();
   } else if (view === 'redes' && store.get(SOCIAL_KEY)) html = viewSocial();
   else if (S.code && S.runnerData) html = runnerScreen(view);
@@ -862,78 +750,6 @@ function initPager() {
   if (window.ResizeObserver) { const ro = new ResizeObserver(() => fitPager()); [...pg.children].forEach((c) => ro.observe(c)); }
 }
 
-// ---------- En caso de accidente ----------
-const telHref = (t) => 'tel:' + String(t).replace(/[^\d+]/g, '');
-const copyBtn = (text, msg) => `<button class="btn small ghost" data-act="copy-text" data-text="${esc(text)}" data-msg="${esc(msg)}">Copiar</button>`;
-const telBtn = (t) => `<a class="btn primary big" href="${telHref(t.numero)}">📞 Llamar · ${esc(t.numero)}${t.etiqueta ? ` (${esc(t.etiqueta)})` : ''}</a>`;
-const mailBtn = (c, verbo = 'Escribir a') => `<a class="btn primary big" href="mailto:${esc(c.para)}?subject=${encodeURIComponent(c.asunto || '')}">✉️ ${verbo} ${esc(c.para)}</a>
-  <p class="sos-row"><span>${esc(c.para)}</span>${copyBtn(c.para, 'Correo copiado')}</p>`;
-const polizaRow = (etiqueta, valor, msg = 'Número de póliza copiado') => `<p class="sos-row"><span>${esc(etiqueta)}:<br><b class="sos-num">${esc(valor)}</b></span>${copyBtn(valor, msg)}</p>`;
-/** Enlaces a PDF: con `download`, un toque los descarga (en algunos móviles se abren en el visor, que también deja guardarlos). */
-const pdfLinks = (list = []) => list.map((l) => `<a class="btn" href="${esc(l.href)}" download="${esc(l.href.split('/').pop())}" target="_blank" rel="noopener noreferrer">${esc(l.etiqueta)} ⬇️</a>`).join('');
-/** Todos los documentos de una federación en un solo sitio, para descargarlos. */
-function accidentDocs(fed) {
-  const docs = [...(fed.imagen ? [{ etiqueta: '🖼️ Imagen resumen', href: fed.imagen }] : []), ...(fed.accidente.pdfs || []), ...(fed.rc.pdfs || [])];
-  if (!docs.length) return '';
-  return `<section class="card sos-card"><h2>📥 Documentos para descargar</h2>
-    <p class="hint">Descárgalos con cobertura y los tendrás en el móvil por si los necesitas sin ella.</p>${pdfLinks(docs)}</section>`;
-}
-
-/** Imagen resumen de la federación elegida (se genera con scripts/imagenes-seguros.mjs). */
-const accidentImage = (fed) => (fed.imagen ? `<section class="card sos-card sos-img"><h2>🖼️ Resumen en una imagen</h2>
-  <a href="${esc(fed.imagen)}" target="_blank" rel="noopener noreferrer"><img src="${esc(fed.imagen)}" alt="Qué hacer en caso de accidente con licencia ${esc(fed.corto.toLowerCase())}: llamar a Gerosalud al 981 941 111 antes de ir al médico, enviar el parte y pedir autorización para más asistencia"></a>
-  <a class="btn primary" href="${esc(fed.imagen)}" download="${esc(fed.imagen.split('/').pop())}">⬇️ Descargar la imagen</a>
-  <p class="hint">Tócala para verla a tamaño completo. Guárdala en tu galería y la tendrás también sin cobertura.</p></section>` : '');
-
-function accidentSteps(a) {
-  return `${a.aviso ? `<p class="card sos-urgent">⚠️ <b>${esc(a.aviso)}</b></p>` : ''}
-    ${a.pasos.map((p, i) => `<section class="card sos-card">
-      <h2><span class="sos-n">${i + 1}</span> ${esc(p.titulo)}</h2>
-      <p>${esc(p.texto)}</p>
-      ${p.tel ? telBtn(p.tel) : ''}
-      ${[].concat(p.correo || []).map((c) => mailBtn(c)).join('')}
-      ${p.copia ? polizaRow(p.copia.etiqueta, p.copia.valor, p.copia.msg) : ''}
-      ${pdfLinks(p.enlaces)}</section>`).join('')}
-    ${a.avisoFinal ? `<p class="card warn">${esc(a.avisoFinal)}</p>` : ''}
-    ${a.resumen ? `<section class="card sos-card"><h2>📋 Qué cubre el seguro (resumen)</h2>
-      <ul class="bullets">${a.resumen.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-      <p class="hint">Es un resumen: manda siempre el texto de la póliza.</p>${pdfLinks(a.pdfs)}</section>` : ''}`;
-}
-
-function accidentRc(rc) {
-  return `<section class="card sos-card">
-    <h2>🛡️ Responsabilidad civil</h2>
-    <p>Si el daño lo has causado tú a otra persona o a sus cosas.</p>
-    ${polizaRow(`Póliza ${rc.aseguradora}`, rc.poliza)}
-    ${rc.datos?.length ? `<ul class="bullets">${rc.datos.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
-    ${rc.antes ? `<p><b>${esc(rc.antes)}</b></p>` : ''}
-    ${(rc.casos || []).map((c) => `<details class="sos-case"><summary><b>${esc(c.titulo)}</b></summary>
-      <p>${esc(c.antes)}</p>
-      <p class="hint"><b>Entrega junta, a la federación:</b></p>
-      <ol class="bullets">${c.adjuntar.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></details>`).join('')}
-    ${rc.tel ? telBtn(rc.tel) : ''}
-    ${pdfLinks(rc.pdfs)}
-    ${rc.correo ? mailBtn(rc.correo, 'Enviar a') : ''}
-  </section>`;
-}
-
-function viewAccident() {
-  const back = S.session?.isAdmin ? '#/inscripciones' : runnerHref('mi');
-  const fed = FEDERACIONES[S.fedSeguro];
-  const chips = `<p class="hint sos-pick">Mi licencia es de la federación:</p>
-    <div class="modbar fedbar" role="group" aria-label="Federación de tu licencia">${ORDEN_FEDERACIONES.map((id) =>
-      `<button class="chip modchip${S.fedSeguro === id ? ' on' : ''}" data-act="fed-seguro" data-f="${id}" aria-pressed="${S.fedSeguro === id}">${esc(FEDERACIONES[id].corto)}</button>`).join('')}</div>`;
-  return frame('Accidente', `
-    <p class="card sos-urgent">🚨 <b>Urgencia grave: llama primero al 112.</b> Lo de abajo es para comunicar el accidente al seguro de la federación.</p>
-    ${chips}
-    ${fed ? `${accidentImage(fed)}
-      ${accidentSteps(fed.accidente)}
-      ${accidentRc(fed.rc)}
-      ${accidentDocs(fed)}
-      <p class="hint center">Datos de la ${esc(fed.nombre)}. Si tu licencia es de otra federación, cambia arriba. Toda la información, en <a href="${esc(fed.info)}" target="_blank" rel="noopener noreferrer">${esc(fed.info.replace('https://', ''))}</a>.</p>`
-      : '<p class="card">👆 <b>Elige la federación de tu licencia</b> (sale en tu carné de federado): el seguro y los pasos cambian. Se recordará en este móvil.</p>'}`, { back });
-}
-
 // ======================================================================
 //  Corredores (sin cuenta): bienvenida y su pantalla
 // ======================================================================
@@ -966,7 +782,6 @@ function viewWelcome() {
 }
 
 // ---------- Filtros rápidos bajo la lupa: modalidad, formato y situación ----------
-const MOD_ICON = { Carretera: '🚴', BTT: '⛰️', Gravel: '🪨', Ciclocross: '🌲', Pista: '🏟️', Otra: '🏁' };
 /** Deja solo las carreras de la modalidad elegida (todas si no hay filtro). */
 const byMod = (list) => (S.mod === 'all' ? list : list.filter((x) => x.modality === S.mod));
 /** Modalidad + formato (+ «con compañeros» / «aún no estoy apuntado» si se indica `me`). */
@@ -1380,70 +1195,6 @@ function viewRunnerNew() {
 }
 
 
-/** Iconos de línea (estilo Lucide) de Mi temporada: sustituyen a los emojis grandes. */
-const ICO = {
-  cal: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z',
-  ok: 'M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.78 4.78 4 4 0 0 1-6.74 0 4 4 0 0 1-4.78-4.78 4 4 0 0 1 0-6.74zM9 12l2 2 4-4',
-  flag: 'M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7',
-  ban: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 8v4M12 16h.01',
-  go: 'M9 18l6-6-6-6',
-  pen: 'M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z',
-  trophy: 'M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2z',
-  book: 'M4 4a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM2 6h4M2 10h4M2 14h4M2 18h4M9 7h7M9 11h5',
-  route: 'M6 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM9 16h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15',
-  info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-4M12 8h.01',
-  clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',
-  link: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',
-  ruler: 'M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0zM14.5 12.5l2-2M11.5 9.5l2-2M8.5 6.5l2-2M17.5 15.5l2-2',
-  sun: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
-  moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
-  auto: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 2v20M12 7h0M12 12h0M12 17h0',
-  logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
-  car: 'M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2M9 17h6M5 17a2 2 0 1 0 4 0 2 2 0 0 0-4 0M15 17a2 2 0 1 0 4 0 2 2 0 0 0-4 0',
-  users: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
-  calplus: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM12 14v4M10 16h4',
-  check: 'M20 6L9 17l-5-5',
-  share: 'M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13',
-  layers: 'M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5',
-  calcheck: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 16l2 2 4-4',
-  timer: 'M10 2h4M12 14l3-3M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16z',
-  folder: 'M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z',
-  money: 'M2 6h20v12H2zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 12h.01M18 12h.01',
-  file: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M16 13H8M16 17H8M10 9H8',
-  idcard: 'M16 10h2M16 14h2M6.17 15a3 3 0 0 1 5.66 0M9 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z',
-  ext: 'M15 3h6v6M10 14L21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
-  shirt: 'M20.4 3.5L16 2a4 4 0 0 1-8 0L3.6 3.5a2 2 0 0 0-1.3 2.2l.6 3.5a1 1 0 0 0 1 .8H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.1a1 1 0 0 0 1-.8l.6-3.5a2 2 0 0 0-1.3-2.2z',
-  medal: 'M7.2 15L2.7 7.1a2 2 0 0 1 .1-2.2L4.4 2.8A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.1a2 2 0 0 1 .1 2.2L16.8 15M12 22a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 15.5v3',
-  bars: 'M12 20V10M18 20V4M6 20v-4',
-  euro: 'M4 10h12M4 14h9M19 6a7.7 7.7 0 0 0-5.2-2A7.9 7.9 0 0 0 6 12c0 4.4 3.5 8 7.8 8 2 0 3.8-.8 5.2-2',
-  chevd: 'M6 9l6 6 6-6',
-  home: 'M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
-  alert: 'M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01',
-  msg: 'M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2.1-5.7A8.4 8.4 0 1 1 21 11.5z',
-  act: 'M22 12h-4l-3 9L9 3l-3 9H2',
-  db: 'M12 8c4.4 0 8-1.3 8-3s-3.6-3-8-3-8 1.3-8 3 3.6 3 8 3zM4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
-  send: 'M22 2L11 13M22 2l-7 20-4-9-9-4z',
-  list: 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01',
-  star: 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z',
-  mountain: 'm8 3 4 8 5-5 5 15H2L8 3z',
-  map: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14',
-  user: 'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
-  refresh: 'M23 4v6h-6M1 20v-6h6M3.5 9a9 9 0 0 1 14.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15',
-  down: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
-  camera: 'M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
-  image: 'M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21',
-  printer: 'M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z',
-  download: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
-  pin: 'M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
-  settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
-  clip: 'M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48',
-  bell: 'M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0',
-  compass: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM16.2 7.8l-2.1 6.3-6.3 2.1 2.1-6.3z',
-  trash: 'M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6',
-  plus: 'M12 5v14M5 12h14',
-  hotel: 'M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 17h20M6 8v9',   // cama (sin luna: así se ve más grande)
-};
-const ico = (k, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${ICO[k]}"/></svg>`;
 /** Medalla de podio dibujada (sin emoji): círculo oro / plata / bronce con el puesto. */
 const medalBadge = (p) => `<i class="medal m${p}" aria-label="Puesto ${p}">${p}</i>`;
 /** Fila de carrera de Mi temporada: nombre y etiqueta («en 2 días · M40»), fecha en negrita · lugar y modalidad; flecha › a la derecha. */
@@ -1459,8 +1210,6 @@ const mrow = (g, { below = '', end = '', hero = false, side = '', noDue = false,
   return `<li class="mrow-fold">${raceFold(g, { key: `mr-r${g.race_id}`, side: `${myPubChip({ ...g, entries: undefined })}${side || (race ? `<span class="rc-n" title="Del club" aria-label="${count} del club">${ico('users')}${count}</span>` : '')}`, body, noPast: true, cls: 'done-race' })}</li>`;
 };
 
-/** «Mis carreras»: sus carreras con resultados por temporada y las apuntadas pendientes de resultado. */
-const dayMon = (iso) => (iso ? `${Number(iso.slice(8, 10))} ${['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][Number(iso.slice(5, 7)) - 1]}` : '');
 /** Mi entrada en una carrera (la del corredor que mira). */
 const myEntry = (g) => (g.entries || []).find((e) => e.runner_id === S.runnerData?.me?.id);
 /** Semáforo de una carrera mía que aún no se ha corrido (por cuántos días faltan y si falta el pago). */
@@ -1845,7 +1594,7 @@ function myRacesCard(d) {
       return numbersGrid({ d, year: S.myYear, list, sent, ad, upN: upcomingYear.length, upcoming: upcomingYear, top: podTop }); })()}
   </details>
 
-  ${miRopaSection()}`;
+  ${ropa.miRopaSection()}`;
 }
 
 
@@ -1907,16 +1656,6 @@ function impactBody(d) {
       <ul class="imp-list">${imp.rows.map(rowHtml).join('')}</ul></details>`;
   }
 
-/** Ventana flotante informativa (misma caja que las demás): título, contenido libre y botones. Devuelve el valor del botón pulsado o null. */
-function infoDialog(title, html, options = []) {
-  return new Promise((resolve) => {
-    const dlg = document.getElementById('dialog');
-    dlg.innerHTML = `<form method="dialog" class="dlg dlg-info"><h2>${esc(title)}</h2><div class="dlg-body">${html}</div>
-      <div class="dlg-actions">${options.map((o, i) => `<button value="${i}" class="btn ${o.kind || ''}">${esc(o.label)}</button>`).join('')}<button value="" class="btn ghost">Cerrar</button></div></form>`;
-    dlg.onclose = () => { const v = dlg.returnValue; resolve(v === '' ? null : options[Number(v)]?.value ?? null); };
-    dlg.returnValue = ''; dlg.showModal();
-  });
-}
 /** Lo que se enseña al tocar «Resultado» o «Crónica» de una carrera: mi resultado y el texto de la crónica. */
 function raceDetail(key) {
   const d = S.runnerData; if (!d) return null;
@@ -2157,7 +1896,7 @@ function runnerScreen(sub) {
   if (sub === 'mi') return viewRunnerMine();
   if (sub === 'valorar' && !S.preview) return viewWatchForm(parseRoute().id || 'nueva');
   if (sub === 'contrato') return viewRunnerContract();
-  if (sub === 'ropa') return viewRunnerClothes();
+  if (sub === 'ropa') return ropa.viewRunnerClothes();
   if (sub === 'noticias') return viewNews();
   if (sub === 'carrera') return viewRunnerRace(S.session?.isAdmin && S.preview ? parseRoute().rest : parseRoute().id);
   if (sub === 'equipo') return viewTeam();
@@ -2610,43 +2349,6 @@ function licenseCard() {
     <div class="lic-row">${ORDEN_FEDERACIONES.map(link).join('')}</div></section>`;
 }
 
-/** «Mi ropa» dentro de Mi temporada: lo que he pedido (prendas, tallas, lo que queda por pagar), para tenerlo a mano al recoger la ropa. */
-function miRopaSection() {
-  const c = S.clo;
-  if (!c || !c.orders?.length) return '';
-  const orders = ROPA_LINES.map(([l]) => c.orders.find((o) => o.line === l)).filter(Boolean);
-  const byId = new Map(c.items.map((i) => [i.id, i]));
-  const totals = orders.map((o) => ({ o, t: orderTotals(o.lines) }));
-  const due = totals.filter(({ o, t }) => !o.paid && t.amount > 0).reduce((n, { t }) => n + t.amount, 0);
-  const peek = `${orders.length} pedido${orders.length === 1 ? '' : 's'} · ${due ? `por pagar ${eur2(due)}` : 'todo pagado'}`;
-  const order = new Map(c.items.map((i, k) => [i.id, k]));
-  const sorted = (ls) => [...ls].sort((a, b) => (order.get(a.item) ?? 99) - (order.get(b.item) ?? 99) || String(a.size).localeCompare(String(b.size)));
-  const row = (l, inc) => `<li><span>${l.qty} × ${esc(byId.get(l.item)?.name || 'Prenda')}${byId.get(l.item)?.info ? ` <b class="mrt-mod">${esc(byId.get(l.item).info)}</b>` : ''} <small>talla ${esc(l.size || '—')}</small></span><b>${inc ? '' : eur2(l.qty * l.unit_price)}</b></li>`;
-  /** Primero lo incluido en el contrato y después lo que se paga, en dos bloques. */
-  const rowsOf = (o) => {
-    const inc = sorted(o.lines.filter((l) => l.included)), ext = sorted(o.lines.filter((l) => !l.included));
-    const list = (ls, inc2) => `<ul class="mr-rows">${ls.map((l) => row(l, inc2)).join('')}</ul>`;
-    if (!inc.length) return list(ext, false);
-    return `<h4 class="mrt-sub">Incluido en tu contrato <small>${inc.reduce((n, l) => n + l.qty, 0)} prendas · no se paga</small></h4>${list(inc, true)}
-      ${ext.length ? `<h4 class="mrt-sub pay">Lo que pagas tú <small>${ext.reduce((n, l) => n + l.qty, 0)} prendas de más</small></h4>${list(ext, false)}` : ''}`;
-  };
-  const card = ({ o, t }) => {
-    const L = c.lines.find((l) => l.line === o.line), edit = !o.paid && L?.is_open && !S.preview;
-    const pay = o.paid ? `<span class="mr-pill ok">${ico('check')}Pagado</span>` : t.amount > 0 ? `<span class="mr-pill todo">Por pagar ${eur2(t.amount)}</span>` : `<span class="mr-pill ok">${ico('check')}Nada que pagar</span>`;
-    return `<article class="mrt-order"><h3>${ROPA_ICON[o.line]} ${esc(L?.title || 'Pedido')}${o.campaign ? ` <small>${esc(o.campaign)}</small>` : ''}</h3>
-      <p class="mrt-st">${pay}</p>
-      ${rowsOf(o)}
-      <p class="mr-big"><span>${o.line === 'equipo' ? 'Extras' : 'Total'}</span><b>${eur2(t.amount)}</b></p>
-      ${o.note ? `<p class="hint">Observaciones: ${esc(o.note)}</p>` : ''}
-      <a class="btn ghost small mrt-go" href="${runnerHref('ropa')}/${o.line}">${edit ? 'Cambiar el pedido' : 'Ver el pedido'} ›</a></article>`;
-  };
-  return `<section class="card cal-card mrt-card" id="sec-ropa"><details class="chro-det" data-open-key="ropa"${S.open?.ropa ? ' open' : ''}>
-    <summary class="mt-h">${ico('shirt')}<h2>Mi ropa</h2><small class="mt-hs peek">${esc(peek)}</small>${ico('chevd', 'mt-chev')}</summary>
-    <p class="hint" data-nofold>Lo que has pedido, con tus tallas y lo que te queda por pagar, para tenerlo a mano cuando llegue la ropa.</p>
-    ${totals.map(card).join('')}
-  </details></section>`;
-}
-
 function viewRunnerMine() {
   const d = S.runnerData, me = d.me;
   if (!S.preview && parseRoute().id === 'valorar') return viewWatch();
@@ -2691,8 +2393,6 @@ async function saveDraftPlan(d, kind, id, name) {
     await loadStageResults().catch(() => {});
   }
 }
-/** El día siguiente (ISO): para que la segunda fecha de un par abra el calendario en el mes de la primera. */
-const nextDayISO = (iso, n = 1) => { const t = new Date(iso + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 /** Al elegir el primer día: el último queda en el día siguiente (si estaba vacío o antes) y su calendario no deja elegir antes, así no hay que volver a recorrer los meses. */
 function followEnd(first, endInput, draft, key) {
   if (!endInput || !first) return;
@@ -2879,246 +2579,10 @@ function viewRunnerContract() {
     <div class="ds2">
     ${runnerBonusCard(S.runnerData)}
     ${myDocsCard()}
-    ${myClothesCard()}
+    ${ropa.myClothesCard()}
     ${clubLinksCard()}
     ${licenseCard()}</div>`,
   { rtab: 'contrato' });
-}
-
-// ======================================================================
-//  Mi ropa: pedidos de ropa de club y de equipo (corredor y dirección). Reglas en js/ropa.js
-// ======================================================================
-const eur2 = (n) => `${Number(n || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
-const ROPA_KIT = { kit_jersey: 'jersey', kit_bibs: 'bibs', kit_socks: 'socks' };
-const ropaLineTitle = (line) => (ROPA_LINES.find(([k]) => k === line) || [, line])[1];
-
-/** Datos de Mi ropa del corredor (o de la vista previa). null = falta el SQL; undefined = aún sin cargar. */
-const cloCode = () => S.code || S.previewCode;
-/** Lo cargado es de otra persona (cambio de corredor en el mismo móvil o en la vista previa): hay que volver a cargar. */
-const cloStale = () => S.clo !== undefined && S.cloCode !== cloCode();
-async function loadClothing(force = false) {
-  if (S.clo !== undefined && !force && !cloStale()) return;
-  const code = cloCode();
-  if (S.cloCode !== code) { S.clo = undefined; S.cloDraft = {}; }
-  S.cloCode = code;
-  let data; try { data = await api.runnerClothing(code); } catch { data = null; }
-  if (cloCode() !== code) return;   // mientras tanto se cambió de persona
-  S.clo = data;
-  S.cloDraft = {};
-  if (S.clo) for (const [line] of ROPA_LINES) S.cloDraft[line] = ropaDraft(line);
-  if (['contrato', 'ropa', 'mi'].includes(S.session?.isAdmin ? parseRoute().id : parseRoute().view)) render();
-}
-/** Borrador de un pedido: lo guardado o, si no hay pedido, las tallas de la ficha en lo que incluye el contrato. */
-function ropaDraft(line) {
-  const items = S.clo.items.filter((i) => i.line === line), order = S.clo.orders.find((o) => o.line === line);
-  const d = draftFromOrder(items, order);
-  if (!order && S.myKit) for (const it of items) if (d.inc[it.id] && it.kit_col) { const z = S.myKit[ROPA_KIT[it.kit_col]]; if (z && it.sizes.includes(z)) d.inc[it.id] = d.inc[it.id].map(() => z); }
-  return d;
-}
-const ropaOrderLines = (line) => (S.clo?.orders.find((o) => o.line === line)?.lines || []);
-
-/** Tarjeta «Vestuario» de la pestaña Contrato (enlace a la página de pedidos): cómo va cada pedido y botón para abrirlo. */
-function myClothesCard() {
-  if (cloStale()) { S.clo = undefined; loadClothing(); }
-  if (S.clo === undefined) return `<section class="card club-link"><h3>${ico('shirt')}Vestuario</h3><p class="hint">Cargando…</p></section>`;
-  if (S.clo === null) return '';   // sin el SQL: sale el enlace al formulario de siempre (js/enlaces.js)
-  const act = ROPA_LINES.map(([l]) => l).filter((l) => S.clo.lines.some((x) => x.line === l) && (S.clo.orders.some((o) => o.line === l) || S.clo.items.some((i) => i.line === l && i.active)));
-  const done = act.filter((l) => S.clo.orders.some((o) => o.line === l)).length, openN = act.filter((l) => !S.clo.orders.some((o) => o.line === l) && S.clo.lines.find((x) => x.line === l)?.is_open).length;
-  const peek = [done ? `${done} ${done === 1 ? 'pedido hecho' : 'pedidos hechos'}` : '', openN ? `${openN} por pedir` : ''].filter(Boolean).join(' · ') || 'pedidos cerrados';
-  return `<div class="mt2"><a class="card cal-card mr-card" id="sec-vest" href="${runnerHref('ropa')}">
-    <span class="mt-h">${ico('shirt')}<h2>Vestuario</h2><small class="mt-hs peek">${esc(peek)}</small><i class="mr-go" aria-hidden="true">›</i></span></a></div>`;
-}
-
-/** «Contrato › Mi ropa»: dos subpestañas, ropa de club y ropa de equipo. */
-function viewRunnerClothes() {
-  const r = parseRoute(), want = S.session?.isAdmin && S.preview ? r.rest : r.id;
-  const isLine = ROPA_LINES.some(([k]) => k === want), isGroup = ROPA_GROUPS.some(([g]) => g === want);
-  const level = isLine && want !== 'equipo' ? 'line' : want === 'club' ? 'club' : want === 'equipo' ? 'equipo' : 'hub';
-  const wrap = (inner, title = 'Vestuario') => frame(title, `${previewBanner()}${inner}`, { back: level === 'line' ? `${runnerHref('ropa')}/club` : level === 'hub' ? runnerHref('contrato') : runnerHref('ropa'), rtab: 'contrato' });
-  if (S.clo === undefined || cloStale()) { S.clo = undefined; loadClothing(); return wrap('<p class="empty">Cargando…</p>'); }
-  if (S.clo === null) {
-    const f = ENLACES_CONTRATO.find((x) => x.ropa);
-    return wrap(`<p class="card warn">El vestuario aún no está activado en la app.${f ? ` De momento, haz el pedido con el <a href="${esc(f.href)}" target="_blank" rel="noopener noreferrer">formulario de siempre ↗</a>.` : ' Avisa a la dirección del club.'}</p>`);
-  }
-  if (level === 'equipo') return wrap(ropaLineBody('equipo'), 'Ropa de equipo');
-  if (level === 'line') { const L = S.clo.lines.find((l) => l.line === want); return wrap(`<p class="mr-you">${ropaCanEdit(want) ? 'Estás pidiendo' : 'Estás viendo'} <b>ROPA DE CLUB · ${esc((L?.title || want).replace(/^Ropa de /i, '').toUpperCase())}</b></p>${ropaLineBody(want)}`, L?.title || 'Ropa de club'); }
-  if (level === 'club') return wrap(`<p class="mr-intro">¿Qué ropa de club quieres pedir?</p>${ROPA_GROUPS.find(([g]) => g === 'club')[2].filter((l) => S.clo.lines.some((x) => x.line === l)).map(ropaSubLink).join('')}`, 'Ropa de club');
-  return wrap(`<p class="mr-intro">Cada pedido se hace y se envía <b>por separado</b>. Toca el que quieras hacer.</p>
-    ${ROPA_GROUPS.map(([g]) => ropaAccordion(g)).join('')}`);
-}
-
-const ropaCanEdit = (line) => { const L = S.clo.lines.find((l) => l.line === line), o = S.clo.orders.find((x) => x.line === line); return !!L?.is_open && !o?.paid && !S.preview; };
-/** Estado corto de un pedido: hecho (con importe), sin pedir o cerrado. */
-function ropaPill(line) {
-  const L = S.clo.lines.find((l) => l.line === line), o = S.clo.orders.find((x) => x.line === line);
-  if (o) { const t = orderTotals(o.lines); return `<span class="mr-pill ok">${ico('check')}Pedido hecho${t.amount ? ' · ' + eur2(t.amount) : ''}${o.paid ? ' · pagado' : ''}</span>`; }
-  if (!S.clo.items.some((i) => i.line === line && i.active)) return '<span class="mr-pill off">Aún sin prendas</span>';
-  return L?.is_open ? '<span class="mr-pill todo">Sin pedir</span>' : '<span class="mr-pill off">Cerrado</span>';
-}
-
-/** Ropa de club o ropa de equipo, como bloque desplegable con su color. */
-function ropaAccordion(group) {
-  const [, title, lines] = ROPA_GROUPS.find(([g]) => g === group);
-  const present = lines.filter((l) => S.clo.lines.some((x) => x.line === l));
-  if (!present.length) return '';
-  let sub, pill;
-  if (group === 'club') {
-    sub = present.map((l) => esc(ropaLineTitle(l).replace(/^Ropa de /, '').replace(/^\w/, (c) => c.toUpperCase()))).join(' · ');
-    const done = present.filter((l) => S.clo.orders.some((o) => o.line === l)).length, openN = present.filter((l) => S.clo.lines.find((x) => x.line === l)?.is_open && S.clo.items.some((i) => i.line === l && i.active)).length;
-    pill = done ? `<span class="mr-pill ok">${ico('check')}${done} ${done === 1 ? 'pedido hecho' : 'pedidos hechos'}</span>` : openN ? `<span class="mr-pill todo">${openN} ${openN === 1 ? 'pedido abierto' : 'pedidos abiertos'}</span>` : '<span class="mr-pill off">Cerrado</span>';
-  } else {
-    sub = esc(S.clo.items.filter((i) => i.line === 'equipo' && i.active).map((i) => i.name.split(' ')[0]).join(' · '));
-    pill = ropaPill('equipo');
-  }
-  return `<a class="mr-acc mr-link ${group}" href="${runnerHref('ropa')}/${group}">
-    <span class="mr-acc-h">
-      <span class="mr-acc-ic" aria-hidden="true">${ROPA_ICON[group]}</span>
-      <span class="mr-acc-t"><b>${esc(title)}</b><small>${sub}</small>${pill}</span>
-      <span class="mr-acc-ch" aria-hidden="true">Abrir<i>›</i></span>
-    </span>
-  </a>`;
-}
-/** Dentro de ropa de club: verano, invierno o calle, cada uno desplegable. */
-function ropaSubLink(line) {
-  const L = S.clo.lines.find((l) => l.line === line);
-  const names = S.clo.items.filter((i) => i.line === line && i.active).map((i) => i.name.split(' ')[0]);
-  return `<a class="mr-sacc mr-link ${line}" href="${runnerHref('ropa')}/${line}">
-    <span class="mr-sacc-h">
-      <span class="mr-sacc-ic" aria-hidden="true">${ROPA_ICON[line]}</span>
-      <span class="mr-acc-t"><b>${esc(L.title)}</b>${names.length ? `<small>${esc((u => u.slice(0, 6).join(' · ') + (u.length > 6 ? ' y más' : ''))([...new Set(names)]))}</small>` : ''}${ropaPill(line)}</span>
-      <span class="mr-acc-ch" aria-hidden="true"><i>›</i></span>
-    </span>
-  </a>`;
-}
-
-/** Contenido de un pedido (club o equipo). */
-function ropaLineBody(line) {
-  const L = S.clo.lines.find((l) => l.line === line);
-  if (!L) return '<p class="empty">Este pedido no está disponible.</p>';
-  const items = S.clo.items.filter((i) => i.line === line), order = S.clo.orders.find((o) => o.line === line);
-  const d = S.cloDraft[line] || (S.cloDraft[line] = ropaDraft(line));
-  const editable = L.is_open && !order?.paid && !S.preview;
-  const head = `<section class="card mr-head"><h2>Pedido ${esc(L.campaign)}</h2>
-    ${L.info ? `<p class="hint">${esc(L.info)}</p>` : ''}
-    <p class="mr-state">${L.is_open ? `<span class="mr-open">Abierto${L.deadline ? ` hasta el ${esc(formatDate(L.deadline))}` : ''}</span>` : '<span class="mr-closed">Pedido cerrado</span>'}
-      ${order ? `<span class="mr-ok">${ico('check')}Tu pedido está enviado${order.paid ? ' y pagado' : ''}</span>` : ''}</p>
-    ${order?.paid ? '<p class="hint">Ya está pagado: si necesitas cambiar algo, díselo a la dirección.</p>' : ''}</section>`;
-  let contract = '';
-  if (line === 'equipo') {
-    const inc = items.filter((i) => i.included > 0);
-    contract = S.clo.contract
-      ? `<section class="card mr-contract"><b>Tu contrato: ${esc(CONTRACT_LABEL[S.clo.contract] || S.clo.contract)}</b>
-          <p>${inc.length ? `Incluye ${inc.map((i) => `${i.included} ${esc(i.name.charAt(0).toLowerCase() + i.name.slice(1))}`).join(', ')}. No lo pagas: solo eliges la talla.` : 'Tu contrato no incluye ropa: puedes pedir lo que necesites como extra.'}</p></section>`
-      : '<p class="card warn">La dirección aún no ha puesto tu tipo de contrato, así que no sale la ropa incluida. De momento puedes pedir extras; si te falta algo, díselo a la dirección.</p>';
-  }
-  if (!editable) return `${head}${contract}${ropaReadOnly(items, order, line)}`;
-
-  const extraBy = (id) => d.ext.map((e, i) => [e, i]).filter(([e]) => e.item === id);
-  const sizeSel = (attrs, sizes, cur, opts = '') => `<select ${attrs}>${opts}${sizes.map((z) => `<option${z === cur ? ' selected' : ''}>${esc(z)}</option>`).join('')}</select>`;
-  const card = (it) => {
-    const n = it.included || 0, ext = extraBy(it.id), nExt = ext.reduce((s, [e]) => s + e.qty, 0);
-    const canExtra = it.max_extra > 0 && (line !== 'equipo' || it.price > 0);
-    const price = line !== 'equipo'
-      ? `<span class="mr-price">${it.old_price ? `<s>${eur2(it.old_price)}</s>` : ''}<b>${eur2(it.price)}</b>${it.old_price > it.price ? `<small class="mr-club-pays">el club pone ${eur2(it.old_price - it.price)}</small>` : ''}</span>`
-      : canExtra ? `<span class="mr-price"><small>extra</small><b>${eur2(it.price)}</b></span>` : '';
-    const incHtml = n ? `<div class="mr-inc"><span class="mr-lab">Incluida${n > 1 ? 's' : ''} en tu contrato</span>${d.inc[it.id].map((z, k) =>
-      `<label class="mr-unit">${n > 1 ? `${k + 1}ª` : 'Talla'}${sizeSel(`data-mr-inc="${esc(it.id)}" data-k="${k}" aria-label="Talla de ${esc(it.name)} ${k + 1}"`, it.sizes, z,
-        `<option value="__"${z === null ? ' selected' : ''}>Elige talla…</option><option value=""${z === '' ? ' selected' : ''}>No la necesito</option>`)}</label>`).join('')}</div>` : '';
-    const extHtml = canExtra ? `<div class="mr-ext">${n ? '<span class="mr-lab">De más (pagando)</span>' : ''}${ext.map(([e, i]) => `<div class="mr-line">
-        ${sizeSel(`data-mr-ext="${i}" data-line="${line}" aria-label="Talla"`, it.sizes, e.size, `<option value=""${e.size ? '' : ' selected'}>Talla…</option>`)}
-        <span class="mr-step"><button type="button" data-act="mr-qty" data-line="${line}" data-i="${i}" data-d="-1" aria-label="Una menos">−</button><b>${e.qty}</b><button type="button" data-act="mr-qty" data-line="${line}" data-i="${i}" data-d="1" aria-label="Una más"${nExt >= it.max_extra ? ' disabled' : ''}>+</button></span>
-        <button type="button" class="icon-btn" data-act="mr-del" data-line="${line}" data-i="${i}" aria-label="Quitar">${ico('trash')}</button></div>`).join('')}
-      ${nExt < it.max_extra ? `<button type="button" class="btn small ghost mr-add" data-act="mr-add" data-line="${line}" data-item="${esc(it.id)}">${ico('plus')}${ext.length ? 'Otra talla' : n ? 'Pedir de más' : 'Añadir'}</button>` : `<p class="muted small">Máximo ${it.max_extra} de más.</p>`}</div>` : '';
-    const sub = nExt ? ext.reduce((s, [e]) => s + e.qty * it.price, 0) : 0;
-    return `<article class="card mr-item"><div class="mr-ih"><span class="mr-ic">${ico('shirt')}</span><span class="mr-in"><b>${esc(it.name)}${line === 'equipo' && it.info ? ` ${esc(it.info)}` : ''}</b>${(line !== 'equipo' && it.info) || it.ref ? `<small>${[line !== 'equipo' ? it.info : '', it.ref ? 'Ref. ' + it.ref : ''].filter(Boolean).map(esc).join(' · ')}</small>` : ''}</span>${price}</div>
-      ${incHtml}${extHtml}${sub ? `<p class="mr-sub">Subtotal ${eur2(sub)}</p>` : ''}</article>`;
-  };
-  const lines = linesFromDraft(d), t = orderTotals(lines, items), byId = new Map(items.map((i) => [i.id, i]));
-  const summary = `<section class="card mr-total">
-    <h3>Resumen</h3>
-    ${lines.length ? `<ul class="mr-rows">${lines.map((l) => `<li><span>${l.qty} × ${esc(byId.get(l.item)?.name || '')} <small>(${esc(l.size)})</small></span><b>${l.included ? 'Incluida' : eur2(l.qty * (byId.get(l.item)?.price || 0))}</b></li>`).join('')}</ul>` : '<p class="muted">Aún no has elegido nada.</p>'}
-    <p class="mr-big"><span>${line === 'equipo' ? 'A pagar (extras)' : 'Total'}</span><b>${eur2(t.amount)}</b></p>
-    <label class="flabel-l">Observaciones <small class="muted">(opcional)</small><textarea data-mr-note="${line}" rows="2" maxlength="300" placeholder="Ej.: la M es para mi hijo…">${esc(d.note)}</textarea></label>
-    <button class="btn primary block big-save" data-act="mr-save" data-line="${line}">${order ? 'Guardar cambios' : 'Enviar pedido'} de ${esc(L.title.toLowerCase())}</button>
-    ${order ? `<button class="btn danger ghost block" data-act="mr-cancel" data-line="${line}">Anular mi pedido</button>` : ''}
-    <p class="hint">${L.deadline ? `Puedes cambiarlo hasta el ${esc(formatDate(L.deadline, false))}` : 'Puedes cambiarlo mientras el pedido esté abierto'} y no esté pagado.</p></section>`;
-  return `${head}${contract}${items.length ? items.map(card).join('') : '<p class="empty">Todavía no hay prendas en este pedido. Cuando la dirección las ponga, saldrán aquí.</p>'}${items.length ? summary : ''}`;
-}
-/** Pedido sin poder cambiarlo (cerrado, pagado o vista previa). */
-function ropaReadOnly(items, order, line) {
-  if (!order) {
-    const L = S.clo.lines.find((l) => l.line === line);
-    const msg = S.preview ? 'Este corredor no ha hecho este pedido.' : L?.is_open ? 'No has hecho este pedido.' : 'Ahora mismo está cerrado: la dirección avisará cuando se abra. Mientras, puedes ver las prendas y los precios.';
-    return `<section class="card"><p class="muted" style="margin:0">${msg}</p>${items.length ? `<ul class="mr-plist">${items.filter((i) => i.active).map((i) => `<li><span>${esc(i.name)}${i.info ? `<small>${esc(i.info)}</small>` : ''}<small>Tallas: ${esc(i.sizes.join(' · '))}</small></span><b>${line === 'equipo' && i.included ? 'Incluida' : eur2(i.price)}</b></li>`).join('')}</ul>` : ''}</section>`;
-  }
-  const byId = new Map(items.map((i) => [i.id, i])), t = orderTotals(order.lines);
-  return `<section class="card mr-total"><h3>${S.preview ? 'Su pedido' : 'Tu pedido'}</h3><ul class="mr-rows">${order.lines.map((l) => `<li><span>${l.qty} × ${esc(byId.get(l.item)?.name || 'Prenda')} <small>(${esc(l.size)})</small></span><b>${l.included ? 'Incluida' : eur2(l.qty * l.unit_price)}</b></li>`).join('')}</ul>
-    <p class="mr-big"><span>${line === 'equipo' ? 'A pagar (extras)' : 'Total'}</span><b>${eur2(t.amount)}</b></p>${order.note ? `<p class="hint">Observaciones: ${esc(order.note)}</p>` : ''}</section>`;
-}
-
-// ---------- Dirección: hoja de pedidos ----------
-async function loadClothingAdmin() {
-  try { S.cloAdmin = await api.adminClothing(); } catch { S.cloAdmin = null; }
-  if (parseRoute().view === 'ropa') render();
-}
-function adminRopaSheet(line, camp) {
-  const c = S.cloAdmin;
-  return clothingSheet({ items: c.items, orders: c.orders, orderLines: c.orderLines, runners: S.data.runners }, line, camp);
-}
-const ropaCamp = (line) => { const L = S.cloAdmin?.lines.find((l) => l.line === line); return (S.cloCamp && S.cloCamp[line]) || L?.campaign || ''; };
-
-function viewClothingAdmin() {
-  const line = ROPA_LINES.some(([k]) => k === parseRoute().id) ? parseRoute().id : 'calle';
-  const tabs = `<div class="years subtabs no-print">${ROPA_LINES.map(([k, l]) => `<a class="chip${k === line ? ' on' : ''}" href="#/ropa/${k}" aria-current="${k === line}">${ROPA_ICON[k]} ${k === 'equipo' ? l : l.replace(/^Ropa de /, 'Club · ').replace(/· (\w)/, (m, c) => '· ' + c.toUpperCase())}</a>`).join('')}</div>`;
-  const wrap = (inner) => frame('Corredores', `<div class="no-print">${runnersTabs('ropa')}</div>${tabs}${inner}`);
-  if (S.cloAdmin === undefined) { loadClothingAdmin(); return wrap('<p class="empty">Cargando…</p>'); }
-  if (S.cloAdmin === null) return wrap('<p class="card warn">Mi ropa aún no está activada: falta ejecutar en Supabase <code>supabase/cambios/2026-12-24-mi-ropa.sql</code> (3 trozos, uno a uno).</p>');
-  const L = S.cloAdmin.lines.find((l) => l.line === line);
-  if (!L) return wrap('<p class="empty">Falta esta sección en la base de datos.</p>');
-  const camp = ropaCamp(line), sh = adminRopaSheet(line, camp), eq = line === 'equipo', T = sh.totals;
-  const camps = [...new Set([L.campaign, ...S.cloAdmin.orders.filter((o) => o.line === line).map((o) => o.campaign)])];
-  const closedByDate = L.deadline && L.deadline < todayISO();
-  const status = `<section class="card mr-admin no-print"><div class="mr-ah"><div><h2>${esc(L.title)} <small>${esc(L.campaign)}</small></h2>
-      <p class="mr-state">${L.is_open && !closedByDate ? `<span class="mr-open">Abierto${L.deadline ? ` hasta el ${esc(formatDate(L.deadline, false))}` : ''}</span>` : `<span class="mr-closed">Cerrado${closedByDate ? ' (pasó el plazo)' : ''}</span>`}</p></div>
-      <div class="mr-acts"><button class="btn small${L.is_open ? '' : ' primary'}" data-act="ra-open" data-line="${line}">${L.is_open ? 'Cerrar pedido' : 'Abrir pedido'}</button>
-      <button class="btn small" data-act="ra-line" data-line="${line}">${ico('pen')}Datos</button></div></div>
-    ${camps.length > 1 ? `<label class="flabel-l mr-camp">Ver pedido de<select data-ra-camp="${line}">${camps.map((c) => `<option${c === camp ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>` : ''}</section>`;
-  const tiles = `<div class="mr-tiles"><div><b>${T.people}</b><span>de ${S.data.runners.length} han pedido</span></div><div><b>${T.units}</b><span>prendas${eq && T.included ? ` · ${T.included} incluidas` : ''}</span></div>
-    <div><b>${eur2(T.amount)}</b><span>importe</span></div><div class="ok"><b>${eur2(T.paid)}</b><span>cobrado</span></div><div class="${T.pending ? 'bad' : ''}"><b>${eur2(T.pending)}</b><span>pendiente</span></div></div>`;
-  const tools = `<div class="mr-tools no-print"><button class="btn primary" data-act="ra-pdf">${ico('printer')}PDF</button><button class="btn" data-act="ra-xlsx" data-line="${line}">${ico('download')}Excel</button></div>`;
-  const rowsHtml = sh.people.map((p) => `${p.rows.map((x, i) => `<tr${i === 0 ? ' class="mr-first"' : ''}><td>${i === 0 ? `<b>${esc(p.name)}</b>` : ''}</td><td>${esc(x.name)}</td><td class="mr-ref">${esc(x.ref)}</td><td class="c">${esc(x.size)}</td><td class="n">${x.qty}</td><td class="n">${x.included ? '<small>Incluida</small>' : eur2(x.unit_price)}</td><td class="n">${eur2(x.amount)}</td></tr>`).join('')}
-    <tr class="mr-subrow"><td colspan="4">Total ${esc(p.name)}${eq && p.contract ? ` <small>· ${esc(CONTRACT_LABEL[p.contract] || '')}</small>` : ''}${p.note ? `<br><small class="mr-note">Nota: ${esc(p.note)}</small>` : ''}</td><td class="n">${p.units}</td><td class="c">${p.amount ? `<button class="mr-pay${p.paid ? ' on' : ''}" data-act="ra-paid" data-id="${esc(p.order_id)}" aria-pressed="${p.paid}" title="${p.paid ? `Pagado${p.paid_on ? ' el ' + esc(formatDate(p.paid_on, false)) : ''}. Toca para desmarcar` : 'Marcar como pagado'}">${p.paid ? '✓ Pagado' : 'Pendiente'}</button>` : '<small>Nada que pagar</small>'}</td><td class="n"><b>${eur2(p.amount)}</b></td></tr>`).join('');
-  const detail = sh.people.length ? `<div class="rp-scroll"><table class="rp-table mr-table"><thead><tr><th>Corredor</th><th>Prenda</th><th>Ref.</th><th class="c">Talla</th><th class="n">Uds</th><th class="n">Precio</th><th class="n">Importe</th></tr></thead>
-      <tbody>${rowsHtml}</tbody>
-      <tfoot><tr class="mr-grand"><td colspan="4">TOTAL GENERAL · ${T.people} ${T.people === 1 ? 'corredor' : 'corredores'}</td><td class="n">${T.units}</td><td></td><td class="n">${eur2(T.amount)}</td></tr>
-        <tr><td colspan="6">Cobrado</td><td class="n">${eur2(T.paid)}</td></tr><tr class="mr-pend"><td colspan="6">Pendiente de cobrar</td><td class="n">${eur2(T.pending)}</td></tr></tfoot></table></div>`
-    : '<p class="empty">Todavía no ha pedido nadie.</p>';
-  const perItem = sh.perItem.length ? `<h3 class="mr-h3">Por prenda y talla <small>(lo que hay que pedir a la tienda)</small></h3><div class="rp-scroll"><table class="rp-table mr-table mr-pi"><thead><tr><th>Prenda</th>${sh.sizes.map((z) => `<th class="c">${esc(z)}</th>`).join('')}<th class="n">Total</th>${eq ? '<th class="n">Incl.</th><th class="n">Extras</th>' : ''}<th class="n">Importe</th></tr></thead>
-      <tbody>${sh.perItem.map((a) => `<tr><td><b>${esc(a.name)}</b>${a.ref ? ` <small class="mr-ref">${esc(a.ref)}</small>` : ''}</td>${sh.sizes.map((z) => `<td class="c">${a.bySize[z] || ''}</td>`).join('')}<td class="n"><b>${a.units}</b></td>${eq ? `<td class="n">${a.included}</td><td class="n">${a.extra}</td>` : ''}<td class="n">${eur2(a.amount)}</td></tr>`).join('')}</tbody>
-      <tfoot><tr class="mr-grand"><td>TOTAL</td>${sh.sizes.map((z) => `<td class="c">${sh.perItem.reduce((s, a) => s + (a.bySize[z] || 0), 0) || ''}</td>`).join('')}<td class="n">${T.units}</td>${eq ? `<td class="n">${T.included}</td><td class="n">${T.units - T.included}</td>` : ''}<td class="n">${eur2(T.amount)}</td></tr></tfoot></table></div>` : '';
-  const sheetHtml = `<section class="card report mr-sheet"><h2 class="mr-ptitle">${esc(L.title)} · ${esc(camp)} <small>Club Ciclista Monzón · ${esc(formatDate(todayISO(), false))}</small></h2>
-    <h3 class="mr-h3">Por corredor</h3>${detail}${perItem}</section>`;
-  const missing = camp === L.campaign && sh.missing.length ? `<details class="card no-print mr-missing"><summary><b>Sin pedido (${sh.missing.length})</b></summary><p>${sh.missing.map((r) => `<span class="kit-chip">${esc(r.name)}</span>`).join(' ')}</p></details>` : '';
-  const items = S.cloAdmin.items.filter((i) => i.line === line).sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name, 'es'));
-  const catalog = `<details class="card no-print mr-cat"${S.cloCatOpen ? ' open' : ''}><summary><b>Prendas y precios (${items.filter((i) => i.active).length})</b></summary>
-    <ul class="mr-cat-l">${items.map((i) => `<li class="${i.active ? '' : 'off'}"><span><b>${esc(i.name)}</b><small>${[i.info ? esc(i.info) : '', i.ref ? 'Ref. ' + esc(i.ref) : '', eur2(i.price) + (i.old_price ? ` (antes ${eur2(i.old_price)})` : ''), esc(i.sizes.join(' · ')),
-      eq ? `incluye: nuevo ${i.incl_nuevo} · renov. ${i.incl_renovacion} · sin lic. ${i.incl_sin_licencia}` : '', i.active ? '' : 'desactivada'].filter(Boolean).join(' · ')}</small></span>
-      <button class="icon-btn" data-act="ra-item" data-line="${line}" data-id="${esc(i.id)}" aria-label="Cambiar ${esc(i.name)}">${ico('pen')}</button></li>`).join('')}</ul>
-    <button class="btn small" data-act="ra-item" data-line="${line}">${ico('plus')}Añadir prenda</button>
-    <p class="hint">Los precios nuevos valen para los pedidos que se hagan o cambien a partir de ahora. Una prenda ya pedida no se puede borrar: desactívala.</p></details>`;
-  return wrap(`${status}${tiles}${tools}${sheetHtml}${missing}${catalog}`);
-}
-
-/** Ventana con un formulario; devuelve FormData o null si se cancela. */
-function askForm(title, inner, okLabel = 'Guardar', extra = '') {
-  return new Promise((resolve) => {
-    const dlg = document.getElementById('dialog');
-    dlg.innerHTML = `<form method="dialog" class="dlg stack"><h2>${esc(title)}</h2>${inner}<div class="dlg-actions"><button value="ok" class="btn primary">${esc(okLabel)}</button>${extra}<button value="" class="btn ghost" formnovalidate>Cancelar</button></div></form>`;
-    const f = dlg.querySelector('form');
-    dlg.onclose = () => { const v = dlg.returnValue; resolve(v ? Object.assign(new FormData(f), { action: v }) : null); };
-    dlg.returnValue = '';
-    dlg.showModal();
-  });
 }
 
 // ======================================================================
@@ -3439,7 +2903,6 @@ function viewSocial() {
       <div class="row">${chk(x, resKey(x))}<button class="btn small" data-act="soc-copy-res" data-key="${esc(resKey(x))}">📋 Copiar</button></div></article>`).join('') : '<p class="empty">No hay resultados de las últimas semanas.</p>'}`,
   { actions: '<button class="icon-btn" data-act="soc-refresh" aria-label="Actualizar">↻</button>' });
 }
-async function copyText(t, okMsg) { try { await navigator.clipboard.writeText(t); toast(okMsg); } catch { prompt('Copia el texto:', t); } }
 
 /** Dirección: todo lo del encargado de redes en un solo desplegable pequeño (avisarle de las próximas carreras y su enlace). */
 function socialAdminCard() {
@@ -3635,74 +3098,6 @@ function askSponsors(current) {
   });
 }
 
-// ======================================================================
-//  Medios de comunicación (dirección): en qué medio salió cada carrera y qué día
-// ======================================================================
-
-const MEDIA_LABEL = Object.fromEntries(MEDIA_KINDS);
-const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
-function mediaCsv(year) {
-  const rows = (S.data.media || []).filter((m) => yearOf(m.race_date) === year).sort((a, b) => a.race_date.localeCompare(b.race_date) || a.published_on.localeCompare(b.published_on));
-  return toCsv(rows.map((m) => [m.race_name, m.race_date, m.medium, MEDIA_LABEL[m.kind] || m.kind, m.published_on, m.url || '', m.has_photo ? 'Sí' : '', m.notes || '']), ['Carrera', 'Fecha de la carrera', 'Medio', 'Tipo', 'Fecha de publicación', 'Enlace', 'Foto', 'Notas']);
-}
-/** Ventana para anotar (o cambiar) una aparición en medios. Devuelve los datos (con `photo`: undefined = sin cambios, texto «data:image…» = foto nueva, null = quitarla), 'del' para borrarla o null si cancela. */
-function askMedia(race, cur) {
-  return new Promise((resolve) => {
-    const dlg = document.getElementById('dialog'), known = [...new Set((S.data.media || []).map((m) => m.medium.trim()))].sort((a, b) => a.localeCompare(b, 'es'));
-    let photo, shown = null;   // photo: lo que se devolverá; shown: la que se ve ahora (la ya guardada o la nueva)
-    dlg.innerHTML = `<form method="dialog" class="dlg dlg-media"><h2>${ico('share')} ${cur ? 'Cambiar la aparición' : 'Salió en medios'}</h2><p><b>${esc(race.name)}</b> · ${esc(formatDate(race.date, false))}</p>
-      <label>Medio<input name="medium" required maxlength="120" list="media-known" autocomplete="off" placeholder="Diario del Alto Aragón, Radio Monzón…" value="${esc(cur?.medium || '')}"><datalist id="media-known">${known.map((k) => `<option value="${esc(k)}">`).join('')}</datalist></label>
-      <div class="grid2"><label>Tipo<select name="kind">${MEDIA_KINDS.map(([k, l]) => `<option value="${k}"${(cur?.kind || 'prensa') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-        <label>Día de publicación<input type="date" name="day" required min="${esc(race.date)}" value="${esc(cur?.published_on || (todayISO() >= race.date ? todayISO() : race.date))}"></label></div>
-      <fieldset class="md-proof"><legend>Prueba <small class="muted">(enlace, foto o las dos)</small></legend>
-        <label>Enlace<input name="url" type="text" inputmode="url" maxlength="500" placeholder="https://…" value="${esc(cur?.url || '')}"></label>
-        <div class="md-photo"><label class="md-ph" data-empty="1">${ico('camera')}<span>Foto de la noticia<small>se guarda con poca calidad</small></span><img alt="" hidden><input type="file" accept="image/*" name="photo" hidden></label>
-          <button type="button" class="md-ph-x" data-md-del aria-label="Quitar la foto" title="Quitar la foto" hidden>${icon('M18 6L6 18M6 6l12 12')}</button></div>
-        <p class="muted small md-ph-note">La foto sale en la memoria de la temporada como prueba. Una captura de la noticia basta.</p></fieldset>
-      <label>Nota <small class="muted">(opcional)</small><input name="notes" maxlength="500" placeholder="Foto grande, entrevista, mención en portada…" value="${esc(cur?.notes || '')}"></label>
-      <div class="dlg-actions"><button value="ok" class="btn primary">Guardar</button>${cur ? '<button value="del" class="btn danger ghost" formnovalidate>Borrar</button>' : ''}<button value="" class="btn ghost" formnovalidate>Cancelar</button></div></form>`;
-    const lab = dlg.querySelector('.md-ph'), img = lab.querySelector('img'), x = dlg.querySelector('[data-md-del]');
-    const paint = (src) => { shown = src; img.hidden = !src; if (src) img.src = src; else img.removeAttribute('src'); lab.classList.toggle('has', !!src); lab.dataset.empty = src ? '' : '1'; x.hidden = !src; };
-    if (cur?.has_photo) api.getMediaPhoto(cur.id).then((d) => { if (d && photo === undefined && dlg.open) paint(d); }).catch(() => {});
-    dlg.onchange = async (ev) => { const f = ev.target.closest('input[name="photo"]')?.files?.[0]; if (!f) return;
-      try { photo = await photoToJpeg(f, 1000, { limit: 300000, q0: 0.55, qMin: 0.35, tries: 7 }); paint(photo); } catch (e) { toast(e?.message || 'No se pudo leer la foto', true); } };
-    dlg.onclick = (ev) => { if (!ev.target.closest('[data-md-del]')) return; ev.preventDefault(); photo = null; lab.querySelector('input').value = ''; paint(null); };   // quitar la foto (la ya guardada o la recién elegida)
-    dlg.onclose = () => {
-      dlg.onchange = null; dlg.onclick = null;
-      const v = dlg.returnValue; if (v === 'del') return resolve('del'); if (v !== 'ok') return resolve(null);
-      const f = (n) => dlg.querySelector(`[name="${n}"]`).value.trim();
-      resolve({ medium: f('medium'), kind: f('kind'), published_on: f('day'), url: cleanWebUrl(f('url')) || null, notes: f('notes') || null, photo });
-    };
-    dlg.returnValue = '';
-    dlg.showModal(); dlg.querySelector('input[name="medium"]')?.focus();
-  });
-}
-/** Guarda (o quita) la foto de una aparición; si falta el SQL de las fotos, avisa sin perder la aparición. */
-async function saveMediaPhotoSafe(id, photo) { try { await api.saveMediaPhoto(id, photo); } catch (e) { toast('La aparición se guardó, pero falta activar las fotos: ejecuta 2026-12-17-medios-foto.sql en Supabase.', true); } }
-/** Carga las fotos de las apariciones para la memoria (una vez) y repinta. */
-async function loadMediaPhotos(ids) { S.mediaPhotos = {}; try { S.mediaPhotos = await api.listMediaPhotos(ids); } catch { S.mediaPhotos = {}; } if (parseRoute().view === 'memoria') render(); }
-const cleanWebUrl = (u) => { const t = String(u || '').trim(); if (!t) return ''; return /^https?:\/\//i.test(t) ? t : `https://${t}`; };
-
-function viewMedia() {
-  const head = (inner) => frame('Redes', `${netTabs('med')}${inner}`, { actions: S.data.media ? `<button class="icon-btn" data-act="media-csv" aria-label="Descargar la lista en CSV" title="Descargar CSV">${ico('download')}</button>` : '' });
-  if (S.data.media === null || S.data.media === undefined) return head('<p class="card warn">Aún no está activado: falta ejecutar en Supabase <code>supabase/cambios/2026-12-06-medios.sql</code> (1 trozo).</p>');
-  const years = availableYears(S.data.races); if (!years.includes(S.year)) S.year = years[0];
-  const year = S.year, today = todayISO(), races = seasonRaces(S.data.races, S.data.registrations, year, today), st = mediaStats(S.data.media, races, year);
-  const f = S.mediaF || 'all', by = new Map(); for (const m of st.rows) (by.get(m.race_key) || by.set(m.race_key, []).get(m.race_key)).push(m);
-  const list = races.filter((r) => (f === 'with' ? by.has(r.key) : f === 'without' ? !by.has(r.key) : true)).sort((a, b) => b.date.localeCompare(a.date));
-  const tile = (ic, label, val, sub = '') => `<div class="md-tile">${ico(ic)}<b>${val}</b><span>${label}</span>${sub ? `<em>${sub}</em>` : ''}</div>`;
-  const row = (m) => `<li><span class="md-k ${esc(m.kind)}">${esc(MEDIA_LABEL[m.kind] || m.kind)}</span><span class="md-n"><b>${esc(m.medium)}</b><small class="muted">${esc(formatDate(m.published_on, false))}${m.notes ? ' · ' + esc(m.notes) : ''}</small></span>${m.has_photo ? `<button type="button" class="icon-btn" data-act="media-photo" data-id="${esc(m.id)}" aria-label="Ver la foto de la noticia" title="Ver la foto">${ico('camera')}</button>` : ''}${m.url ? `<a class="icon-btn" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir la noticia en ${esc(hostOf(m.url) || 'la web')}" title="${esc(hostOf(m.url))}">${ico('ext')}</a>` : ''}<button type="button" class="icon-btn" data-act="media-edit" data-id="${esc(m.id)}" aria-label="Cambiar">${ico('pen')}</button></li>`;
-  const card = (r) => { const ms = by.get(r.key) || [];
-    return `<article class="card md-race${ms.length ? ' has' : ''}"><div class="md-h"><span class="md-ck">${ms.length ? ico('check') : ico('ban')}</span><span class="md-t"><b>${esc(r.name)}</b><small class="muted">${esc(formatDate(r.date, false))}${r.place ? ' · ' + esc(r.place) : ''}</small></span>
-      <button type="button" class="btn small${ms.length ? '' : ' primary'}" data-act="media-add" data-key="${esc(r.key)}">${ico('plus')}${ms.length ? 'Otra' : 'Salió en medios'}</button></div>
-      ${ms.length ? `<ul class="md-list">${ms.map(row).join('')}</ul>` : '<p class="muted small md-none">Sin apariciones en medios.</p>'}</article>`; };
-  return head(`${yearPicker(years)}
-    <div class="md-tiles">${tile('share', st.total === 1 ? 'aparición' : 'apariciones', st.total)}${tile('book', st.media === 1 ? 'medio' : 'medios', st.media)}${tile('flag', 'carreras con medios', `${st.coveredN}/${st.racesN}`, st.racesN ? `${st.pct} %` : '')}</div>
-    <div class="years md-f">${[['all', 'Todas'], ['with', `Con medios (${st.coveredN})`], ['without', `Sin medios (${st.racesN - st.coveredN})`]].map(([k, l]) => `<button class="chip${f === k ? ' on' : ''}" data-act="media-f" data-f="${k}">${l}</button>`).join('')}</div>
-    ${list.length ? list.map(card).join('') : `<p class="empty">${st.racesN ? 'Nada en esta lista.' : 'Aún no hay carreras en ' + year + '.'}</p>`}
-    ${st.byMedium.length ? `<h2 class="sec-h">${ico('bars')} Por medio <small>(${year})</small></h2><ol class="md-rank">${st.byMedium.map((x) => `<li><b>${esc(x.name)}</b><span>${x.n}</span></li>`).join('')}</ol>
-      <p class="muted small">${MEDIA_KINDS.filter(([k]) => st.byKind[k]).map(([k, l]) => `${l}: ${st.byKind[k]}`).join(' · ')}. La estadística completa sale también en la Memoria para patrocinadores.</p>` : '<p class="muted small">Cuando anotes apariciones saldrá aquí el resumen por medio, y en la Memoria para patrocinadores.</p>'}`);
-}
 
 function netTabs(on) {
   if (S.session?.isAdmin && !S.chroPosts) loadChroPosts();
@@ -4049,10 +3444,6 @@ function circuitsCard(d) {
 //  Avisos de la dirección (campanita)
 // ======================================================================
 
-/** Cosas pendientes de la dirección. */
-/** Días desde una fecha guardada (null si nunca). */
-const daysSince = (key) => { const v = store.get(key); const t = v ? Date.parse(v) : NaN; return Number.isFinite(t) ? Math.max(0, Math.floor((Date.now() - t) / 864e5)) : null; };
-const agoText = (d) => (d === null ? 'nunca desde este móvil' : d === 0 ? 'hoy' : d === 1 ? 'ayer' : `hace ${d} días`);
 /** Copias de seguridad que tocan: datos cada 30 días, contratos cada 60 (si los hay). Se puede posponer 7 días. */
 function backupDue() {
   const snooze = store.get(BACKUP_SNOOZE_KEY);
@@ -4062,10 +3453,6 @@ function backupDue() {
   if ((S.docs || []).length && (c === null || c > 60)) out.push({ kind: 'docs', days: c });
   return out;
 }
-/** Clave estable de una carrera para la marca de «publicada» (no cambia al pasar de inscripción a resultados). */
-const postKey = (g) => `${g.date}|${normalize(g.name)}`;
-/** Clave de la publicación de resultados (el aviso previo y los resultados son dos publicaciones distintas). */
-const resKey = resKeyOf;
 /** Marcas de «publicada en redes»: compartidas en la base de datos (o, si falta el SQL, solo en este móvil). */
 const postedSet = () => {
   if (Array.isArray(S.data?.socialPosts)) return new Set(S.data.socialPosts.map((x) => x.key));
@@ -4161,13 +3548,6 @@ function viewAlerts() {
 const board = () => directorBoard({ races: S.data.races, registrations: S.data.registrations, runners: S.data.runners }, todayISO());
 /** Lo urgente que marca la pestaña Hoy. */
 const todayCount = () => { try { return alertCount() + board().pendingResults.length; } catch { return 0; } };
-/** Iniciales con un color propio por nombre (siempre el mismo). */
-function avatar(name, cls = '') {
-  const n = cleanName(name) || '?';
-  const ini = n.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
-  let h = 0; for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) % 360;
-  return `<span class="av ${cls}" style="--h:${h}" aria-hidden="true">${esc(ini)}</span>`;
-}
 const avatars = (ids, max = 5) => { const names = ids.map((id) => runnerById(id)?.name).filter(Boolean).sort((a, b) => a.localeCompare(b, 'es'));
   return `<span class="avs">${names.slice(0, max).map((n) => avatar(n)).join('')}${names.length > max ? `<span class="av more">+${names.length - max}</span>` : ''}</span>`; };
 const namesOf = (ids) => ids.map((id) => runnerById(id)?.name).filter(Boolean).sort((a, b) => a.localeCompare(b, 'es'));
@@ -4344,7 +3724,6 @@ const carTabs = (cur) => { const today = todayISO(); const up = S.data.registrat
 //  Carreras con resultados (dirección)
 // ======================================================================
 
-const medal = (p) => ['', '🥇', '🥈', '🥉'][p] || '';
 
 /** Qué le falta a una carrera para que las estadísticas salgan bien. */
 function raceIssues(r) {
@@ -4403,10 +3782,6 @@ function viewRaces() {
     <div id="race-list">${raceListHtml()}</div>`);
 }
 
-function yearPicker(years) {
-  return `<div class="years" role="tablist">${years.map((y) =>
-    `<button class="chip${y === S.year ? ' on' : ''}" data-act="year" data-y="${y}">${y}</button>`).join('')}</div>`;
-}
 
 function draftRace(id) {
   if (id === 'nueva') return { kind: 'race', id: null, name: '', date: '', place: '', province: '', country: DEFAULT_COUNTRY, modality: 'Carretera', race_type: 'suelta', circuit: '', subtype: '', km: '', url: '', elevation: '', price: '', notes: '', people: [], stages: [] };
@@ -5240,9 +4615,9 @@ function viewMemoria() {
   if (mst && mst.total) ch('medios', 'share', 'Presencia en medios', `<b>${plural(mst.total, 'aparición', 'apariciones')}</b> en <b>${plural(mst.media, 'medio')}</b>; ${mst.coveredN} de las ${mst.racesN} carreras (${mst.pct} %) tuvieron eco en los medios de comunicación.`,
     `<div class="rp-kpis"><div class="rp-kpi"><b>${nfEs(mst.total)}</b><span>apariciones</span></div><div class="rp-kpi"><b>${nfEs(mst.media)}</b><span>medios</span></div><div class="rp-kpi"><b>${mst.coveredN}/${mst.racesN}</b><span>carreras con eco</span></div></div>
     ${box('Por medio', `<ol class="rs-rank">${mst.byMedium.slice(0, 8).map((x, k) => `<li><span class="pos">${k + 1}</span><div><b>${esc(x.name)}</b></div><span class="rk-m">${x.n}</span></li>`).join('')}</ol>${MEDIA_KINDS.some(([k]) => mst.byKind[k]) ? `<p class="rp-note">${MEDIA_KINDS.filter(([k]) => mst.byKind[k]).map(([k, l]) => `${l}: ${mst.byKind[k]}`).join(' · ')}</p>` : ''}`)}
-    ${(() => { const withPh = mst.rows.filter((m) => m.has_photo); if (!withPh.length) return ''; if (S.mediaPhotos === undefined) loadMediaPhotos(withPh.map((m) => m.id)); const ph = S.mediaPhotos || {};
+    ${(() => { const withPh = mst.rows.filter((m) => m.has_photo); if (!withPh.length) return ''; if (S.mediaPhotos === undefined) medios.loadMediaPhotos(withPh.map((m) => m.id)); const ph = S.mediaPhotos || {};
       return box('Pruebas', `<div class="md-proofs">${[...withPh].reverse().map((m) => `<figure>${ph[m.id] ? `<img src="${esc(ph[m.id])}" alt="Noticia en ${esc(m.medium)}">` : '<div class="md-proof-load">Cargando…</div>'}<figcaption><b>${esc(m.medium)}</b><span>${esc(formatDate(m.published_on, false))} · ${esc(m.race_name)}</span></figcaption></figure>`).join('')}</div>`); })()}
-    ${box('Una a una', `<div class="tp-scroll"><table class="tp-table"><thead><tr><th class="l">Día</th><th class="l">Medio</th><th class="l">Carrera</th></tr></thead><tbody>${[...mst.rows].reverse().map((m) => `<tr><td class="l nw">${Number(m.published_on.slice(8))} ${MES3[Number(m.published_on.slice(5, 7)) - 1]}</td><td class="l"><b>${esc(m.medium)}</b><br><small class="muted">${esc(MEDIA_LABEL[m.kind] || m.kind)}${m.url ? ' · ' + esc(hostOf(m.url)) : ''}</small></td><td class="l">${esc(m.race_name)}</td></tr>`).join('')}</tbody></table></div>`)}`);
+    ${box('Una a una', `<div class="tp-scroll"><table class="tp-table"><thead><tr><th class="l">Día</th><th class="l">Medio</th><th class="l">Carrera</th></tr></thead><tbody>${[...mst.rows].reverse().map((m) => `<tr><td class="l nw">${Number(m.published_on.slice(8))} ${MES3[Number(m.published_on.slice(5, 7)) - 1]}</td><td class="l"><b>${esc(m.medium)}</b><br><small class="muted">${esc(medios.MEDIA_LABEL[m.kind] || m.kind)}${m.url ? ' · ' + esc(medios.hostOf(m.url)) : ''}</small></td><td class="l">${esc(m.race_name)}</td></tr>`).join('')}</tbody></table></div>`)}`);
 
   const num = (k) => String(k + 1).padStart(2, '0');
   return frame('Memoria de la temporada', `
@@ -5320,8 +4695,6 @@ const personTag = (key, name) => (viewerIsAdmin() ? `<a href="#/corredor/${esc(k
   : S.runnerData && mateIds().has(key) ? `<button type="button" class="mate-link" data-act="mate-open" data-id="${esc(key)}" aria-label="Ver en qué carreras ha participado ${esc(name)}"><b>${esc(name)}</b></button>` : `<b>${esc(name)}</b>`);
 const RES_TABS = [['pan', 'Panorama', 'bars'], ['pod', 'Podios', 'trophy'], ['eq', 'Equipo', 'users'], ['alc', 'Alcance', 'flag']];
 const cap1 = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
-const pctOf = (n, d) => (d ? Math.round((n / d) * 100) : 0);
-const bar = (pct, cls = '') => `<span class="rs-bar ${cls}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></span>`;
 /** «▲ 4» o «▼ 2» (sobre fondo claro u oscuro) frente al año anterior; vacío si no hay año anterior. */
 const rsDelta = (pk, cur, old, fmt = (n) => n) => (!pk.hasPrev || (cur === 0 && old === 0) ? '' : `<em class="rs-d ${cur > old ? 'up' : cur < old ? 'down' : ''}" title="frente a ${pk.year - 1}">${cur > old ? '▲' : cur < old ? '▼' : '='}${cur === old ? '' : ' ' + fmt(Math.abs(cur - old))}</em>`);
 
@@ -5725,10 +5098,6 @@ const EQ_METRICS = [
 /** Cifra compacta para las barras de cada mes: 4,3k, 840… */
 /** Formatos de los ratios: «7:35/km», «28,6 km/h», «67,5 km/día», «1,6×», «80 km». */
 const paceText = (secPerKm) => { const t = Math.round(secPerKm), m = Math.floor(t / 60), x = t % 60; return `${m}:${String(x).padStart(2, '0')}/km`; };
-const speedText = (n) => `${(Math.round(n * 10) / 10).toLocaleString('es-ES')} km/h`;
-const perDayText = (n) => `${(Math.round(n * 10) / 10).toLocaleString('es-ES')} km/día`;
-const ratioX = (n) => `${(n < 1 ? Math.round(n * 100) / 100 : Math.round(n * 10) / 10).toLocaleString('es-ES')}×`;
-const kmShort = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace('.', ',')}k` : `${Math.round(n)}`);
 /** Barras de un dato mes a mes (suma de todo el equipo). */
 function monthBars(pk, key, mfmt, cls = '') {
   const m = pk.s.byMonth, mx = Math.max(1, ...m.map((x) => x[key] || 0));
@@ -5810,7 +5179,6 @@ async function loadTeam() {
 //  Bonos por carreras de la temporada
 // ======================================================================
 
-const euros = (n) => `${Number(n || 0).toLocaleString('es-ES')}\u00a0€`;
 const bonusCfg = (year) => bonusConfigFor(S.data?.settings?.bonus, year);
 
 /** Barra de progreso con las marcas de los tramos y del mínimo. */
@@ -6258,19 +5626,6 @@ function askNote(name, current = '') {
   });
 }
 
-/** Foto a JPEG reducido (máx. 1280 px) como data-URL: unos 150–250 KB, para no gastar espacio. */
-async function photoToJpeg(file, max = 1280, { limit = 800000, q0 = 0.8, qMin = 0.6, tries = 4 } = {}) {   // limit: tamaño máximo del texto de la foto; q0/qMin: calidad JPEG
-  const img = await createImageBitmap(file);
-  let k = Math.min(1, max / Math.max(img.width, img.height)), q = q0, out = '';
-  for (let i = 0; i < tries; i++) {
-    const c = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * k), height: Math.round(img.height * k) });
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    out = c.toDataURL('image/jpeg', q);
-    if (out.length <= limit) return out;
-    k *= 0.8; q = Math.max(qMin, q - 0.05);
-  }
-  throw new Error('La foto es demasiado grande: prueba con otra.');
-}
 /** Datos de la carrera y del resultado del corredor que acompañan a su crónica (los pone la app, no hay que escribirlos). */
 function chroDataOf(x) {
   const d = S.runnerData; if (!d) return null;
@@ -6461,7 +5816,6 @@ function sinceClosing(live, frozen) {
 }
 
 const signEuros = (n) => (n > 0 ? `+${euros(n)}` : n < 0 ? `−${euros(-n)}` : euros(0));
-const dateEs = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
 const podText = (r) => (r.podiums ? `${r.p[0] ? '🥇' + r.p[0] + ' ' : ''}${r.p[1] ? '🥈' + r.p[1] + ' ' : ''}${r.p[2] ? '🥉' + r.p[2] : ''}` : '—');
 const barOf = (b) => `<div class="rp-bar ${b.reach ? (b.tier ? 'ok' : 'mid') : 'low'}"><i style="width:${Math.min(100, Math.round((b.count / b.top) * 100))}%"></i></div>`;
 const barText = (b) => `${b.count}${b.extra ? ` (+${b.extra} plus)` : ''} · ${b.reach ? '✅ mínimo' : `⚠️ faltan ${b.missing}`}${b.tier ? ` · tramo ${b.tier}` : ''}${b.planned ? ` · ${b.planned} inscrita${b.planned === 1 ? '' : 's'}` : ''}`;
@@ -7026,31 +6380,10 @@ const actions = {
     render();
   },
   'cro-filter'(el) { S.chroF = el.dataset.f; render(); },
-  'media-f'(el) { S.mediaF = el.dataset.f; render(); },
   'circuit-pick'(el) {
     const inp = $app.querySelector('input[data-rf="circuit"], input[data-f="circuit"]'); if (!inp) return;
     inp.value = el.dataset.v; (S.rdraft && inp.dataset.rf ? S.rdraft : S.draft).circuit = el.dataset.v;
     const box = $app.querySelector('[data-circ-assist]'); if (box) box.innerHTML = circuitAssist(el.dataset.v);
-  },
-  'media-csv'() { download(`monzon-medios-${S.year}.csv`, mediaCsv(S.year), 'text/csv;charset=utf-8'); },
-  async 'media-add'(el) {
-    const r = seasonRaces(S.data.races, S.data.registrations, S.year, todayISO()).find((x) => x.key === el.dataset.key); if (!r) return;
-    const v = await askMedia(r, null); if (!v || v === 'del') return;
-    const { photo, ...row } = v;
-    await run(async () => { const id = await api.saveMedia({ race_key: r.key, race_name: r.name, race_date: r.date, ...row }); if (photo) await saveMediaPhotoSafe(id, photo); await reload(); }, '📰 Aparición anotada');
-    render();
-  },
-  async 'media-edit'(el) {
-    const m = (S.data.media || []).find((x) => x.id === el.dataset.id); if (!m) return;
-    const v = await askMedia({ name: m.race_name, date: m.race_date }, m); if (!v) return;
-    if (v === 'del') { if (!await confirmAction('Borrar la aparición', `Se quitará <b>${esc(m.medium)}</b> de «${esc(m.race_name)}».`, 'Sí, borrar')) return; await run(async () => { await api.deleteMedia(m.id); await reload(); }, 'Aparición borrada'); }
-    else { const { photo, ...row } = v; await run(async () => { await api.saveMedia({ id: m.id, ...row }); if (photo !== undefined && (photo || m.has_photo)) await saveMediaPhotoSafe(m.id, photo); S.mediaPhotos = undefined; await reload(); }, 'Aparición guardada'); }
-    render();
-  },
-  async 'media-photo'(el) {   // la foto de una aparición, en grande
-    const m = (S.data.media || []).find((x) => x.id === el.dataset.id); if (!m) return;
-    const d = await api.getMediaPhoto(m.id).catch(() => null); if (!d) return toast('No se pudo cargar la foto', true);
-    await infoDialog(m.medium, `<p class="muted small">${esc(m.race_name)} · ${esc(formatDate(m.published_on, false))}</p><img class="md-big" src="${esc(d)}" alt="Foto de la noticia en ${esc(m.medium)}">${m.url ? `<p><a href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">${ico('link')} Abrir el enlace</a></p>` : ''}`);
   },
   async 'cro-refresh'() { await loadChroPosts(true); render(); },
   async 'cro-open'(el) { await openChroPost(el.dataset.id); },
@@ -7172,7 +6505,6 @@ const actions = {
     if (S.regView === 'cal' && S.runnerData && !S.team && (S.code || S.previewCode)) loadTeam();
     render();
   },
-  'fed-seguro'(el) { S.fedSeguro = el.dataset.f; store.set(FED_KEY, S.fedSeguro); render(); },
   'mate-open'(el) { openMate(el.dataset.id); },
   async 'dir-link-edit'() {
     const prev = S.data?.settings?.enlaces_direccion || {};
@@ -7183,7 +6515,6 @@ const actions = {
     await run(async () => { await api.saveSetting('enlaces_direccion', { ...prev, ropa_respuestas: url || null }); await reload(); }, url ? 'Enlace guardado' : 'Enlace quitado');
     render();
   },
-  'copy-text'(el) { copyText(el.dataset.text, el.dataset.msg || 'Copiado'); },
   'mod-filter'(el) {
     S.mod = el.dataset.m; S.sub = 'all'; S.calDay = null; store.set(MOD_KEY, S.mod); render();
   },
@@ -7325,94 +6656,6 @@ const actions = {
   async 'pub-story-manual'(el) { await setPostedKeys([el.dataset.key], true); toast('Marcada como publicada'); },
   async 'pub-orphans-del'() { await setPostedKeys(pubAudit(S.year).orphans.map((o) => o.key), false); toast('Marcas quitadas'); },
   'print-report'() { window.print(); },
-  // ---- Mi ropa (corredor) ----
-  'mr-add'(el) { const d = S.cloDraft[el.dataset.line]; d.ext.push({ item: el.dataset.item, size: '', qty: 1 }); render(); },
-  'mr-qty'(el) {
-    const line = el.dataset.line, d = S.cloDraft[line], e = d.ext[Number(el.dataset.i)]; if (!e) return;
-    const it = S.clo.items.find((i) => i.id === e.item), used = d.ext.filter((x) => x.item === e.item).reduce((t, x) => t + x.qty, 0);
-    const step = Number(el.dataset.d);
-    if (step > 0 && used >= (it?.max_extra ?? 10)) return;
-    e.qty = Math.max(1, Math.min(20, e.qty + step)); render();
-  },
-  'mr-del'(el) { S.cloDraft[el.dataset.line].ext.splice(Number(el.dataset.i), 1); render(); },
-  async 'mr-save'(el) {
-    if (cloStale()) { await loadClothing(true); return; }
-    const line = el.dataset.line, d = S.cloDraft[line], items = S.clo.items.filter((i) => i.line === line);
-    const p = draftProblem(items, d); if (p) { toast(p, true); return; }
-    const had = S.clo.orders.some((o) => o.line === line);
-    const okd = await run(async () => { await api.runnerClothingSave(S.code, line, linesFromDraft(d), d.note.trim()); return true; }, had ? 'Cambios guardados' : 'Pedido enviado. ¡Gracias!');
-    if (okd) { await loadKit(); await loadClothing(true); window.scrollTo(0, 0); }
-  },
-  async 'mr-cancel'(el) {
-    const line = el.dataset.line;
-    if (!await confirmAction('Anular mi pedido', `Se borrará tu pedido de <b>${esc(ropaLineTitle(line).toLowerCase())}</b>. Podrás hacer otro mientras esté abierto.`, 'Anular pedido')) return;
-    const okd = await run(async () => { await api.runnerClothingSave(S.code, line, [], null); return true; }, 'Pedido anulado');
-    if (okd) await loadClothing(true);
-  },
-  // ---- Mi ropa (dirección) ----
-  'ra-pdf'() { window.print(); },
-  'ra-xlsx'(el) {
-    const line = el.dataset.line, L = S.cloAdmin.lines.find((l) => l.line === line), camp = ropaCamp(line);
-    const name = `ropa-${line}-${camp}`.toLowerCase().replace(/[^a-z0-9-]+/g, '-');
-    download(`${name}.xlsx`, makeXlsx(sheetWorkbook(adminRopaSheet(line, camp), `${L.title} ${camp} · Club Ciclista Monzón`)), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  },
-  async 'ra-paid'(el) {
-    const o = S.cloAdmin.orders.find((x) => x.id === el.dataset.id); if (!o) return;
-    const paid = !o.paid;
-    const okd = await run(async () => { await api.setClothingPaid(o.id, paid); return true; }, paid ? 'Marcado como pagado' : 'Marcado como pendiente');
-    if (okd) { o.paid = paid; o.paid_on = paid ? todayISO() : null; render(); }
-  },
-  async 'ra-open'(el) {
-    const line = el.dataset.line, L = S.cloAdmin.lines.find((l) => l.line === line);
-    if (L.is_open && !await confirmAction('Cerrar el pedido', 'Los corredores ya no podrán hacer ni cambiar pedidos. Lo puedes volver a abrir cuando quieras.', 'Cerrar pedido', 'primary')) return;
-    const okd = await run(async () => { await api.saveClothingLine(line, { is_open: !L.is_open }); return true; }, L.is_open ? 'Pedido cerrado' : 'Pedido abierto');
-    if (okd) await loadClothingAdmin();
-  },
-  async 'ra-line'(el) {
-    const line = el.dataset.line, L = S.cloAdmin.lines.find((l) => l.line === line);
-    const fd = await askForm(`Datos: ${L.title}`, `<label class="flabel-l">Nombre<input name="title" required maxlength="80" value="${esc(L.title)}"></label>
-      <label class="flabel-l">Pedido (temporada)<input name="campaign" required maxlength="40" value="${esc(L.campaign)}"></label>
-      <p class="hint">Si lo cambias (por ejemplo de «2027» a «2028») empieza un pedido nuevo y vacío. Los anteriores no se borran: los podrás seguir viendo aquí.</p>
-      <label class="flabel-l">Plazo para pedir <small class="muted">(opcional)</small><input type="date" name="deadline" value="${esc(L.deadline || '')}"></label>
-      <label class="flabel-l">Texto para los corredores <small class="muted">(opcional)</small><textarea name="info" rows="3" maxlength="500">${esc(L.info || '')}</textarea></label>`);
-    if (!fd) return;
-    const patch = { title: String(fd.get('title')).trim(), campaign: String(fd.get('campaign')).trim(), deadline: fd.get('deadline') || null, info: String(fd.get('info') || '').trim() || null };
-    if (!patch.title || !patch.campaign) return toast('Pon el nombre y el pedido.', true);
-    if (patch.campaign !== L.campaign && !await confirmAction('Empezar un pedido nuevo', `Pasas de «${esc(L.campaign)}» a «${esc(patch.campaign)}»: los corredores verán un pedido vacío. El de «${esc(L.campaign)}» queda guardado.`, 'Sí, empezar', 'primary')) return;
-    const okd = await run(async () => { await api.saveClothingLine(line, patch); return true; }, 'Guardado');
-    if (okd) { if (S.cloCamp) delete S.cloCamp[line]; await loadClothingAdmin(); }
-  },
-  async 'ra-item'(el) {
-    const line = el.dataset.line, it = el.dataset.id ? S.cloAdmin.items.find((i) => i.id === el.dataset.id) : null, eq = line === 'equipo';
-    S.cloCatOpen = true;
-    const v = (k, def = '') => esc(it ? (it[k] ?? def) : def);
-    const num = (name, label, val, attrs = '') => `<label class="flabel-l">${label}<input type="number" name="${name}" value="${esc(val)}" ${attrs}></label>`;
-    const fd = await askForm(it ? `Cambiar ${it.name}` : 'Añadir prenda', `<label class="flabel-l">Nombre<input name="name" required maxlength="80" value="${v('name')}"></label>
-      <div class="grid2"><label class="flabel-l">Referencia<input name="ref" maxlength="40" value="${v('ref')}"></label>
-        ${num('sort', 'Orden', it ? it.sort : S.cloAdmin.items.filter((i) => i.line === line).length + 1, 'min="0" max="999" step="1"')}</div>
-      <div class="grid2">${num('price', eq ? 'Precio del extra (€)' : 'Precio (€)', it ? it.price : '', 'min="0" max="10000" step="0.01" required inputmode="decimal"')}
-        ${num('old_price', 'Precio sin ayuda del club, tachado (€)', it?.old_price ?? '', 'min="0" max="10000" step="0.01" inputmode="decimal"')}</div>
-      <label class="flabel-l">Detalle <small class="muted">(opcional: ajuste, temperatura…)</small><input name="info" maxlength="120" value="${v('info')}" placeholder="Regular fit · -2 a 12 ºC"></label>
-      <label class="flabel-l">Tallas <small class="muted">(separadas por comas)</small><input name="sizes" required value="${esc((it?.sizes || DEFAULT_SIZES).join(', '))}"></label>
-      ${eq ? `<p class="flabel">Unidades que incluye cada contrato</p><div class="grid3">${num('incl_nuevo', 'Nuevo', it?.incl_nuevo ?? 0, 'min="0" max="5" step="1"')}${num('incl_renovacion', 'Renovación', it?.incl_renovacion ?? 0, 'min="0" max="5" step="1"')}${num('incl_sin_licencia', 'Sin licencia', it?.incl_sin_licencia ?? 0, 'min="0" max="5" step="1"')}</div>
-        <label class="flabel-l">La talla pasa a la ficha como<select name="kit_col"><option value="">—</option>${[['kit_jersey', 'Maillot'], ['kit_bibs', 'Culot'], ['kit_socks', 'Calcetines']].map(([k, l]) => `<option value="${k}"${it?.kit_col === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
-      ${num('max_extra', eq ? 'Máximo de extras por corredor (0 = no se vende)' : 'Máximo por corredor', it?.max_extra ?? (eq ? 3 : 10), 'min="0" max="20" step="1"')}
-      <label class="check"><input type="checkbox" name="active"${!it || it.active ? ' checked' : ''}> Se puede pedir</label>`, 'Guardar', it ? '<button value="del" class="btn danger ghost" formnovalidate>Borrar</button>' : '');
-    if (!fd) return;
-    if (fd.action === 'del') {
-      if (!await confirmAction('Borrar prenda', `Se borrará <b>${esc(it.name)}</b>. Si ya está en algún pedido no se podrá: entonces desactívala.`, 'Borrar')) return;
-      if (await run(async () => { await api.deleteClothingItem(it.id); return true; }, 'Prenda borrada')) await loadClothingAdmin();
-      return;
-    }
-    const n = (k, d = 0) => { const x = fd.get(k); return x === null || x === '' ? d : Number(x); };
-    const sizes = parseSizes(fd.get('sizes'));
-    if (!sizes.length) return toast('Pon al menos una talla.', true);
-    const row = { line, name: String(fd.get('name')).trim(), ref: String(fd.get('ref') || '').trim() || null, info: String(fd.get('info') || '').trim() || null, price: round2(n('price')), old_price: fd.get('old_price') ? round2(n('old_price')) : null,
-      sizes, max_extra: Math.round(n('max_extra', 10)), sort: Math.round(n('sort')), active: fd.get('active') === 'on',
-      ...(eq ? { incl_nuevo: Math.round(n('incl_nuevo')), incl_renovacion: Math.round(n('incl_renovacion')), incl_sin_licencia: Math.round(n('incl_sin_licencia')), kit_col: fd.get('kit_col') || null } : {}) };
-    if (it) row.id = it.id;
-    if (await run(async () => { await api.saveClothingItem(row); return true; }, 'Prenda guardada')) await loadClothingAdmin();
-  },
   'ig-period'(el) { S.igPeriod = el.dataset.p; render(); },
   'net-filter'(el) { S.netFilter = el.dataset.f; S.netMore = false; render(); },
   'net-range'(el) { S.netAll = el.dataset.w === '1'; S.netMore = false; render(); },
@@ -8411,6 +7654,10 @@ document.getElementById('dialog').addEventListener('click', (ev) => {
 });
 window.addEventListener('hashchange', onRoute);
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); S.installEvt = e; if (S.runnerData) render(); });
+
+// Lo que las pantallas de js/pantallas/ necesitan de este archivo y el núcleo (js/core.js) no puede importar.
+Object.assign(ui, { api, render, frame, previewBanner, onRoute, loadKit, runnersTabs, reload, netTabs });
+for (const m of [ropa, medios, accidente]) { Object.assign(actions, m.actions); Object.assign(screenViews.admin, m.views?.admin); }
 
 // ---------- arranque ----------
 
