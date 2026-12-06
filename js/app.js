@@ -2619,12 +2619,23 @@ function miRopaSection() {
   const totals = orders.map((o) => ({ o, t: orderTotals(o.lines) }));
   const due = totals.filter(({ o, t }) => !o.paid && t.amount > 0).reduce((n, { t }) => n + t.amount, 0);
   const peek = `${orders.length} pedido${orders.length === 1 ? '' : 's'} · ${due ? `por pagar ${eur2(due)}` : 'todo pagado'}`;
+  const order = new Map(c.items.map((i, k) => [i.id, k]));
+  const sorted = (ls) => [...ls].sort((a, b) => (order.get(a.item) ?? 99) - (order.get(b.item) ?? 99) || String(a.size).localeCompare(String(b.size)));
+  const row = (l, inc) => `<li><span>${l.qty} × ${esc(byId.get(l.item)?.name || 'Prenda')} <small>talla ${esc(l.size || '—')}</small></span><b>${inc ? '' : eur2(l.qty * l.unit_price)}</b></li>`;
+  /** Primero lo incluido en el contrato y después lo que se paga, en dos bloques. */
+  const rowsOf = (o) => {
+    const inc = sorted(o.lines.filter((l) => l.included)), ext = sorted(o.lines.filter((l) => !l.included));
+    const list = (ls, inc2) => `<ul class="mr-rows">${ls.map((l) => row(l, inc2)).join('')}</ul>`;
+    if (!inc.length) return list(ext, false);
+    return `<h4 class="mrt-sub">Incluido en tu contrato <small>${inc.reduce((n, l) => n + l.qty, 0)} prendas · no se paga</small></h4>${list(inc, true)}
+      ${ext.length ? `<h4 class="mrt-sub pay">Lo que pagas tú <small>${ext.reduce((n, l) => n + l.qty, 0)} prendas de más</small></h4>${list(ext, false)}` : ''}`;
+  };
   const card = ({ o, t }) => {
     const L = c.lines.find((l) => l.line === o.line), edit = !o.paid && L?.is_open && !S.preview;
     const pay = o.paid ? `<span class="mr-pill ok">${ico('check')}Pagado</span>` : t.amount > 0 ? `<span class="mr-pill todo">Por pagar ${eur2(t.amount)}</span>` : `<span class="mr-pill ok">${ico('check')}Nada que pagar</span>`;
     return `<article class="mrt-order"><h3>${ROPA_ICON[o.line]} ${esc(L?.title || 'Pedido')}${o.campaign ? ` <small>${esc(o.campaign)}</small>` : ''}</h3>
       <p class="mrt-st">${pay}</p>
-      <ul class="mr-rows">${o.lines.map((l) => `<li><span>${l.qty} × ${esc(byId.get(l.item)?.name || 'Prenda')} <small>talla ${esc(l.size || '—')}</small></span><b>${l.included ? 'Incluida' : eur2(l.qty * l.unit_price)}</b></li>`).join('')}</ul>
+      ${rowsOf(o)}
       <p class="mr-big"><span>${o.line === 'equipo' ? 'Extras' : 'Total'}</span><b>${eur2(t.amount)}</b></p>
       ${o.note ? `<p class="hint">Observaciones: ${esc(o.note)}</p>` : ''}
       <a class="btn ghost small mrt-go" href="${runnerHref('ropa')}/${o.line}">${edit ? 'Cambiar el pedido' : 'Ver el pedido'} ›</a></article>`;
