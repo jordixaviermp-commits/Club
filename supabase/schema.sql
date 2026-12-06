@@ -2982,3 +2982,8 @@ begin
   where id = r.id;
 end $$;
 grant execute on function public.runner_clothing_save(text, text, jsonb, text) to anon, authenticated;
+
+-- Solo rellena los que aún no tienen texto, así no pisa lo que se haya escrito a mano en el catálogo.
+update public.clothing_items set info = 'Modelo Carrera' where line = 'equipo' and name = 'Maillot' and info is null;
+update public.clothing_items set info = 'Modelo Absolute' where line = 'equipo' and name = 'Culotte' and info is null;
+update public.clothing_items set info = 'Modelo Vortex' where line = 'equipo' and name = 'Calcetines aero (par)' and info is null;

@@ -482,8 +482,8 @@ export function demoApi(storage = globalThis.localStorage) {
         it('invierno', 'Chaqueta Artic', null, 65, null, 1, { sizes: [...big, '5XL', '6XL'], info: 'Regular fit · -2 a 12 ºC' }), it('invierno', 'Chaqueta Skimo', null, 80, null, 2, { sizes: [...big, '5XL', '6XL'], info: 'Perfect fit · 0 a 12 ºC' }),
         it('invierno', 'Maillot largo Hyder', null, 50, null, 3, { sizes: big, info: 'Perfect fit · 8 a 16 ºC' }), it('invierno', 'Chaqueta contra lluvia ligera Selkie', null, 60, null, 4, { sizes: big, info: 'Regular fit · 8 a 16 ºC' }),
         it('invierno', 'Culotte largo Absolute', null, 65, null, 5, { sizes: big, info: '0 a 15 ºC' }), it('invierno', 'Guante invierno Grizzly', null, 25, null, 6, { sizes: big.slice(0, 7), info: '5 a 12 ºC' }),
-        it('equipo', 'Maillot', null, 25, null, 1, { incl_nuevo: 2, incl_renovacion: 1, max_extra: 3, kit_col: 'kit_jersey' }), it('equipo', 'Culotte', null, 40, null, 2, { incl_nuevo: 2, incl_renovacion: 1, max_extra: 3, kit_col: 'kit_bibs' }),
-        it('equipo', 'Manga larga Hyder', null, 45, null, 3, { incl_nuevo: 1, max_extra: 3 }), it('equipo', 'Calcetines aero (par)', null, 15, null, 4, { sizes: sz.slice(0, 6), incl_nuevo: 1, incl_renovacion: 1, max_extra: 3, kit_col: 'kit_socks' }),
+        it('equipo', 'Maillot', null, 25, null, 1, { info: 'Modelo Carrera', incl_nuevo: 2, incl_renovacion: 1, max_extra: 3, kit_col: 'kit_jersey' }), it('equipo', 'Culotte', null, 40, null, 2, { info: 'Modelo Absolute', incl_nuevo: 2, incl_renovacion: 1, max_extra: 3, kit_col: 'kit_bibs' }),
+        it('equipo', 'Manga larga Hyder', null, 45, null, 3, { incl_nuevo: 1, max_extra: 3 }), it('equipo', 'Calcetines aero (par)', null, 15, null, 4, { info: 'Modelo Vortex', sizes: sz.slice(0, 6), incl_nuevo: 1, incl_renovacion: 1, max_extra: 3, kit_col: 'kit_socks' }),
         it('equipo', 'Camiseta del sponsor', null, 0, null, 5, { sizes: sz.slice(0, 6), incl_nuevo: 1, incl_renovacion: 1, incl_sin_licencia: 1, max_extra: 0 })];
       d.clothing_orders = []; d.clothing_order_lines = []; save();
     }
