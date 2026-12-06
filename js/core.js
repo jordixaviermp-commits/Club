@@ -173,6 +173,8 @@ export async function photoToJpeg(file, max = 1280, { limit = 800000, q0 = 0.8, 
   throw new Error('La foto es demasiado grande: prueba con otra.');
 }
 
+export async function copyText(t, okMsg) { try { await navigator.clipboard.writeText(t); toast(okMsg); } catch { prompt('Copia el texto:', t); } }
+
 // Lo que vive en app.js y las pantallas necesitan: se enchufa una vez al arrancar (ver el final de app.js).
 export const ui = { api: null, render: null, frame: null, previewBanner: null, onRoute: null, loadKit: null, runnersTabs: null, reload: null, netTabs: null };
 // Pantallas de la dirección por ruta (#/medios…): cada módulo de js/pantallas/ aporta las suyas y render() las suma a su tabla.

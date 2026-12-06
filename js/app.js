@@ -11,7 +11,8 @@ import { FEDERACIONES, ORDEN_FEDERACIONES } from './seguros.js';
 import { ENLACES_CONTRATO } from './enlaces.js';
 import { ORIGEN, FACTOR_CARRETERA, distanceKm, placeCoords, geoKey, pickGeocode } from './viajes.js';
 import { VERSION } from './version.js';
-import { store, CODE_KEY, VIEW_KEY, FED_KEY, MOD_KEY, FAVMOD_KEY, S, esc, icon, ICO, ico, runnerHref, parseRoute, go, toast, choose, confirmAction, download, run, ui, screenViews, infoDialog, yearPicker, photoToJpeg } from './core.js';
+import { store, CODE_KEY, VIEW_KEY, FED_KEY, MOD_KEY, FAVMOD_KEY, S, esc, icon, ICO, ico, runnerHref, parseRoute, go, toast, choose, confirmAction, download, run, ui, screenViews, infoDialog, yearPicker, photoToJpeg, copyText } from './core.js';
+import * as accidente from './pantallas/accidente.js';
 import * as medios from './pantallas/medios.js';
 import * as ropa from './pantallas/ropa.js';
 import { ROPA_LINES, ROPA_GROUPS, ROPA_ICON, groupOf, CONTRACT_LABEL, DEFAULT_SIZES, draftFromOrder, linesFromDraft, draftProblem, orderTotals, clothingSheet, sheetWorkbook, parseSizes, round2 } from './ropa.js';
@@ -743,7 +744,7 @@ function render() {
   const admin = S.session?.isAdmin;
   let html;
   if (view === 'entrar') html = viewLogin();
-  else if (view === 'accidente' && (admin || S.code)) html = viewAccident();
+  else if (view === 'accidente' && (admin || S.code)) html = accidente.viewAccident();
   else if (admin) {
     html = ({
       '': viewToday, hoy: viewToday, movimientos: viewMovements, mensajes: viewMessages, calidad: viewQuality, actividad: viewActivity,
@@ -801,78 +802,6 @@ function initPager() {
     clearTimeout(t); t = setTimeout(fitPager, 60);
   }, { passive: true, capture: true });
   if (window.ResizeObserver) { const ro = new ResizeObserver(() => fitPager()); [...pg.children].forEach((c) => ro.observe(c)); }
-}
-
-// ---------- En caso de accidente ----------
-const telHref = (t) => 'tel:' + String(t).replace(/[^\d+]/g, '');
-const copyBtn = (text, msg) => `<button class="btn small ghost" data-act="copy-text" data-text="${esc(text)}" data-msg="${esc(msg)}">Copiar</button>`;
-const telBtn = (t) => `<a class="btn primary big" href="${telHref(t.numero)}">📞 Llamar · ${esc(t.numero)}${t.etiqueta ? ` (${esc(t.etiqueta)})` : ''}</a>`;
-const mailBtn = (c, verbo = 'Escribir a') => `<a class="btn primary big" href="mailto:${esc(c.para)}?subject=${encodeURIComponent(c.asunto || '')}">✉️ ${verbo} ${esc(c.para)}</a>
-  <p class="sos-row"><span>${esc(c.para)}</span>${copyBtn(c.para, 'Correo copiado')}</p>`;
-const polizaRow = (etiqueta, valor, msg = 'Número de póliza copiado') => `<p class="sos-row"><span>${esc(etiqueta)}:<br><b class="sos-num">${esc(valor)}</b></span>${copyBtn(valor, msg)}</p>`;
-/** Enlaces a PDF: con `download`, un toque los descarga (en algunos móviles se abren en el visor, que también deja guardarlos). */
-const pdfLinks = (list = []) => list.map((l) => `<a class="btn" href="${esc(l.href)}" download="${esc(l.href.split('/').pop())}" target="_blank" rel="noopener noreferrer">${esc(l.etiqueta)} ⬇️</a>`).join('');
-/** Todos los documentos de una federación en un solo sitio, para descargarlos. */
-function accidentDocs(fed) {
-  const docs = [...(fed.imagen ? [{ etiqueta: '🖼️ Imagen resumen', href: fed.imagen }] : []), ...(fed.accidente.pdfs || []), ...(fed.rc.pdfs || [])];
-  if (!docs.length) return '';
-  return `<section class="card sos-card"><h2>📥 Documentos para descargar</h2>
-    <p class="hint">Descárgalos con cobertura y los tendrás en el móvil por si los necesitas sin ella.</p>${pdfLinks(docs)}</section>`;
-}
-
-/** Imagen resumen de la federación elegida (se genera con scripts/imagenes-seguros.mjs). */
-const accidentImage = (fed) => (fed.imagen ? `<section class="card sos-card sos-img"><h2>🖼️ Resumen en una imagen</h2>
-  <a href="${esc(fed.imagen)}" target="_blank" rel="noopener noreferrer"><img src="${esc(fed.imagen)}" alt="Qué hacer en caso de accidente con licencia ${esc(fed.corto.toLowerCase())}: llamar a Gerosalud al 981 941 111 antes de ir al médico, enviar el parte y pedir autorización para más asistencia"></a>
-  <a class="btn primary" href="${esc(fed.imagen)}" download="${esc(fed.imagen.split('/').pop())}">⬇️ Descargar la imagen</a>
-  <p class="hint">Tócala para verla a tamaño completo. Guárdala en tu galería y la tendrás también sin cobertura.</p></section>` : '');
-
-function accidentSteps(a) {
-  return `${a.aviso ? `<p class="card sos-urgent">⚠️ <b>${esc(a.aviso)}</b></p>` : ''}
-    ${a.pasos.map((p, i) => `<section class="card sos-card">
-      <h2><span class="sos-n">${i + 1}</span> ${esc(p.titulo)}</h2>
-      <p>${esc(p.texto)}</p>
-      ${p.tel ? telBtn(p.tel) : ''}
-      ${[].concat(p.correo || []).map((c) => mailBtn(c)).join('')}
-      ${p.copia ? polizaRow(p.copia.etiqueta, p.copia.valor, p.copia.msg) : ''}
-      ${pdfLinks(p.enlaces)}</section>`).join('')}
-    ${a.avisoFinal ? `<p class="card warn">${esc(a.avisoFinal)}</p>` : ''}
-    ${a.resumen ? `<section class="card sos-card"><h2>📋 Qué cubre el seguro (resumen)</h2>
-      <ul class="bullets">${a.resumen.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-      <p class="hint">Es un resumen: manda siempre el texto de la póliza.</p>${pdfLinks(a.pdfs)}</section>` : ''}`;
-}
-
-function accidentRc(rc) {
-  return `<section class="card sos-card">
-    <h2>🛡️ Responsabilidad civil</h2>
-    <p>Si el daño lo has causado tú a otra persona o a sus cosas.</p>
-    ${polizaRow(`Póliza ${rc.aseguradora}`, rc.poliza)}
-    ${rc.datos?.length ? `<ul class="bullets">${rc.datos.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
-    ${rc.antes ? `<p><b>${esc(rc.antes)}</b></p>` : ''}
-    ${(rc.casos || []).map((c) => `<details class="sos-case"><summary><b>${esc(c.titulo)}</b></summary>
-      <p>${esc(c.antes)}</p>
-      <p class="hint"><b>Entrega junta, a la federación:</b></p>
-      <ol class="bullets">${c.adjuntar.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></details>`).join('')}
-    ${rc.tel ? telBtn(rc.tel) : ''}
-    ${pdfLinks(rc.pdfs)}
-    ${rc.correo ? mailBtn(rc.correo, 'Enviar a') : ''}
-  </section>`;
-}
-
-function viewAccident() {
-  const back = S.session?.isAdmin ? '#/inscripciones' : runnerHref('mi');
-  const fed = FEDERACIONES[S.fedSeguro];
-  const chips = `<p class="hint sos-pick">Mi licencia es de la federación:</p>
-    <div class="modbar fedbar" role="group" aria-label="Federación de tu licencia">${ORDEN_FEDERACIONES.map((id) =>
-      `<button class="chip modchip${S.fedSeguro === id ? ' on' : ''}" data-act="fed-seguro" data-f="${id}" aria-pressed="${S.fedSeguro === id}">${esc(FEDERACIONES[id].corto)}</button>`).join('')}</div>`;
-  return frame('Accidente', `
-    <p class="card sos-urgent">🚨 <b>Urgencia grave: llama primero al 112.</b> Lo de abajo es para comunicar el accidente al seguro de la federación.</p>
-    ${chips}
-    ${fed ? `${accidentImage(fed)}
-      ${accidentSteps(fed.accidente)}
-      ${accidentRc(fed.rc)}
-      ${accidentDocs(fed)}
-      <p class="hint center">Datos de la ${esc(fed.nombre)}. Si tu licencia es de otra federación, cambia arriba. Toda la información, en <a href="${esc(fed.info)}" target="_blank" rel="noopener noreferrer">${esc(fed.info.replace('https://', ''))}</a>.</p>`
-      : '<p class="card">👆 <b>Elige la federación de tu licencia</b> (sale en tu carné de federado): el seguro y los pasos cambian. Se recordará en este móvil.</p>'}`, { back });
 }
 
 // ======================================================================
@@ -3026,7 +2955,6 @@ function viewSocial() {
       <div class="row">${chk(x, resKey(x))}<button class="btn small" data-act="soc-copy-res" data-key="${esc(resKey(x))}">📋 Copiar</button></div></article>`).join('') : '<p class="empty">No hay resultados de las últimas semanas.</p>'}`,
   { actions: '<button class="icon-btn" data-act="soc-refresh" aria-label="Actualizar">↻</button>' });
 }
-async function copyText(t, okMsg) { try { await navigator.clipboard.writeText(t); toast(okMsg); } catch { prompt('Copia el texto:', t); } }
 
 /** Dirección: todo lo del encargado de redes en un solo desplegable pequeño (avisarle de las próximas carreras y su enlace). */
 function socialAdminCard() {
@@ -6653,7 +6581,6 @@ const actions = {
     if (S.regView === 'cal' && S.runnerData && !S.team && (S.code || S.previewCode)) loadTeam();
     render();
   },
-  'fed-seguro'(el) { S.fedSeguro = el.dataset.f; store.set(FED_KEY, S.fedSeguro); render(); },
   'mate-open'(el) { openMate(el.dataset.id); },
   async 'dir-link-edit'() {
     const prev = S.data?.settings?.enlaces_direccion || {};
@@ -6664,7 +6591,6 @@ const actions = {
     await run(async () => { await api.saveSetting('enlaces_direccion', { ...prev, ropa_respuestas: url || null }); await reload(); }, url ? 'Enlace guardado' : 'Enlace quitado');
     render();
   },
-  'copy-text'(el) { copyText(el.dataset.text, el.dataset.msg || 'Copiado'); },
   'mod-filter'(el) {
     S.mod = el.dataset.m; S.sub = 'all'; S.calDay = null; store.set(MOD_KEY, S.mod); render();
   },
@@ -7807,7 +7733,7 @@ window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); S.in
 
 // Lo que las pantallas de js/pantallas/ necesitan de este archivo y el núcleo (js/core.js) no puede importar.
 Object.assign(ui, { api, render, frame, previewBanner, onRoute, loadKit, runnersTabs, reload, netTabs });
-for (const m of [ropa, medios]) { Object.assign(actions, m.actions); Object.assign(screenViews.admin, m.views?.admin); }
+for (const m of [ropa, medios, accidente]) { Object.assign(actions, m.actions); Object.assign(screenViews.admin, m.views?.admin); }
 
 // ---------- arranque ----------
 
