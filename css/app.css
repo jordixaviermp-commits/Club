@@ -4029,3 +4029,5 @@ a.mr-card { display: block; color: inherit; text-decoration: none; }
 .mr-card .mt-h h2 { margin: 0; font-size: var(--fs-6); }
 .mr-card .mt-hs { margin-left: .2rem; }
 .ds2 > .mt2 > .card { margin: 0 !important; }
+.mrt-card .mrt-mod { font-weight: 600; }
+.mrt-card .mr-rows small { white-space: nowrap; }
