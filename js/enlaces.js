@@ -12,4 +12,11 @@ export const ENLACES_CONTRATO = [
     boton: 'Pedir ropa del club',
     href: 'https://docs.google.com/forms/d/e/1FAIpQLScTPkYkF04lv5wwHDTUpEFIqzXpRi3f2orhJntCJpkEFRQDTw/viewform',
   },
+  {
+    icono: 'users',   // nombre de un icono de la app (o un emoji)
+    titulo: 'Hazte socio del club',
+    texto: 'En la web del Club Ciclista Monzón tienes cómo hacerte socio: los datos que piden y cómo se tramita. Al pulsar el botón se abre esa página.',
+    boton: 'Hacerme socio',
+    href: 'https://www.clubciclistamonzon.com/hazte-socio/',
+  },
 ];
