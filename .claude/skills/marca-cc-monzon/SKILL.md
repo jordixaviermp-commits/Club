@@ -69,16 +69,27 @@ Segundo motivo: la **silueta del castillo de Monzón** del escudo. Sirve de marc
 - Pendiente: pedir el escudo en SVG para versión en oscuro y para impresión.
 
 ## Tipografía
-- Cuerpo: **Inter** (ya está local en `css/fonts/`).
-- Titulares con carácter: Inter 800, tracking ajustado (`letter-spacing: -.01em`), en minúsculas como el logo o en mayúsculas solo para etiquetas cortas. Cifras grandes con `tnum`.
+Dos sistemas, según el soporte:
+- **App y web:** cuerpo en **Inter** (ya está local en `css/fonts/`).
+- **Historias de Instagram y cartelería de redes:** **Barlow Condensed** (cursiva 800 en títulos), tal como las genera el repositorio Direcci-Hinaco-2 (`assets/fuentes/`). Es la tipografía real de lo que ya se publica; no la sustituyas por Inter.
+- Reglas comunes a ambos:
+- Titulares con carácter en la app: Inter 800, tracking ajustado (`letter-spacing: -.01em`), en minúsculas como el logo o en mayúsculas solo para etiquetas cortas. Cifras grandes con `tnum`.
 - No añadas otra familia sin guardar el archivo en `css/fonts/` con su licencia: la app funciona sin conexión.
+
+## Historias de Instagram
+Las historias **no se diseñan a mano**: las genera `scripts/historia.mjs` en Direcci-Hinaco-2 y salen solas cada día a las 10:17. Desde diciembre de 2026 todas usan la edición **«Pizarra · dorsales»**: una hoja de dorsales numerados sobre la foto de cada corredor, con la tela del maillot en la tarjeta de fecha y datos.
+- Color: pizarra `#284556` y cian del escudo; `#2CC6F2` solo para detalles y el segundo renglón del título; pastilla en `#0A7FA6` para que el texto blanco cumpla contraste.
+- Contenido: solo lo que hay en la ficha de la carrera (circuito, lugar, formato, km, desnivel) y la categoría de cada corredor. No se inventa nada; lo que falta no se pinta.
+- Márgenes de Instagram: nada importante en los 230 px de arriba ni en los 300 de abajo.
+- Fotos: por nombre del corredor, la del banco `fotos/`; sin foto, una genérica. Nunca una con marca de agua de terceros.
+- Reglas completas y lista de revisión: skill `historias-cc-monzon` de ese repositorio. Si cambias el diseño de las historias, empieza por ahí y no inventes un estilo aparte.
 
 ## Patrocinadores
 Los logos de patrocinadores van en su sitio (maillot, sección de patrocinadores) y se muestran siempre tal cual los entrega cada marca. No los recolorees. No pueden condicionar la paleta ni el estilo de la app.
 
 ## Lista antes de dar algo por terminado
 1. ¿Suena a un compañero del club o a un formulario del ayuntamiento?
-2. ¿Usa solo variables de color existentes (o una nueva declarada en `:root` y en el tema oscuro)?
+2. ¿Usa solo variables de color existentes (o una nueva declarada en `:root` y en el tema oscuro)? En historias, los colores de la edición vigente.
 3. ¿Hay al menos un elemento propio (tela, castillo, escudo) en las pantallas de bienvenida o de celebración?
 4. ¿Se ve bien en claro, en oscuro y en móvil estrecho (320 px)?
 5. ¿El logo se ha respetado?
