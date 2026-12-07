@@ -72,9 +72,8 @@ Segundo motivo: la **silueta del castillo de Monzón** del escudo. Sirve de marc
 Dos sistemas, según el soporte:
 - **App y web:** cuerpo en **Inter** (ya está local en `css/fonts/`).
 - **Historias de Instagram y cartelería de redes:** **Barlow Condensed** (cursiva 800 en títulos), tal como las genera el repositorio Direcci-Hinaco-2 (`assets/fuentes/`). Es la tipografía real de lo que ya se publica; no la sustituyas por Inter.
-- Reglas comunes a ambos:
 - Titulares con carácter en la app: Inter 800, tracking ajustado (`letter-spacing: -.01em`), en minúsculas como el logo o en mayúsculas solo para etiquetas cortas. Cifras grandes con `tnum`.
-- No añadas otra familia sin guardar el archivo en `css/fonts/` con su licencia: la app funciona sin conexión.
+- En la app no añadas otra familia sin guardar el archivo en `css/fonts/` con su licencia: funciona sin conexión.
 
 ## Historias de Instagram
 Las historias **no se diseñan a mano**: las genera `scripts/historia.mjs` en Direcci-Hinaco-2 y salen solas cada día a las 10:17. Desde diciembre de 2026 todas usan la edición **«Pizarra · dorsales»**: una hoja de dorsales numerados sobre la foto de cada corredor, con la tela del maillot en la tarjeta de fecha y datos.
