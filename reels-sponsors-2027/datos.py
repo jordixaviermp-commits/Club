@@ -14,15 +14,15 @@ REELS = [
         caption="🏠 @hinacoinmobiliaria sigue con nosotros en 2027.\n\nMás de 20 años construyendo en Huesca y promoviendo obra nueva en Monzón, Huesca y Lleida. Gracias por seguir apostando por nuestro proyecto deportivo. 💙🚴",
     ),
     dict(
-        clave="huescalamagia", nombre="HUESCA LA MAGIA", etiqueta="Tu Provincia · Diputación de Huesca",
-        handle="@huescalamagia", contacto="dphuesca.es", acento=(196, 150, 40),
+        clave="huescalamagia", nombre="HUESCA LA MAGIA", etiqueta="Marca turística de la provincia de Huesca",
+        handle="@huescalamagia", contacto="huescalamagia.es", acento=(255, 228, 166),
         hechos=[
-            "Tu Reto: 8 rutas cicloturistas por las comarcas del Alto Aragón",
-            "1.000 km y casi 14.000 m de desnivel positivo en el programa",
-            "Quebrantahuesos, La Magia del Grial… Huesca, destino ciclista",
+            "Tu Provincia Huesca la Magia: la marca turística de la Diputación de Huesca",
+            "World Travel Awards: mejor destino de turismo de aventura de Europa y del Mundo",
+            "Premio FITUR de Turismo Activo 2026",
         ],
-        caption="🏞️ @huescalamagia sigue con nosotros en 2027.\n\nLa provincia de Huesca es un escenario único para la bici: rutas, montaña y territorio. Gracias por apoyar el ciclismo de base y nuestro proyecto deportivo. 💙🚴",
-        nota="Cifras de «Tu Reto» tomadas de la edición presentada por la DPH el 24/11/2025; revisar si cambian en 2027.",
+        caption="🏞️ @huescalamagia sigue con nosotros en 2027.\n\nTu Provincia Huesca la Magia es la marca turística de la provincia: naturaleza, pueblos con encanto, castillos, nieve y aventura, con reconocimientos como el World Travel Awards y el Premio FITUR de Turismo Activo. Gracias por seguir apoyando nuestro proyecto deportivo y por llevar Huesca por España, Europa y el mundo. 💙",
+        nota="Premios según la nota de prensa de la DPH (01/10/2026); el World Travel Awards es de 2025 según esa misma nota («el pasado año»).",
     ),
     dict(
         clave="pratsadvocats", nombre="PRATS ADVOCATS", etiqueta="Despacho de abogados",

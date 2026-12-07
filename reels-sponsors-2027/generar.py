@@ -354,76 +354,77 @@ def b_hinaco(r):
     return D, runner(bg, items, post=post), 6.5
 
 
-# ------------------------------------------------------------------ 02 HUESCA LA MAGIA · perfil de etapa
+# ------------------------------------------------------------------ 02 HUESCA LA MAGIA · postal turística
 def b_huesca(r):
-    D = 13.6
-    PAPEL, PAPEL2, TINTA, ORO = (245, 237, 219), (229, 215, 188), (28, 26, 24), (176, 128, 24)
-    base = grad(W, H, PAPEL, PAPEL2)
-    AW, AH, AX, AY = 600, 340, 240, 590
-    arco_m = rmask(AW, AH, 300, (True, True, False, False))
-    borde = Image.new("RGB", (AW + 20, AH + 20), ORO)
-    borde_m = rmask(AW + 20, AH + 20, 310, (True, True, False, False))
-    foto_a, foto_b = foto("huescalamagia", "2"), foto("huescalamagia", "1")
-    ctrl = [(0, .10), (.12, .22), (.25, .50), (.38, .36), (.55, .70), (.68, .52), (.82, .95), (1, .60)]
-    xs = np.linspace(0, 1, 240)
-    ev = np.interp(xs, [c[0] for c in ctrl], [c[1] for c in ctrl])
-    ev = np.convolve(np.pad(ev, 6, mode="edge"), np.ones(13) / 13, mode="valid")[: len(xs)]
-    X0, X1, YB, HH = 90, 990, 1420, 250
-    pts = [(X0 + x * (X1 - X0), YB - v * HH) for x, v in zip(xs, ev)]
-    flags = [(0.25, "8", "rutas cicloturistas"), (0.55, "1.000", "kilómetros"), (0.86, "14.000 m", "de desnivel positivo")]
-    T0, T1 = 1.8, 8.4
+    D = 18.0
+    TEAL, SAND = (6, 34, 40), (255, 228, 166)
+    segs = [(0, 1.5, "lanuza", .5, 0), (1.5, 3.0, "ordesa", .4, 0), (3.0, 4.5, "nieve", .5, 0), (4.5, 6.0, "canon", .5, 0),
+            (6.0, 8.8, None, 0, 0), (8.8, 12.4, "lanuza", .3, .62), (12.4, 14.0, "canon", .5, .55), (14.0, D, "ordesa", .3, .78)]
+    fondo = grad(W, H, (10, 54, 60), (4, 24, 30))
+    yy = np.linspace(0, 1, H)[:, None] * np.ones((1, W))
+    m = np.clip(1 - yy / 0.5, 0, 1) * 165 + np.clip((yy - 0.55) / 0.45, 0, 1) * 185
+    scrim = Image.fromarray(m.astype(np.uint8), "L")
+    negro = Image.new("RGB", (W, H), (3, 16, 20))
+    tinte = Image.new("RGB", (W, H), TEAL)
+
+    def render(i, t):
+        s, e, n, px, dim = segs[i]
+        if n is None:
+            return fondo.copy()
+        img = kb(foto("huescalamagia", n), W, H, t - s, e - s + 0.4, 1.0, 1.1, px, 0.5)
+        if dim:
+            return Image.blend(img, tinte, dim)
+        img.paste(negro, (0, 0), scrim)
+        return img
 
     def bg(t):
-        return base.copy()
+        i = max(k for k, sg in enumerate(segs) if sg[0] <= t)
+        img = render(i, t)
+        if i > 0 and t - segs[i][0] < 0.4:
+            img = Image.blend(render(i - 1, segs[i - 1][1] - 0.001), img, eio((t - segs[i][0]) / 0.4))
+        return img
 
-    def pre(img, t):
-        e = eo((t - 0.6) / 0.8)
-        im = kb(foto_a, AW, AH, t, D, 1.0, 1.15)
-        if t > 6.4:
-            im = Image.blend(im, kb(foto_b, AW, AH, t - 6.4, D, 1.0, 1.12), eio((t - 6.4) / 0.8))
-        al = c01((t - 0.5) / 0.6)
-        if al > 0:
-            img.paste(borde, (AX - 10, AY - 10 + int(30 * (1 - e))), borde_m.point(lambda p: int(p * al)))
-            img.paste(im, (AX, AY + int(30 * (1 - e))), arco_m.point(lambda p: int(p * al)))
-        ca = 1 - c01((t - 8.6) / 0.4) if t > 8.6 else 1.0
-        if t >= T0 and ca > 0:
-            p = c01((t - T0) / (T1 - T0))
-            n = max(2, int(p * len(pts)))
-            cv = Image.new("RGBA", (W, 460), (0, 0, 0, 0))
-            d = ImageDraw.Draw(cv)
-            seg = [(x, y - 1000) for x, y in pts[:n]]
-            d.polygon(seg + [(seg[-1][0], YB - 1000), (seg[0][0], YB - 1000)], fill=ORO + (70,))
-            d.line(seg, fill=TINTA + (255,), width=9, joint="curve")
-            d.line([(X0, YB - 1000 + 6), (X1, YB - 1000 + 6)], fill=TINTA + (255,), width=3)
-            for fr, _, _ in flags:
-                if p >= fr:
-                    i = min(len(pts) - 1, int(fr * (len(pts) - 1)))
-                    fx, fy = pts[i][0], pts[i][1] - 1000
-                    d.line([(fx, fy), (fx, fy - 70)], fill=TINTA + (255,), width=5)
-                    d.polygon([(fx, fy - 70), (fx + 46, fy - 55), (fx, fy - 40)], fill=ORO + (255,))
-            paste(img, cv, 0, 1000, ca)
+    def post(img, t):
+        ImageDraw.Draw(img).rectangle((34, 34, W - 35, H - 35), outline=(255, 255, 255), width=3)
 
     items = [
-        It(txt("TU PROVINCIA", fnt("Medium", 38), ORO, 960, track=14), 540, 250, 0.1, anim="fade"),
-        It(txt("HUESCA", fnt("b", 160, "b"), TINTA, 960), 540, 285, 0.2, anim="up"),
-        It(txt("la magia", fnt("bi", 110, "bi"), ORO, 960), 540, 430, 0.5, anim="up"),
+        It(txt("TU PROVINCIA", fnt("Medium", 38), BLANCO, 960, track=14), 540, 262, 0.2, 3.2, anim="fade"),
+        It(txt("HUESCA", fnt("b", 190, "b"), BLANCO, 960), 540, 305, 0.3, 3.2, anim="up"),
+        It(txt("la Magia", fnt("bi", 130, "bi"), SAND, 960), 540, 505, 0.6, 3.2, anim="up"),
+        It(txt(wrap("La marca de turismo de la provincia de Huesca", fnt("SemiBold", 42), 900), fnt("SemiBold", 42), BLANCO, 960), 540, 690, 1.0, 3.2, anim="fade"),
     ]
-    for fr, num, lab in flags:
-        tt = T0 + fr * (T1 - T0)
-        i = min(len(pts) - 1, int(fr * (len(pts) - 1)))
-        lay = Image.new("RGBA", (400, 150), (0, 0, 0, 0))
-        lay.alpha_composite(txt(num, fnt("b", 84, "b"), TINTA, 400), (0, 0))
-        lay.alpha_composite(txt(lab, fnt("Medium", 32), ORO, 400), (0, 92))
-        items.append(It(lay, min(max(pts[i][0], 220), 860), 960, tt, 8.6, anim="pop", out=0.3))
-    items.append(It(txt("Quebrantahuesos · La Magia del Grial", fnt("i", 46, "i"), TINTA, 960), 540, 1455, 8.6, 10.2, anim="fade"))
-    t0 = 10.4
+    for s0, lab in [(0, "Actividades de aventura"), (1.5, "Parques naturales"), (3.0, "Deportes de nieve"), (4.5, "Excursiones")]:
+        items.append(It(pill(lab, fnt("Bold", 46), BLANCO + (255,), TEAL, 40, 16), 540, 1440, s0 + 0.15, s0 + 1.35, anim="up", dur=0.35, out=0.15))
+    # tríptico de postales
+    items.append(It(txt("Pueblos, castillos y montaña", fnt("i", 66, "i"), SAND, 960), 540, 262, 6.1, 8.5, anim="fade"))
+    cards = [("otono", None, -4, 120, 360, "left"), ("alquezar", None, 3, 330, 780, "right"), ("castillo", 0.86, -3, 120, 1200, "left")]
+    for k, (n, rec, ang, x, y, an) in enumerate(cards):
+        im = foto("huescalamagia", n)
+        if rec:
+            im = im.crop((0, 0, im.width, int(im.height * rec)))
+        cw, ch = 640, 390
+        card = rr(cw + 28, ch + 28, BLANCO + (255,), 6)
+        card.paste(kb(im, cw, ch, 0, 1, 1, 1), (14, 14))
+        items.append(It(rotar(card, ang), x, y, 6.2 + k * 0.3, 8.5, anim=an, cx=False, dur=0.5))
+    # premios
+    wl = fit("Mejor destino de turismo de aventura de Europa y del Mundo", "b", 92, 880, 5, 54, "b")
+    wt = txt(wl[1], wl[0], BLANCO, 960, lh=1.08)
+    fl = fit("Premio FITUR de Turismo Activo", "b", 110, 880, 4, 54, "b")
+    ft = txt(fl[1], fl[0], BLANCO, 960, lh=1.08)
     items += [
-        It(txt(wrap("Gracias " + MENSAJE, fnt("i", 56, "i"), 820), fnt("i", 56, "i"), TINTA, 960, lh=1.2), 540, 975, t0, anim="up"),
-        It(pill(r["handle"], fnt("ExtraBold", 54), TINTA + (255,), PAPEL), 540, 1215, t0 + 0.6, anim="pop"),
-        It(txt(r["contacto"], fnt("Medium", 40), ORO, 960), 540, 1340, t0 + 1.0, anim="fade"),
-        It(sello(TINTA, ORO), 220, 1450, t0 + 1.4, anim="up", cx=False),
+        It(txt("WORLD TRAVEL AWARDS", fnt("SemiBold", 40), SAND, 960, track=8), 540, 640, 8.9, 10.7, anim="fade"),
+        It(wt, 540, 710, 9.1, 10.7, anim="up"),
+        It(txt("FITUR · REVISTA AIRELIBRE", fnt("SemiBold", 40), SAND, 960, track=8), 540, 640, 10.9, 12.3, anim="fade"),
+        It(ft, 540, 710, 11.1, 12.3, anim="up"),
+        It(txt("Mejor Producto de Turismo Activo · 2026", fnt("Medium", 44), BLANCO, 960), 540, 710 + ft.height + 24, 11.5, 12.3, anim="fade"),
+        It(txt("Proyectando Huesca por", fnt("Medium", 50), BLANCO, 960), 540, 600, 12.5, 13.9, anim="fade"),
+        It(txt("ESPAÑA", fnt("b", 160, "b"), SAND, 960), 540, 690, 12.6, 13.9, anim="slam", dur=0.35),
+        It(txt("EUROPA", fnt("b", 160, "b"), BLANCO, 960), 540, 880, 12.9, 13.9, anim="slam", dur=0.35),
+        It(txt("EL MUNDO", fnt("b", 160, "b"), SAND, 960), 540, 1070, 13.2, 13.9, anim="slam", dur=0.35),
     ]
-    return D, runner(bg, items, pre=pre), 5.5
+    items += cierre(r, 14.2, 500, fnt("b", 170, "b"), fnt("i", 56, "i"), BLANCO, BLANCO, BLANCO + (255,), TEAL, SAND, BLANCO,
+                    nombre="Tu Provincia Huesca la Magia", fn=fnt("bi", 64, "bi"), cn=SAND, anim_g="up")
+    return D, runner(bg, items, post=post), 1.3
 
 
 # ------------------------------------------------------------------ 03 PRATS · elegante

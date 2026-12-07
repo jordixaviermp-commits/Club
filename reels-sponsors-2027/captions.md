@@ -16,12 +16,12 @@ Más de 20 años construyendo en Huesca y promoviendo obra nueva en Monzón, Hue
 
 🏞️ @huescalamagia sigue con nosotros en 2027.
 
-La provincia de Huesca es un escenario único para la bici: rutas, montaña y territorio. Gracias por apoyar el ciclismo de base y nuestro proyecto deportivo. 💙🚴
+Tu Provincia Huesca la Magia es la marca turística de la provincia: naturaleza, pueblos con encanto, castillos, nieve y aventura, con reconocimientos como el World Travel Awards y el Premio FITUR de Turismo Activo. Gracias por seguir apoyando nuestro proyecto deportivo y por llevar Huesca por España, Europa y el mundo. 💙
 
 #SeguimosJuntos2027 #ClubCiclistaMonzón #Monzón #Huesca #Ciclismo #Patrocinadores
 
 
-> ⚠️ Cifras de «Tu Reto» tomadas de la edición presentada por la DPH el 24/11/2025; revisar si cambian en 2027.
+> ⚠️ Premios según la nota de prensa de la DPH (01/10/2026); el World Travel Awards es de 2025 según esa misma nota («el pasado año»).
 
 
 ## 03 · Prats Advocats  —  `videos/03-pratsadvocats.mp4`
