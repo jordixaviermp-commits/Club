@@ -88,14 +88,14 @@ REELS = [
         caption="🚛 @logicinca sigue con nosotros en 2027.\n\nLogística integral en el polígono La Armentera de Monzón: almacenaje, picking, packaging y expediciones a demanda. Gracias por rodar con nosotros. 💙🚴",
     ),
     dict(
-        clave="pedalstore", nombre="PEDAL STORE", etiqueta="Tienda de bicicletas · Barbastro",
-        handle="@pedal_store_", contacto="C/ Graus, 54 · Barbastro", acento=(70, 70, 76),
+        clave="pedalstore", nombre="PEDAL STORE", etiqueta="Tienda de bicicletas · Barbastro y Logroño",
+        handle="@pedal_store_", contacto="pedalstore.es · 974 31 26 18", acento=(70, 70, 76),
         hechos=[
-            "Todas sus bicicletas son Orbea",
-            "Todos los accesorios para el ciclista",
-            "Orca, Wild, Terra… carretera, MTB y gravel",
+            "Tienda de bicicletas en Barbastro y Logroño",
+            "Taller especializado y asesoramiento real",
+            "Orbea, Scott, Amflow, Crussis… MTB, carretera, gravel y eléctricas",
         ],
-        caption="🔧 @pedal_store_ sigue con nosotros en 2027.\n\nBicis Orbea y todo lo que necesita un ciclista, en Barbastro. Gracias por seguir al pie del cañón con nuestro proyecto deportivo. 💙🚴",
+        caption="🔧 @pedal_store_ sigue con nosotros en 2027.\n\nTienda de bicicletas en Barbastro y Logroño con taller especializado y marcas como Orbea, Scott, Amflow o Crussis. Gracias por seguir al pie del cañón con nuestro proyecto deportivo. 💙🚴",
     ),
     dict(
         clave="fuentesrossello", nombre="FUENTES & ROSSELLÓ", etiqueta="Clínica dental · Manacor y Monzón",
@@ -108,14 +108,14 @@ REELS = [
         caption="🦷 @clinicafuentesyrossellomanacor sigue con nosotros en 2027.\n\nSalud y estética dental en Manacor y Monzón, con la última tecnología y trato cercano. Gracias por apoyar nuestro proyecto deportivo. 💙🚴",
     ),
     dict(
-        clave="talleresblanco", nombre="TALLERES BLANCO", etiqueta="Renault · Dacia · Monzón",
+        clave="talleresblanco", nombre="TALLERES BLANCO", etiqueta="Renault · Dacia · 60 años en Monzón",
         handle="@renaultmonzon", contacto="renaultmonzon.com · 974 401 496", acento=(236, 190, 30),
         hechos=[
             "Concesionario oficial Renault y Dacia",
-            "Taller, recambios y coches de ocasión",
-            "Cobertura en Monzón y en toda la provincia de Huesca",
+            "Celebran en 2026 su 60 aniversario en Monzón",
+            "Taller, recambios y ocasión en toda la provincia de Huesca",
         ],
-        caption="🚗 @renaultmonzon sigue con nosotros en 2027.\n\nServicio oficial Renault y Dacia en Monzón: taller, recambios y ocasión. Gracias por acompañar a nuestro equipo en cada kilómetro. 💙🚴",
+        caption="🚗 @renaultmonzon sigue con nosotros en 2027.\n\nServicio oficial Renault y Dacia en Monzón (60 años en 2026): taller, recambios y ocasión. Gracias por acompañar a nuestro equipo en cada kilómetro. 💙🚴",
     ),
     dict(
         clave="altoaragon", nombre="SUPERMERCADOS ALTOARAGÓN", etiqueta="Los supermercados que cuidan de ti",
@@ -387,17 +387,19 @@ def fotograma(t, C, bg, P):
         fade_out = 1.0 if t < T1 else max(0.0, 1 - (t - T1) / 0.25)
         a = fade_out
         k = entra(0.05)
-        pegar(f, C["pill"], (W - C["pill"].width) // 2, 400 - 40 * (1 - k), a * k)
+        pegar(f, C["pill"], (W - C["pill"].width) // 2, (400 if C["tarjeta_logo"] is None else 290) - 40 * (1 - k), a * k)
         k = ease_back((t - 0.15) / 0.6)
-        pegar(f, C["logo_club"], (W - 300) // 2, 540, a * min(1, k * 2), max(0.01, k))
+        pegar(f, C["logo_club"], (W - 300) // 2, 540 if C["tarjeta_logo"] is None else 400, a * min(1, k * 2), max(0.01, k))
         k = entra(0.55)
         y0 = 920
-        if C["tarjeta_logo"] is not None:
-            pegar(f, C["tarjeta_logo"], (W - 760) // 2, 880 - 50 * (1 - k), a * k)
-            y0 = 1190
-        pegar(f, C["nombre"], 60, y0 + 70 * (1 - k), a * k)
+        hay_logo = C["tarjeta_logo"] is not None
+        if hay_logo:  # el logo ya dice el nombre: se quita el texto repetido
+            pegar(f, C["tarjeta_logo"], (W - 760) // 2, 740 - 50 * (1 - k), a * k)
+            y0 = 1080
+        else:
+            pegar(f, C["nombre"], 60, y0 + 70 * (1 - k), a * k)
         k = entra(1.0)
-        y1 = y0 + C["nombre"].height + 10
+        y1 = y0 + (0 if hay_logo else C["nombre"].height + 10)
         pegar(f, C["etiqueta"], 60, y1 + 40 * (1 - k), a * k)
         k = entra(1.6)
         y2 = y1 + C["etiqueta"].height + 70

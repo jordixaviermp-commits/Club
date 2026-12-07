@@ -55,7 +55,7 @@ Logística integral en el polígono La Armentera de Monzón: almacenaje, picking
 
 🔧 @pedal_store_ sigue con nosotros en 2027.
 
-Bicis Orbea y todo lo que necesita un ciclista, en Barbastro. Gracias por seguir al pie del cañón con nuestro proyecto deportivo. 💙🚴
+Tienda de bicicletas en Barbastro y Logroño con taller especializado y marcas como Orbea, Scott, Amflow o Crussis. Gracias por seguir al pie del cañón con nuestro proyecto deportivo. 💙🚴
 
 #SeguimosJuntos2027 #ClubCiclistaMonzón #Monzón #Huesca #Ciclismo #Patrocinadores
 
@@ -73,7 +73,7 @@ Salud y estética dental en Manacor y Monzón, con la última tecnología y trat
 
 🚗 @renaultmonzon sigue con nosotros en 2027.
 
-Servicio oficial Renault y Dacia en Monzón: taller, recambios y ocasión. Gracias por acompañar a nuestro equipo en cada kilómetro. 💙🚴
+Servicio oficial Renault y Dacia en Monzón (60 años en 2026): taller, recambios y ocasión. Gracias por acompañar a nuestro equipo en cada kilómetro. 💙🚴
 
 #SeguimosJuntos2027 #ClubCiclistaMonzón #Monzón #Huesca #Ciclismo #Patrocinadores
 
