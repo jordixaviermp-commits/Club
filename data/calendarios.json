@@ -1,24 +1,11 @@
 {
- "updated_at": "2026-12-03T06:45:30.774Z",
+ "updated_at": "2026-12-07T05:38:04.158Z",
  "sources": {
   "FCC": "https://www.ciclisme.cat/calendari/tot",
   "FAC": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
  },
  "errors": [],
  "races": [
-  {
-   "source": "FCC",
-   "date": "2026-12-05",
-   "name": "Trobada Circuit BTT Reus",
-   "place": "Reus",
-   "province": "Tarragona",
-   "country": "España",
-   "modality": "BTT",
-   "discipline": "BTT · Promoció",
-   "kind": "Ocio",
-   "info": "",
-   "url": "https://www.ciclisme.cat/cursa/btt/trobada-circuit-btt-reus"
-  },
   {
    "source": "FCC",
    "date": "2026-12-08",
