@@ -12,5 +12,6 @@ llevan barras negras arriba y abajo: recortar al preparar la historia.
 | genericas-carretera/carretera-generica-orbea-maillot-logicinca.jpg | Genérica de carretera sin corredor concreto. Maillot de organización (no del equipo): solo historias (temporal), no posts fijos. |
 | ivan/ivan-xco-dorsal70.jpg | Ivan, MTB (dorsal 70). Captura de Instagram (cuadrada 1080x1080) con contador "1/4" arriba a la derecha e icono de perfil abajo a la izquierda: recortar/tapar al usar. Carreras/resultados de Ivan. |
 | marc-jarne/marc-jarne-xco-dorsal016.jpg | Marc Jarne, MTB (dorsal 016). Captura de Instagram cuadrada con contador "1/5" arriba a la derecha e icono de perfil abajo a la izquierda: recortar/tapar al usar. Primer plano, buena nitidez. |
+| miquel-llaudet/miquel-llaudet-xco.jpg | Miquel Llaudet, MTB (dorsal poco legible). Captura de Instagram cuadrada con contador "1/4" arriba a la derecha: recortar/tapar al usar. Buena nitidez. |
 
 Criterios acordados: dorsales visibles son normales y se publican tal cual.
