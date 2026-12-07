@@ -2851,7 +2851,7 @@ insert into public.clothing_lines (line, title, campaign, is_open, info) values
   ('verano', 'Ropa de verano', '2027', false, 'Maillots, culottes, guantes, gorras y más ropa de verano del club. Precio de socio (tarifa 2026). También tallas de niño.'),
   ('invierno', 'Ropa de invierno', '2026-27', false, 'Chaquetas, maillot y culotte largos y guantes de invierno del club. Precio de socio.'),
   ('calle', 'Ropa de calle', '2026-27', true, 'Pantalón, chaqueta, bermuda y anorak del club a precio de corredor.'),
-  ('equipo', 'Ropa de equipo', '2027', true, 'Lo que incluye tu contrato no se paga; solo los extras.')
+  ('equipo', 'Ropa de equipo', '2027', true, 'Lo que incluye tu contrato va dentro de tu aportación; los extras se pagan aparte.')
 on conflict (line) do nothing;
 insert into public.clothing_items (line, name, ref, price, old_price, sort)
 select * from (values
