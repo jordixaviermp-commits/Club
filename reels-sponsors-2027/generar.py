@@ -907,16 +907,30 @@ def b_sumate(r):
     D = 18.2
     NAVY, NAVY2, ORO, CIAN = (8, 30, 66), (20, 54, 108), (255, 211, 122), (60, 205, 245)
     base = grad(W, H, (10, 38, 84), (4, 16, 40))
+    segs = [(0, 3.0, "peloton", .62, .5, .55), (3.0, 9.6, None, 0, .5, .5), (9.6, 12.8, "equipo", .68, .5, .45), (12.8, D, "medallas", .72, .5, .4)]
+    azul = Image.new("RGB", (W, H), (6, 24, 56))
 
-    def bg(t):
-        img = base.copy().convert("RGBA")
+    def render(i, t):
+        s0, e0, n, dim, px, py = segs[i]
+        img = base.copy()
+        if n:
+            img = kb(foto("club", n), W, H, t - s0, e0 - s0 + 0.4, 1.0, 1.1, px, py)
+            img = Image.blend(img, azul, dim)
+        img = img.convert("RGBA")
         ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(ov)
-        for i in range(7):
-            x = ((i * 240 + t * 55) % (W + 600)) - 300
+        for k in range(7):
+            x = ((k * 240 + t * 55) % (W + 600)) - 300
             d.polygon([(x, 0), (x + 90, 0), (x - 500 + 90, H), (x - 500, H)], fill=(255, 255, 255, 10))
         img.alpha_composite(ov)
         return img.convert("RGB")
+
+    def bg(t):
+        i = max(k for k, sg in enumerate(segs) if sg[0] <= t)
+        img = render(i, t)
+        if i > 0 and t - segs[i][0] < 0.4:
+            img = Image.blend(render(i - 1, segs[i - 1][1] - 0.001), img, eio((t - segs[i][0]) / 0.4))
+        return img
 
     def fnum(n):
         return f"{int(n):,}".replace(",", ".")
