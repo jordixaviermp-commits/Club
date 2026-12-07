@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 AQUI = Path(__file__).resolve().parent
 RAIZ = AQUI.parent
@@ -251,6 +251,47 @@ def tarjeta_logo(clave, ancho=760, alto=300):
     return img
 
 
+def cargar_fotos(clave):
+    """Fotos de fotos/<clave>/*.jpg ajustadas (cover) a un lienzo algo mayor que el reel."""
+    out = []
+    for p in sorted((AQUI / "fotos" / clave).glob("*.jpg")):
+        im = Image.open(p).convert("RGB")
+        k = max(W / im.width, H / im.height)
+        if k > 3.0:  # fuente de poca resolución: se suaviza para que no se vean píxeles
+            im = im.filter(ImageFilter.GaussianBlur(radius=min(10, 1.2 * k)))
+        k *= 1.0
+        im = im.resize((max(W, int(im.width * k + 1)), max(H, int(im.height * k + 1))), Image.LANCZOS)
+        out.append(im)
+    return out
+
+
+def marco_foto(im, t, i):
+    z = 1.0 + 0.10 * min(1.0, t / DUR)
+    cw, ch = W / z, H / z
+    sobra_x = im.width - cw
+    desp = (0.5 + 0.18 * (t / DUR - 0.5) * (1 if i % 2 == 0 else -1))
+    x0, y0 = sobra_x * desp, (im.height - ch) / 2
+    return im.resize((W, H), Image.BILINEAR, box=(x0, y0, x0 + cw, y0 + ch))
+
+
+_NAVY_IMG = Image.new("RGB", (W, H), NAVY)
+
+
+def con_fotos(f, fotos, t):
+    if t < T1:
+        pesos = [1, 0, 0]
+    elif t < T2:
+        pesos = [max(0.0, 1 - (t - T1) / 0.4), min(1.0, (t - T1) / 0.4), 0]
+    else:
+        pesos = [0, max(0.0, 1 - (t - T2) / 0.4), min(1.0, (t - T2) / 0.4)]
+    for i, w in enumerate(pesos):
+        if w <= 0:
+            continue
+        ft = Image.blend(marco_foto(fotos[i % len(fotos)], t, i), _NAVY_IMG, 0.50)
+        f = Image.blend(f, ft, 0.95 * w)
+    return f
+
+
 def fondo_animado():
     """Gradiente azul + franjas diagonales periódicas (se desplazan para dar movimiento)."""
     P = 360
@@ -318,6 +359,7 @@ def preparar(r):
     C["club_peq"] = logo_club(130)
     C["club_txt"] = capa_texto(["CLUB CICLISTA MONZÓN"], fuente("ExtraBold", 40), BLANCO, 700, centrado=False)
     C["hash"] = capa_texto(["#SeguimosJuntos2027"], fuente("Bold", 42), ORO, 700, centrado=False)
+    C["fotos"] = cargar_fotos(r["clave"])
     C["ac"] = ac
     C["ac_txt"] = ac_txt
     return C
@@ -329,6 +371,8 @@ T1, T2, T3 = 3.0, 9.4, DUR  # cambios de escena (s)
 def fotograma(t, C, bg, P):
     off = int(t * 90) % P  # el fondo avanza
     f = bg.crop((0, off, W, off + H))
+    if C["fotos"]:
+        f = con_fotos(f, C["fotos"], t)
     ac = C["ac"]
     d = ImageDraw.Draw(f)
     # barra de acento inferior (progreso)
