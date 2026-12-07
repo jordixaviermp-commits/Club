@@ -4044,3 +4044,20 @@ a.mr-card { display: block; color: inherit; text-decoration: none; }
 .mr-sec > h3.mrt-sub.pay { color: var(--bad); }
 .mr-sec .mr-item { padding: 10px 0; border-top: 1px solid var(--line); }
 .mr-sec .mr-item:first-of-type { border-top: 0; }
+
+/* Impacto en redes: filas compactas por carrera (nombre y fecha + chips con el día de cada publicación) */
+.imp-tiles2 { grid-template-columns: repeat(2, 1fr); }
+.imp-tiles2 b { font-size: var(--fs-6, 1.2rem); }
+.imp-list li { gap: .25rem; }
+.imp-list .rc-pubs { margin: 0; gap: .3rem; }
+.imp-list .imp-n { flex-direction: row; align-items: baseline; justify-content: space-between; gap: .5rem; }
+.imp-list .imp-n b { white-space: nowrap; }
+.imp-list .rc-pub.l { padding: .12rem .45rem; } .imp-list .rc-pub.l b { font-size: 11.5px; }
+.rc-pub.l.no { background: var(--bg); color: var(--muted); border: 1px dashed var(--line); }
+a.rc-pub.l.no.tappable { color: var(--warn, #b45309); border-color: color-mix(in srgb, var(--warn, #b45309) 55%, var(--line)); text-decoration: none; }
+.imp-tiles2 { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+.imp-tiles2 span { text-align: center; }
+.imp-list .rc-pubs { display: flex; flex-direction: row; flex-wrap: wrap; }
+.imp-list .rc-pub.l { display: inline-flex; flex-direction: row; align-items: center; }
+.imp-list .rc-pub.l b { overflow: visible; }
+.imp-list .imp-n { display: flex; flex-direction: row; }

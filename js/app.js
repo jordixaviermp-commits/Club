@@ -1640,12 +1640,20 @@ function impactBody(d) {
   const mineKeys = new Set([...(d.my_results || []).filter((r) => r.position || r.dnf).map(postKeyOf), ...(d.registrations || []).filter((g) => g.my_result).map(postKeyOf)]);   // carreras donde ya puso su puesto
   const imp = raceImpact([...c.pending, ...c.done].sort((a, b) => b.date.localeCompare(a.date)), { posted: S.impact.posted, story: S.stories || null, chron: S.chron, mine: mineKeys });
   const t = imp.totals, H = S.impact.ig, nf = (n) => Number(n || 0).toLocaleString('de-DE');
-  const okI = '<span class="imp-ok" aria-label="hecho">✓</span>', noI = '<span class="imp-no" aria-label="aún no">—</span>';
-  const rowHtml = (r) => {
-    const act = [!r.mine && !S.preview ? `<a class="btn small primary" href="${resultHref(r.id)}">Poner mi resultado</a>` : ''].filter(Boolean).join('');
+  // una fila por carrera: nombre y fecha, y debajo lo que salió con su día (historia · resultado · crónica); lo que falta, en gris
+  const dm = (iso) => (iso ? dayMon(String(iso).slice(0, 10)) : '');
+  const pubOf = (r) => { const p = myPub({ name: r.name, date: r.date }) || {}, by = S.chronBy?.get?.(r.key); return { ...p, cronDay: by?.pub_at || by?.at || p.cronAt || null, pubd: !!by?.pub }; };
+  const chipOk = (ic, text, t, key) => { const inner = `${ico(ic)}${ico('check', 'rc-pub-ok')}<b>${esc(text)}</b>`;
+    return S.preview ? `<span class="rc-pub l">${inner}</span>` : `<button type="button" class="rc-pub l tappable" data-act="ar-open" data-t="${t}" data-key="${esc(key)}">${inner}${ico('go', 'mt-chip-go')}</button>`; };
+  const chipNo = (ic, text, href) => (href && !S.preview ? `<a class="rc-pub l no tappable" href="${href}">${ico(ic)}<b>${esc(text)}</b>${ico('go', 'mt-chip-go')}</a>` : `<span class="rc-pub l no">${ico(ic)}<b>${esc(text)}</b></span>`);
+  const rowHtml = (r) => { const p = pubOf(r);
     return `<li><span class="imp-n"><b>${esc(r.name)}</b><small class="muted">${esc(formatDate(r.date, false))}</small></span>
-      <span class="imp-st"><span>📸 Historia ${r.story ? okI : noI}</span><span>🏁 Resultado ${r.mine ? okI : noI}</span><span>✍️ Crónica ${r.cro ? okI : noI}</span>${r.published ? '<span class="imp-pub">🖼️ publicado</span>' : ''}</span>${act ? `<span class="imp-act">${act}</span>` : ''}</li>`;
-  }
+      <span class="rc-pubs">${r.story ? chipOk('camera', `Historia${p.date ? ' · ' + dm(p.date) : ''}`, 'story', r.key) : chipNo('camera', 'Sin historia')}${r.mine ? chipOk('flag', 'Resultado', 'res', r.key) : chipNo('flag', 'Poner resultado', resultHref(r.id))}${r.cro ? chipOk('pen', `${p.pubd ? 'Crónica publicada' : 'Crónica'}${p.cronDay ? ' · ' + dm(p.cronDay) : ''}`, 'cron', r.key) : chipNo('pen', 'Sin crónica')}</span></li>`;
+  };
+  const full = imp.rows.filter((r) => r.story && r.mine && r.cro).length, pct = imp.rows.length ? Math.round(full * 100 / imp.rows.length) : 0;
+  const lastDay = imp.rows.flatMap((r) => { const p = pubOf(r); return [p.date, p.cronDay].filter(Boolean).map((x) => String(x).slice(0, 10)); }).sort().pop();
+  const lag = imp.rows.map((r) => { const p = pubOf(r); return p.cronDay && p.pubd ? Math.round((Date.parse(String(p.cronDay).slice(0, 10) + 'T12:00:00Z') - Date.parse(String(r.date).slice(0, 10) + 'T12:00:00Z')) / 864e5) : null; }).filter((n) => n != null && n >= 0);
+  const lagAvg = lag.length ? Math.round(lag.reduce((a, b) => a + b, 0) / lag.length) : null;
   const todo = imp.rows.filter((r) => !r.mine || !r.cro).length;
 
   return `${H && H.source ? `<h3>El club en Instagram <small class="muted">· ${esc(formatRange(H.from, H.to, false))}</small></h3>
@@ -1655,6 +1663,7 @@ function impactBody(d) {
     <p class="hint">Son cifras de <b>todo el club</b>, no de cada persona: Instagram no dice qué publicación viene de qué carrera.</p>
     <h3>Lo que han generado tus carreras</h3>
     <div class="imp-tiles"><div><b>${t.stories}</b><span>historias <em>(solas)</em></span></div><div><b>${t.results}</b><span>tus resultados</span></div><div><b>${t.chronicles}</b><span>crónicas</span></div></div>
+    <div class="imp-tiles imp-tiles2"><div><b>${imp.pieces}</b><span>piezas publicadas</span></div><div><b>${full}/${imp.rows.length}</b><span>carreras completas · ${pct}%</span></div><div><b>${lastDay ? esc(dm(lastDay)) : '—'}</b><span>última publicación</span></div>${lagAvg != null ? `<div><b>${lagAvg} d</b><span>de la carrera a la crónica</span></div>` : ''}</div>
     <p class="hint">Tú solo pones tu resultado y pasas la crónica: la historia sale sola al apuntarte, y con tu resultado el club publica los resultados y alimenta la estadística.</p>
     <details class="imp-races" data-open-key="imp-races"${S.open?.['imp-races'] ? ' open' : ''}><summary>Mis carreras (${imp.rows.length})${todo ? ` · <b>${todo}</b> con algo por hacer` : ' · todo al día 🎉'}</summary>
       <ul class="imp-list">${imp.rows.map(rowHtml).join('')}</ul></details>`;
