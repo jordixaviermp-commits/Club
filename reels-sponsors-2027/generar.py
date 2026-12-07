@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
-"""Genera los reels (1080x1920, 13 s) de los sponsors del Club Ciclista Monzón para 2027.
+"""Genera los reels (1080x1920, 30 fps) de los sponsors del Club Ciclista Monzón para 2027.
+
+Cada reel tiene su propio diseño (paleta, tipografía, estructura y ritmo) para que,
+publicados seguidos, no parezcan el mismo vídeo con otro texto.
 
 Uso:
-    python3 reels-sponsors-2027/generar.py            # todos
-    python3 reels-sponsors-2027/generar.py logicinca  # solo uno (por clave)
+    python3 reels-sponsors-2027/generar.py                          # todos
+    python3 reels-sponsors-2027/generar.py logicinca                # solo uno (por clave)
+    python3 reels-sponsors-2027/generar.py logicinca --muestra 1,4,8   # solo PNG de esos segundos
 
-Si existe reels-sponsors-2027/logos/<clave>.png (fondo transparente o blanco),
-se pone en una tarjeta blanca en la portada y en el cierre del reel.
-Salida: reels-sponsors-2027/videos/<NN>-<clave>.mp4 y captions.md
+Los textos están en datos.py; las fotos en fotos/<clave>/; los logos (opcionales) en logos/<clave>.png.
 Necesita: Pillow, numpy, ffmpeg y la fuente Inter (/usr/share/fonts/opentype/inter).
 """
+import math
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -18,490 +22,904 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 AQUI = Path(__file__).resolve().parent
+sys.path.insert(0, str(AQUI))
+from datos import REELS, escribir_captions  # noqa: E402
+
 RAIZ = AQUI.parent
 W, H, FPS = 1080, 1920, 30
-DUR = 13.0
-NFR = int(DUR * FPS)
-FUENTES = Path("/usr/share/fonts/opentype/inter")
-
-NAVY = (8, 30, 66)
-AZUL = (14, 84, 160)
-CIELO = (92, 181, 255)
-ORO = (255, 211, 122)
+INTER = Path("/usr/share/fonts/opentype/inter")
+SERIF = {
+    "r": "/usr/share/fonts/truetype/crosextra/Caladea-Regular.ttf",
+    "b": "/usr/share/fonts/truetype/crosextra/Caladea-Bold.ttf",
+    "i": "/usr/share/fonts/truetype/crosextra/Caladea-Italic.ttf",
+    "bi": "/usr/share/fonts/truetype/crosextra/Caladea-BoldItalic.ttf",
+}
 BLANCO = (255, 255, 255)
+MENSAJE = "por seguir apoyando nuestro proyecto deportivo en 2027"
 
-# --------------------------------------------------------------------------
-# Contenido de cada reel. Todos los datos salen de las webs oficiales o de los
-# resultados públicos de Instagram/Facebook de cada sponsor (ver README.md).
-# --------------------------------------------------------------------------
-REELS = [
-    dict(
-        clave="hinaco", nombre="HINACO", etiqueta="Constructora · Inmobiliaria",
-        handle="@hinacoinmobiliaria", contacto="hinaco.es", acento=(150, 20, 28),
-        hechos=[
-            "Más de 20 años siendo referente de la construcción en Huesca",
-            "Constructora y promotora: fiabilidad, pericia técnica y plazos cumplidos",
-            "Obra nueva en Monzón, Huesca y Lleida",
-        ],
-        caption="🏠 @hinacoinmobiliaria sigue con nosotros en 2027.\n\nMás de 20 años construyendo en Huesca y promoviendo obra nueva en Monzón, Huesca y Lleida. Gracias por seguir apostando por nuestro proyecto deportivo. 💙🚴",
-    ),
-    dict(
-        clave="huescalamagia", nombre="HUESCA LA MAGIA", etiqueta="Tu Provincia · Diputación de Huesca",
-        handle="@huescalamagia", contacto="dphuesca.es", acento=(196, 150, 40),
-        hechos=[
-            "Tu Reto: 8 rutas cicloturistas por las comarcas del Alto Aragón",
-            "1.000 km y casi 14.000 m de desnivel positivo en el programa",
-            "Quebrantahuesos, La Magia del Grial… Huesca, destino ciclista",
-        ],
-        caption="🏞️ @huescalamagia sigue con nosotros en 2027.\n\nLa provincia de Huesca es un escenario único para la bici: rutas, montaña y territorio. Gracias por apoyar el ciclismo de base y nuestro proyecto deportivo. 💙🚴",
-        nota="Cifras de «Tu Reto» tomadas de la edición presentada por la DPH el 24/11/2025; revisar si cambian en 2027.",
-    ),
-    dict(
-        clave="pratsadvocats", nombre="PRATS ADVOCATS", etiqueta="Despacho de abogados",
-        handle="@pratsadvocats", contacto="pratsadvocats.com", acento=(134, 36, 100),
-        hechos=[
-            "Tráfico, familia, laboral, penal, civil, mercantil y administrativo",
-            "Divorcios, herencias, impagados y accidentes de tráfico",
-            "Defensa de sus clientes en toda España",
-        ],
-        caption="⚖️ @pratsadvocats sigue con nosotros en 2027.\n\nUn despacho que defiende a sus clientes en toda España y que sigue defendiendo también nuestros colores. Gracias por vuestro apoyo al proyecto deportivo. 💙🚴",
-    ),
-    dict(
-        clave="club", nombre="GRACIAS, SPONSORS", etiqueta="Hinaco · Club Ciclista Monzón",
-        handle="@hinacoccmonzon", contacto="clubciclistamonzon.com", acento=(14, 84, 160),
-        hechos=[
-            "Hinaco · Huesca La Magia · Prats Advocats",
-            "Logicinca · Pedal Store · Fuentes & Rosselló",
-            "Talleres Blanco · Altoaragón · Alumbra Energía",
-        ],
-        titulo_hechos="Siguen con nosotros", nombre_cierre="A TODOS LOS SPONSORS",
-        caption="🚲 Seguimos juntos en 2027.\n\nGracias a @hinacoinmobiliaria @huescalamagia @pratsadvocats @logicinca @pedal_store_ @clinicafuentesyrossellomanacor @renaultmonzon @superaltoaragon @alumbraenergia por seguir apoyando nuestro proyecto deportivo. Sin vosotros no habría equipo. 💙",
-    ),
-    dict(
-        clave="logicinca", nombre="LOGICINCA", etiqueta="Logística integral · Monzón",
-        handle="@logicinca", contacto="logicinca.com · 679 47 58 14", acento=(30, 90, 168),
-        hechos=[
-            "Almacenamiento de todo tipo de materiales",
-            "Picking, packaging y logística inversa",
-            "Expediciones a demanda y sin horarios de carga y descarga",
-        ],
-        caption="🚛 @logicinca sigue con nosotros en 2027.\n\nLogística integral en el polígono La Armentera de Monzón: almacenaje, picking, packaging y expediciones a demanda. Gracias por rodar con nosotros. 💙🚴",
-    ),
-    dict(
-        clave="pedalstore", nombre="PEDAL STORE", etiqueta="Tienda de bicicletas · Barbastro y Logroño",
-        handle="@pedal_store_", contacto="pedalstore.es · 974 31 26 18", acento=(70, 70, 76),
-        hechos=[
-            "Tienda de bicicletas en Barbastro y Logroño",
-            "Taller especializado y asesoramiento real",
-            "Orbea, Scott, Amflow, Crussis… MTB, carretera, gravel y eléctricas",
-        ],
-        caption="🔧 @pedal_store_ sigue con nosotros en 2027.\n\nTienda de bicicletas en Barbastro y Logroño con taller especializado y marcas como Orbea, Scott, Amflow o Crussis. Gracias por seguir al pie del cañón con nuestro proyecto deportivo. 💙🚴",
-    ),
-    dict(
-        clave="fuentesrossello", nombre="FUENTES & ROSSELLÓ", etiqueta="Clínica dental · Manacor y Monzón",
-        handle="@clinicafuentesyrossellomanacor", contacto="clinicafuentesrossello.com · 974 401 754", acento=(30, 140, 150),
-        hechos=[
-            "Cuidamos de tu salud y estética dental",
-            "Una clínica hecha para que te sientas como en casa",
-            "Última tecnología, sin necesidad de desplazarte",
-        ],
-        caption="🦷 @clinicafuentesyrossellomanacor sigue con nosotros en 2027.\n\nSalud y estética dental en Manacor y Monzón, con la última tecnología y trato cercano. Gracias por apoyar nuestro proyecto deportivo. 💙🚴",
-    ),
-    dict(
-        clave="talleresblanco", nombre="TALLERES BLANCO", etiqueta="Renault · Dacia · 60 años en Monzón",
-        handle="@renaultmonzon", contacto="renaultmonzon.com · 974 401 496", acento=(236, 190, 30),
-        hechos=[
-            "Concesionario oficial Renault y Dacia",
-            "Celebran en 2026 su 60 aniversario en Monzón",
-            "Taller, recambios y ocasión en toda la provincia de Huesca",
-        ],
-        caption="🚗 @renaultmonzon sigue con nosotros en 2027.\n\nServicio oficial Renault y Dacia en Monzón (60 años en 2026): taller, recambios y ocasión. Gracias por acompañar a nuestro equipo en cada kilómetro. 💙🚴",
-    ),
-    dict(
-        clave="altoaragon", nombre="SUPERMERCADOS ALTOARAGÓN", etiqueta="Los supermercados que cuidan de ti",
-        handle="@superaltoaragon", contacto="superaltoaragon.es", acento=(60, 130, 60),
-        hechos=[
-            "Producto fresco, de calidad y de cerca",
-            "Más de 100 años alimentando a Huesca",
-            "Cuídate y come bien: ¿qué comer después de entrenar?",
-        ],
-        caption="🛒 @superaltoaragon sigue con nosotros en 2027.\n\nProducto fresco, de calidad y #decerca desde hace más de 100 años. Gracias por llenar nuestros bidones… y nuestras despensas. 💙🚴",
-    ),
-    dict(
-        clave="alumbra", nombre="ALUMBRA ENERGÍA", etiqueta="Luz 100 % verde · Autoconsumo solar",
-        handle="@alumbraenergia", contacto="alumbraenergia.es · 900 908 885", acento=(224, 96, 34),
-        hechos=[
-            "Placas solares llave en mano: instalación y mantenimiento",
-            "Garantías: 10 años en inversores y 25 años en paneles",
-            "Parque solar El Cascabel: 3,07 MWp en Monzón",
-        ],
-        caption="⚡ @alumbraenergia sigue con nosotros en 2027.\n\nAutoconsumo solar y luz 100 % renovable, también aquí en Monzón. Gracias por darnos energía para seguir pedaleando. 💙🚴",
-    ),
-]
-
-# --------------------------------------------------------------------------
-# Utilidades de dibujo
-# --------------------------------------------------------------------------
-_cache_fuentes = {}
+# ------------------------------------------------------------------ utilidades
+_f = {}
 
 
-def fuente(peso, tam):
-    k = (peso, tam)
-    if k not in _cache_fuentes:
-        _cache_fuentes[k] = ImageFont.truetype(str(FUENTES / f"InterDisplay-{peso}.otf"), tam)
-    return _cache_fuentes[k]
+def fnt(peso, tam, serif=None):
+    k = (peso, tam, serif)
+    if k not in _f:
+        ruta = SERIF[serif] if serif else str(INTER / f"InterDisplay-{peso}.otf")
+        _f[k] = ImageFont.truetype(ruta, tam)
+    return _f[k]
 
 
-def ease_out(t):
-    t = max(0.0, min(1.0, t))
-    return 1 - (1 - t) ** 3
+def c01(x):
+    return max(0.0, min(1.0, x))
 
 
-def ease_back(t):
-    t = max(0.0, min(1.0, t))
+def eo(x):
+    x = c01(x)
+    return 1 - (1 - x) ** 3
+
+
+def eio(x):
+    x = c01(x)
+    return 3 * x * x - 2 * x ** 3
+
+
+def eb(x):
+    x = c01(x)
     c = 1.70158
-    return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2
+    return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2
 
 
-def envolver(texto, f, ancho):
-    palabras, lineas, act = texto.split(), [], ""
-    for p in palabras:
-        prueba = (act + " " + p).strip()
-        if f.getlength(prueba) <= ancho or not act:
-            act = prueba
+def lerp(a, b, x):
+    return a + (b - a) * x
+
+
+def wrap(t, f, w):
+    pal, lin, act = t.split(), [], ""
+    for p in pal:
+        pr = (act + " " + p).strip()
+        if f.getlength(pr) <= w or not act:
+            act = pr
         else:
-            lineas.append(act)
+            lin.append(act)
             act = p
     if act:
-        lineas.append(act)
-    return lineas
+        lin.append(act)
+    return lin
 
 
-def ajustar(texto, peso, tam_max, ancho, max_lineas, tam_min=40):
-    """Mayor tamaño de fuente en el que el texto cabe en max_lineas."""
-    for tam in range(tam_max, tam_min - 1, -4):
-        f = fuente(peso, tam)
-        lin = envolver(texto, f, ancho)
-        if len(lin) <= max_lineas and all(f.getlength(l) <= ancho for l in lin):
-            return f, lin
-    f = fuente(peso, tam_min)
-    return f, envolver(texto, f, ancho)
+def fit(t, peso, mx, w, ml, mn=36, serif=None):
+    for s in range(mx, mn - 1, -2):
+        f = fnt(peso, s, serif)
+        l = wrap(t, f, w)
+        if len(l) <= ml and all(f.getlength(x) <= w for x in l):
+            return f, l
+    f = fnt(peso, mn, serif)
+    return f, wrap(t, f, w)
 
 
-def capa_texto(lineas, f, color, ancho, centrado=True, interlineado=1.12, sombra=True):
-    alto_l = int(f.size * interlineado)
-    img = Image.new("RGBA", (ancho, alto_l * len(lineas) + 20), (0, 0, 0, 0))
+def tlen(s, f, track):
+    return f.getlength(s) if not track else sum(f.getlength(c) for c in s) + track * (len(s) - 1)
+
+
+def txt(lines, f, color, w=None, align="c", lh=1.12, sombra=None, track=0):
+    if isinstance(lines, str):
+        lines = [lines]
+    w = w or int(max(tlen(l, f, track) for l in lines)) + 24
+    step = int(f.size * lh)
+    img = Image.new("RGBA", (w, step * len(lines) + int(f.size * 0.35)), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    for i, l in enumerate(lineas):
-        x = (ancho - f.getlength(l)) / 2 if centrado else 0
-        y = i * alto_l + 6
-        if sombra:
-            d.text((x + 3, y + 5), l, font=f, fill=(0, 10, 30, 110))
-        d.text((x, y), l, font=f, fill=color + (255,))
+    for i, l in enumerate(lines):
+        L = tlen(l, f, track)
+        x = (w - L) / 2 if align == "c" else ((w - L - 12) if align == "r" else 12)
+        y = i * step
+        for col, ox, oy in ([sombra] if sombra else []) + [(color, 0, 0)]:
+            xx = x + ox
+            if track:
+                for ch in l:
+                    d.text((xx, y + oy), ch, font=f, fill=col)
+                    xx += f.getlength(ch) + track
+            else:
+                d.text((xx, y + oy), l, font=f, fill=col)
     return img
 
 
-def pegar(base, capa, x, y, alfa=1.0, escala=1.0):
-    if alfa <= 0.01:
+def rr(w, h, fill, r=24, outline=None, ow=4):
+    img = Image.new("RGBA", (int(w), int(h)), (0, 0, 0, 0))
+    ImageDraw.Draw(img).rounded_rectangle((0, 0, w - 1, h - 1), radius=r, fill=fill, outline=outline, width=ow if outline else 0)
+    return img
+
+
+def pill(texto, f, bg, fg, px=44, py=18, outline=None, ow=4):
+    w, h = int(f.getlength(texto)) + 2 * px, int(f.size) + 2 * py
+    img = rr(w, h, bg, h // 2, outline, ow)
+    ImageDraw.Draw(img).text((px, py - int(f.size * 0.1)), texto, font=f, fill=fg)
+    return img
+
+
+def plate(lines, f, fg, bg, w, px=32, py=22, align="l", r=0, track=0, h=None):
+    if isinstance(lines, str):
+        lines = wrap(lines, f, w - 2 * px - 24)
+    t = txt(lines, f, fg, w - 2 * px, align, track=track)
+    hh = h or t.height + 2 * py
+    img = rr(w, hh, bg, r)
+    img.alpha_composite(t, (px, max(0, (hh - t.height) // 2)))
+    return img
+
+
+def rotar(img, deg):
+    return img.rotate(deg, expand=True, resample=Image.BICUBIC)
+
+
+def paste(img, lay, x, y, a=1.0):
+    if a <= 0.01:
         return
-    if escala != 1.0:
-        nw, nh = max(1, int(capa.width * escala)), max(1, int(capa.height * escala))
-        capa = capa.resize((nw, nh), Image.BILINEAR)
-        x += (int(capa.width / escala) - nw) // 2
-        y += (int(capa.height / escala) - nh) // 2
-    a = capa.getchannel("A")
-    if alfa < 1.0:
-        a = a.point(lambda p: int(p * alfa))
-    base.paste(capa.convert("RGB"), (int(x), int(y)), a)
+    al = lay.getchannel("A")
+    if a < 1:
+        al = al.point(lambda p, a=a: int(p * a))
+    img.paste(lay.convert("RGB"), (int(x), int(y)), al)
 
 
-def pastilla(texto, f, fondo, color, pad_x=44, pad_y=22):
-    w = int(f.getlength(texto)) + pad_x * 2
-    h = f.size + pad_y * 2
-    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    d.rounded_rectangle((0, 0, w - 1, h - 1), radius=h // 2, fill=fondo + (255,))
-    d.text((pad_x, pad_y - 4), texto, font=f, fill=color + (255,))
-    return img
+class It:
+    """Elemento con entrada animada (up, down, left, right, pop, slam, fade, none) y salida con fundido."""
+
+    def __init__(s, layer, x, y, t0, t1=None, anim="up", dur=0.5, out=0.3, cx=True):
+        s.layer, s.x, s.y, s.t0, s.t1, s.anim, s.dur, s.out, s.cx = layer, x, y, t0, t1, anim, dur, out, cx
+
+    def draw(s, img, t):
+        if t < s.t0 or (s.t1 is not None and t > s.t1 + s.out):
+            return
+        p = (t - s.t0) / s.dur
+        e = eo(p)
+        a, sc, dx, dy = c01(p * 2), 1.0, 0, 0
+        an = s.anim
+        if an == "up":
+            dy, a = 80 * (1 - e), c01(p * 1.6)
+        elif an == "down":
+            dy, a = -80 * (1 - e), c01(p * 1.6)
+        elif an == "left":
+            dx, a = -460 * (1 - e), c01(p * 3)
+        elif an == "right":
+            dx, a = 460 * (1 - e), c01(p * 3)
+        elif an == "pop":
+            sc, a = 0.55 + 0.45 * eb(p), c01(p * 3)
+        elif an == "slam":
+            sc, a = 1 + 0.6 * (1 - eo(p * 1.4)), c01(p * 4)
+        elif an == "none":
+            a = 1.0
+        if s.t1 is not None and t > s.t1:
+            a *= 1 - c01((t - s.t1) / s.out)
+        lay = s.layer
+        ox = oy = 0
+        if abs(sc - 1) > 0.005:
+            lay = lay.resize((max(1, int(lay.width * sc)), max(1, int(lay.height * sc))), Image.BILINEAR)
+            ox, oy = (s.layer.width - lay.width) / 2, (s.layer.height - lay.height) / 2
+        x = (s.x - s.layer.width / 2 if s.cx else s.x) + dx + ox
+        paste(img, lay, x, s.y + dy + oy, a)
 
 
-def logo_club(diam):
+_ph = {}
+
+
+def foto(clave, nombre):
+    k = (clave, nombre)
+    if k not in _ph:
+        im = Image.open(AQUI / "fotos" / clave / f"{nombre}.jpg").convert("RGB")
+        im.thumbnail((1920, 1920))
+        _ph[k] = im
+    return _ph[k]
+
+
+def kb(im, w, h, t, dur, z0=1.0, z1=1.12, px=0.5, py=0.5):
+    z = lerp(z0, z1, c01(t / dur))
+    k = max(w / im.width, h / im.height)
+    cw, ch = w / k / z, h / k / z
+    x0, y0 = (im.width - cw) * px, (im.height - ch) * py
+    return im.resize((w, h), Image.BILINEAR, box=(x0, y0, x0 + cw, y0 + ch))
+
+
+def rmask(w, h, r, corners=None):
+    m = Image.new("L", (w, h), 0)
+    kw = {"corners": corners} if corners else {}
+    ImageDraw.Draw(m).rounded_rectangle((0, 0, w - 1, h - 1), radius=r, fill=255, **kw)
+    return m
+
+
+def omask(d):
+    m = Image.new("L", (d, d), 0)
+    ImageDraw.Draw(m).ellipse((0, 0, d - 1, d - 1), fill=255)
+    return m
+
+
+def grad(w, h, c1, c2, diag=False):
+    y = np.linspace(0, 1, h)[:, None]
+    x = np.linspace(0, 1, w)[None, :]
+    t = (x * 0.4 + y * 0.6) if diag else (y + 0 * x)
+    a = np.array(c1, np.float32)[None, None, :] * (1 - t[..., None]) + np.array(c2, np.float32)[None, None, :] * t[..., None]
+    return Image.fromarray(a.astype(np.uint8), "RGB")
+
+
+def logo_club(d):
+    base = Image.new("RGBA", (d, d), (0, 0, 0, 0))
+    ImageDraw.Draw(base).ellipse((0, 0, d - 1, d - 1), fill=BLANCO + (255,))
     p = RAIZ / "icons" / "logo.png"
-    base = Image.new("RGBA", (diam, diam), (0, 0, 0, 0))
-    d = ImageDraw.Draw(base)
-    d.ellipse((0, 0, diam - 1, diam - 1), fill=BLANCO + (255,))
     if p.exists():
-        lg = Image.open(p).convert("RGBA")
-        lado = int(diam * 0.86)
-        lg = lg.resize((lado, lado), Image.LANCZOS)
-        base.alpha_composite(lg, ((diam - lado) // 2, (diam - lado) // 2))
+        lg = Image.open(p).convert("RGBA").resize((int(d * 0.86), int(d * 0.86)), Image.LANCZOS)
+        base.alpha_composite(lg, ((d - lg.width) // 2, (d - lg.height) // 2))
     return base
 
 
-def tarjeta_logo(clave, ancho=760, alto=300):
-    p = AQUI / "logos" / f"{clave}.png"
-    if not p.exists():
-        return None
-    img = Image.new("RGBA", (ancho, alto), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    d.rounded_rectangle((0, 0, ancho - 1, alto - 1), radius=40, fill=BLANCO + (255,))
-    lg = Image.open(p).convert("RGBA")
-    lg.thumbnail((ancho - 80, alto - 60), Image.LANCZOS)
-    img.alpha_composite(lg, ((ancho - lg.width) // 2, (alto - lg.height) // 2))
+def sello(ink, ink2=None, size=96):
+    img = Image.new("RGBA", (640, size), (0, 0, 0, 0))
+    img.alpha_composite(logo_club(size), (0, 0))
+    img.alpha_composite(txt("CLUB CICLISTA MONZÓN", fnt("ExtraBold", 34), ink, 520, "l"), (size + 14, 4))
+    img.alpha_composite(txt("#SeguimosJuntos2027", fnt("Bold", 32), ink2 or ink, 520, "l"), (size + 14, 46))
     return img
 
 
-def tarjeta_foto(clave, ancho=840, alto=560):
-    """Foto encuadrada (sin recortar a vertical) con esquinas redondeadas: fotos/<clave>/tarjeta.jpg."""
-    p = AQUI / "fotos" / clave / "tarjeta.jpg"
+def logo_tarjeta(clave, w=760, h=300, bg=BLANCO, r=40):
+    p = AQUI / "logos" / f"{clave}.png"
     if not p.exists():
         return None
-    im = Image.open(p).convert("RGB")
-    k = max(ancho / im.width, alto / im.height)
-    im = im.resize((int(im.width * k + 1), int(im.height * k + 1)), Image.LANCZOS)
-    x, y = (im.width - ancho) // 2, (im.height - alto) // 2
-    im = im.crop((x, y, x + ancho, y + alto))
-    out = Image.new("RGBA", (ancho + 16, alto + 16), (0, 0, 0, 0))
-    d = ImageDraw.Draw(out)
-    d.rounded_rectangle((0, 0, ancho + 15, alto + 15), radius=44, fill=BLANCO + (255,))
-    m = Image.new("L", (ancho, alto), 0)
-    ImageDraw.Draw(m).rounded_rectangle((0, 0, ancho - 1, alto - 1), radius=36, fill=255)
-    out.paste(im, (8, 8), m)
-    return out
+    img = rr(w, h, bg + (255,), r)
+    lg = Image.open(p).convert("RGBA")
+    lg.thumbnail((w - 80, h - 60), Image.LANCZOS)
+    img.alpha_composite(lg, ((w - lg.width) // 2, (h - lg.height) // 2))
+    return img
 
 
-def cargar_fotos(clave):
-    """Fotos de fotos/<clave>/*.jpg ajustadas (cover) a un lienzo algo mayor que el reel."""
-    out = []
-    for p in sorted(q for q in (AQUI / "fotos" / clave).glob("*.jpg") if q.stem != "tarjeta"):
-        im = Image.open(p).convert("RGB")
-        k = max(W / im.width, H / im.height)
-        if k > 3.0:  # fuente de poca resolución: se suaviza para que no se vean píxeles
-            im = im.filter(ImageFilter.GaussianBlur(radius=min(10, 1.2 * k)))
-        k *= 1.0
-        im = im.resize((max(W, int(im.width * k + 1)), max(H, int(im.height * k + 1))), Image.LANCZOS)
-        out.append(im)
-    return out
+def cierre(r, t0, y, fg, fm, cg, cm, pbg, pfg, cc, ink, x=540, align="c", width=960, nombre=None, fn=None, cn=None,
+           anim_g="pop", gap=22):
+    """Bloque de cierre: GRACIAS, (nombre), mensaje, @usuario, contacto y sello del club."""
+    its, cxm = [], align == "c"
+    g = txt("GRACIAS", fg, cg, width, align)
+    its.append(It(g, x, y, t0, anim=anim_g, cx=cxm))
+    y += g.height - int(fg.size * 0.1)
+    if nombre:
+        n = txt(wrap(nombre, fn, width - 24), fn, cn, width, align)
+        its.append(It(n, x, y, t0 + 0.35, anim="up", cx=cxm))
+        y += n.height + gap // 2
+    m = txt(wrap(MENSAJE, fm, width - 40), fm, cm, width, align)
+    its.append(It(m, x, y, t0 + 0.7, anim="up", cx=cxm))
+    y += m.height + gap
+    fh = fnt("ExtraBold", 58 if len(r["handle"]) < 22 else 40)
+    hp = pill(r["handle"], fh, pbg, pfg)
+    its.append(It(hp, x if cxm else x + hp.width / 2, y, t0 + 1.1, anim="pop", cx=True))
+    y += hp.height + gap
+    c = txt(r["contacto"], fnt("Medium", 42), cc, width, align)
+    its.append(It(c, x, y, t0 + 1.5, anim="fade", cx=cxm))
+    y += c.height + gap + 6
+    s = sello(ink)
+    its.append(It(s, x - s.width / 2 if cxm else x, y, t0 + 1.9, anim="up", cx=False))
+    return its
 
 
-def marco_foto(im, t, i):
-    z = 1.0 + 0.10 * min(1.0, t / DUR)
-    cw, ch = W / z, H / z
-    sobra_x = im.width - cw
-    desp = (0.5 + 0.18 * (t / DUR - 0.5) * (1 if i % 2 == 0 else -1))
-    x0, y0 = sobra_x * desp, (im.height - ch) / 2
-    return im.resize((W, H), Image.BILINEAR, box=(x0, y0, x0 + cw, y0 + ch))
+def runner(bg, items, pre=None, post=None):
+    def fn(t):
+        img = bg(t)
+        if pre:
+            pre(img, t)
+        for it in items:
+            it.draw(img, t)
+        if post:
+            post(img, t)
+        return img
+
+    return fn
 
 
-_NAVY_IMG = Image.new("RGB", (W, H), NAVY)
+# ------------------------------------------------------------------ 01 HINACO · póster
+def b_hinaco(r):
+    D = 12.0
+    ROJO, ROJO2, CREMA = (140, 16, 24), (80, 8, 14), (247, 239, 224)
+    A, B = foto("hinaco", "1"), foto("hinaco", "3")
+    panel = grad(W, H, ROJO, ROJO2)
+
+    def bg(t):
+        img = kb(A, W, H, t, D, 1.0, 1.15)
+        if t > 5.0:
+            e = eio((t - 5.0) / 0.7)
+            if e > 0:
+                img.paste(kb(B, W, H, t - 5, D, 1.05, 1.16).crop((0, 0, int(W * e), H)), (0, 0))
+        yp = int(lerp(H, 1010, eio((t - 0.3) / 0.7)))
+        if yp < H:
+            img.paste(panel.crop((0, 0, W, H - yp)), (0, yp))
+            ImageDraw.Draw(img).rectangle((0, yp, W, yp + 10), fill=CREMA)
+        return img
+
+    def post(img, t):
+        if 1.0 <= t <= 5.3:
+            n = int(20 * eo((t - 1.0) / 1.4) + 0.5)
+            a = c01((t - 1.0) * 4) * (1 - c01((t - 4.9) / 0.4))
+            paste(img, txt("+%d" % n, fnt("Black", 380), CREMA, 900, "l"), 48, 1020 + 40 * (1 - eo((t - 1.0) / 0.5)), a)
+
+    f_l = fnt("Bold", 56)
+
+    def linea(t):
+        lin = wrap(t, f_l, 820)
+        lay = Image.new("RGBA", (960, int(f_l.size * 1.2) * len(lin) + 16), (0, 0, 0, 0))
+        ImageDraw.Draw(lay).rectangle((12, 20, 40, 48), fill=CREMA)
+        lay.alpha_composite(txt(lin, f_l, CREMA, 860, "l", lh=1.2), (66, 0))
+        return lay
+
+    items = [
+        It(pill("HINACO", fnt("Black", 70), CREMA + (255,), ROJO, 40, 16), 60, 290, 0.7, anim="left", cx=False),
+        It(txt(["años construyendo", "en la provincia de Huesca"], fnt("Bold", 54), CREMA, 960, "l", lh=1.15), 60, 1400, 1.2, 4.9, anim="up", cx=False),
+        It(linea(r["hechos"][2]), 50, 1090, 5.1, 9.0, anim="left", cx=False),
+        It(linea(r["hechos"][1]), 50, 1300, 5.9, 9.0, anim="left", cx=False),
+        It(txt("GRACIAS", fnt("Black", 210), CREMA, 960, "l"), 48, 1030, 9.2, anim="slam", cx=False),
+        It(txt(wrap(MENSAJE, fnt("SemiBold", 52), 900), fnt("SemiBold", 52), CREMA, 960, "l"), 48, 1260, 9.6, anim="up", cx=False),
+        It(pill(r["handle"], fnt("ExtraBold", 56), CREMA + (255,), ROJO), 60, 1410, 10.0, anim="pop", cx=False),
+        It(sello(CREMA), 60, 1530, 10.4, anim="up", cx=False),
+    ]
+    return D, runner(bg, items, post=post), 6.5
 
 
-def con_fotos(f, fotos, t):
-    if t < T1:
-        pesos = [1, 0, 0]
-    elif t < T2:
-        pesos = [max(0.0, 1 - (t - T1) / 0.4), min(1.0, (t - T1) / 0.4), 0]
-    else:
-        pesos = [0, max(0.0, 1 - (t - T2) / 0.4), min(1.0, (t - T2) / 0.4)]
-    for i, w in enumerate(pesos):
-        if w <= 0:
-            continue
-        ft = Image.blend(marco_foto(fotos[i % len(fotos)], t, i), _NAVY_IMG, 0.50)
-        f = Image.blend(f, ft, 0.95 * w)
-    return f
+# ------------------------------------------------------------------ 02 HUESCA LA MAGIA · perfil de etapa
+def b_huesca(r):
+    D = 13.6
+    PAPEL, PAPEL2, TINTA, ORO = (245, 237, 219), (229, 215, 188), (28, 26, 24), (176, 128, 24)
+    base = grad(W, H, PAPEL, PAPEL2)
+    AW, AH, AX, AY = 600, 340, 240, 590
+    arco_m = rmask(AW, AH, 300, (True, True, False, False))
+    borde = Image.new("RGB", (AW + 20, AH + 20), ORO)
+    borde_m = rmask(AW + 20, AH + 20, 310, (True, True, False, False))
+    foto_a, foto_b = foto("huescalamagia", "2"), foto("huescalamagia", "1")
+    ctrl = [(0, .10), (.12, .22), (.25, .50), (.38, .36), (.55, .70), (.68, .52), (.82, .95), (1, .60)]
+    xs = np.linspace(0, 1, 240)
+    ev = np.interp(xs, [c[0] for c in ctrl], [c[1] for c in ctrl])
+    ev = np.convolve(np.pad(ev, 6, mode="edge"), np.ones(13) / 13, mode="valid")[: len(xs)]
+    X0, X1, YB, HH = 90, 990, 1420, 250
+    pts = [(X0 + x * (X1 - X0), YB - v * HH) for x, v in zip(xs, ev)]
+    flags = [(0.25, "8", "rutas cicloturistas"), (0.55, "1.000", "kilómetros"), (0.86, "14.000 m", "de desnivel positivo")]
+    T0, T1 = 1.8, 8.4
+
+    def bg(t):
+        return base.copy()
+
+    def pre(img, t):
+        e = eo((t - 0.6) / 0.8)
+        im = kb(foto_a, AW, AH, t, D, 1.0, 1.15)
+        if t > 6.4:
+            im = Image.blend(im, kb(foto_b, AW, AH, t - 6.4, D, 1.0, 1.12), eio((t - 6.4) / 0.8))
+        al = c01((t - 0.5) / 0.6)
+        if al > 0:
+            img.paste(borde, (AX - 10, AY - 10 + int(30 * (1 - e))), borde_m.point(lambda p: int(p * al)))
+            img.paste(im, (AX, AY + int(30 * (1 - e))), arco_m.point(lambda p: int(p * al)))
+        ca = 1 - c01((t - 8.6) / 0.4) if t > 8.6 else 1.0
+        if t >= T0 and ca > 0:
+            p = c01((t - T0) / (T1 - T0))
+            n = max(2, int(p * len(pts)))
+            cv = Image.new("RGBA", (W, 460), (0, 0, 0, 0))
+            d = ImageDraw.Draw(cv)
+            seg = [(x, y - 1000) for x, y in pts[:n]]
+            d.polygon(seg + [(seg[-1][0], YB - 1000), (seg[0][0], YB - 1000)], fill=ORO + (70,))
+            d.line(seg, fill=TINTA + (255,), width=9, joint="curve")
+            d.line([(X0, YB - 1000 + 6), (X1, YB - 1000 + 6)], fill=TINTA + (255,), width=3)
+            for fr, _, _ in flags:
+                if p >= fr:
+                    i = min(len(pts) - 1, int(fr * (len(pts) - 1)))
+                    fx, fy = pts[i][0], pts[i][1] - 1000
+                    d.line([(fx, fy), (fx, fy - 70)], fill=TINTA + (255,), width=5)
+                    d.polygon([(fx, fy - 70), (fx + 46, fy - 55), (fx, fy - 40)], fill=ORO + (255,))
+            paste(img, cv, 0, 1000, ca)
+
+    items = [
+        It(txt("TU PROVINCIA", fnt("Medium", 38), ORO, 960, track=14), 540, 250, 0.1, anim="fade"),
+        It(txt("HUESCA", fnt("b", 160, "b"), TINTA, 960), 540, 285, 0.2, anim="up"),
+        It(txt("la magia", fnt("bi", 110, "bi"), ORO, 960), 540, 430, 0.5, anim="up"),
+    ]
+    for fr, num, lab in flags:
+        tt = T0 + fr * (T1 - T0)
+        i = min(len(pts) - 1, int(fr * (len(pts) - 1)))
+        lay = Image.new("RGBA", (400, 150), (0, 0, 0, 0))
+        lay.alpha_composite(txt(num, fnt("b", 84, "b"), TINTA, 400), (0, 0))
+        lay.alpha_composite(txt(lab, fnt("Medium", 32), ORO, 400), (0, 92))
+        items.append(It(lay, min(max(pts[i][0], 220), 860), 960, tt, 8.6, anim="pop", out=0.3))
+    items.append(It(txt("Quebrantahuesos · La Magia del Grial", fnt("i", 46, "i"), TINTA, 960), 540, 1455, 8.6, 10.2, anim="fade"))
+    t0 = 10.4
+    items += [
+        It(txt(wrap("Gracias " + MENSAJE, fnt("i", 56, "i"), 820), fnt("i", 56, "i"), TINTA, 960, lh=1.2), 540, 975, t0, anim="up"),
+        It(pill(r["handle"], fnt("ExtraBold", 54), TINTA + (255,), PAPEL), 540, 1215, t0 + 0.6, anim="pop"),
+        It(txt(r["contacto"], fnt("Medium", 40), ORO, 960), 540, 1340, t0 + 1.0, anim="fade"),
+        It(sello(TINTA, ORO), 220, 1450, t0 + 1.4, anim="up", cx=False),
+    ]
+    return D, runner(bg, items, pre=pre), 5.5
 
 
-def fondo_animado():
-    """Gradiente azul + franjas diagonales periódicas (se desplazan para dar movimiento)."""
-    P = 360
-    yy, xx = np.mgrid[0 : H + P, 0:W].astype(np.float32)
-    t = np.clip(yy / (H + P), 0, 1)[..., None]
-    a, b = np.array(NAVY, np.float32), np.array(AZUL, np.float32)
-    g = a * (1 - t) + b * t
-    fase = ((xx + yy) % P) / P
-    franja = (fase < 0.16).astype(np.float32)[..., None]
-    g = g * (1 - 0.10 * franja) + np.array(CIELO, np.float32) * 0.10 * franja
-    return Image.fromarray(g.astype(np.uint8), "RGB"), P
+# ------------------------------------------------------------------ 03 PRATS · elegante
+def b_prats(r):
+    D = 12.8
+    B1, B2, MARF, ORO = (78, 20, 58), (32, 6, 26), (246, 240, 230), (208, 174, 114)
+    base = grad(W, H, B1, B2)
+    d0 = ImageDraw.Draw(base)
+    d0.rectangle((34, 236, W - 34, 1590), outline=ORO, width=3)
+    d0.rectangle((50, 252, W - 50, 1574), outline=ORO, width=1)
+    eq_g = foto("pratsadvocats", "tarjeta")
+    ret = [foto("pratsadvocats", f"equipo{i}") for i in (1, 2, 3)]
+    CW, CH, CX, CY = 840, 560, 120, 700
+
+    def bg(t):
+        return base.copy()
+
+    def pre(img, t):
+        w = int(520 * eo((t - 0.7) / 0.8))
+        if w > 0:
+            ImageDraw.Draw(img).line(((W - w) // 2, 548, (W + w) // 2, 548), fill=ORO, width=3)
+        if 1.3 <= t <= 5.8:
+            a = c01((t - 1.3) / 0.6) * (1 - c01((t - 5.4) / 0.4))
+            dy = 60 * (1 - eo((t - 1.3) / 0.7))
+            im = kb(eq_g, CW, CH, t - 1.3, 6, 1.0, 1.1)
+            borde = rr(CW + 16, CH + 16, ORO + (255,), 40)
+            borde.paste(im, (8, 8), rmask(CW, CH, 34))
+            paste(img, borde, CX - 8, CY + dy, a)
+        for i, im0 in enumerate(ret):
+            t0 = 5.8 + i * 0.3
+            if t0 <= t <= 9.6:
+                a = c01((t - t0) / 0.5) * (1 - c01((t - 9.2) / 0.4))
+                dy = 90 * (1 - eo((t - t0) / 0.7))
+                w_, h_ = 300, 470
+                im = kb(im0, w_, h_, t - t0, 4, 1.0, 1.1, 0.5, 0.25)
+                arc = Image.new("RGBA", (w_ + 12, h_ + 12), (0, 0, 0, 0))
+                arc.paste(ORO + (255,), (0, 0), rmask(w_ + 12, h_ + 12, 150, (True, True, False, False)))
+                arc.paste(im, (6, 6), rmask(w_, h_, 146, (True, True, False, False)))
+                paste(img, arc, 78 + i * 340, 690 + dy, a)
+
+    items = [
+        It(txt("PRATS", fnt("b", 176, "b"), MARF, 960), 540, 262, 0.2, anim="up"),
+        It(txt("A D V O C A T S", fnt("Bold", 46), ORO, 960, track=10), 540, 460, 0.6, anim="fade"),
+        It(txt("DESPACHO DE ABOGADOS · LLEIDA", fnt("Medium", 30), MARF, 960, track=6), 540, 570, 1.0, anim="fade"),
+        It(txt(wrap(r["hechos"][2], fnt("i", 54, "i"), 840), fnt("i", 54, "i"), MARF, 960, lh=1.18), 540, 1320, 2.0, 5.4, anim="up"),
+    ]
+    areas = ["Tráfico", "Familia", "Laboral", "Penal", "Civil", "Mercantil", "Administrativo"]
+    f_a = fnt("SemiBold", 40)
+    for fi, fila in enumerate([areas[:4], areas[4:]]):
+        chips = [pill(a, f_a, None, MARF, 34, 14, outline=ORO, ow=3) for a in fila]
+        tot = sum(c.width for c in chips) + 22 * (len(chips) - 1)
+        x = 540 - tot / 2
+        for ci, c in enumerate(chips):
+            items.append(It(c, x, 1260 + fi * 100, 6.5 + (fi * 4 + ci) * 0.28, 9.2, anim="pop", cx=False))
+            x += c.width + 22
+    t0 = 9.5
+    items += [
+        It(txt("Gracias", fnt("bi", 200, "bi"), MARF, 960), 540, 640, t0, anim="up"),
+        It(txt(wrap(MENSAJE, fnt("i", 56, "i"), 800), fnt("i", 56, "i"), MARF, 960, lh=1.2), 540, 900, t0 + 0.5, anim="up"),
+        It(pill(r["handle"], fnt("ExtraBold", 54), ORO + (255,), B2), 540, 1130, t0 + 1.0, anim="pop"),
+        It(txt(r["contacto"], fnt("Medium", 42), MARF, 960), 540, 1260, t0 + 1.4, anim="fade"),
+        It(sello(MARF, ORO), 220, 1400, t0 + 1.8, anim="up", cx=False),
+    ]
+    return D, runner(bg, items, pre=pre), 3.0
 
 
-# --------------------------------------------------------------------------
-# Construcción de un reel
-# --------------------------------------------------------------------------
-def preparar(r):
-    ac = r["acento"]
-    ac_txt = ac if sum(ac) > 150 else tuple(min(255, c + 90) for c in ac)
-    C = {}
-    # --- Escena 1: portada
-    C["pill"] = pastilla("SPONSORS 2027", fuente("ExtraBold", 44), ORO, NAVY)
-    C["logo_club"] = logo_club(300)
-    f, lin = ajustar(r["nombre"], "Black", 150, 940, 1 if (AQUI / "fotos" / r["clave"] / "tarjeta.jpg").exists() else 2, 60)
-    C["nombre"] = capa_texto(lin, f, BLANCO, 960)
-    f, lin = ajustar(r["etiqueta"], "SemiBold", 62, 900, 2, 38)
-    C["etiqueta"] = capa_texto(lin, f, ORO, 960)
-    f, lin = ajustar("SIGUE CON NOSOTROS EN 2027", "ExtraBold", 88, 940, 2, 50)
-    C["sigue"] = capa_texto(lin, f, BLANCO, 1000)
-    C["tarjeta_logo"] = tarjeta_logo(r["clave"])
-    C["tarjeta_foto"] = tarjeta_foto(r["clave"])
-    # --- Escena 2: hechos
-    titulo = r.get("titulo_hechos", r["nombre"])
-    f, lin = ajustar(titulo, "ExtraBold", 78, 920, 2, 44)
-    C["cab"] = capa_texto(lin, f, BLANCO, 960)
-    tarjetas = []
-    for i, h in enumerate(r["hechos"], 1):
-        f, lin = ajustar(h, "Bold", 58, 720, 3, 38)
-        alto = max(250, int(f.size * 1.18) * len(lin) + 90)
-        t = Image.new("RGBA", (960, alto), (0, 0, 0, 0))
-        d = ImageDraw.Draw(t)
-        d.rounded_rectangle((0, 0, 959, alto - 1), radius=36, fill=(255, 255, 255, 245))
-        d.rounded_rectangle((0, 0, 40, alto - 1), radius=20, fill=ac + (255,))
-        d.rectangle((24, 0, 40, alto - 1), fill=ac + (255,))
-        # número
-        d.ellipse((72, alto // 2 - 48, 168, alto // 2 + 48), fill=ac + (255,))
-        fn = fuente("Black", 52)
-        num = str(i)
-        d.text((120 - fn.getlength(num) / 2, alto // 2 - 38), num, font=fn, fill=BLANCO if sum(ac) < 520 else NAVY)
-        ft = fuente("Bold", f.size)
-        y0 = (alto - int(f.size * 1.18) * len(lin)) // 2 - 2
-        for k, l in enumerate(lin):
-            d.text((204, y0 + k * int(f.size * 1.18)), l, font=ft, fill=NAVY + (255,))
-        tarjetas.append(t)
-    C["tarjetas"] = tarjetas
-    # --- Escena 3: cierre
-    C["gracias"] = capa_texto(["GRACIAS"], fuente("Black", 220), BLANCO, 1000)
-    f, lin = ajustar(r.get("nombre_cierre", r["nombre"]), "ExtraBold", 92, 940, 2, 48)
-    C["gnombre"] = capa_texto(lin, f, ORO, 1000)
-    f, lin = ajustar("por seguir apoyando nuestro proyecto deportivo en 2027", "SemiBold", 66, 900, 3, 44)
-    C["apoyo"] = capa_texto(lin, f, BLANCO, 1000)
-    fh = fuente("ExtraBold", 62 if len(r["handle"]) < 22 else 44)
-    C["handle"] = pastilla(r["handle"], fh, BLANCO, NAVY, 48, 24)
-    f, lin = ajustar(r["contacto"], "Medium", 52, 940, 2, 34)
-    C["contacto"] = capa_texto(lin, f, (210, 232, 255), 1000, sombra=False)
-    C["club_peq"] = logo_club(130)
-    C["club_txt"] = capa_texto(["CLUB CICLISTA MONZÓN"], fuente("ExtraBold", 40), BLANCO, 700, centrado=False)
-    C["hash"] = capa_texto(["#SeguimosJuntos2027"], fuente("Bold", 42), ORO, 700, centrado=False)
-    C["fotos"] = cargar_fotos(r["clave"])
-    C["ac"] = ac
-    C["ac_txt"] = ac_txt
-    return C
+# ------------------------------------------------------------------ 04 CLUB · gracias a todos (pegatinas)
+def b_club(r):
+    D = 13.0
+    NAVY, ORO = (8, 30, 66), (255, 211, 122)
+    base = grad(W, H, (80, 170, 250), (150, 214, 255))
+    rng = np.random.default_rng(7)
+    burb = [(rng.uniform(0, W), rng.uniform(0, 1), rng.uniform(40, 130), rng.uniform(60, 160)) for _ in range(16)]
+
+    def bg(t):
+        img = base.copy().convert("RGBA")
+        ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(ov)
+        for x, ph, rad, sp in burb:
+            y = (H + rad) - ((ph * (H + 300) + t * sp) % (H + 300 + rad * 2))
+            d.ellipse((x - rad, y - rad, x + rad, y + rad), fill=(255, 255, 255, 38))
+        img.alpha_composite(ov)
+        return img.convert("RGB")
+
+    items = [
+        It(txt("#SeguimosJuntos2027", fnt("ExtraBold", 40), NAVY, 960, track=3), 540, 250, 0.2, anim="fade"),
+        It(logo_club(400), 540, 320, 0.3, anim="pop", dur=0.7),
+        It(txt("SEGUIMOS", fnt("Black", 150), NAVY, 1000), 540, 740, 1.0, 9.4, anim="slam"),
+        It(txt("JUNTOS", fnt("Black", 150), BLANCO, 1000, sombra=((8, 30, 66, 255), 6, 7)), 540, 880, 1.4, 9.4, anim="slam"),
+        It(pill("EN 2027", fnt("Black", 76), ORO + (255,), NAVY, 60, 18), 540, 1030, 1.9, 9.4, anim="pop"),
+    ]
+    nombres = ["Hinaco", "Huesca La Magia", "Prats Advocats", "Logicinca", "Pedal Store", "Fuentes & Rosselló",
+               "Talleres Blanco", "Altoaragón", "Alumbra Energía"]
+    f_c = fnt("ExtraBold", 46)
+    filas = [nombres[:2], nombres[2:5], nombres[5:7], nombres[7:]]
+    angs = [-3, 2.5, -2, 3, -2.5, 2, -3.5, 2.5, -2]
+    k = 0
+    for fi, fila in enumerate(filas):
+        chips = [rotar(pill(n, f_c, BLANCO + (255,), NAVY, 34, 14), angs[k + i]) for i, n in enumerate(fila)]
+        tot = sum(c.width for c in chips) + 16 * (len(chips) - 1)
+        x = 540 - tot / 2
+        for c in chips:
+            items.append(It(c, x, 1190 + fi * 118, 3.0 + k * 0.45, anim="slam", cx=False))
+            x += c.width + 16
+            k += 1
+    t0 = 9.6
+    items += [
+        It(txt("GRACIAS", fnt("Black", 190), NAVY, 1000), 540, 700, t0, anim="slam"),
+        It(txt("A TODOS LOS SPONSORS", fnt("ExtraBold", 62), BLANCO, 1000, sombra=((8, 30, 66, 255), 4, 5)), 540, 905, t0 + 0.4, anim="up"),
+        It(txt(wrap(MENSAJE, fnt("SemiBold", 44), 880), fnt("SemiBold", 44), NAVY, 1000), 540, 985, t0 + 0.8, anim="up"),
+        It(pill("clubciclistamonzon.com", fnt("ExtraBold", 44), NAVY + (255,), BLANCO, 38, 14), 540, 1090, t0 + 1.2, anim="pop"),
+    ]
+    return D, runner(bg, items), 4.8
 
 
-T1, T2, T3 = 3.0, 9.4, DUR  # cambios de escena (s)
+# ------------------------------------------------------------------ 05 LOGICINCA · industrial
+def b_logicinca(r):
+    D = 11.0
+    ACERO, AMAR, NEG = (22, 30, 40), (255, 196, 0), (12, 12, 12)
+    fotos = [foto("logicinca", n) for n in ("1", "2", "3")]
+    tint = Image.new("RGB", (W, H), ACERO)
+    haz = Image.new("RGB", (W + 120, 60), NEG)
+    dh = ImageDraw.Draw(haz)
+    for x in range(-60, W + 180, 60):
+        dh.polygon([(x, 0), (x + 30, 0), (x + 60, 60), (x + 30, 60)], fill=AMAR)
+    scan = Image.new("RGBA", (W, 8), AMAR + (110,))
+
+    def bg(t):
+        i = 0 if t < 2.9 else (1 if t < 5.8 else 2)
+        t_l = t - (0, 2.9, 5.8)[i]
+        img = Image.blend(kb(fotos[i], W, H, t_l, 4, 1.0, 1.14, (0.35, 0.65, 0.5)[i], 0.5), tint, 0.55)
+        for tc in (2.9, 5.8):
+            if tc <= t < tc + 0.25:
+                x = int(W * eo((t - tc) / 0.25))
+                ImageDraw.Draw(img).rectangle((x - 40, 0, x, H), fill=AMAR)
+        off = int(t * 90) % 60
+        img.paste(haz.crop((off, 0, off + W, 60)), (0, 235))
+        img.paste(haz.crop((60 - off, 0, 60 - off + W, 60)), (0, 1500))
+        paste(img, scan, 0, 300 + int((t * 420) % 1150))
+        return img
+
+    items = [
+        It(plate("LOGICINCA", fnt("Black", 124), NEG, AMAR + (255,), 760, 34, 14), 60, 330, 0.3, anim="left", cx=False),
+        It(plate("LOGÍSTICA INTEGRAL · MONZÓN", fnt("Bold", 40), BLANCO, ACERO + (235,), 760, 34, 16, track=3), 60, 490, 0.6, anim="left", cx=False),
+    ]
+    f_b = fnt("Bold", 50)
+    for i, h in enumerate(r["hechos"]):
+        bar = rr(960, 190, ACERO + (238,), 0)
+        sq = rr(170, 190, AMAR + (255,), 0)
+        sq.alpha_composite(txt("%02d" % (i + 1), fnt("Black", 90), NEG, 170), (0, 38))
+        bar.alpha_composite(sq, (0, 0))
+        lin = wrap(h, f_b, 740)[:3]
+        bar.alpha_composite(txt(lin, f_b, BLANCO, 760, "l", lh=1.15), (190, max(8, (190 - int(f_b.size * 1.15) * len(lin)) // 2 - 4)))
+        items.append(It(bar, 60, 700 + i * 220, 2.0 + i * 1.5, 8.0, anim="left", cx=False, dur=0.4))
+    t0 = 8.3
+    items += [
+        It(plate("GRACIAS", fnt("Black", 190), NEG, AMAR + (255,), 960, 40, 8, "c"), 60, 560, t0, anim="slam", cx=False),
+        It(plate(wrap(MENSAJE, fnt("SemiBold", 50), 840), fnt("SemiBold", 50), BLANCO, ACERO + (240,), 960, 40, 24, "c"), 60, 835, t0 + 0.4, anim="left", cx=False),
+        It(plate(r["handle"], fnt("ExtraBold", 56), NEG, AMAR + (255,), 960, 40, 16, "c"), 60, 1060, t0 + 0.8, anim="right", cx=False),
+        It(plate("POL. LA ARMENTERA · 679 47 58 14", fnt("Bold", 38), BLANCO, ACERO + (240,), 960, 40, 16, "c", track=2), 60, 1190, t0 + 1.1, anim="left", cx=False),
+        It(sello(BLANCO, AMAR), 250, 1340, t0 + 1.5, anim="up", cx=False),
+    ]
+    return D, runner(bg, items), 3.5
 
 
-def fotograma(t, C, bg, P):
-    off = int(t * 90) % P  # el fondo avanza
-    f = bg.crop((0, off, W, off + H))
-    if C["fotos"]:
-        f = con_fotos(f, C["fotos"], t)
-    ac = C["ac"]
-    d = ImageDraw.Draw(f)
-    # barra de acento inferior (progreso)
-    prog = int(W * min(1.0, t / DUR))
-    d.rectangle((0, 0, W, 14), fill=ac)
-    d.rectangle((0, 0, prog, 14), fill=ORO)
+# ------------------------------------------------------------------ 06 PEDAL STORE · street
+def b_pedal(r):
+    D = 9.6
+    NEG, LIME, GRIS = (10, 10, 10), (204, 255, 0), (44, 44, 44)
 
-    def entra(inicio, dur=0.55):
-        return ease_out((t - inicio) / dur)
+    def anillo(d, cx, cy, rad, n, ang, w):
+        pts = []
+        for i in range(n * 2):
+            a = ang + i * math.pi / n
+            rr_ = rad if i % 2 == 0 else rad * 0.9
+            pts.append((cx + rr_ * math.cos(a), cy + rr_ * math.sin(a)))
+        pts.append(pts[0])
+        d.line(pts, fill=GRIS, width=w, joint="curve")
 
-    if t < T1 + 0.25:  # ---------------- portada
-        fade_out = 1.0 if t < T1 else max(0.0, 1 - (t - T1) / 0.25)
-        a = fade_out
-        hay_foto = C["tarjeta_foto"] is not None
-        k = entra(0.05)
-        pegar(f, C["pill"], (W - C["pill"].width) // 2, (400 if C["tarjeta_logo"] is None and not hay_foto else 255) - 40 * (1 - k), a * k)
-        k = ease_back((t - 0.15) / 0.6)
-        if not hay_foto:
-            pegar(f, C["logo_club"], (W - 300) // 2, 540 if C["tarjeta_logo"] is None else 400, a * min(1, k * 2), max(0.01, k))
-        k = entra(0.55)
-        y0 = 920
-        hay_logo = C["tarjeta_logo"] is not None
-        if hay_logo:  # el logo ya dice el nombre: se quita el texto repetido
-            pegar(f, C["tarjeta_logo"], (W - 760) // 2, 740 - 50 * (1 - k), a * k)
-            y0 = 1080
-        else:
-            if hay_foto:
-                pegar(f, C["tarjeta_foto"], (W - 856) // 2, 385 - 50 * (1 - k), a * k)
-                y0 = 985
-            pegar(f, C["nombre"], 60, y0 + 70 * (1 - k), a * k)
-        k = entra(1.0)
-        y1 = y0 + (0 if hay_logo else C["nombre"].height + 10)
-        pegar(f, C["etiqueta"], 60, y1 + 40 * (1 - k), a * k)
-        k = entra(1.6)
-        y2 = y1 + C["etiqueta"].height + 70
-        pegar(f, C["sigue"], 40, y2 + 40 * (1 - k), a * k)
-        w = int(520 * ease_out((t - 1.9) / 0.7))
-        d.rounded_rectangle(((W - w) // 2, y2 + C["sigue"].height + 30, (W + w) // 2, y2 + C["sigue"].height + 44), radius=7, fill=ORO)
-    if T1 - 0.1 < t < T2 + 0.3:  # ---------------- hechos
-        a = min(1.0, (t - (T1 - 0.1)) / 0.3) * (1.0 if t < T2 else max(0.0, 1 - (t - T2) / 0.3))
-        pegar(f, C["cab"], 60, 340, a)
-        d.rounded_rectangle((60 + 20, 340 + C["cab"].height + 8, 60 + 20 + 160, 340 + C["cab"].height + 20), radius=6, fill=ORO)
-        y = 340 + C["cab"].height + 80
-        for i, tj in enumerate(C["tarjetas"]):
-            ini = T1 + 0.25 + i * 2.0
-            k = entra(ini, 0.6)
-            pegar(f, tj, 60 + int(700 * (1 - k)), y, a * min(1, k * 1.5))
-            y += tj.height + 44
-    if t > T2 - 0.1:  # ---------------- cierre
-        a = min(1.0, (t - (T2 - 0.1)) / 0.3)
-        k = ease_back((t - T2) / 0.7)
-        pegar(f, C["gracias"], 40, 400, a, max(0.01, 0.6 + 0.4 * k))
-        k = entra(T2 + 0.4)
-        pegar(f, C["gnombre"], 40, 680 + 50 * (1 - k), a * k)
-        yb = 680 + C["gnombre"].height + 30
-        k = entra(T2 + 0.8)
-        pegar(f, C["apoyo"], 40, yb + 50 * (1 - k), a * k)
-        yb += C["apoyo"].height + 60
-        k = ease_back((t - (T2 + 1.3)) / 0.6)
-        pegar(f, C["handle"], (W - C["handle"].width) // 2, yb, a * min(1, k * 1.5), max(0.01, k))
-        yb += C["handle"].height + 40
-        k = entra(T2 + 1.7)
-        pegar(f, C["contacto"], 40, yb + 30 * (1 - k), a * k)
-        k = entra(T2 + 2.1)
-        pegar(f, C["club_peq"], 120, 1380 + 40 * (1 - k), a * k)
-        pegar(f, C["club_txt"], 280, 1395 + 40 * (1 - k), a * k)
-        pegar(f, C["hash"], 280, 1445 + 40 * (1 - k), a * k)
-    return f
+    def bg(t):
+        img = Image.new("RGB", (W, H), NEG)
+        d = ImageDraw.Draw(img)
+        anillo(d, 880, 820, 640, 42, t * 0.35, 10)
+        anillo(d, 880, 820, 380, 26, -t * 0.55, 8)
+        d.ellipse((810, 750, 950, 890), outline=GRIS, width=8)
+        return img
+
+    lg = logo_tarjeta("pedalstore", 700, 280, BLANCO, 36)
+    items = []
+    if lg:
+        items.append(It(rotar(lg, -5), 540, 280, 0.2, 5.8, anim="slam", out=0.12))
+    f_s = fnt("Black", 66)
+    cols = [(LIME, NEG), (BLANCO, NEG), (LIME, NEG)]
+    angs = [-3, 2.5, -2]
+    for i, h in enumerate(r["hechos"]):
+        lin = wrap(h.upper(), f_s, 800)[:3]
+        st = plate(lin, f_s, cols[i][1], cols[i][0] + (255,), 900, 30, 22, "l", 10)
+        items.append(It(rotar(st, angs[i]), 540, 640 + i * 270, 1.3 + i * 1.25, 5.8, anim="slam", out=0.12))
+
+    def post(img, t):
+        if 5.85 <= t < 6.3:
+            a = 0.95 * (1 - (t - 5.85) / 0.45)
+            img.paste(Image.blend(img, Image.new("RGB", (W, H), LIME), a), (0, 0))
+
+    t0 = 6.0
+    items += [
+        It(txt("GRACIAS", fnt("Black", 200), LIME, 1000), 540, 340, t0, anim="slam", dur=0.35),
+        It(txt(["SEGUIMOS", "RODANDO", "JUNTOS EN", "2027"], fnt("Black", 118), BLANCO, 1000, lh=1.0), 540, 630, t0 + 0.4, anim="slam", dur=0.35),
+        It(txt(wrap(MENSAJE, fnt("SemiBold", 40), 860), fnt("SemiBold", 40), (190, 190, 190), 1000), 540, 1130, t0 + 0.9, anim="up"),
+        It(pill(r["handle"], fnt("ExtraBold", 58), LIME + (255,), NEG), 540, 1250, t0 + 1.2, anim="pop"),
+        It(txt(r["contacto"], fnt("Bold", 42), BLANCO, 1000), 540, 1375, t0 + 1.6, anim="fade"),
+        It(sello(BLANCO, LIME), 220, 1470, t0 + 2.0, anim="up", cx=False),
+    ]
+    return D, runner(bg, items, post=post), 2.4
+
+
+# ------------------------------------------------------------------ 07 FUENTES & ROSSELLÓ · suave
+def b_fuentes(r):
+    D = 14.0
+    LINO, TEAL, INK = (244, 250, 250), (22, 124, 134), (18, 66, 74)
+    base = grad(W, H, LINO, (222, 240, 242))
+    blobs = Image.new("RGBA", (W + 400, H + 400), (0, 0, 0, 0))
+    db = ImageDraw.Draw(blobs)
+    db.ellipse((60, 160, 760, 860), fill=(120, 205, 212, 60))
+    db.ellipse((700, 800, 1440, 1540), fill=(22, 124, 134, 40))
+    db.ellipse((200, 1500, 900, 2200), fill=(150, 220, 226, 70))
+    blobs = blobs.filter(ImageFilter.GaussianBlur(40))
+    ph = [foto("fuentesrossello", n) for n in ("1", "2", "3")]
+    specs = [(70, 470, 600, 400, 0.8), (560, 650, 450, 560, 1.6), (70, 960, 520, 340, 2.4)]
+    masks = [rmask(s[2], s[3], 44) for s in specs]
+    sombras = []
+    for (x, y, w, h, _) in specs:
+        sh = Image.new("RGBA", (w + 40, h + 40), (0, 0, 0, 0))
+        ImageDraw.Draw(sh).rounded_rectangle((20, 26, w + 20, h + 26), radius=44, fill=(18, 66, 74, 70))
+        sombras.append(sh.filter(ImageFilter.GaussianBlur(14)))
+
+    def bg(t):
+        img = base.copy()
+        paste(img, blobs, -200 + 30 * math.sin(t * 0.5), -200 + 40 * math.cos(t * 0.4), 1.0)
+        return img
+
+    def pre(img, t):
+        for i, (x, y, w, h, t0) in enumerate(specs):
+            if t < t0 or t > 11.2:
+                continue
+            a = c01((t - t0) / 0.6) * (1 - c01((t - 10.8) / 0.4))
+            dy = 70 * (1 - eo((t - t0) / 0.8)) + 9 * math.sin(t * 1.3 + i * 2)
+            lay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+            lay.paste(kb(ph[i], w, h, t - t0, 12, 1.0, 1.12), (0, 0), masks[i])
+            paste(img, sombras[i], x - 20, y - 20 + dy, a)
+            paste(img, lay, x, y + dy, a)
+
+    f_t, l_t = fit("Fuentes & Rosselló", "b", 104, 940, 1, 60, "b")
+    items = [
+        It(txt(l_t, f_t, TEAL, 960), 540, 245, 0.2, anim="up"),
+        It(txt(r["etiqueta"], fnt("Medium", 40), INK, 960), 540, 375, 0.5, anim="fade"),
+    ]
+    f_f = fnt("Medium", 54)
+    for i, h in enumerate(r["hechos"]):
+        t0 = 3.6 + i * 2.55
+        items.append(It(txt(wrap(h, f_f, 880), f_f, INK, 960, lh=1.2), 540, 1370, t0, t0 + 2.2, anim="up", out=0.3))
+    t0 = 11.2
+    items += [
+        It(txt("Gracias", fnt("bi", 210, "bi"), TEAL, 960), 540, 430, t0, anim="up"),
+        It(txt(wrap(MENSAJE, fnt("Medium", 56), 820), fnt("Medium", 56), INK, 960, lh=1.2), 540, 740, t0 + 0.5, anim="up"),
+        It(pill(r["handle"], fnt("ExtraBold", 40), TEAL + (255,), BLANCO, 36, 18), 540, 990, t0 + 1.0, anim="pop"),
+        It(txt(r["contacto"], fnt("Medium", 42), INK, 960), 540, 1110, t0 + 1.4, anim="fade"),
+        It(sello(INK, TEAL), 220, 1260, t0 + 1.8, anim="up", cx=False),
+    ]
+    return D, runner(bg, items, pre=pre), 4.5
+
+
+# ------------------------------------------------------------------ 08 TALLERES BLANCO · amarillo Renault
+def b_talleres(r):
+    D = 11.8
+    AMAR, NEG = (255, 204, 0), (14, 14, 14)
+    ph = [foto("talleresblanco", "1"), foto("talleresblanco", "2")]
+    PY0, PY1 = 250, 860
+    poli = [(0, PY0 + 90), (W, PY0), (W, PY1 - 90), (0, PY1)]
+    pm = Image.new("L", (W, PY1 - PY0), 0)
+    ImageDraw.Draw(pm).polygon([(x, y - PY0) for x, y in poli], fill=255)
+
+    def bg(t):
+        img = Image.new("RGB", (W, H), AMAR)
+        d = ImageDraw.Draw(img)
+        dx = int(-W * (1 - eo((t - 0.1) / 0.7)))
+        d.polygon([(x + 16 + dx, y + 16) for x, y in poli], fill=NEG)
+        im = kb(ph[0], W, PY1 - PY0, t, D, 1.0, 1.16, 0.5, 0.2)
+        if t > 5.4:
+            e2 = eio((t - 5.4) / 0.6)
+            im2 = kb(ph[1], W, PY1 - PY0, t - 5.4, D, 1.05, 1.16, 0.5, 0.15)
+            im.paste(im2.crop((int(W * (1 - e2)), 0, W, PY1 - PY0)), (int(W * (1 - e2)), 0))
+        img.paste(im, (dx, PY0), pm)
+        if t >= 8.4:
+            y = int(lerp(H, 0, eio((t - 8.4) / 0.7)))
+            d.rectangle((0, y, W, H), fill=NEG)
+        return img
+
+    def post(img, t):
+        if 0.9 <= t <= 5.6:
+            n = max(1, int(60 * eo((t - 0.9) / 1.6) + 0.5))
+            a = c01((t - 0.9) * 4) * (1 - c01((t - 5.2) / 0.4))
+            paste(img, txt(str(n), fnt("Black", 440), NEG, 960), 60, 880, a)
+
+    items = [
+        It(plate("AÑOS DE TALLERES BLANCO EN MONZÓN", fnt("Black", 38), AMAR, NEG + (255,), 960, 30, 22, "c"), 60, 1360, 2.4, 5.2, anim="right", cx=False),
+        It(plate(r["hechos"][0], fnt("Black", 56), AMAR, NEG + (255,), 960, 40, 26), 60, 900, 5.6, 8.3, anim="left", cx=False),
+        It(plate(r["hechos"][2], fnt("Black", 56), NEG, BLANCO + (255,), 960, 40, 26), 60, 1160, 6.3, 8.3, anim="right", cx=False),
+    ]
+    items += cierre(r, 8.9, 420, fnt("Black", 220), fnt("SemiBold", 54), AMAR, BLANCO, AMAR + (255,), NEG, (200, 200, 200), BLANCO,
+                    nombre="TALLERES BLANCO", fn=fnt("Black", 84), cn=BLANCO, anim_g="slam")
+    return D, runner(bg, items, post=post), 3.5
+
+
+# ------------------------------------------------------------------ 09 ALTOARAGÓN · fresco
+def b_altoaragon(r):
+    D = 12.6
+    CREMA, VERDE, VERDE2, AMA = (255, 246, 224), (44, 124, 54), (26, 84, 38), (250, 200, 40)
+    ph = [foto("altoaragon", n) for n in ("1", "2", "3")]
+    base = Image.new("RGB", (W, H), CREMA)
+    d0 = ImageDraw.Draw(base)
+    d0.ellipse((560, 1180, 1500, 2120), fill=(230, 242, 214))
+    d0.ellipse((-420, 160, 360, 940), fill=(255, 236, 190))
+    cent = [(220, 690), (540, 800), (860, 690)]
+    DI = 330
+
+    def bg(t):
+        img = base.copy()
+        if t >= 10.7:
+            rad = int(2300 * eio((t - 10.7) / 0.9))
+            ImageDraw.Draw(img).ellipse((540 - rad, 1100 - rad, 540 + rad, 1100 + rad), fill=VERDE)
+        return img
+
+    def pre(img, t):
+        for i, (cx, cy) in enumerate(cent):
+            t0 = 0.8 + i * 0.5
+            if t < t0 or t > 10.9:
+                continue
+            a = c01((t - t0) / 0.4) * (1 - c01((t - 10.5) / 0.4))
+            s = max(40, int(DI * (0.5 + 0.5 * eb((t - t0) / 0.7))))
+            im = kb(ph[i], DI, DI, t - t0, 12, 1.0, 1.16).resize((s, s), Image.BILINEAR)
+            lay = Image.new("RGBA", (s + 28, s + 28), (0, 0, 0, 0))
+            ImageDraw.Draw(lay).ellipse((0, 0, s + 27, s + 27), fill=AMA + (255,))
+            lay.paste(im, (14, 14), omask(s))
+            paste(img, lay, cx - (s + 28) / 2, cy - (s + 28) / 2 + 14 * math.sin(t * 1.8 + i * 2), a)
+
+    def post(img, t):
+        if 2.5 <= t <= 7.4:
+            n = int(100 * eo((t - 2.5) / 1.8) + 0.5)
+            a = c01((t - 2.5) * 4) * (1 - c01((t - 7.0) / 0.4))
+            paste(img, txt(["+" + str(n)], fnt("Black", 330), VERDE, 960), 60, 1000 + 40 * (1 - eo((t - 2.5) / 0.5)), a)
+
+    def tick(texto):
+        f = fnt("Bold", 54)
+        lin = wrap(texto, f, 760)[:3]
+        lay = Image.new("RGBA", (960, int(f.size * 1.2) * len(lin) + 20), (0, 0, 0, 0))
+        dl = ImageDraw.Draw(lay)
+        dl.ellipse((10, 10, 100, 100), fill=VERDE + (255,))
+        dl.line([(30, 56), (50, 76), (82, 36)], fill=BLANCO + (255,), width=12, joint="curve")
+        lay.alpha_composite(txt(lin, f, VERDE2, 800, "l", lh=1.2), (130, 6))
+        return lay
+
+    items = [
+        It(txt("SUPERMERCADOS", fnt("Bold", 46), VERDE, 960, track=9), 540, 250, 0.1, anim="fade"),
+        It(txt("ALTOARAGÓN", fnt("Black", 126), VERDE, 1000), 540, 300, 0.3, anim="up"),
+        It(txt("años alimentando a Huesca", fnt("Black", 62), VERDE2, 960), 540, 1330, 3.0, 7.0, anim="up"),
+        It(tick(r["hechos"][0]), 60, 1020, 7.5, 10.6, anim="left", cx=False),
+        It(tick(r["hechos"][2]), 60, 1230, 8.3, 10.6, anim="left", cx=False),
+    ]
+    items += cierre(r, 11.1, 400, fnt("Black", 200), fnt("SemiBold", 54), BLANCO, BLANCO, AMA + (255,), VERDE2, (225, 245, 225), BLANCO,
+                    nombre="Supermercados Altoaragón", fn=fnt("Bold", 70), cn=AMA, anim_g="pop")
+    return D, runner(bg, items, pre=pre, post=post), 3.6
+
+
+# ------------------------------------------------------------------ 10 ALUMBRA · energía
+def b_alumbra(r):
+    D = 12.4
+    NAR, MOR = (244, 112, 28), (104, 40, 146)
+    base = grad(W, H, NAR, MOR, diag=True).convert("RGBA")
+    solar = foto("alumbra", "1")
+    DI = 400
+    ORG = (930, 330)
+
+    def bg(t):
+        img = base.copy()
+        ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(ov)
+        N = 14
+        for i in range(N):
+            a0 = t * 0.12 + i * 2 * math.pi / N
+            a1 = a0 + math.pi / N * 0.8
+            d.polygon([ORG, (ORG[0] + 2600 * math.cos(a0), ORG[1] + 2600 * math.sin(a0)),
+                       (ORG[0] + 2600 * math.cos(a1), ORG[1] + 2600 * math.sin(a1))], fill=(255, 255, 255, 30))
+        d.ellipse((ORG[0] - 210, ORG[1] - 210, ORG[0] + 210, ORG[1] + 210), fill=(255, 255, 255, 40))
+        img.alpha_composite(ov)
+        return img.convert("RGB")
+
+    def anillo(p, num, lab):
+        S, lado = 2, 300
+        lay = Image.new("RGBA", (lado * S, lado * S), (0, 0, 0, 0))
+        d = ImageDraw.Draw(lay)
+        box = (16 * S, 16 * S, (lado - 16) * S, (lado - 16) * S)
+        d.arc(box, 0, 360, fill=(255, 255, 255, 70), width=26 * S)
+        if p > 0.001:
+            d.arc(box, -90, -90 + 360 * p, fill=(255, 255, 255, 255), width=26 * S)
+        lay = lay.resize((lado, lado), Image.LANCZOS)
+        lay.alpha_composite(txt(num, fnt("Black", 112), BLANCO, lado), (0, 70))
+        lay.alpha_composite(txt(lab, fnt("Bold", 34), BLANCO, lado), (0, 186))
+        return lay
+
+    def pre(img, t):
+        if 0.7 <= t <= 10.0:
+            a = c01((t - 0.7) / 0.5) * (1 - c01((t - 9.6) / 0.4))
+            s = max(40, int(DI * (0.5 + 0.5 * eb((t - 0.7) / 0.8))))
+            im = kb(solar, DI, DI, t, D, 1.0, 1.2).resize((s, s), Image.BILINEAR)
+            lay = Image.new("RGBA", (s + 24, s + 24), (0, 0, 0, 0))
+            ImageDraw.Draw(lay).ellipse((0, 0, s + 23, s + 23), fill=(255, 255, 255, 255))
+            lay.paste(im, (12, 12), omask(s))
+            paste(img, lay, 540 - (s + 24) / 2, 812 - (s + 24) / 2 + 10 * math.sin(t * 1.5), a)
+        if 3.0 <= t <= 7.0:
+            a = c01((t - 3.0) / 0.4) * (1 - c01((t - 6.6) / 0.4))
+            p = eo((t - 3.2) / 1.4)
+            paste(img, anillo(p, "%d" % int(25 * p + 0.5), "paneles"), 110, 1250, a)
+            paste(img, anillo(p, "%d" % int(10 * p + 0.5), "inversores"), 670, 1250, a)
+        if 7.2 <= t <= 10.1:
+            a = c01((t - 7.2) / 0.4) * (1 - c01((t - 9.7) / 0.4))
+            p = eo((t - 7.5) / 1.6)
+            lay = Image.new("RGBA", (900, 150), (0, 0, 0, 0))
+            d = ImageDraw.Draw(lay)
+            for i in range(10):
+                x = i * 90
+                d.rounded_rectangle((x, 20, x + 76, 130), radius=14, outline=(255, 255, 255, 255), width=5,
+                                    fill=(255, 255, 255, 255) if i < p * 10 else (255, 255, 255, 30))
+            paste(img, lay, 90, 1400, a)
+
+    items = [
+        It(txt(["ALUMBRA", "ENERGÍA"], fnt("Black", 118), BLANCO, 960, lh=0.98, sombra=((60, 10, 90, 150), 5, 6)), 540, 250, 0.1, 10.0, anim="up"),
+        It(txt(r["etiqueta"], fnt("SemiBold", 40), BLANCO, 960), 540, 520, 0.5, 10.0, anim="fade"),
+        It(txt(wrap(r["hechos"][0], fnt("Bold", 50), 840), fnt("Bold", 50), BLANCO, 960, lh=1.18), 540, 1050, 1.6, 6.8, anim="up"),
+        It(txt("años de garantía", fnt("Black", 50), BLANCO, 960), 540, 1180, 3.0, 6.8, anim="fade"),
+        It(txt("Parque solar El Cascabel · Monzón", fnt("Bold", 46), BLANCO, 960), 540, 1060, 7.3, 10.0, anim="up"),
+        It(txt("3,07 MWp", fnt("Black", 170), BLANCO, 960, sombra=((60, 10, 90, 140), 5, 6)), 540, 1130, 7.5, 10.0, anim="slam"),
+    ]
+    items += cierre(r, 10.1, 480, fnt("Black", 210), fnt("SemiBold", 54), BLANCO, BLANCO, BLANCO + (255,), MOR, BLANCO, BLANCO,
+                    nombre="ALUMBRA ENERGÍA", fn=fnt("Black", 76), cn=(255, 232, 160), anim_g="slam")
+    return D, runner(bg, items, pre=pre), 2.2
+
+
+BUILD = {
+    "hinaco": b_hinaco, "huescalamagia": b_huesca, "pratsadvocats": b_prats, "club": b_club, "logicinca": b_logicinca,
+    "pedalstore": b_pedal, "fuentesrossello": b_fuentes, "talleresblanco": b_talleres, "altoaragon": b_altoaragon, "alumbra": b_alumbra,
+}
 
 
 def renderizar(r, num):
-    C = preparar(r)
-    bg, P = fondo_animado()
+    D, fn, tcover = BUILD[r["clave"]](r)
     destino = AQUI / "videos"
     destino.mkdir(exist_ok=True)
     salida = destino / f"{num:02d}-{r['clave']}.mp4"
-    cmd = [
-        "ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-        "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-shortest",
-        "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-profile:v", "high", "-movflags", "+faststart",
-        "-c:a", "aac", "-b:a", "96k", "-t", f"{DUR}", str(salida),
-    ]
+    cmd = ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
+           "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-shortest",
+           "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-profile:v", "high", "-movflags", "+faststart",
+           "-c:a", "aac", "-b:a", "96k", "-t", f"{D}", str(salida)]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
-    for n in range(NFR):
-        p.stdin.write(fotograma(n / FPS, C, bg, P).tobytes())
+    for n in range(int(D * FPS)):
+        p.stdin.write(fn(n / FPS).tobytes())
     p.stdin.close()
     if p.wait() != 0:
         raise SystemExit(f"ffmpeg falló con {r['clave']}")
-    # miniatura de portada (fotograma a 2,6 s) y fotograma de cierre para revisar
-    fotograma(2.6, C, bg, P).save(destino / f"{num:02d}-{r['clave']}-portada.jpg", quality=88)
+    fn(tcover).save(destino / f"{num:02d}-{r['clave']}-portada.jpg", quality=88)
     return salida
 
 
-def escribir_captions():
-    L = ["# Textos para publicar los reels (Instagram)\n",
-         "Todos van con `#SeguimosJuntos2027` y mencionan al sponsor. Revisa cada texto antes de publicar.\n"]
-    for i, r in enumerate(REELS, 1):
-        L.append(f"\n## {i:02d} · {r['nombre'].title()}  —  `videos/{i:02d}-{r['clave']}.mp4`\n")
-        L.append(r["caption"] + "\n\n#SeguimosJuntos2027 #ClubCiclistaMonzón #Monzón #Huesca #Ciclismo #Patrocinadores\n")
-        if r.get("nota"):
-            L.append(f"\n> ⚠️ {r['nota']}\n")
-    (AQUI / "captions.md").write_text("\n".join(L), encoding="utf-8")
+def muestras(r, tiempos):
+    _, fn, _ = BUILD[r["clave"]](r)
+    d = Path(os.environ.get("REEL_MUESTRAS", AQUI / "_muestras"))
+    d.mkdir(parents=True, exist_ok=True)
+    for t in tiempos:
+        fn(float(t)).save(d / f"{r['clave']}_{float(t):05.2f}.png")
 
 
 if __name__ == "__main__":
-    solo = sys.argv[1] if len(sys.argv) > 1 else None
+    argv = sys.argv[1:]
+    mues = None
+    if "--muestra" in argv:
+        i = argv.index("--muestra")
+        mues = argv[i + 1].split(",")
+        argv = argv[:i] + argv[i + 2:]
+    solo = argv[0] if argv else None
     for i, r in enumerate(REELS, 1):
         if solo and r["clave"] != solo:
             continue
+        if mues:
+            muestras(r, mues)
+            continue
         print("→", r["clave"], flush=True)
         print("  ", renderizar(r, i), flush=True)
-    escribir_captions()
+    if not mues:
+        escribir_captions()

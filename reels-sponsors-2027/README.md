@@ -1,19 +1,21 @@
 # Reels sponsors 2027 — Club Ciclista Monzón
 
-10 reels verticales (1080×1920, 13 s, 30 fps, H.264) en `videos/`, con su portada (`*-portada.jpg`).
+10 reels verticales (1080×1920, 30 fps, H.264, 9,6–14 s) en `videos/`, con su portada (`*-portada.jpg`).
 Textos para publicar (caption + hashtags): `captions.md`.
 
-Estructura de cada reel: portada con el nombre del sponsor (3 s) → 3 datos de su actividad (6 s) → «Gracias por seguir apoyando nuestro proyecto deportivo en 2027» + su @ y contacto (3,6 s).
+Cada reel tiene **su propio diseño** (paleta, tipografía, estructura y ritmo) para que, publicados seguidos, no parezcan el mismo vídeo:
+01 Hinaco: póster granate con contador «+20 años» y foto a pantalla completa · 02 Huesca La Magia: papel crema, serif y perfil de etapa que se dibuja con 8 rutas / 1.000 km / 14.000 m · 03 Prats: burdeos y oro, marco clásico, retratos de su equipo (de su propia web) y áreas en etiquetas · 04 Club: azul con burbujas y pegatinas con todos los sponsors · 05 Logicinca: industrial, negro/amarillo con cinta de peligro y paneles numerados · 06 Pedal Store: negro y lima con cadena de plato, pegatinas torcidas y golpes rápidos · 07 Fuentes & Rosselló: tonos suaves, fotos flotantes y ritmo lento · 08 Talleres Blanco: amarillo Renault con cortes en diagonal y contador «60 años» · 09 Altoaragón: crema y verde, fotos en círculos y «+100 años» · 10 Alumbra: degradado naranja-morado con rayos de sol y anillos de 25 paneles / 10 años.
+Todos terminan con «Gracias por seguir apoyando nuestro proyecto deportivo en 2027» + su @ y contacto.
 El contenido sale de las webs oficiales de cada sponsor y de resultados públicos de su Instagram/Facebook. Instagram no se pudo leer entero (pide sesión).
 
 ## Para regenerar o cambiar textos
-`python3 reels-sponsors-2027/generar.py` (todos) o `... generar.py logicinca` (uno). Los textos están en la lista `REELS` del script.
+`python3 reels-sponsors-2027/generar.py` (todos) o `... generar.py logicinca` (uno). Los textos están en `datos.py` (lista `REELS`); los diseños, en `generar.py` (una función `b_<clave>` por reel). Vista previa de fotogramas: `generar.py logicinca --muestra 1,4,8`.
 Las fotos de fondo son las de `fotos/<clave>/*.jpg` (se pueden sustituir). Si dejas el logo de un sponsor en `reels-sponsors-2027/logos/<clave>.png` (claves: hinaco, huescalamagia, pratsadvocats, logicinca, pedalstore, fuentesrossello, talleresblanco, altoaragon, alumbra), el script lo pone en una tarjeta blanca en la portada.
 
 ## Pendiente de revisar por la dirección
-- **Fotos de fondo** (en `fotos/<clave>/`, sacadas de las webs de cada negocio con Playwright): Hinaco, Huesca La Magia (foto de prensa de la DPH con personas), Logicinca, Fuentes & Rosselló, Altoaragón (trabajadores de la tienda) y Alumbra. Talleres Blanco solo tiene un banner de Dacia, muy poco nítido. **Prats Advocats, Pedal Store y el reel del club no llevan foto** (Prats solo publica retratos de su equipo; Pedal Store solo lleva su logo (en `logos/`; su web solo tiene fotos de producto)): pásame fotos o logos y los añado.
+- **Fotos** (en `fotos/<clave>/`, de las webs de cada negocio con Playwright): Hinaco, Huesca La Magia (foto de prensa de la DPH con personas), Logicinca, Fuentes & Rosselló, Altoaragón (trabajadores de la tienda), Alumbra y Prats Advocats (equipo y retratos publicados en su propia web). Talleres Blanco usa capturas de su Instagram. Pedal Store solo lleva su logo (`logos/`). El reel del club no lleva fotos.
 - Conviene que cada negocio dé el visto bueno a sus fotos antes de publicar.
-- Los reels no llevan logos.
+- Los reels no llevan logos de los sponsors, salvo Pedal Store.
 - Sin música: añádela en Instagram al publicar.
 - «Tu Reto» (Huesca La Magia): cifras de la edición presentada el 24/11/2025; confirmar si siguen igual en 2027.
 - `@hinacoccmonzon` parece una cuenta del propio equipo, no un sponsor externo: el reel 04 es un «gracias a todos los sponsors».
