@@ -11,37 +11,45 @@ const loadKit = () => ui.loadKit();
 const runnersTabs = (...a) => ui.runnersTabs(...a);
 
 /** «Mi ropa» dentro de Mi temporada: lo que he pedido (prendas, tallas, lo que queda por pagar), para tenerlo a mano al recoger la ropa. */
+/** Aportación del contrato que va con un pedido de equipo (solo si tiene prendas incluidas). */
+const feeFor = (contract, line, lines) => (line === 'equipo' && lines.some((l) => l.included) ? CONTRACT_FEE[contract] || 0 : 0);
+/** Importes de un pedido: sin aportación, una línea «Total»; con ella, aportación + extras = total (igual en Mi ropa y en Vestuario). */
+function ropaAmountsHtml(fee, amount) {
+  if (!fee) return `<p class="mr-big"><span>Total</span><b>${eur2(amount)}</b></p>`;
+  return `<p class="mrt-fee"><span>Aportación del contrato <small>licencia y equipaciones: lo mínimo que se paga por lo incluido</small></span><b>${eur2(fee)}</b></p>
+      <p class="mr-big"><span>Extras</span><b>${eur2(amount)}</b></p>
+      <p class="mr-big mrt-total"><span>Total <small>aportación + extras</small></span><b>${eur2(fee + amount)}</b></p>`;
+}
 export function miRopaSection() {
   const c = S.clo;
   if (!c || !c.orders?.length) return '';
   const orders = ROPA_LINES.map(([l]) => c.orders.find((o) => o.line === l)).filter(Boolean);
   const byId = new Map(c.items.map((i) => [i.id, i]));
+  const feeOf = (o) => feeFor(c.contract, o.line, o.lines);
   const totals = orders.map((o) => ({ o, t: orderTotals(o.lines) }));
-  const due = totals.filter(({ o, t }) => !o.paid && t.amount > 0).reduce((n, { t }) => n + t.amount, 0);
+  const due = totals.filter(({ o }) => !o.paid).reduce((n, { o, t }) => n + t.amount + feeOf(o), 0);
   const peek = `${orders.length} pedido${orders.length === 1 ? '' : 's'} · ${due ? `por pagar ${eur2(due)}` : 'todo pagado'}`;
   const order = new Map(c.items.map((i, k) => [i.id, k]));
   const sorted = (ls) => [...ls].sort((a, b) => (order.get(a.item) ?? 99) - (order.get(b.item) ?? 99) || String(a.size).localeCompare(String(b.size)));
   const row = (l, inc) => `<li><span>${l.qty} × ${esc(byId.get(l.item)?.name || 'Prenda')}${byId.get(l.item)?.info ? ` <b class="mrt-mod">${esc(byId.get(l.item).info)}</b>` : ''} <small>talla ${esc(l.size || '—')}</small></span><b>${inc ? '' : eur2(l.qty * l.unit_price)}</b></li>`;
-  const feeOf = (o) => (o.line === 'equipo' && o.lines.some((l) => l.included) ? CONTRACT_FEE[c.contract] || 0 : 0);
   /** Primero lo incluido en el contrato y después lo que se paga, en dos bloques. */
   const rowsOf = (o) => {
     const inc = sorted(o.lines.filter((l) => l.included)), ext = sorted(o.lines.filter((l) => !l.included));
     const list = (ls, inc2) => `<ul class="mr-rows">${ls.map((l) => row(l, inc2)).join('')}</ul>`;
     if (!inc.length) return list(ext, false);
-    return `<h4 class="mrt-sub">Incluido en tu contrato <small>${inc.reduce((n, l) => n + l.qty, 0)} prendas${feeOf(o) ? '' : ' · no se paga'}</small></h4>${list(inc, true)}${feeOf(o) ? `<p class="mrt-fee"><span>Aportación del contrato <small>licencia y equipaciones: lo mínimo que se paga por lo incluido</small></span><b>${eur2(feeOf(o))}</b></p>` : ''}
+    return `<h4 class="mrt-sub">Incluido en tu contrato <small>${inc.reduce((n, l) => n + l.qty, 0)} prendas${feeOf(o) ? '' : ' · no se paga'}</small></h4>${list(inc, true)}
       ${ext.length ? `<h4 class="mrt-sub pay">Lo que pagas tú <small>${ext.reduce((n, l) => n + l.qty, 0)} prendas de más</small></h4>${list(ext, false)}` : ''}`;
   };
   const card = ({ o, t }) => {
     const L = c.lines.find((l) => l.line === o.line), edit = !o.paid && L?.is_open && !S.preview;
-    const ex = feeOf(o) ? 'Extras ' : '';
-    const pay = o.paid ? `<span class="mr-pill ok">${ico('check')}${ex ? 'Extras pagados' : 'Pagado'}</span>` : t.amount > 0 ? `<span class="mr-pill todo">${ex ? 'Extras por pagar' : 'Por pagar'} ${eur2(t.amount)}</span>` : `<span class="mr-pill ok">${ico('check')}${ex ? 'Sin extras' : 'Nada que pagar'}</span>`;
+    const fee = feeOf(o), owe = fee + t.amount;
+    const pay = o.paid ? `<span class="mr-pill ok">${ico('check')}Pagado</span>` : owe > 0 ? `<span class="mr-pill todo">Debes ${eur2(owe)}${fee ? ` <small>${eur2(fee)} de aportación${t.amount > 0 ? ` + ${eur2(t.amount)} de extras` : ''}</small>` : ''}</span>` : `<span class="mr-pill ok">${ico('check')}Nada que pagar</span>`;
     return `<article class="mrt-order"><h3>${ROPA_ICON[o.line]} ${esc(L?.title || 'Pedido')}${o.campaign ? ` <small>${esc(o.campaign)}</small>` : ''}</h3>
       <p class="mrt-st">${pay}</p>
       ${rowsOf(o)}
-      <p class="mr-big"><span>${o.line === 'equipo' ? 'Extras' : 'Total'}</span><b>${eur2(t.amount)}</b></p>
-      ${feeOf(o) ? `<p class="mr-big mrt-total"><span>Total <small>aportación + extras</small></span><b>${eur2(feeOf(o) + t.amount)}</b></p>` : ''}
+      ${ropaAmountsHtml(feeOf(o), t.amount)}
       ${o.note ? `<p class="hint">Observaciones: ${esc(o.note)}</p>` : ''}
-      <a class="btn ghost small mrt-go" href="${runnerHref('ropa')}/${o.line}">${edit ? 'Cambiar el pedido' : 'Ver el pedido'} ›</a></article>`;
+      ${edit ? `<a class="btn ghost small mrt-go" href="${runnerHref('ropa')}/${o.line}">Cambiar el pedido ›</a>` : ''}</article>`;
   };
   return `<section class="card cal-card mrt-card" id="sec-ropa"><details class="chro-det" data-open-key="ropa"${S.open?.ropa ? ' open' : ''}>
     <summary class="mt-h">${ico('shirt')}<h2>Mi ropa</h2><small class="mt-hs peek">${esc(peek)}</small>${ico('chevd', 'mt-chev')}</summary>
@@ -116,7 +124,7 @@ const ropaCanEdit = (line) => { const L = S.clo.lines.find((l) => l.line === lin
 /** Estado corto de un pedido: hecho (con importe), sin pedir o cerrado. */
 function ropaPill(line) {
   const L = S.clo.lines.find((l) => l.line === line), o = S.clo.orders.find((x) => x.line === line);
-  if (o) { const t = orderTotals(o.lines); return `<span class="mr-pill ok">${ico('check')}Pedido hecho${t.amount ? (line === 'equipo' && CONTRACT_FEE[S.clo.contract] ? ' · extras ' : ' · ') + eur2(t.amount) : ''}${o.paid ? ' · pagado' : ''}</span>`; }
+  if (o) { const t = orderTotals(o.lines); return `<span class="mr-pill ok">${ico('check')}Pedido hecho${(t.amount || feeFor(S.clo.contract, line, o.lines)) ? ' · ' + eur2(t.amount + feeFor(S.clo.contract, line, o.lines)) : ''}${o.paid ? ' · pagado' : ''}</span>`; }
   if (!S.clo.items.some((i) => i.line === line && i.active)) return '<span class="mr-pill off">Aún sin prendas</span>';
   return L?.is_open ? '<span class="mr-pill todo">Sin pedir</span>' : '<span class="mr-pill off">Cerrado</span>';
 }
@@ -216,7 +224,7 @@ function ropaLineBody(line) {
   const summary = `<section class="card mr-total">
     <h3>Resumen</h3>
     ${lines.length ? ropaRowsHtml(lines, items, (l) => byId.get(l.item)?.price || 0) : '<p class="muted">Aún no has elegido nada.</p>'}
-    <p class="mr-big"><span>${line === 'equipo' ? 'A pagar (extras)' : 'Total'}</span><b>${eur2(t.amount)}</b></p>
+    ${ropaAmountsHtml(feeFor(S.clo.contract, line, lines), t.amount)}
     <label class="flabel-l">Observaciones <small class="muted">(opcional)</small><textarea data-mr-note="${line}" rows="2" maxlength="300" placeholder="Ej.: la M es para mi hijo…">${esc(d.note)}</textarea></label>
     <button class="btn primary block big-save" data-act="mr-save" data-line="${line}">${order ? 'Guardar cambios' : 'Enviar pedido'} de ${esc(L.title.toLowerCase())}</button>
     ${order ? `<button class="btn danger ghost block" data-act="mr-cancel" data-line="${line}">Anular mi pedido</button>` : ''}
@@ -238,7 +246,7 @@ function ropaReadOnly(items, order, line) {
   }
   const byId = new Map(items.map((i) => [i.id, i])), t = orderTotals(order.lines);
   return `<section class="card mr-total"><h3>${S.preview ? 'Su pedido' : 'Tu pedido'}</h3>${ropaRowsHtml(order.lines, items, (l) => l.unit_price)}
-    <p class="mr-big"><span>${line === 'equipo' ? 'A pagar (extras)' : 'Total'}</span><b>${eur2(t.amount)}</b></p>${order.note ? `<p class="hint">Observaciones: ${esc(order.note)}</p>` : ''}</section>`;
+    ${ropaAmountsHtml(feeFor(S.clo.contract, line, order.lines), t.amount)}${order.note ? `<p class="hint">Observaciones: ${esc(order.note)}</p>` : ''}</section>`;
 }
 
 // ---------- Dirección: hoja de pedidos ----------

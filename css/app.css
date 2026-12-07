@@ -4061,3 +4061,6 @@ a.rc-pub.l.no.tappable { color: var(--warn, #b45309); border-color: color-mix(in
 .imp-list .rc-pub.l { display: inline-flex; flex-direction: row; align-items: center; }
 .imp-list .rc-pub.l b { overflow: visible; }
 .imp-list .imp-n { display: flex; flex-direction: row; }
+/* Mi ropa: «Debes X €» con el desglose aportación + extras */
+.mr-pill.todo small { font-weight: 600; font-size: var(--fs-1); color: var(--muted); margin-left: .2rem; }
+.mrt-st .mr-pill { border-radius: var(--r-md); flex-wrap: wrap; }
