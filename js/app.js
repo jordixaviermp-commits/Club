@@ -5,6 +5,7 @@ import {
   CATEGORIES, MODALITIES, PODIUM_TYPES, RACE_TYPES, CIRCUIT_SCOPES, SUBTYPES, disciplineKey, parseKm, kmText, socialAudit, resKeyOf, parseStoryLog, storyState, storyDateOf, daysTo, daysToText, icsEvent, parseTime, formatTime, seasonByRunner, seasonStats, seasonDetail, SEASON_COLUMNS, SEASON_BONUS_COLUMNS, SEASON_DETAIL_COLUMNS, guessSubtype, missingFields, PROVINCES, DEFAULT_COUNTRY, podiumLabel, normalize, cleanName, stageName, podiumsOf,
   teamMoves, parseBulkRunners, planRosterRenewal, isPodium, yearOf, availableYears, yearSummary, csvRows, toCsv, importResultsCsv,
   isLapRace, circuitTotals, preLight, postLight, lightRank, directorBoard, defaultStages, cleanStages, stageTotals, seasonRaces, mediaStats, MEDIA_KINDS, raceImpact, alDia, tierRanges, nextTeamRace, igLastUpdate, avgSpeed, postKeyOf, groupMessage, watchInfo, sortWatch, watchTbc, nextYearWatch, projectLeagueRaces, WATCH_TBC, watchMatch, parseElev, parsePrice, elevText, SOFT_GAPS, modalityTree, subLabel, fullLabel, yearInsights, WEEKDAYS, seenDays, seenText, seenLevel, extractCode, newCode, todayISO, pastLimit, formatDate, searchRaces, matchPeople, cleanGoogleLink, CONTRACTS, contractLabel, bonusConfigFor, bonusStatus, tiersFor, yearBonuses, MONTH_NAMES, igSummary, igPrevTotals, igPeriods, igHeadline, importantOf, IMPORTANT_KINDS, generalOf, uspacShift, USPAC_GROUPS, USPAC_NAMES, socialBoard, chronicleStatus, monthGrid, monthGridFull, addMonths, formatRange, daysOf, numDays,
+  medicalStatus,
 } from './logic.js';
 
 import { FEDERACIONES, ORDEN_FEDERACIONES } from './seguros.js';
@@ -2362,6 +2363,22 @@ function licenseCard() {
     <div class="lic-row">${ORDEN_FEDERACIONES.map(link).join('')}</div></section>`;
 }
 
+/** «Revisión médica»: año en que la hizo, hasta cuándo vale (ese año y el siguiente) y cuándo toca renovarla. */
+function medicalCard() {
+  const d = S.runnerData, me = d?.me; if (!me) return '';
+  const now = new Date().getFullYear(), m = medicalStatus(me.medical_year, now);
+  if (m.state === 'none' && S.clo?.contract === 'renovacion_sin_licencia') return '';   // sin licencia no la necesita
+  const t = {
+    ok: ['ok', 'Al día', `Hecha en ${m.done}. Vale hasta ${m.until}.`],
+    last: ['warn', `Toca renovarla en ${m.renew}`, `Hecha en ${m.done}. Este es su último año de validez (${m.until}).`],
+    expired: ['bad', 'Caducada', `Hecha en ${m.done}: caducó en ${m.until}. Hay que renovarla para poder competir.`],
+    none: ['none', 'Sin fecha anotada', 'La dirección aún no tiene tu fecha. Si ya la has hecho, avísala.'],
+  }[m.state];
+  return `<section class="card med-card st-${t[0]}"><h3>${ico('check')}Revisión médica <span class="med-pill ${t[0]}">${esc(t[1])}</span></h3>
+    <p class="hint" data-nofold>${esc(t[2])}</p>
+    <p class="muted small" data-nofold>La revisión vale el año en que se hace y el siguiente.</p></section>`;
+}
+
 function viewRunnerMine() {
   const d = S.runnerData, me = d.me;
   if (!S.preview && parseRoute().id === 'valorar') return viewWatch();
@@ -2594,7 +2611,8 @@ function viewRunnerContract() {
     ${myDocsCard()}
     ${ropa.myClothesCard()}
     ${clubLinksCard()}
-    ${licenseCard()}</div>`,
+    ${licenseCard()}
+    ${medicalCard()}</div>`,
   { rtab: 'contrato' });
 }
 
@@ -5411,6 +5429,7 @@ function viewRunnerCard(id) {
     <section class="card stack">
       <label>Categoría${catSelect(`data-runner-cat="${r.id}"`, r.category || '')}</label>
       <label>Contrato${contractSelect(`data-runner-contract="${r.id}"`, r.contract || '')}</label>
+      <label>Revisión médica (año)<select data-runner-medical="${r.id}" aria-label="Año de la revisión médica de ${esc(r.name)}"><option value="">Sin dato</option>${[0, 1, 2, 3].map((k) => new Date().getFullYear() - k).map((y) => `<option${r.medical_year === y ? ' selected' : ''}>${y}</option>`).join('')}</select></label>
       <label>Turnos (escamot)<select data-runner-shift="${r.id}" aria-label="Turnos de ${esc(r.name)}"><option value="">No lo usa</option><option value="on"${r.shift_enabled && !r.shift_group ? ' selected' : ''}>Lo elige él en su perfil</option>${USPAC_GROUPS.map((g) => `<option value="${g}"${r.shift_group === g ? ' selected' : ''}>Escamot ${g.slice(1)}</option>`).join('')}</select></label>
       <div class="kit-edit"><span class="kit-t">${ico('shirt')} Ropa</span>${KIT_FIELDS.map(([, col, l]) => `<label>${l}<select data-runner-kit="${col}" data-id="${r.id}" aria-label="${l} de ${esc(r.name)}"><option value="">—</option>${KIT_SIZES.map((z) => `<option${r[col] === z ? ' selected' : ''}>${z}</option>`).join('')}${r[col] && !KIT_SIZES.includes(r[col]) ? `<option selected>${esc(r[col])}</option>` : ''}</select></label>`).join('')}</div>
       <p class="muted small">${tot} carrera${tot === 1 ? '' : 's'} en total${r.created_at ? ` · en el club desde ${formatDate(String(r.created_at).slice(0, 10), false)}` : ''}</p>
@@ -7343,6 +7362,9 @@ $app.addEventListener('change', async (ev) => {
     const id = t.dataset.runnerShift;
     const patch = t.value === '' ? { shift_enabled: false, shift_group: null } : t.value === 'on' ? { shift_enabled: true, shift_group: null } : { shift_enabled: true, shift_group: t.value };
     await run(async () => { await api.updateRunner(id, patch); Object.assign(runnerById(id), patch); }, t.value === '' ? 'Turnos quitados' : t.value === 'on' ? 'Podrá elegir su escamot' : 'Escamot guardado');
+  } else if (t.dataset.runnerMedical) {
+    const id = t.dataset.runnerMedical, y = t.value ? Number(t.value) : null;
+    await run(async () => { await api.updateRunner(id, { medical_year: y }); runnerById(id).medical_year = y; }, y ? 'Revisión médica guardada' : 'Revisión médica quitada');
   } else if (t.dataset.runnerCat) {
     const id = t.dataset.runnerCat;
     await run(async () => { await api.updateRunner(id, { category: t.value || null }); runnerById(id).category = t.value || null; }, 'Categoría guardada');

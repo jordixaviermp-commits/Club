@@ -4064,3 +4064,13 @@ a.rc-pub.l.no.tappable { color: var(--warn, #b45309); border-color: color-mix(in
 /* Mi ropa: «Debes X €» con el desglose aportación + extras */
 .mr-pill.todo small { font-weight: 600; font-size: var(--fs-1); color: var(--muted); margin-left: .2rem; }
 .mrt-st .mr-pill { border-radius: var(--r-md); flex-wrap: wrap; }
+
+/* Contrato › Revisión médica */
+.med-card h3 { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; margin: 0 0 .3rem; font-size: var(--fs-5); }
+.med-card p { margin: .15rem 0; }
+.med-pill { margin-left: auto; padding: .1rem .55rem; border-radius: 999px; font-size: var(--fs-2); font-weight: 700; border: 1px solid var(--line); background: var(--card); }
+.med-pill.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
+.med-pill.warn { color: var(--warn-t); border-color: color-mix(in srgb, var(--warn-t) 45%, var(--line)); }
+.med-pill.bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); }
+.med-pill.none { color: var(--muted); border-style: dashed; }
+.med-card h3 .ico { width: 20px; height: 20px; flex: none; }
