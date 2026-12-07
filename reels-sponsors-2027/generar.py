@@ -491,7 +491,7 @@ def b_prats(r):
     return D, runner(bg, items, pre=pre), 3.0
 
 
-# ------------------------------------------------------------------ 04 CLUB · gracias a todos (pegatinas)
+# ------------------------------------------------------------------ 04 CLUB · gracias a todos (logos)
 def b_club(r):
     D = 13.0
     NAVY, ORO = (8, 30, 66), (255, 211, 122)
@@ -511,31 +511,32 @@ def b_club(r):
 
     items = [
         It(txt("#SeguimosJuntos2027", fnt("ExtraBold", 40), NAVY, 960, track=3), 540, 250, 0.2, anim="fade"),
-        It(logo_club(400), 540, 320, 0.3, anim="pop", dur=0.7),
-        It(txt("SEGUIMOS", fnt("Black", 150), NAVY, 1000), 540, 740, 1.0, 9.4, anim="slam"),
-        It(txt("JUNTOS", fnt("Black", 150), BLANCO, 1000, sombra=((8, 30, 66, 255), 6, 7)), 540, 880, 1.4, 9.4, anim="slam"),
-        It(pill("EN 2027", fnt("Black", 76), ORO + (255,), NAVY, 60, 18), 540, 1030, 1.9, 9.4, anim="pop"),
+        It(logo_club(300), 540, 305, 0.3, 9.4, anim="pop", dur=0.7),
+        It(txt("SEGUIMOS", fnt("Black", 140), NAVY, 1000), 540, 640, 1.0, 9.4, anim="slam"),
+        It(txt("JUNTOS", fnt("Black", 140), BLANCO, 1000, sombra=((8, 30, 66, 255), 6, 7)), 540, 765, 1.4, 9.4, anim="slam"),
+        It(pill("EN 2027", fnt("Black", 70), ORO + (255,), NAVY, 56, 16), 540, 905, 1.9, 9.4, anim="pop"),
     ]
-    nombres = ["Hinaco", "Huesca La Magia", "Prats Advocats", "Logicinca", "Pedal Store", "Fuentes & Rosselló",
-               "Talleres Blanco", "Altoaragón", "Alumbra Energía"]
-    f_c = fnt("ExtraBold", 46)
-    filas = [nombres[:2], nombres[2:5], nombres[5:7], nombres[7:]]
-    angs = [-3, 2.5, -2, 3, -2.5, 2, -3.5, 2.5, -2]
-    k = 0
-    for fi, fila in enumerate(filas):
-        chips = [rotar(pill(n, f_c, BLANCO + (255,), NAVY, 34, 14), angs[k + i]) for i, n in enumerate(fila)]
-        tot = sum(c.width for c in chips) + 16 * (len(chips) - 1)
-        x = 540 - tot / 2
-        for c in chips:
-            items.append(It(c, x, 1190 + fi * 118, 3.0 + k * 0.45, anim="slam", cx=False))
-            x += c.width + 16
-            k += 1
+    orden = ["hinaco", "huescalamagia", "pratsadvocats", "logicinca", "pedalstore", "fuentesrossello",
+             "talleresblanco", "altoaragon", "alumbra"]
+    CW, CH, GAP, Y0, PITCH = 300, 160, 18, 1060, 175
+    angs = [-2, 1.5, -1.5, 2, -1, 1.5, -2, 1.5, -1.5]
+    x0 = 540 - (3 * CW + 2 * GAP) / 2
+    for k, clave in enumerate(orden):
+        fondo = NAVY + (255,) if clave == "talleresblanco" else BLANCO + (255,)
+        card = rr(CW, CH, fondo, 26)
+        lg = Image.open(AQUI / "logos" / f"{clave}.png").convert("RGBA")
+        lg.thumbnail((CW - 44, CH - 40), Image.LANCZOS)
+        card.alpha_composite(lg, ((CW - lg.width) // 2, (CH - lg.height) // 2))
+        card = rotar(card, angs[k])
+        x = x0 + (k % 3) * (CW + GAP) + CW / 2 - card.width / 2
+        y = Y0 + (k // 3) * PITCH + CH / 2 - card.height / 2
+        items.append(It(card, x, y, 3.0 + k * 0.45, anim="slam", cx=False))
     t0 = 9.6
     items += [
-        It(txt("GRACIAS", fnt("Black", 190), NAVY, 1000), 540, 700, t0, anim="slam"),
-        It(txt("A TODOS LOS SPONSORS", fnt("ExtraBold", 62), BLANCO, 1000, sombra=((8, 30, 66, 255), 4, 5)), 540, 905, t0 + 0.4, anim="up"),
-        It(txt(wrap(MENSAJE, fnt("SemiBold", 44), 880), fnt("SemiBold", 44), NAVY, 1000), 540, 985, t0 + 0.8, anim="up"),
-        It(pill("clubciclistamonzon.com", fnt("ExtraBold", 44), NAVY + (255,), BLANCO, 38, 14), 540, 1090, t0 + 1.2, anim="pop"),
+        It(txt("GRACIAS", fnt("Black", 190), NAVY, 1000), 540, 400, t0, anim="slam"),
+        It(txt("A TODOS LOS SPONSORS", fnt("ExtraBold", 62), BLANCO, 1000, sombra=((8, 30, 66, 255), 4, 5)), 540, 605, t0 + 0.4, anim="up"),
+        It(txt(wrap(MENSAJE, fnt("SemiBold", 48), 880), fnt("SemiBold", 48), NAVY, 1000), 540, 700, t0 + 0.8, anim="up"),
+        It(pill("clubciclistamonzon.com", fnt("ExtraBold", 46), NAVY + (255,), BLANCO, 38, 14), 540, 860, t0 + 1.2, anim="pop"),
     ]
     return D, runner(bg, items), 4.8
 
