@@ -4044,3 +4044,7 @@ a.mr-card { display: block; color: inherit; text-decoration: none; }
 .mr-sec > h3.mrt-sub.pay { color: var(--bad); }
 .mr-sec .mr-item { padding: 10px 0; border-top: 1px solid var(--line); }
 .mr-sec .mr-item:first-of-type { border-top: 0; }
+
+/* Mi ropa: «Debes X €» con el desglose aportación + extras */
+.mr-pill.todo small { font-weight: 600; font-size: var(--fs-1); color: var(--muted); margin-left: .2rem; }
+.mrt-st .mr-pill { border-radius: var(--r-md); flex-wrap: wrap; }
