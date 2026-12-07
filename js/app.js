@@ -2610,9 +2610,9 @@ function viewRunnerContract() {
     ${runnerBonusCard(S.runnerData)}
     ${myDocsCard()}
     ${ropa.myClothesCard()}
+    ${medicalCard()}
     ${clubLinksCard()}
-    ${licenseCard()}
-    ${medicalCard()}</div>`,
+    ${licenseCard()}</div>`,
   { rtab: 'contrato' });
 }
 
