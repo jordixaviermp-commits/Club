@@ -5399,7 +5399,7 @@ async function loadMyDocs(force = false) {
 
 function myDocsCard() {
   const docs = S.myDocs, tpl = S.myTpl;
-  if (docs === undefined && !S.preview) return `<section class="card docs-block"><h2>${ico('folder')}Mi contrato y documentos</h2><p class="empty small">Cargando…</p></section>`;   // se reserva el sitio mientras llega, para que no salte lo de debajo
+  if (docs === undefined && !S.preview) return `<div class="mt2"><section class="card cal-card docs-block"><div class="mt-h">${ico('folder')}<h2>Mi contrato y documentos</h2><small class="mt-hs peek">Cargando…</small></div></section></div>`;   // se reserva el sitio mientras llega, para que no salte lo de debajo
   if (!docs) return '';
   const row = (x, kind, act, idAttr) => `<li class="file-row"><span class="file-ic ${/pdf/.test(x.mime) ? 'pdf' : 'img'}">${ico('file')}</span>
     <span class="file-tx"><b>${esc(x.title)}</b><small class="muted">(${kind} · ${fmtSize(x.size)})</small></span>
@@ -5408,9 +5408,10 @@ function myDocsCard() {
     tpl ? row(tpl, esc(contractLabel(tpl.contract)), 'my-tpl-open', '') : '',
     ...docs.map((x) => row(x, `Temporada ${x.year}`, 'my-doc-open', ` data-id="${x.id}"`)),
   ].filter(Boolean);
-  return `<section class="card docs-block"><h2>${ico('folder')}Mi contrato y documentos</h2>
+  return `<div class="mt2"><section class="card cal-card docs-block" id="sec-docs"><details class="chro-det" data-open-key="docs"${S.open?.docs ? ' open' : ''}>
+    <summary class="mt-h">${ico('folder')}<h2>Mi contrato y documentos</h2>${list.length ? `<small class="mt-hs peek">${list.length} documento${list.length === 1 ? '' : 's'}</small>` : ''}${ico('chevd', 'mt-chev')}</summary>
     ${list.length ? `<ul class="file-list">${list.join('')}</ul>` : '<p class="empty small">La dirección aún no ha subido tu contrato.</p>'}
-  </section>`;
+  </details></section></div>`;
 }
 
 /** Ficha del corredor (dirección): todo lo suyo en una pantalla. */
