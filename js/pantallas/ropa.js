@@ -39,6 +39,7 @@ export function miRopaSection() {
       <p class="mrt-st">${pay}</p>
       ${rowsOf(o)}
       <p class="mr-big"><span>${o.line === 'equipo' ? 'Extras' : 'Total'}</span><b>${eur2(t.amount)}</b></p>
+      ${feeOf(o) ? `<p class="mr-big mrt-total"><span>Total <small>aportación + extras</small></span><b>${eur2(feeOf(o) + t.amount)}</b></p>` : ''}
       ${o.note ? `<p class="hint">Observaciones: ${esc(o.note)}</p>` : ''}
       <a class="btn ghost small mrt-go" href="${runnerHref('ropa')}/${o.line}">${edit ? 'Cambiar el pedido' : 'Ver el pedido'} ›</a></article>`;
   };
