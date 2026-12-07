@@ -3798,7 +3798,7 @@ function viewRaceEdit() {
         <button type="button" class="icon-btn" data-act="del-person" data-i="${i}" aria-label="Quitar">✕</button>
         <div class="res-fields">
           ${catSelect(`data-p="${i}" data-pf="category" aria-label="Categoría"`, p.category)}
-          <input type="number" inputmode="numeric" min="1" placeholder="${d.stages.length ? 'General' : 'Puesto'}" aria-label="${d.stages.length ? 'Puesto en la general' : 'Puesto'}" data-p="${i}" data-pf="position" value="${esc(p.position)}">
+          <input type="number" inputmode="numeric" min="1" max="999" placeholder="${d.stages.length ? 'General' : 'Puesto'}" aria-label="${d.stages.length ? 'Puesto en la general' : 'Puesto'}" data-p="${i}" data-pf="position" value="${esc(p.position)}">
           <input type="number" inputmode="numeric" min="1" max="9999" placeholder="Gral." aria-label="Puesto en la general (todas las categorías)" data-p="${i}" data-pf="general_position" value="${esc(p.general_position)}">
           <select data-p="${i}" data-pf="podium_type" aria-label="Tipo de podio" ${pod ? '' : 'disabled'}>
             ${PODIUM_TYPES.map((t) => opt(t.id, { suelta: 'Suelta', general: 'General', campeonato: 'Campeonato' }[t.id] || t.label, p.podium_type)).join('')}</select>
@@ -5346,6 +5346,7 @@ async function fileToB64(file) {
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
     blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.82)); mime = 'image/jpeg';
   }
+  if (!blob.size) throw new Error('El archivo está vacío.');
   if (blob.size > MAX_DOC) throw new Error(`El archivo ocupa ${fmtSize(blob.size)}; el máximo es 5 MB.`);
   const b64 = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.onerror = rej; fr.readAsDataURL(blob); });
   return { b64, mime };
@@ -5373,7 +5374,7 @@ function viewDocs(runnerId) {
   return frame(`Documentos de ${r.name}`, `
     <form class="card stack" data-form="doc-upload" data-runner="${r.id}">
       <h2>Subir contrato o documento</h2>
-      <label class="btn file">📎 Elegir archivo (PDF o foto)<input type="file" name="file" accept="application/pdf,image/*" hidden required></label>
+      <label class="btn file">📎 Elegir archivo (PDF o foto)<input type="file" name="file" accept="application/pdf,image/*" hidden></label>
       <p class="hint" id="doc-chosen">Ningún archivo elegido. Máximo 5 MB; las fotos se reducen solas.</p>
       <div class="grid2">
         <label>Temporada<input type="number" name="year" value="${y}" min="2000" max="2100" required></label>
@@ -5893,7 +5894,7 @@ function viewContracts() {
             <span class="row-btns"><button class="btn small" data-act="tpl-open" data-c="${c.id}">Ver</button><button class="btn small danger ghost" data-act="tpl-del" data-c="${c.id}" aria-label="Borrar">🗑️</button></span></div>`
             : '<p class="empty small">Todavía no hay contrato de este tipo: estos corredores no ven ninguno.</p>'}
           <form class="stack" data-form="tpl-upload" data-contract="${c.id}">
-            <label class="btn file">📎 ${t ? 'Sustituir por otro' : 'Elegir archivo'} (PDF o foto)<input type="file" name="file" accept="application/pdf,image/*" hidden required></label>
+            <label class="btn file">📎 ${t ? 'Sustituir por otro' : 'Elegir archivo'} (PDF o foto)<input type="file" name="file" accept="application/pdf,image/*" hidden></label>
             <p class="hint doc-chosen">Ningún archivo elegido. Máximo 5 MB.</p>
             <label>Título<input name="title" value="${esc(t?.title || 'Contrato ' + c.label.toLowerCase())}" maxlength="120"></label>
             <button class="btn primary">${t ? 'Sustituir' : 'Subir'}</button>
@@ -7110,7 +7111,7 @@ const forms = {
       const race = draftPayload();
       const results = d.people.map((p) => {
         const position = p.position === '' || p.position == null ? null : Number(p.position);
-        if (position !== null && (!Number.isInteger(position) || position < 1)) throw new Error(`Puesto no válido para ${p.runner_name}.`);
+        if (position !== null && (!Number.isInteger(position) || position < 1 || position > 999)) throw new Error(`Puesto no válido para ${p.runner_name}.`);
         const stage_positions = d.stages.map((n, j) => {
           const v = p.stage_positions?.[j];
           if (v === '' || v == null) return null;
