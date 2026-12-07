@@ -4087,3 +4087,8 @@ a.rc-pub.l.no.tappable { color: var(--warn, #b45309); border-color: color-mix(in
 .mt2 .med-card .med-pill { margin-left: auto; flex: none; }
 .mt2 .med-card .mt-h h2 { flex: 0 1 auto; }
 .mt2 .lic-card .lic-row { margin-top: .4rem; }
+
+/* Las «i» de cada sección: siempre pegadas a la flecha, a la derecha (antes quedaban a distinta altura según el título) */
+.mt2 summary.mt-h > .mt-info, .mt2 .mt-hs.peek + .mt-info { margin-left: auto; margin-right: -4px; }
+.mt2 summary.mt-h > .mt-info + .mt-chev { margin-left: 0; }
+.mt2 summary.mt-h > .mt-hs:not(.peek) + .mt-info { margin-left: 0; }
