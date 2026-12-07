@@ -56,14 +56,15 @@ REELS = [
         caption="🚛 @logicinca sigue con nosotros en 2027.\n\nLogística integral en el polígono La Armentera de Monzón: almacenaje, picking, packaging y expediciones a demanda. Gracias por rodar con nosotros. 💙🚴",
     ),
     dict(
-        clave="pedalstore", nombre="PEDAL STORE", etiqueta="Tienda de bicicletas · Barbastro y Logroño",
+        clave="pedalstore", nombre="PEDAL STORE", etiqueta="Pedal Store Barbastro · Calle Graus 54",
         handle="@pedal_store_", contacto="pedalstore.es · 974 31 26 18", acento=(70, 70, 76),
         hechos=[
-            "Tienda de bicicletas en Barbastro y Logroño",
-            "Taller especializado y asesoramiento real",
-            "Orbea, Scott, Amflow, Crussis… MTB, carretera, gravel y eléctricas",
+            "Tu tienda de bicis en Barbastro · Calle Graus 54",
+            "Taller especializado y montaje de tu bici a medida",
+            "Bicis de prueba y alquiler · Orbea, Scott, Amflow",
         ],
-        caption="🔧 @pedal_store_ sigue con nosotros en 2027.\n\nTienda de bicicletas en Barbastro y Logroño con taller especializado y marcas como Orbea, Scott, Amflow o Crussis. Gracias por seguir al pie del cañón con nuestro proyecto deportivo. 💙🚴",
+        caption="🔧 @pedal_store_ sigue con nosotros en 2027.\n\nPedal Store Barbastro (Calle Graus 54): tienda, taller especializado, montaje de bicis a medida, bicis de prueba y alquiler, con marcas como Orbea, Scott o Amflow. Gracias por seguir al pie del cañón con nuestro proyecto deportivo. 💙🚴",
+        nota="Datos de la tienda según la ficha de Pedal Store en la Asociación de Empresarios de Guara y su web; fotos de esa misma ficha.",
     ),
     dict(
         clave="fuentesrossello", nombre="FUENTES & ROSSELLÓ", etiqueta="Clínica dental · Manacor y Monzón",

@@ -590,9 +590,9 @@ def b_logicinca(r):
     return D, runner(bg, items), 3.5
 
 
-# ------------------------------------------------------------------ 06 PEDAL STORE · street
+# ------------------------------------------------------------------ 06 PEDAL STORE · street con tienda real
 def b_pedal(r):
-    D = 9.6
+    D = 12.4
     NEG, LIME, GRIS = (10, 10, 10), (204, 255, 0), (44, 44, 44)
 
     def anillo(d, cx, cy, rad, n, ang, w):
@@ -612,24 +612,34 @@ def b_pedal(r):
         d.ellipse((810, 750, 950, 890), outline=GRIS, width=8)
         return img
 
-    lg = logo_tarjeta("pedalstore", 700, 280, BLANCO, 36)
+    def tarjeta(nombre, ang):
+        cw, ch = 860, 560
+        c = rr(cw + 28, ch + 28, BLANCO + (255,), 10)
+        c.paste(kb(foto("pedalstore", nombre), cw, ch, 0, 1, 1, 1), (14, 14))
+        cinta = rr(190, 46, LIME + (235,), 4)
+        c.alpha_composite(rotar(cinta, 3), (c.width // 2 - 95, -8))
+        return rotar(c, ang)
+
+    lg = logo_tarjeta("pedalstore", 640, 250, BLANCO, 36)
     items = []
     if lg:
-        items.append(It(rotar(lg, -5), 540, 280, 0.2, 5.8, anim="slam", out=0.12))
-    f_s = fnt("Black", 66)
+        items.append(It(rotar(lg, -5), 540, 290, 0.2, 7.9, anim="slam", out=0.12))
+    fases = [("tienda1", -2.5, 0.5, 2.9), ("taller", 2.0, 2.9, 5.4), ("tienda2", -1.5, 5.4, 7.9)]
+    f_s = fnt("Black", 58)
     cols = [(LIME, NEG), (BLANCO, NEG), (LIME, NEG)]
     angs = [-3, 2.5, -2]
-    for i, h in enumerate(r["hechos"]):
-        lin = wrap(h.upper(), f_s, 800)[:3]
-        st = plate(lin, f_s, cols[i][1], cols[i][0] + (255,), 900, 30, 22, "l", 10)
-        items.append(It(rotar(st, angs[i]), 540, 640 + i * 270, 1.3 + i * 1.25, 5.8, anim="slam", out=0.12))
+    for i, (nom, ang, t0, t1) in enumerate(fases):
+        items.append(It(tarjeta(nom, ang), 540, 620, t0, t1, anim="slam", dur=0.4, out=0.12))
+        lin = [["TU TIENDA EN BARBASTRO", "CALLE GRAUS 54"], ["TALLER ESPECIALIZADO", "Y MONTAJE A MEDIDA"], ["BICIS DE PRUEBA", "Y ALQUILER"]][i]
+        st = plate(lin, f_s, cols[i][1], cols[i][0] + (255,), 920, 30, 20, "l", 10)
+        items.append(It(rotar(st, angs[i]), 540, 1290, t0 + 0.35, t1, anim="slam", dur=0.35, out=0.12))
 
     def post(img, t):
-        if 5.85 <= t < 6.3:
-            a = 0.95 * (1 - (t - 5.85) / 0.45)
+        if 7.95 <= t < 8.4:
+            a = 0.95 * (1 - (t - 7.95) / 0.45)
             img.paste(Image.blend(img, Image.new("RGB", (W, H), LIME), a), (0, 0))
 
-    t0 = 6.0
+    t0 = 8.1
     items += [
         It(txt("GRACIAS", fnt("Black", 200), LIME, 1000), 540, 340, t0, anim="slam", dur=0.35),
         It(txt(["SEGUIMOS", "RODANDO", "JUNTOS EN", "2027"], fnt("Black", 118), BLANCO, 1000, lh=1.0), 540, 630, t0 + 0.4, anim="slam", dur=0.35),
@@ -638,7 +648,7 @@ def b_pedal(r):
         It(txt(r["contacto"], fnt("Bold", 42), BLANCO, 1000), 540, 1375, t0 + 1.6, anim="fade"),
         It(sello(BLANCO, LIME), 220, 1470, t0 + 2.0, anim="up", cx=False),
     ]
-    return D, runner(bg, items, post=post), 2.4
+    return D, runner(bg, items, post=post), 3.4
 
 
 # ------------------------------------------------------------------ 07 FUENTES & ROSSELLÓ · suave

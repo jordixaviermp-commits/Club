@@ -55,9 +55,12 @@ Logística integral en el polígono La Armentera de Monzón: almacenaje, picking
 
 🔧 @pedal_store_ sigue con nosotros en 2027.
 
-Tienda de bicicletas en Barbastro y Logroño con taller especializado y marcas como Orbea, Scott, Amflow o Crussis. Gracias por seguir al pie del cañón con nuestro proyecto deportivo. 💙🚴
+Pedal Store Barbastro (Calle Graus 54): tienda, taller especializado, montaje de bicis a medida, bicis de prueba y alquiler, con marcas como Orbea, Scott o Amflow. Gracias por seguir al pie del cañón con nuestro proyecto deportivo. 💙🚴
 
 #SeguimosJuntos2027 #ClubCiclistaMonzón #Monzón #Huesca #Ciclismo #Patrocinadores
+
+
+> ⚠️ Datos de la tienda según la ficha de Pedal Store en la Asociación de Empresarios de Guara y su web; fotos de esa misma ficha.
 
 
 ## 07 · Fuentes & Rosselló  —  `videos/07-fuentesrossello.mp4`
