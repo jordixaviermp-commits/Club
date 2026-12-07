@@ -907,7 +907,12 @@ def b_sumate(r):
     D = 18.2
     NAVY, NAVY2, ORO, CIAN = (8, 30, 66), (20, 54, 108), (255, 211, 122), (60, 205, 245)
     base = grad(W, H, (10, 38, 84), (4, 16, 40))
-    segs = [(0, 3.0, "peloton", .62, .5, .55), (3.0, 9.6, None, 0, .5, .5), (9.6, 12.8, "equipo", .68, .5, .45), (12.8, D, "medallas", .72, .5, .4)]
+    def _f(n, fb):
+        return n if (AQUI / "fotos" / "club" / f"{n}.jpg").exists() else fb
+
+    # Fotos de fondo: si existen fotos/club/hook.jpg, beneficios.jpg o cierre.jpg (corredores de bici), se usan en su tramo
+    segs = [(0, 3.0, _f("hook", "peloton"), .62, .5, .55), (3.0, 9.6, None, 0, .5, .5),
+            (9.6, 12.8, _f("beneficios", None), .68, .5, .45), (12.8, D, _f("cierre", None), .72, .5, .4)]
     azul = Image.new("RGB", (W, H), (6, 24, 56))
 
     def render(i, t):
@@ -936,11 +941,11 @@ def b_sumate(r):
         return f"{int(n):,}".replace(",", ".")
 
     items = [
-        It(txt("CLUB CICLISTA MONZÓN · +35 AÑOS", fnt("Bold", 38), ORO, 960, track=6), 540, 330, 0.2, 2.9, anim="fade"),
+        It(txt("EQUIPO CICLISTA · CC HINACO PRATS", fnt("Bold", 38), ORO, 960, track=6), 540, 330, 0.2, 2.9, anim="fade"),
         It(txt("¿TU MARCA", fnt("Black", 170), BLANCO, 1000), 540, 470, 0.5, 2.9, anim="slam"),
         It(txt("EN 2028?", fnt("Black", 170), ORO, 1000), 540, 660, 1.0, 2.9, anim="slam"),
         It(logo_club(250), 540, 930, 1.5, 2.9, anim="pop"),
-        It(txt(wrap("Buscamos sponsors para el próximo año", fnt("SemiBold", 54), 820), fnt("SemiBold", 54), BLANCO, 1000), 540, 1240, 1.9, 2.9, anim="up"),
+        It(txt(wrap("Buscamos sponsors para nuestro equipo ciclista en 2028", fnt("SemiBold", 52), 820), fnt("SemiBold", 52), BLANCO, 1000), 540, 1240, 1.9, 2.9, anim="up"),
     ]
     # cifras
     stats = [(27, "", "corredores en el equipo"), (32, "", "carreras en 2026, en 7 provincias"),
