@@ -3,7 +3,7 @@
 import { S, esc, icon, ico, runnerHref, parseRoute, go, toast, confirmAction, download, run, api, render, frame, previewBanner, ui } from '../core.js';
 import { todayISO, formatDate } from '../logic.js';
 import { ENLACES_CONTRATO } from '../enlaces.js';
-import { ROPA_LINES, ROPA_GROUPS, ROPA_ICON, CONTRACT_LABEL, DEFAULT_SIZES, draftFromOrder, linesFromDraft, draftProblem, orderTotals, clothingSheet, sheetWorkbook, parseSizes, round2 } from '../ropa.js';
+import { ROPA_LINES, ROPA_GROUPS, ROPA_ICON, CONTRACT_LABEL, CONTRACT_FEE, DEFAULT_SIZES, draftFromOrder, linesFromDraft, draftProblem, orderTotals, clothingSheet, sheetWorkbook, parseSizes, round2 } from '../ropa.js';
 import { makeXlsx } from '../xlsx.js';
 
 // Lo que sigue en app.js (se enchufa al arrancar):
@@ -22,17 +22,19 @@ export function miRopaSection() {
   const order = new Map(c.items.map((i, k) => [i.id, k]));
   const sorted = (ls) => [...ls].sort((a, b) => (order.get(a.item) ?? 99) - (order.get(b.item) ?? 99) || String(a.size).localeCompare(String(b.size)));
   const row = (l, inc) => `<li><span>${l.qty} × ${esc(byId.get(l.item)?.name || 'Prenda')}${byId.get(l.item)?.info ? ` <b class="mrt-mod">${esc(byId.get(l.item).info)}</b>` : ''} <small>talla ${esc(l.size || '—')}</small></span><b>${inc ? '' : eur2(l.qty * l.unit_price)}</b></li>`;
+  const feeOf = (o) => (o.line === 'equipo' && o.lines.some((l) => l.included) ? CONTRACT_FEE[c.contract] || 0 : 0);
   /** Primero lo incluido en el contrato y después lo que se paga, en dos bloques. */
   const rowsOf = (o) => {
     const inc = sorted(o.lines.filter((l) => l.included)), ext = sorted(o.lines.filter((l) => !l.included));
     const list = (ls, inc2) => `<ul class="mr-rows">${ls.map((l) => row(l, inc2)).join('')}</ul>`;
     if (!inc.length) return list(ext, false);
-    return `<h4 class="mrt-sub">Incluido en tu contrato <small>${inc.reduce((n, l) => n + l.qty, 0)} prendas · no se paga</small></h4>${list(inc, true)}
+    return `<h4 class="mrt-sub">Incluido en tu contrato <small>${inc.reduce((n, l) => n + l.qty, 0)} prendas${feeOf(o) ? '' : ' · no se paga'}</small></h4>${list(inc, true)}${feeOf(o) ? `<p class="mrt-fee"><span>Aportación del contrato <small>licencia y equipaciones: lo mínimo que se paga por lo incluido</small></span><b>${eur2(feeOf(o))}</b></p>` : ''}
       ${ext.length ? `<h4 class="mrt-sub pay">Lo que pagas tú <small>${ext.reduce((n, l) => n + l.qty, 0)} prendas de más</small></h4>${list(ext, false)}` : ''}`;
   };
   const card = ({ o, t }) => {
     const L = c.lines.find((l) => l.line === o.line), edit = !o.paid && L?.is_open && !S.preview;
-    const pay = o.paid ? `<span class="mr-pill ok">${ico('check')}Pagado</span>` : t.amount > 0 ? `<span class="mr-pill todo">Por pagar ${eur2(t.amount)}</span>` : `<span class="mr-pill ok">${ico('check')}Nada que pagar</span>`;
+    const ex = feeOf(o) ? 'Extras ' : '';
+    const pay = o.paid ? `<span class="mr-pill ok">${ico('check')}${ex ? 'Extras pagados' : 'Pagado'}</span>` : t.amount > 0 ? `<span class="mr-pill todo">${ex ? 'Extras por pagar' : 'Por pagar'} ${eur2(t.amount)}</span>` : `<span class="mr-pill ok">${ico('check')}${ex ? 'Sin extras' : 'Nada que pagar'}</span>`;
     return `<article class="mrt-order"><h3>${ROPA_ICON[o.line]} ${esc(L?.title || 'Pedido')}${o.campaign ? ` <small>${esc(o.campaign)}</small>` : ''}</h3>
       <p class="mrt-st">${pay}</p>
       ${rowsOf(o)}
@@ -113,7 +115,7 @@ const ropaCanEdit = (line) => { const L = S.clo.lines.find((l) => l.line === lin
 /** Estado corto de un pedido: hecho (con importe), sin pedir o cerrado. */
 function ropaPill(line) {
   const L = S.clo.lines.find((l) => l.line === line), o = S.clo.orders.find((x) => x.line === line);
-  if (o) { const t = orderTotals(o.lines); return `<span class="mr-pill ok">${ico('check')}Pedido hecho${t.amount ? ' · ' + eur2(t.amount) : ''}${o.paid ? ' · pagado' : ''}</span>`; }
+  if (o) { const t = orderTotals(o.lines); return `<span class="mr-pill ok">${ico('check')}Pedido hecho${t.amount ? (line === 'equipo' && CONTRACT_FEE[S.clo.contract] ? ' · extras ' : ' · ') + eur2(t.amount) : ''}${o.paid ? ' · pagado' : ''}</span>`; }
   if (!S.clo.items.some((i) => i.line === line && i.active)) return '<span class="mr-pill off">Aún sin prendas</span>';
   return L?.is_open ? '<span class="mr-pill todo">Sin pedir</span>' : '<span class="mr-pill off">Cerrado</span>';
 }
@@ -170,7 +172,7 @@ function ropaLineBody(line) {
     const inc = items.filter((i) => i.included > 0);
     contract = S.clo.contract
       ? `<section class="card mr-contract"><b>Tu contrato: ${esc(CONTRACT_LABEL[S.clo.contract] || S.clo.contract)}</b>
-          <p>${inc.length ? `Incluye ${inc.map((i) => `${i.included} ${esc(i.name.charAt(0).toLowerCase() + i.name.slice(1))}`).join(', ')}. No lo pagas: solo eliges la talla.` : 'Tu contrato no incluye ropa: puedes pedir lo que necesites como extra.'}</p></section>`
+          <p>${inc.length ? `Incluye ${inc.map((i) => `${i.included} ${esc(i.name.charAt(0).toLowerCase() + i.name.slice(1))}`).join(', ')}. ${CONTRACT_FEE[S.clo.contract] ? `Va dentro de tu aportación de ${eur2(CONTRACT_FEE[S.clo.contract])} (licencia y equipaciones): solo eliges la talla. Lo que pidas de más se paga aparte.` : 'No lo pagas: solo eliges la talla.'}` : 'Tu contrato no incluye ropa: puedes pedir lo que necesites como extra.'}</p></section>`
       : '<p class="card warn">La dirección aún no ha puesto tu tipo de contrato, así que no sale la ropa incluida. De momento puedes pedir extras; si te falta algo, díselo a la dirección.</p>';
   }
   if (!editable) return `${head}${contract}${ropaReadOnly(items, order, line)}`;

@@ -100,3 +100,8 @@ test('grupos: verano, invierno y calle son ropa de club', () => {
   assert.deepEqual(['verano', 'invierno', 'calle', 'equipo'].map(groupOf), ['club', 'club', 'club', 'equipo']);
   assert.deepEqual(sortSizes(['6XL', '2XS', 'XL', '2XL']), ['2XS', 'XL', '2XL', '6XL']);
 });
+
+test('aportación del contrato: nuevo 175, renovación 65, sin licencia 0', async () => {
+  const { CONTRACT_FEE } = await import('../js/ropa.js');
+  assert.deepEqual(CONTRACT_FEE, { nuevo: 175, renovacion: 65, renovacion_sin_licencia: 0 });
+});

@@ -8,6 +8,8 @@ export const ROPA_LINES = [['verano', 'Ropa de verano'], ['invierno', 'Ropa de i
 export const ROPA_GROUPS = [['club', 'Ropa de club', ['verano', 'invierno', 'calle']], ['equipo', 'Ropa de equipo', ['equipo']]];
 export const ROPA_ICON = { club: '🧥', verano: '☀️', invierno: '❄️', calle: '👟', equipo: '🚴' };
 export const groupOf = (line) => (ROPA_GROUPS.find(([, , ls]) => ls.includes(line)) || ROPA_GROUPS[0])[0];
+/** Aportación al firmar el contrato (licencia y equipaciones): es el mínimo que se paga por lo que el contrato incluye. Ver contratos/resumen.html. */
+export const CONTRACT_FEE = { nuevo: 175, renovacion: 65, renovacion_sin_licencia: 0 };
 export const CONTRACT_LABEL = { nuevo: 'Nuevo', renovacion: 'Renovación', renovacion_sin_licencia: 'Renovación sin licencia' };
 export const DEFAULT_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'];
 const SIZE_ORDER = ['2 años', '4 años', '6 años', '8 años', '10 años', '12 años', '14 años', '16 años', '4XS', '3XS', '2XS', 'XXS', 'XS', 'S', 'S-M', 'M', 'L', 'L-XL', 'XL', 'XXL', '2XL', '3XL', 'XXXL', '4XL', '5XL', '6XL', 'Única'];
