@@ -292,6 +292,18 @@ function raceLink(x, { href, side = '', mine = false, foot = '' } = {}) {
 
 /** Registro de historias previas publicadas por la tarea automática (archivo público, sin datos personales). */
 const STORY_LOG_URLS = ['https://raw.githubusercontent.com/jordixaviermp-commits/Club/claude/historias-instagram/historias/registro.json'];
+/** Carpeta pública donde la tarea automática deja las imágenes de las historias (las mismas que se publican en Instagram). */
+const STORY_IMG_BASE = 'https://raw.githubusercontent.com/jordixaviermp-commits/Club/claude/historias-instagram/historias/';
+/** Ventana con la(s) imagen(es) de lo que se publicó en la historia de una carrera (la previa y, si las hay, las de cada etapa). */
+async function storyDialog(key, title, extra = '') {
+  const log = S.stories, pre = log?.byKey?.get?.(key), stages = log?.byKey ? [...log.byKey.entries()].filter(([kk]) => kk.startsWith(key + '|e')).sort(([x], [y]) => x.localeCompare(y)).map(([, v]) => v) : [];
+  const groups = [pre, ...stages].filter(Boolean);
+  const pics = groups.flatMap((g) => g.pics.map((p) => ({ ...p, publicada: g.publicada }))).sort((x, y) => (x.etapa || 0) - (y.etapa || 0) || x.pagina - y.pagina);
+  const day = (iso) => (iso ? formatDate(String(iso).slice(0, 10), false) : '');
+  const figs = pics.map((p) => `<figure class="ar-story"><a href="${STORY_IMG_BASE}${esc(p.file)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir la imagen en grande"><img src="${STORY_IMG_BASE}${esc(p.file)}" alt="Historia publicada de ${esc(title)}" loading="lazy" onerror="this.closest('figure').classList.add('fail')"></a>
+    <figcaption>${p.etapa ? `Etapa ${p.etapa}` : 'Historia previa'}${pics.filter((q) => q.etapa === p.etapa).length > 1 ? ` · ${p.pagina}` : ''}${p.publicada ? ` · publicada el ${esc(day(p.publicada))}` : ''}</figcaption><p class="ar-story-fail">No se puede cargar la imagen.</p></figure>`).join('');
+  return infoDialog('📸 Historia', `<p class="ar-sub">${esc(title)}</p>${figs || '<p class="ar-txt">El club ya la ha publicado en Instagram, pero no hay imagen guardada (se marcó a mano o es anterior al registro).</p>'}${extra}`);
+}
 async function loadStories() {
   let log = null;
   for (const url of STORY_LOG_URLS) {
@@ -3305,7 +3317,7 @@ function viewNetworks() {
         <div class="rs-actions"><button type="button" class="btn small primary" data-act="res-admin-save" data-kind="${esc(x.rkind)}" data-id="${esc(x.rid)}">Guardar puestos</button><small class="muted">Vale como si lo hubiera puesto el corredor. Vacío = sin puesto.</small></div></details>
         ${act2 || copy2 ? `<span class="net-act">${act2}${copy2}</span>` : ''}</li>`;
     }
-    const act = x.k === 'story' ? (x.st === 'pend' ? `<button class="btn small" data-act="pub-story-manual" data-key="${esc(x.key)}">Marcar a mano</button>` : '')
+    const act = x.k === 'story' ? (x.st === 'pend' ? `<button class="btn small" data-act="pub-story-manual" data-key="${esc(x.key)}">Marcar a mano</button>` : S.stories?.byKey?.has?.(x.key) ? `<button class="btn small" data-act="story-view" data-key="${esc(x.key)}" data-name="${esc(it.name)}" data-date="${esc(it.date)}">${ico('image')}Ver</button>` : '')
       : canMark && (x.st !== 'curso' || x.k === 'aviso' && posted.has(x.key)) ? `<label class="check post-check"><input type="checkbox" data-act-change="post" data-key="${esc(x.key)}" ${posted.has(x.key) ? 'checked' : ''}> Publicado</label>` : '';
     const copy = isRes && it.kind === 'race' && x.st !== 'ok' && x.st !== 'curso' ? `<button class="btn small" data-act="pub-copy" data-id="${esc(it.id)}">📋 Copiar texto</button>` : '';
     return `<li class="net-piece ${x.st}"><span class="net-k" title="${NET_LABEL[x.k]}">${NET_ICON[x.k]}</span><span class="net-tx">${esc(x.text)}</span><span class="net-glyph" aria-hidden="true">${NET_GLYPH[x.st]}</span>${act || copy ? `<span class="net-act">${act}${copy}</span>` : ''}</li>`;
@@ -6278,11 +6290,7 @@ const actions = {
       if (v === 'go') location.hash = href;
       return;
     }
-    if (t === 'story') {
-      const p = myPub({ name: x.race.name, date: x.race.date }), hit = S.stories?.byKey?.get?.(k);
-      return void await infoDialog('📸 Historia', `<p class="ar-sub">${esc(ttl)}</p><p class="ar-txt">${p?.date ? `Publicada en Instagram el <b>${esc(formatDate(String(p.date).slice(0, 10), false))}</b>.` : 'El club ya la ha publicado en Instagram.'}</p>
-        <p class="hint">La historia sale sola cuando te apuntas: la prepara el club con los datos de la carrera, sin que tengas que hacer nada.</p>${hit?.url ? `<p class="ar-link"><a href="${esc(hit.url)}" target="_blank" rel="noopener noreferrer">${ico('ext')}Verla en Instagram</a></p>` : ''}`);
-    }
+    if (t === 'story') return void await storyDialog(k, ttl, '<p class="hint">La historia sale sola cuando te apuntas: la prepara el club con los datos de la carrera, sin que tengas que hacer nada.</p>');
     const st = x.pub ? `Publicada en redes${x.pubAt ? ` el ${formatDate(String(x.pubAt).slice(0, 10), false)}` : ''}` : x.post?.status === 'lista' ? 'Lista para publicar' : x.post?.status === 'enviada' ? 'En revisión' : x.by && !x.by.mine ? 'Pasada por un compañero' : 'Pasada';
     const who = x.by && !x.by.mine ? `<p class="ar-sub">La pasó <b>${esc(x.by.by)}</b></p>` : '';
     const link = x.url ? `<p class="ar-link"><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${ico('ext')}Ver el post en Instagram</a></p>` : '';
@@ -6302,6 +6310,7 @@ const actions = {
       catch (e) { if (e?.name !== 'AbortError') { try { await navigator.clipboard.writeText(x.url); toast('Enlace copiado: pégalo donde quieras'); } catch { toast(x.url); } } }
     }
   },
+  async 'story-view'(el) { await storyDialog(el.dataset.key, `${el.dataset.name} · ${formatDate(el.dataset.date, false)}`); },
   async 'chro-write'(el) {
     const c = chronicleStatus(S.runnerData, S.chron, S.runnerData.today || todayISO(), S.myYear || new Date().getFullYear());
     const x = [...c.pending, ...c.done].find((y) => y.key === el.dataset.key); if (!x) return;

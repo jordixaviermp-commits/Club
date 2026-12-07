@@ -13,3 +13,17 @@ test('revisión médica: vale el año en que se hace y el siguiente', () => {
 test('revisión médica: sin dato o dato absurdo', () => {
   for (const v of [null, undefined, '', 'x', 12]) assert.equal(medicalStatus(v, 2026).state, 'none');
 });
+
+import { storyFile, parseStoryLog } from '../js/logic.js';
+test('historias: nombre del fichero de la imagen como lo genera la tarea automática', () => {
+  assert.equal(storyFile({ carrera: 'Prova 3', fecha: '2026-11-24', pagina: 1 }), '2026-11-24-prova-3-1.jpg');
+  assert.equal(storyFile({ carrera: 'PROVA 4', fecha: '2026-11-30', pagina: 2 }), '2026-11-30-prova-4-2.jpg');
+  assert.equal(storyFile({ carrera: 'Volta a Catalunya · Montsià', fecha: '2027-03-01', etapa: 3, pagina: 1 }), '2027-03-01-volta-a-catalunya-montsia-e3-1.jpg');
+  assert.equal(storyFile({ carrera: 'Hola', fecha: '2026-11-29', etapa: 1, pagina: 1 }), '2026-11-29-hola-1.jpg');   // la etapa 1 no lleva sufijo
+});
+test('historias: el registro conserva las imágenes de cada entrada', () => {
+  const log = parseStoryLog({ historias: [{ carrera: 'Prova', fecha: '2026-11-20', pagina: 1, publicada: '2026-11-19' }, { carrera: 'Prova', fecha: '2026-11-20', pagina: 2, publicada: '2026-11-19' }, { carrera: 'Prova', fecha: '2026-11-20', etapa: 2, pagina: 1, publicada: '2026-11-20' }] });
+  const pre = [...log.byKey.entries()].find(([k]) => !k.includes('|e'))[1];
+  assert.deepEqual(pre.pics.map((p) => p.file), ['2026-11-20-prova-1.jpg', '2026-11-20-prova-2.jpg']);
+  assert.equal([...log.byKey.entries()].find(([k]) => k.endsWith('|e2'))[1].pics[0].etapa, 2);
+});
