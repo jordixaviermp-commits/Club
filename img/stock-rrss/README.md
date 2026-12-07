@@ -10,5 +10,6 @@ llevan barras negras arriba y abajo: recortar al preparar la historia.
 | fran-valenzuela/fran-valenzuela-entrenamiento-historia-1080x1920.jpg | Fran, solo él, ya recortado a historia. Anuncio de carreras/carteles de carretera. Primer plano algo movido: no ampliar. |
 | fran-valenzuela/fran-valenzuela-entrenamiento-original.jpg | Original con segundo ciclista (no del equipo) al fondo. Recortar siempre a Fran. |
 | genericas-carretera/carretera-generica-orbea-maillot-logicinca.jpg | Genérica de carretera sin corredor concreto. Maillot de organización (no del equipo): solo historias (temporal), no posts fijos. |
+| ivan/ivan-xco-dorsal70.jpg | Ivan, MTB (dorsal 70). Captura de Instagram (cuadrada 1080x1080) con contador "1/4" arriba a la derecha e icono de perfil abajo a la izquierda: recortar/tapar al usar. Carreras/resultados de Ivan. |
 
 Criterios acordados: dorsales visibles son normales y se publican tal cual.
