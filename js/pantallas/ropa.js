@@ -156,6 +156,17 @@ function ropaSubLink(line) {
   </a>`;
 }
 
+/** Líneas de un pedido: primero lo incluido en el contrato y después lo que se paga (igual que en «Mi ropa» de Mi temporada). */
+function ropaRowsHtml(lines, items, unit) {
+  const idx = new Map(items.map((i, k) => [i.id, k])), byId = new Map(items.map((i) => [i.id, i]));
+  const sorted = (ls) => [...ls].sort((a, b) => (idx.get(a.item) ?? 99) - (idx.get(b.item) ?? 99) || String(a.size).localeCompare(String(b.size)));
+  const row = (l) => { const it = byId.get(l.item); return `<li><span>${l.qty} × ${esc(it?.name || 'Prenda')}${it?.line === 'equipo' && it.info ? ` <b class="mrt-mod">${esc(it.info)}</b>` : ''} <small>talla ${esc(l.size || '—')}</small></span><b>${l.included ? '' : eur2(l.qty * unit(l))}</b></li>`; };
+  const inc = sorted(lines.filter((l) => l.included)), ext = sorted(lines.filter((l) => !l.included));
+  const list = (ls) => `<ul class="mr-rows">${ls.map(row).join('')}</ul>`;
+  if (!inc.length) return list(ext);
+  return `<h4 class="mrt-sub">Incluido en tu contrato <small>${inc.reduce((n, l) => n + l.qty, 0)} prendas</small></h4>${list(inc)}${ext.length ? `<h4 class="mrt-sub pay">Lo que pagas tú <small>${ext.reduce((n, l) => n + l.qty, 0)} prendas de más</small></h4>${list(ext)}` : ''}`;
+}
+
 /** Contenido de un pedido (club o equipo). */
 function ropaLineBody(line) {
   const L = S.clo.lines.find((l) => l.line === line);
@@ -180,34 +191,43 @@ function ropaLineBody(line) {
 
   const extraBy = (id) => d.ext.map((e, i) => [e, i]).filter(([e]) => e.item === id);
   const sizeSel = (attrs, sizes, cur, opts = '') => `<select ${attrs}>${opts}${sizes.map((z) => `<option${z === cur ? ' selected' : ''}>${esc(z)}</option>`).join('')}</select>`;
+  const split = line === 'equipo' && items.some((i) => i.included > 0);   // equipo: primero lo incluido y luego los extras, como en Mi ropa de Mi temporada
   const card = (it) => {
     const n = it.included || 0, ext = extraBy(it.id), nExt = ext.reduce((s, [e]) => s + e.qty, 0);
     const canExtra = it.max_extra > 0 && (line !== 'equipo' || it.price > 0);
     const price = line !== 'equipo'
       ? `<span class="mr-price">${it.old_price ? `<s>${eur2(it.old_price)}</s>` : ''}<b>${eur2(it.price)}</b>${it.old_price > it.price ? `<small class="mr-club-pays">el club pone ${eur2(it.old_price - it.price)}</small>` : ''}</span>`
       : canExtra ? `<span class="mr-price"><small>extra</small><b>${eur2(it.price)}</b></span>` : '';
-    const incHtml = n ? `<div class="mr-inc"><span class="mr-lab">Incluida${n > 1 ? 's' : ''} en tu contrato</span>${d.inc[it.id].map((z, k) =>
+    const incHtml = n ? `<div class="mr-inc">${split ? '' : `<span class="mr-lab">Incluida${n > 1 ? 's' : ''} en tu contrato</span>`}${d.inc[it.id].map((z, k) =>
       `<label class="mr-unit">${n > 1 ? `${k + 1}ª` : 'Talla'}${sizeSel(`data-mr-inc="${esc(it.id)}" data-k="${k}" aria-label="Talla de ${esc(it.name)} ${k + 1}"`, it.sizes, z,
         `<option value="__"${z === null ? ' selected' : ''}>Elige talla…</option><option value=""${z === '' ? ' selected' : ''}>No la necesito</option>`)}</label>`).join('')}</div>` : '';
-    const extHtml = canExtra ? `<div class="mr-ext">${n ? '<span class="mr-lab">De más (pagando)</span>' : ''}${ext.map(([e, i]) => `<div class="mr-line">
+    const extHtml = canExtra ? `<div class="mr-ext">${n && !split ? '<span class="mr-lab">De más (pagando)</span>' : ''}${ext.map(([e, i]) => `<div class="mr-line">
         ${sizeSel(`data-mr-ext="${i}" data-line="${line}" aria-label="Talla"`, it.sizes, e.size, `<option value=""${e.size ? '' : ' selected'}>Talla…</option>`)}
         <span class="mr-step"><button type="button" data-act="mr-qty" data-line="${line}" data-i="${i}" data-d="-1" aria-label="Una menos">−</button><b>${e.qty}</b><button type="button" data-act="mr-qty" data-line="${line}" data-i="${i}" data-d="1" aria-label="Una más"${nExt >= it.max_extra ? ' disabled' : ''}>+</button></span>
         <button type="button" class="icon-btn" data-act="mr-del" data-line="${line}" data-i="${i}" aria-label="Quitar">${ico('trash')}</button></div>`).join('')}
       ${nExt < it.max_extra ? `<button type="button" class="btn small ghost mr-add" data-act="mr-add" data-line="${line}" data-item="${esc(it.id)}">${ico('plus')}${ext.length ? 'Otra talla' : n ? 'Pedir de más' : 'Añadir'}</button>` : `<p class="muted small">Máximo ${it.max_extra} de más.</p>`}</div>` : '';
     const sub = nExt ? ext.reduce((s, [e]) => s + e.qty * it.price, 0) : 0;
-    return `<article class="card mr-item"><div class="mr-ih"><span class="mr-ic">${ico('shirt')}</span><span class="mr-in"><b>${esc(it.name)}${line === 'equipo' && it.info ? ` ${esc(it.info)}` : ''}</b>${(line !== 'equipo' && it.info) || it.ref ? `<small>${[line !== 'equipo' ? it.info : '', it.ref ? 'Ref. ' + it.ref : ''].filter(Boolean).map(esc).join(' · ')}</small>` : ''}</span>${price}</div>
+    const title = `<span class="mr-ic">${ico('shirt')}</span><span class="mr-in"><b>${esc(it.name)}${line === 'equipo' && it.info ? ` ${esc(it.info)}` : ''}</b>${(line !== 'equipo' && it.info) || it.ref ? `<small>${[line !== 'equipo' ? it.info : '', it.ref ? 'Ref. ' + it.ref : ''].filter(Boolean).map(esc).join(' · ')}</small>` : ''}</span>`;
+    if (split) return { inc: incHtml ? `<div class="mr-item mr-in-row"><div class="mr-ih">${title}</div>${incHtml}</div>` : '', ext: extHtml ? `<div class="mr-item mr-ex-row"><div class="mr-ih">${title}${price}</div>${extHtml}${sub ? `<p class="mr-sub">Subtotal ${eur2(sub)}</p>` : ''}</div>` : '' };
+    return `<article class="card mr-item"><div class="mr-ih">${title}${price}</div>
       ${incHtml}${extHtml}${sub ? `<p class="mr-sub">Subtotal ${eur2(sub)}</p>` : ''}</article>`;
   };
   const lines = linesFromDraft(d), t = orderTotals(lines, items), byId = new Map(items.map((i) => [i.id, i]));
   const summary = `<section class="card mr-total">
     <h3>Resumen</h3>
-    ${lines.length ? `<ul class="mr-rows">${lines.map((l) => `<li><span>${l.qty} × ${esc(byId.get(l.item)?.name || '')} <small>(${esc(l.size)})</small></span><b>${l.included ? 'Incluida' : eur2(l.qty * (byId.get(l.item)?.price || 0))}</b></li>`).join('')}</ul>` : '<p class="muted">Aún no has elegido nada.</p>'}
+    ${lines.length ? ropaRowsHtml(lines, items, (l) => byId.get(l.item)?.price || 0) : '<p class="muted">Aún no has elegido nada.</p>'}
     <p class="mr-big"><span>${line === 'equipo' ? 'A pagar (extras)' : 'Total'}</span><b>${eur2(t.amount)}</b></p>
     <label class="flabel-l">Observaciones <small class="muted">(opcional)</small><textarea data-mr-note="${line}" rows="2" maxlength="300" placeholder="Ej.: la M es para mi hijo…">${esc(d.note)}</textarea></label>
     <button class="btn primary block big-save" data-act="mr-save" data-line="${line}">${order ? 'Guardar cambios' : 'Enviar pedido'} de ${esc(L.title.toLowerCase())}</button>
     ${order ? `<button class="btn danger ghost block" data-act="mr-cancel" data-line="${line}">Anular mi pedido</button>` : ''}
     <p class="hint">${L.deadline ? `Puedes cambiarlo hasta el ${esc(formatDate(L.deadline, false))}` : 'Puedes cambiarlo mientras el pedido esté abierto'} y no esté pagado.</p></section>`;
-  return `${head}${contract}${items.length ? items.map(card).join('') : '<p class="empty">Todavía no hay prendas en este pedido. Cuando la dirección las ponga, saldrán aquí.</p>'}${items.length ? summary : ''}`;
+  const body = !items.length ? '<p class="empty">Todavía no hay prendas en este pedido. Cuando la dirección las ponga, saldrán aquí.</p>'
+    : split ? (() => {
+      const parts = items.map(card), inc = parts.map((x) => x.inc).join(''), ext = parts.map((x) => x.ext).join('');
+      return `${inc ? `<section class="card mr-sec"><h3 class="mrt-sub">Incluido en tu contrato</h3>${inc}</section>` : ''}${ext ? `<section class="card mr-sec"><h3 class="mrt-sub pay">Lo que pagas tú</h3>${ext}</section>` : ''}`;
+    })()
+    : items.map(card).join('');
+  return `${head}${contract}${body}${items.length ? summary : ''}`;
 }
 /** Pedido sin poder cambiarlo (cerrado, pagado o vista previa). */
 function ropaReadOnly(items, order, line) {
@@ -217,7 +237,7 @@ function ropaReadOnly(items, order, line) {
     return `<section class="card"><p class="muted" style="margin:0">${msg}</p>${items.length ? `<ul class="mr-plist">${items.filter((i) => i.active).map((i) => `<li><span>${esc(i.name)}${i.info ? `<small>${esc(i.info)}</small>` : ''}<small>Tallas: ${esc(i.sizes.join(' · '))}</small></span><b>${line === 'equipo' && i.included ? 'Incluida' : eur2(i.price)}</b></li>`).join('')}</ul>` : ''}</section>`;
   }
   const byId = new Map(items.map((i) => [i.id, i])), t = orderTotals(order.lines);
-  return `<section class="card mr-total"><h3>${S.preview ? 'Su pedido' : 'Tu pedido'}</h3><ul class="mr-rows">${order.lines.map((l) => `<li><span>${l.qty} × ${esc(byId.get(l.item)?.name || 'Prenda')} <small>(${esc(l.size)})</small></span><b>${l.included ? 'Incluida' : eur2(l.qty * l.unit_price)}</b></li>`).join('')}</ul>
+  return `<section class="card mr-total"><h3>${S.preview ? 'Su pedido' : 'Tu pedido'}</h3>${ropaRowsHtml(order.lines, items, (l) => l.unit_price)}
     <p class="mr-big"><span>${line === 'equipo' ? 'A pagar (extras)' : 'Total'}</span><b>${eur2(t.amount)}</b></p>${order.note ? `<p class="hint">Observaciones: ${esc(order.note)}</p>` : ''}</section>`;
 }
 

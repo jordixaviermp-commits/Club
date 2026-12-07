@@ -4037,3 +4037,10 @@ a.mr-card { display: block; color: inherit; text-decoration: none; }
 .mrt-card .mrt-fee b { white-space: nowrap; font-size: var(--fs-5); }
 .mrt-card .mrt-total { margin-top: .1rem; padding-top: .4rem; border-top: 2px solid var(--line); }
 .mrt-card .mrt-total small { display: block; color: var(--muted); font-size: var(--fs-2); font-weight: 400; }
+/* Pedido de ropa de equipo: dos bloques (incluido / extras), como en Mi ropa de Mi temporada */
+.mr-sec { padding: 12px 14px; }
+.mr-sec > h3.mrt-sub { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; margin: 0 0 .4rem; font-size: var(--fs-5); }
+.mr-sec > h3.mrt-sub small { color: var(--muted); font-weight: 400; font-size: var(--fs-2); }
+.mr-sec > h3.mrt-sub.pay { color: var(--bad); }
+.mr-sec .mr-item { padding: 10px 0; border-top: 1px solid var(--line); }
+.mr-sec .mr-item:first-of-type { border-top: 0; }
