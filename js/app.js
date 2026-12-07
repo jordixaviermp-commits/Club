@@ -567,7 +567,7 @@ const adminScreens = () => [
   ['🏁', 'Federaciones y ligas', '#/federaciones', 'federaciones ligas calendario fcc fac catalana aragonesa'],
   ['⚕️', 'En caso de accidente', '#/accidente', 'accidente seguro poliza telefono gerosalud divina rc responsabilidad civil'],
   ['🗺️', 'Planificar ruta (viento y tiempo)', 'ruta/', 'ruta planificar track gpx fit viento tiempo lluvia subidas avituallamiento garmin salida'],
-  ['⚡', 'Pacing: vatios por tramo y nutrición', 'pacing/', 'pacing vatios ftp potencia nutricion hidratos ritmo marcha tramos objetivo estrategia'],
+  ['⚡', 'Pacing y planificar ruta: viento, tiempo, vatios y nutrición', 'ruta/', 'pacing vatios ftp potencia nutricion hidratos ritmo marcha tramos objetivo estrategia'],
 ];
 const runnerScreens = () => [
   ['🏠', 'Carreras', runnerHref(''), 'carreras proximas apuntarme buscar crear nueva calendario'],
@@ -580,7 +580,7 @@ const runnerScreens = () => [
   ['📣', 'Noticias del club', runnerHref('noticias'), 'noticias avisos comunicados quedada'],
   ['⚕️', 'En caso de accidente', '#/accidente', 'accidente seguro poliza telefono federacion'],
   ['🗺️', 'Planificar ruta (viento y tiempo)', 'ruta/', 'ruta planificar track gpx fit viento tiempo lluvia subidas avituallamiento garmin salida'],
-  ['⚡', 'Pacing: vatios por tramo y nutrición', 'pacing/', 'pacing vatios ftp potencia nutricion hidratos ritmo marcha tramos objetivo estrategia'],
+  ['⚡', 'Pacing y planificar ruta: viento, tiempo, vatios y nutrición', 'ruta/', 'pacing vatios ftp potencia nutricion hidratos ritmo marcha tramos objetivo estrategia'],
 ];
 /** Todas las palabras escritas tienen que aparecer (sin importar mayúsculas ni tildes). */
 const gsHit = (q, ...fields) => { const t = normalize(q).split(' ').filter(Boolean); const h = normalize(fields.filter(Boolean).join(' ')); return t.length > 0 && t.every((w) => h.includes(w)); };
@@ -2102,7 +2102,7 @@ function runnerRegCard(g, opts = {}) {
     // orden: valorar, pagar, hotel, coche, editar y al final lo ocasional (web, anular)
     const nir = !!(opts.notes && mine && S.notes && !S.preview && open && !g.suspended), joinedOn = !!(mine && open && !g.suspended);
     const joinedT = joinedOn ? `<button type="button" class="btn joined-btn rc-joined" data-act="r-joined" data-id="${g.id}" aria-label="Estás inscrito${mine.category ? ' en ' + esc(mine.category) : ''}: cambiar categoría o borrarme">${ico('check')}<span>Inscrito</span></button>` : '';
-    const pacingT = joinedOn ? `<a class="rc-tool" href="pacing/?fecha=${esc(g.date)}" aria-label="Pacing de esta carrera: vatios por tramo y nutrición" title="Pacing: vatios por tramo y nutrición"><span class="rc-tl">⚡ Pacing</span></a>` : '';
+    const pacingT = joinedOn ? `<a class="rc-tool" href="ruta/?fecha=${esc(g.date)}" aria-label="Pacing y ruta de esta carrera: viento, tiempo, vatios y nutrición" title="Pacing y planificar ruta"><span class="rc-tl">⚡ Pacing</span></a>` : '';
     const icsT = joinedOn ? `<button type="button" class="rc-tool" data-act="r-ics" data-id="${g.id}" aria-label="Añadir al calendario del móvil" title="Añadir al calendario del móvil">${ico('calplus')}</button>` : '';
     const noteT = nir ? `<button type="button" class="rc-tool${noteOf(g) ? ' has-note' : ''}${noteOf(g) && panelOpen(g, 'nota') ? ' on' : ''}" data-act="${noteOf(g) ? 'rc-panel' : 'note-edit'}" data-p="nota" data-id="${g.id}" title="${noteOf(g) ? 'Editar mis notas' : 'Añadir una nota personal'}" aria-label="${noteOf(g) ? 'Editar mis notas' : 'Añadir una nota personal'}">${ico('book')}</button>` : '';
     const starT = open && !mine && !g.suspended && !S.preview ? starBtn(g, 'w-add-reg', ['id', g.id]) : '';
