@@ -22,10 +22,14 @@ function ropaAmountsHtml(fee, amount) {
 }
 /** Cuenta donde se paga el pedido (la pone la dirección; vive en la base de datos, no en el código). */
 const ibanText = (v) => String(v || '').replace(/\s+/g, '').replace(/(.{4})/g, '$1 ').trim();
-function payBox() {
+function payBox(line, campaign) {
   const p = S.clo?.pay; if (!p?.iban) return '';
+  const L = S.clo.lines.find((l) => l.line === line), who = S.runnerData?.me?.name || '';
+  const concept = [L?.title || 'Ropa', campaign || L?.campaign].filter(Boolean).join(' ') + (who ? ` - ${who}` : '');
   return `<div class="mr-pay"><p class="mr-pay-t">${esc(p.text || 'El pago de las prendas lo tienes que hacer una vez hayas hecho el pedido, en este número de cuenta:')}</p>
-    <div class="mr-pay-row"><b class="mr-iban">${esc(ibanText(p.iban))}</b><button type="button" class="btn small" data-act="mr-copy-iban" aria-label="Copiar el número de cuenta">Copiar</button></div></div>`;
+    <div class="mr-pay-row"><b class="mr-iban">${esc(ibanText(p.iban))}</b><button type="button" class="btn small" data-act="mr-copy-iban" aria-label="Copiar el número de cuenta">Copiar</button></div>
+    <p class="mr-pay-t mr-pay-c">En el concepto de la transferencia pon:</p>
+    <div class="mr-pay-row"><b class="mr-concept">${esc(concept)}</b><button type="button" class="btn small" data-act="mr-copy-concept" data-v="${esc(concept)}" aria-label="Copiar el concepto">Copiar</button></div></div>`;
 }
 export function miRopaSection() {
   const c = S.clo;
@@ -55,7 +59,7 @@ export function miRopaSection() {
       <p class="mrt-st">${pay}</p>
       ${rowsOf(o)}
       ${ropaAmountsHtml(feeOf(o), t.amount)}
-      ${!o.paid && owe > 0 ? payBox() : ''}
+      ${!o.paid && owe > 0 ? payBox(o.line, o.campaign) : ''}
       ${o.note ? `<p class="hint">Observaciones: ${esc(o.note)}</p>` : ''}
       ${edit ? `<a class="btn ghost small mrt-go" href="${runnerHref('ropa')}/${o.line}">Cambiar el pedido ›</a>` : ''}</article>`;
   };
@@ -195,7 +199,7 @@ function ropaLineBody(line) {
     <p class="mr-state">${L.is_open ? `<span class="mr-open">Abierto${L.deadline ? ` hasta el ${esc(formatDate(L.deadline))}` : ''}</span>` : '<span class="mr-closed">Pedido cerrado</span>'}
       ${order ? `<span class="mr-ok">${ico('check')}Tu pedido está enviado${order.paid ? ' y pagado' : ''}</span>` : ''}</p>
     ${order?.paid ? '<p class="hint">Ya está pagado: si necesitas cambiar algo, díselo a la dirección.</p>' : ''}
-    ${order && !order.paid && feeFor(S.clo.contract, line, order.lines) + orderTotals(order.lines).amount > 0 ? payBox() : ''}</section>`;
+    ${order && !order.paid && feeFor(S.clo.contract, line, order.lines) + orderTotals(order.lines).amount > 0 ? payBox(line, order.campaign) : ''}</section>`;
   let contract = '';
   if (line === 'equipo') {
     const inc = items.filter((i) => i.included > 0);
@@ -372,6 +376,10 @@ export const actions = {
   async 'mr-copy-iban'() {
     const v = String(S.clo?.pay?.iban || '').replace(/\s+/g, '');
     try { await navigator.clipboard.writeText(v); toast('Número de cuenta copiado'); } catch { prompt('Copia el número de cuenta:', ibanText(v)); }
+  },
+  async 'mr-copy-concept'(el) {
+    const v = el.dataset.v || '';
+    try { await navigator.clipboard.writeText(v); toast('Concepto copiado'); } catch { prompt('Copia el concepto:', v); }
   },
   async 'ra-pay'() {
     const cur = S.data?.settings?.clothing_pay || {};

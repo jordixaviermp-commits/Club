@@ -4111,3 +4111,5 @@ a.rc-pub.l.no.tappable { color: var(--warn, #b45309); border-color: color-mix(in
 .mr-iban { font-size: var(--fs-4, 1rem); letter-spacing: .02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; user-select: all; }
 .mr-pay .mr-pay-t { white-space: normal; overflow-wrap: anywhere; color: var(--text); font-weight: 500; font-size: var(--fs-3); }
 .mr-pay .mr-iban { color: var(--text); font-weight: 800; }
+.mr-pay .mr-pay-c { margin-top: .6rem; }
+.mr-pay .mr-concept { color: var(--text); font-weight: 700; font-size: var(--fs-3); overflow-wrap: anywhere; user-select: all; }
