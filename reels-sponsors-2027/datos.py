@@ -111,12 +111,12 @@ REELS = [
         handle="@hinacoclubciclistamonzon", contacto="clubciclistamonzon.com", acento=(255, 211, 122),
         hashtags="#SeguimosJuntos2027 #Sponsors2028 #ClubCiclistaMonzón #Monzón #Cinca #Huesca #Ciclismo #Patrocinio",
         hechos=[
-            "27 corredores, 32 carreras en 7 provincias y 52 podios en 2026",
+            "32 carreras en 7 provincias, 18 podios (5 victorias) y 2.757 km de competición en 2026",
             "Más de 11.000 reproducciones en Instagram en 30 días",
             "Tu logo en la equipación, en el cierre de cada crónica y en un reel como este",
         ],
-        caption="🚲 ¿Tu marca en el equipo en 2028?\n\nMás de 35 años pedaleando juntos en el corazón del Cinca Medio y seguimos creciendo: 27 corredores, 32 carreras en 7 provincias y 52 podios en 2026, y más de 11.000 reproducciones en Instagram en los últimos 30 días.\n\nSi tienes un negocio y quieres unir tu marca al deporte de la zona, escríbenos por mensaje directo o entra en clubciclistamonzon.com. ¡Súmate al proyecto 2028! 💙",
-        nota="Cifras de la base de datos del club (corredores, carreras y podios 2026) y de las estadísticas de Instagram a 30 días (captura del 14/11/2026, redondeadas). Actualizarlas antes de publicar si han cambiado. «+35 años» es lo que dice el propio perfil del club.",
+        caption="🚲 ¿Tu marca en el equipo en 2028?\n\nMás de 35 años pedaleando juntos en el corazón del Cinca Medio y seguimos creciendo: 32 carreras en 7 provincias, 18 podios (5 victorias) y 2.757 km de competición en 2026, y más de 11.000 reproducciones en Instagram en los últimos 30 días.\n\nSi tienes un negocio y quieres unir tu marca al deporte de la zona, escríbenos por mensaje directo o entra en clubciclistamonzon.com. ¡Súmate al proyecto 2028! 💙",
+        nota="Cifras de la base de datos del club (Memoria de la temporada 2026: carreras, podios y km) y de las estadísticas de Instagram a 30 días (captura del 14/11/2026, redondeadas). Actualizarlas antes de publicar si han cambiado. «+35 años» es lo que dice el propio perfil del club.",
     ),
 ]
 
