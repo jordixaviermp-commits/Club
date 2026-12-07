@@ -599,3 +599,4 @@ Si algún día te paso una versión nueva de este archivo, se repite este mismo 
 - Contrato: «Mi contrato y documentos» también es una fila plegable (con el número de documentos); se abre al tocar y dentro está el botón «Ver». Bonificación sigue abierta.
 - Arreglo: enviar un pedido de ropa fallaba con «DELETE requires a WHERE clause» (la función `runner_clothing_save` borraba su tabla temporal sin WHERE). Requiere `supabase/cambios/2026-12-27-fix-pedido-ropa.sql`.
 - Mi temporada: las «i» de cada sección quedan siempre pegadas a la flecha, alineadas en la misma columna (antes flotaban a distinta altura según el título).
+- Mi temporada y Contrato: todas las filas plegables tienen la misma altura (60 px) y el mismo tamaño de título; las «i» ya no las hacen más altas.

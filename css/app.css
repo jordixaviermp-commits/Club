@@ -4092,3 +4092,14 @@ a.rc-pub.l.no.tappable { color: var(--warn, #b45309); border-color: color-mix(in
 .mt2 summary.mt-h > .mt-info, .mt2 .mt-hs.peek + .mt-info { margin-left: auto; margin-right: -4px; }
 .mt2 summary.mt-h > .mt-info + .mt-chev { margin-left: 0; }
 .mt2 summary.mt-h > .mt-hs:not(.peek) + .mt-info { margin-left: 0; }
+
+/* Todas las filas plegables (Mi temporada y Contrato) con la misma altura y el mismo título */
+.mt2 > section.card.cal-card, .mt2 > a.card.mr-card { min-height: 60px; display: flex; flex-direction: column; justify-content: center; }
+.mt2 > section.card.cal-card > details { width: 100%; }
+.mt2 summary.mt-h > .mt-info { margin-block: -8px; }
+.mr-card .mt-h h2 { font-size: 1.1rem; }
+.mr-card .mt-h { min-height: 36px; }
+.mt2 .mt-h > .mt-hs { font-size: var(--fs-2); }
+.mt2 > section.card:has(> details > summary.mt-h), .mt2 > a.card.mr-card { min-height: 60px; display: flex; flex-direction: column; justify-content: center; }
+.mt2 > section.card:has(> details > summary.mt-h) > details { width: 100%; }
+.mt2 > details.card.nums-block:not([open]) { min-height: 60px; display: flex; flex-direction: column; justify-content: center; }
