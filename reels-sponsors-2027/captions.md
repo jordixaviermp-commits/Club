@@ -1,0 +1,96 @@
+# Textos para publicar los reels (Instagram)
+
+Todos van con `#SeguimosJuntos2027` y mencionan al sponsor. Revisa cada texto antes de publicar.
+
+
+## 01 · Hinaco  —  `videos/01-hinaco.mp4`
+
+🏠 @hinacoinmobiliaria sigue con nosotros en 2027.
+
+Más de 20 años construyendo en Huesca y promoviendo obra nueva en Monzón, Huesca y Lleida. Gracias por seguir apostando por nuestro proyecto deportivo. 💙🚴
+
+#SeguimosJuntos2027 #ClubCiclistaMonzón #Monzón #Huesca #Ciclismo #Patrocinadores
+
+
+## 02 · Huesca La Magia  —  `videos/02-huescalamagia.mp4`
+
+🏞️ @huescalamagia sigue con nosotros en 2027.
+
+La provincia de Huesca es un escenario único para la bici: rutas, montaña y territorio. Gracias por apoyar el ciclismo de base y nuestro proyecto deportivo. 💙🚴
+
+#SeguimosJuntos2027 #ClubCiclistaMonzón #Monzón #Huesca #Ciclismo #Patrocinadores
+
+
+> ⚠️ Cifras de «Tu Reto» tomadas de la edición presentada por la DPH el 24/11/2025; revisar si cambian en 2027.
+
+
+## 03 · Prats Advocats  —  `videos/03-pratsadvocats.mp4`
+
+⚖️ @pratsadvocats sigue con nosotros en 2027.
+
+Un despacho que defiende a sus clientes en toda España y que sigue defendiendo también nuestros colores. Gracias por vuestro apoyo al proyecto deportivo. 💙🚴
+
+#SeguimosJuntos2027 #ClubCiclistaMonzón #Monzón #Huesca #Ciclismo #Patrocinadores
+
+
+## 04 · Gracias, Sponsors  —  `videos/04-club.mp4`
+
+🚲 Seguimos juntos en 2027.
+
+Gracias a @hinacoinmobiliaria @huescalamagia @pratsadvocats @logicinca @pedal_store_ @clinicafuentesyrossellomanacor @renaultmonzon @superaltoaragon @alumbraenergia por seguir apoyando nuestro proyecto deportivo. Sin vosotros no habría equipo. 💙
+
+#SeguimosJuntos2027 #ClubCiclistaMonzón #Monzón #Huesca #Ciclismo #Patrocinadores
+
+
+## 05 · Logicinca  —  `videos/05-logicinca.mp4`
+
+🚛 @logicinca sigue con nosotros en 2027.
+
+Logística integral en el polígono La Armentera de Monzón: almacenaje, picking, packaging y expediciones a demanda. Gracias por rodar con nosotros. 💙🚴
+
+#SeguimosJuntos2027 #ClubCiclistaMonzón #Monzón #Huesca #Ciclismo #Patrocinadores
+
+
+## 06 · Pedal Store  —  `videos/06-pedalstore.mp4`
+
+🔧 @pedal_store_ sigue con nosotros en 2027.
+
+Bicis Orbea y todo lo que necesita un ciclista, en Barbastro. Gracias por seguir al pie del cañón con nuestro proyecto deportivo. 💙🚴
+
+#SeguimosJuntos2027 #ClubCiclistaMonzón #Monzón #Huesca #Ciclismo #Patrocinadores
+
+
+## 07 · Fuentes & Rosselló  —  `videos/07-fuentesrossello.mp4`
+
+🦷 @clinicafuentesyrossellomanacor sigue con nosotros en 2027.
+
+Salud y estética dental en Manacor y Monzón, con la última tecnología y trato cercano. Gracias por apoyar nuestro proyecto deportivo. 💙🚴
+
+#SeguimosJuntos2027 #ClubCiclistaMonzón #Monzón #Huesca #Ciclismo #Patrocinadores
+
+
+## 08 · Talleres Blanco  —  `videos/08-talleresblanco.mp4`
+
+🚗 @renaultmonzon sigue con nosotros en 2027.
+
+Servicio oficial Renault y Dacia en Monzón: taller, recambios y ocasión. Gracias por acompañar a nuestro equipo en cada kilómetro. 💙🚴
+
+#SeguimosJuntos2027 #ClubCiclistaMonzón #Monzón #Huesca #Ciclismo #Patrocinadores
+
+
+## 09 · Supermercados Altoaragón  —  `videos/09-altoaragon.mp4`
+
+🛒 @superaltoaragon sigue con nosotros en 2027.
+
+Producto fresco, de calidad y #decerca desde hace más de 100 años. Gracias por llenar nuestros bidones… y nuestras despensas. 💙🚴
+
+#SeguimosJuntos2027 #ClubCiclistaMonzón #Monzón #Huesca #Ciclismo #Patrocinadores
+
+
+## 10 · Alumbra Energía  —  `videos/10-alumbra.mp4`
+
+⚡ @alumbraenergia sigue con nosotros en 2027.
+
+Autoconsumo solar y luz 100 % renovable, también aquí en Monzón. Gracias por darnos energía para seguir pedaleando. 💙🚴
+
+#SeguimosJuntos2027 #ClubCiclistaMonzón #Monzón #Huesca #Ciclismo #Patrocinadores
