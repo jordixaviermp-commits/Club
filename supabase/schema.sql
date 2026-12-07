@@ -2917,6 +2917,7 @@ begin
   if not found then raise exception 'enlace_no_valido' using errcode = '28000'; end if;
   return jsonb_build_object(
     'contract', r.contract,
+    'pay', (select value from settings where key = 'clothing_pay'),   -- cuenta para pagar (la pone la dirección)
     'lines', coalesce((select jsonb_agg(jsonb_build_object('line', l.line, 'title', l.title, 'campaign', l.campaign, 'is_open', l.is_open and (l.deadline is null or l.deadline >= current_date),
                  'deadline', l.deadline, 'info', l.info) order by l.line) from clothing_lines l), '[]'::jsonb),
     'items', coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'line', i.line, 'name', i.name, 'ref', i.ref, 'price', i.price, 'old_price', i.old_price, 'sizes', to_jsonb(i.sizes),

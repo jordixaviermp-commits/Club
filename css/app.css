@@ -4103,3 +4103,11 @@ a.rc-pub.l.no.tappable { color: var(--warn, #b45309); border-color: color-mix(in
 .mt2 > section.card:has(> details > summary.mt-h), .mt2 > a.card.mr-card { min-height: 60px; display: flex; flex-direction: column; justify-content: center; }
 .mt2 > section.card:has(> details > summary.mt-h) > details { width: 100%; }
 .mt2 > details.card.nums-block:not([open]) { min-height: 60px; display: flex; flex-direction: column; justify-content: center; }
+
+/* Mi ropa / Vestuario: cómo pagar */
+.mr-pay { margin: .6rem 0 .2rem; padding: .6rem .7rem; border-radius: var(--r-md); background: var(--sec-soft, var(--bg)); border: 1px solid var(--sec-line, var(--line)); }
+.mr-pay-t { margin: 0 0 .35rem; font-size: var(--fs-3); }
+.mr-pay-row { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
+.mr-iban { font-size: var(--fs-4, 1rem); letter-spacing: .02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; user-select: all; }
+.mr-pay .mr-pay-t { white-space: normal; overflow-wrap: anywhere; color: var(--text); font-weight: 500; font-size: var(--fs-3); }
+.mr-pay .mr-iban { color: var(--text); font-weight: 800; }
