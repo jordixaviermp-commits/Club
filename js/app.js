@@ -2370,9 +2370,10 @@ function licenseCard() {
     const f = FEDERACIONES[id];
     return `<a class="lic-pill${S.fedSeguro === id ? ' on' : ''}" href="${esc(f.licencia.href)}" target="_blank" rel="noopener noreferrer">${esc(f.corto)} ${ico('ext')}</a>`;
   };
-  return `<section class="card lic-card"><h3>${ico('idcard')}Mi licencia</h3>
-    <p class="hint">Accede a tu licencia digital en la web de tu federación:</p>
-    <div class="lic-row">${ORDEN_FEDERACIONES.map(link).join('')}</div></section>`;
+  return `<div class="mt2"><section class="card cal-card lic-card" id="sec-lic"><details class="chro-det" data-open-key="lic"${S.open?.lic ? ' open' : ''}>
+    <summary class="mt-h">${ico('idcard')}<h2>Mi licencia</h2>${ico('chevd', 'mt-chev')}</summary>
+    <p class="hint" data-nofold>Accede a tu licencia digital en la web de tu federación:</p>
+    <div class="lic-row">${ORDEN_FEDERACIONES.map(link).join('')}</div></details></section></div>`;
 }
 
 /** «Revisión médica»: año en que la hizo, hasta cuándo vale (ese año y el siguiente) y cuándo toca renovarla. */
@@ -2386,9 +2387,10 @@ function medicalCard() {
     expired: ['bad', 'Caducada', `Hecha en ${m.done}: caducó en ${m.until}. Hay que renovarla para poder competir.`],
     none: ['none', 'Sin fecha anotada', 'La dirección aún no tiene tu fecha. Si ya la has hecho, avísala.'],
   }[m.state];
-  return `<section class="card med-card st-${t[0]}"><h3>${ico('check')}Revisión médica <span class="med-pill ${t[0]}">${esc(t[1])}</span></h3>
+  return `<div class="mt2"><section class="card cal-card med-card st-${t[0]}" id="sec-med"><details class="chro-det" data-open-key="med"${S.open?.med ? ' open' : ''}>
+    <summary class="mt-h">${ico('check')}<h2>Revisión médica</h2><span class="med-pill ${t[0]}">${esc(t[1])}</span>${ico('chevd', 'mt-chev')}</summary>
     <p class="hint" data-nofold>${esc(t[2])}</p>
-    <p class="muted small" data-nofold>La revisión vale el año en que se hace y el siguiente.</p></section>`;
+    <p class="muted small" data-nofold>La revisión vale el año en que se hace y el siguiente.</p></details></section></div>`;
 }
 
 function viewRunnerMine() {
