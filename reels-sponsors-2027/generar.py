@@ -293,6 +293,19 @@ def cierre(r, t0, y, fg, fm, cg, cm, pbg, pfg, cc, ink, x=540, align="c", width=
     return its
 
 
+def logo_card(clave, w, h, bg=BLANCO + (255,), r=28, pad=26, outline=None):
+    """Tarjeta con el logo del sponsor (bg=None: logo suelto, sin tarjeta)."""
+    lg = Image.open(AQUI / "logos" / f"{clave}.png").convert("RGBA")
+    p = pad if bg else 0
+    k = min((w - 2 * p) / lg.width, (h - 2 * p) / lg.height)
+    lg = lg.resize((max(1, int(lg.width * k)), max(1, int(lg.height * k))), Image.LANCZOS)
+    if not bg:
+        return lg
+    c = rr(w, h, bg, r, outline, 5)
+    c.alpha_composite(lg, ((w - lg.width) // 2, (h - lg.height) // 2))
+    return c
+
+
 def runner(bg, items, pre=None, post=None):
     def fn(t):
         img = bg(t)
@@ -342,7 +355,7 @@ def b_hinaco(r):
         return lay
 
     items = [
-        It(pill("HINACO", fnt("Black", 70), CREMA + (255,), ROJO, 40, 16), 60, 290, 0.7, anim="left", cx=False),
+        It(logo_card("hinaco", 440, 143, None), 60, 280, 0.7, anim="left", cx=False),
         It(txt(["años construyendo", "en la provincia de Huesca"], fnt("Bold", 54), CREMA, 960, "l", lh=1.15), 60, 1400, 1.2, 4.9, anim="up", cx=False),
         It(linea(r["hechos"][2]), 50, 1090, 5.1, 9.0, anim="left", cx=False),
         It(linea(r["hechos"][1]), 50, 1300, 5.9, 9.0, anim="left", cx=False),
@@ -424,6 +437,7 @@ def b_huesca(r):
     ]
     items += cierre(r, 14.2, 500, fnt("b", 170, "b"), fnt("i", 56, "i"), BLANCO, BLANCO, BLANCO + (255,), TEAL, SAND, BLANCO,
                     nombre="Tu Provincia Huesca la Magia", fn=fnt("bi", 64, "bi"), cn=SAND, anim_g="up")
+    items.append(It(logo_card("huescalamagia", 440, 200), 540, 262, 14.3, anim="pop"))
     return D, runner(bg, items, post=post), 1.3
 
 
@@ -466,8 +480,7 @@ def b_prats(r):
                 paste(img, arc, 78 + i * 340, 690 + dy, a)
 
     items = [
-        It(txt("PRATS", fnt("b", 176, "b"), MARF, 960), 540, 262, 0.2, anim="up"),
-        It(txt("A D V O C A T S", fnt("Bold", 46), ORO, 960, track=10), 540, 460, 0.6, anim="fade"),
+        It(logo_card("pratsadvocats", 620, 270, MARF + (255,)), 540, 262, 0.2, anim="up"),
         It(txt("DESPACHO DE ABOGADOS · LLEIDA", fnt("Medium", 30), MARF, 960, track=6), 540, 570, 1.0, anim="fade"),
         It(txt(wrap(r["hechos"][2], fnt("i", 54, "i"), 840), fnt("i", 54, "i"), MARF, 960, lh=1.18), 540, 1320, 2.0, 5.4, anim="up"),
     ]
@@ -568,8 +581,8 @@ def b_logicinca(r):
         return img
 
     items = [
-        It(plate("LOGICINCA", fnt("Black", 124), NEG, AMAR + (255,), 760, 34, 14), 60, 330, 0.3, anim="left", cx=False),
-        It(plate("LOGÍSTICA INTEGRAL · MONZÓN", fnt("Bold", 40), BLANCO, ACERO + (235,), 760, 34, 16, track=3), 60, 490, 0.6, anim="left", cx=False),
+        It(plate("LOGICINCA", fnt("Black", 124), NEG, AMAR + (255,), 760, 34, 14), 60, 330, 0.3, 8.1, anim="left", cx=False, out=0.2),
+        It(plate("LOGÍSTICA INTEGRAL · MONZÓN", fnt("Bold", 40), BLANCO, ACERO + (235,), 760, 34, 16, track=3), 60, 490, 0.6, 8.1, anim="left", cx=False, out=0.2),
     ]
     f_b = fnt("Bold", 50)
     for i, h in enumerate(r["hechos"]):
@@ -587,6 +600,7 @@ def b_logicinca(r):
         It(plate(r["handle"], fnt("ExtraBold", 56), NEG, AMAR + (255,), 960, 40, 16, "c"), 60, 1060, t0 + 0.8, anim="right", cx=False),
         It(plate("POL. LA ARMENTERA · 679 47 58 14", fnt("Bold", 38), BLANCO, ACERO + (240,), 960, 40, 16, "c", track=2), 60, 1190, t0 + 1.1, anim="left", cx=False),
         It(sello(BLANCO, AMAR), 250, 1340, t0 + 1.5, anim="up", cx=False),
+        It(logo_card("logicinca", 300, 215), 60, 330, 8.5, anim="pop", cx=False),
     ]
     return D, runner(bg, items), 3.5
 
@@ -704,6 +718,7 @@ def b_fuentes(r):
         It(pill(r["handle"], fnt("ExtraBold", 40), TEAL + (255,), BLANCO, 36, 18), 540, 990, t0 + 1.0, anim="pop"),
         It(txt(r["contacto"], fnt("Medium", 42), INK, 960), 540, 1110, t0 + 1.4, anim="fade"),
         It(sello(INK, TEAL), 220, 1260, t0 + 1.8, anim="up", cx=False),
+        It(logo_card("fuentesrossello", 460, 190, outline=TEAL + (255,)), 540, 1400, t0 + 0.6, anim="pop"),
     ]
     return D, runner(bg, items, pre=pre), 4.5
 
@@ -745,8 +760,9 @@ def b_talleres(r):
         It(plate(r["hechos"][0], fnt("Black", 56), AMAR, NEG + (255,), 960, 40, 26), 60, 900, 5.6, 8.3, anim="left", cx=False),
         It(plate(r["hechos"][2], fnt("Black", 56), NEG, BLANCO + (255,), 960, 40, 26), 60, 1160, 6.3, 8.3, anim="right", cx=False),
     ]
-    items += cierre(r, 8.9, 420, fnt("Black", 220), fnt("SemiBold", 54), AMAR, BLANCO, AMAR + (255,), NEG, (200, 200, 200), BLANCO,
+    items += cierre(r, 8.9, 490, fnt("Black", 220), fnt("SemiBold", 54), AMAR, BLANCO, AMAR + (255,), NEG, (200, 200, 200), BLANCO,
                     nombre="TALLERES BLANCO", fn=fnt("Black", 84), cn=BLANCO, anim_g="slam")
+    items.append(It(logo_card("talleresblanco", 340, 210, None), 540, 245, 9.0, anim="pop"))
     return D, runner(bg, items, post=post), 3.5
 
 
@@ -805,8 +821,9 @@ def b_altoaragon(r):
         It(tick(r["hechos"][0]), 60, 1020, 7.5, 10.6, anim="left", cx=False),
         It(tick(r["hechos"][2]), 60, 1230, 8.3, 10.6, anim="left", cx=False),
     ]
-    items += cierre(r, 11.1, 400, fnt("Black", 200), fnt("SemiBold", 54), BLANCO, BLANCO, AMA + (255,), VERDE2, (225, 245, 225), BLANCO,
+    items += cierre(r, 11.1, 460, fnt("Black", 200), fnt("SemiBold", 54), BLANCO, BLANCO, AMA + (255,), VERDE2, (225, 245, 225), BLANCO,
                     nombre="Supermercados Altoaragón", fn=fnt("Bold", 70), cn=AMA, anim_g="pop")
+    items.append(It(logo_card("altoaragon", 480, 190, pad=14), 540, 250, 11.6, anim="pop"))
     return D, runner(bg, items, pre=pre, post=post), 3.6
 
 
@@ -879,8 +896,9 @@ def b_alumbra(r):
         It(txt("Parque solar El Cascabel · Monzón", fnt("Bold", 46), BLANCO, 960), 540, 1060, 7.3, 10.0, anim="up"),
         It(txt("3,07 MWp", fnt("Black", 170), BLANCO, 960, sombra=((60, 10, 90, 140), 5, 6)), 540, 1130, 7.5, 10.0, anim="slam"),
     ]
-    items += cierre(r, 10.1, 480, fnt("Black", 210), fnt("SemiBold", 54), BLANCO, BLANCO, BLANCO + (255,), MOR, BLANCO, BLANCO,
+    items += cierre(r, 10.1, 500, fnt("Black", 210), fnt("SemiBold", 54), BLANCO, BLANCO, BLANCO + (255,), MOR, BLANCO, BLANCO,
                     nombre="ALUMBRA ENERGÍA", fn=fnt("Black", 76), cn=(255, 232, 160), anim_g="slam")
+    items.append(It(logo_card("alumbra", 500, 200, pad=14), 540, 255, 10.3, anim="pop"))
     return D, runner(bg, items, pre=pre), 2.2
 
 
