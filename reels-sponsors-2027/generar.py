@@ -902,9 +902,112 @@ def b_alumbra(r):
     return D, runner(bg, items, pre=pre), 2.2
 
 
+# ------------------------------------------------------------------ 11 SÚMATE 2028 · llamada a nuevos sponsors
+def b_sumate(r):
+    D = 18.2
+    NAVY, NAVY2, ORO, CIAN = (8, 30, 66), (20, 54, 108), (255, 211, 122), (60, 205, 245)
+    base = grad(W, H, (10, 38, 84), (4, 16, 40))
+
+    def bg(t):
+        img = base.copy().convert("RGBA")
+        ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(ov)
+        for i in range(7):
+            x = ((i * 240 + t * 55) % (W + 600)) - 300
+            d.polygon([(x, 0), (x + 90, 0), (x - 500 + 90, H), (x - 500, H)], fill=(255, 255, 255, 10))
+        img.alpha_composite(ov)
+        return img.convert("RGB")
+
+    def fnum(n):
+        return f"{int(n):,}".replace(",", ".")
+
+    items = [
+        It(txt("CLUB CICLISTA MONZÓN · +35 AÑOS", fnt("Bold", 38), ORO, 960, track=6), 540, 330, 0.2, 2.9, anim="fade"),
+        It(txt("¿TU MARCA", fnt("Black", 170), BLANCO, 1000), 540, 470, 0.5, 2.9, anim="slam"),
+        It(txt("EN 2028?", fnt("Black", 170), ORO, 1000), 540, 660, 1.0, 2.9, anim="slam"),
+        It(logo_club(250), 540, 930, 1.5, 2.9, anim="pop"),
+        It(txt(wrap("Buscamos sponsors para el próximo año", fnt("SemiBold", 54), 820), fnt("SemiBold", 54), BLANCO, 1000), 540, 1240, 1.9, 2.9, anim="up"),
+    ]
+    # cifras
+    stats = [(27, "", "corredores en el equipo"), (32, "", "carreras en 2026, en 7 provincias"),
+             (52, "", "podios en la temporada"), (11000, "+", "reproducciones en Instagram en 30 días")]
+    CWd, CHt = 460, 290
+    pos = [(70, 580), (550, 580), (70, 890), (550, 890)]
+    items.append(It(txt("NUESTRO 2026 EN CIFRAS", fnt("Black", 66), BLANCO, 1000), 540, 390, 3.1, 9.4, anim="up"))
+    t_stat = []
+    for k, ((val, pre_, lab), (x, y)) in enumerate(zip(stats, pos)):
+        t0 = 3.5 + k * 0.8
+        t_stat.append((t0, val, pre_, x + CWd / 2, y))
+        card = rr(CWd, CHt, NAVY2 + (255,), 30, CIAN + (255,), 3)
+        fl = fnt("Medium", 40)
+        card.alpha_composite(txt(wrap(lab, fl, CWd - 60), fl, BLANCO, CWd), (0, 190))
+        items.append(It(card, x, y, t0, 9.4, anim="pop", cx=False, dur=0.45))
+    items += [
+        It(txt("6 de cada 10 en nuestra audiencia", fnt("Bold", 46), BLANCO, 980), 540, 1250, 7.0, 9.4, anim="up"),
+        It(txt("tienen entre 35 y 54 años", fnt("Bold", 46), ORO, 980), 540, 1310, 7.3, 9.4, anim="up"),
+        It(txt("Monzón · Zaragoza · Lleida · Barbastro · Huesca", fnt("Medium", 38), (190, 210, 240), 980), 540, 1405, 7.8, 9.4, anim="fade"),
+    ]
+
+    def post(img, t):
+        for t0, val, pre_, cx, y in t_stat:
+            if t0 + 0.2 <= t <= 9.4 + 0.3:
+                p = eo((t - t0 - 0.2) / 1.1)
+                a = c01((t - t0) * 4) * (1 - c01((t - 9.4) / 0.3))
+                n = pre_ + fnum(val * p)
+                f = fnt("Black", 120 if len(n) < 6 else 100)
+                paste(img, txt(n, f, ORO, 460), cx - 230, y + 40, a)
+
+    # ventajas
+    items.append(It(txt("QUÉ GANA TU MARCA", fnt("Black", 68), BLANCO, 1000), 540, 420, 9.6, 12.6, anim="up"))
+    ventajas = ["Tu logo en la equipación del equipo", "Tu logo en el cierre de cada crónica de carrera", "Un reel como este, para tu marca"]
+    f_v = fnt("Bold", 52)
+    for i, v in enumerate(ventajas):
+        bar = rr(960, 190, NAVY2 + (255,), 36, CIAN + (255,), 3)
+        c = rr(120, 120, ORO + (255,), 60)
+        c.alpha_composite(txt(str(i + 1), fnt("Black", 80), NAVY, 120), (0, 6))
+        bar.alpha_composite(c, (36, 35))
+        lin = wrap(v, f_v, 700)[:3]
+        t_ = txt(lin, f_v, BLANCO, 720, "l", lh=1.12)
+        bar.alpha_composite(t_, (190, max(8, (190 - t_.height) // 2 + 2)))
+        items.append(It(bar, 60, 560 + i * 235, 9.9 + i * 0.5, 12.6, anim="left" if i % 2 == 0 else "right", cx=False, dur=0.45))
+    # logos + llamada
+    items.append(It(txt("YA CONFÍAN EN NOSOTROS", fnt("Bold", 40), ORO, 960, track=6), 540, 340, 12.8, anim="fade"))
+    orden = ["hinaco", "huescalamagia", "pratsadvocats", "logicinca", "pedalstore", "fuentesrossello",
+             "talleresblanco", "altoaragon", "alumbra"]
+    cw, ch, gap = 180, 112, 14
+    x0 = 540 - (5 * cw + 4 * gap) / 2
+    for k in range(10):
+        x = x0 + (k % 5) * (cw + gap)
+        y = 420 + (k // 5) * (ch + gap)
+        if k < 9:
+            c = logo_card(orden[k], cw, ch, (NAVY2 if orden[k] == "talleresblanco" else BLANCO) + (255,), 20, 12)
+            items.append(It(c, x, y, 12.9 + k * 0.12, anim="slam", cx=False, dur=0.3))
+        else:
+            c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+            d = ImageDraw.Draw(c)
+            for xx in range(18, cw - 18, 24):
+                d.line((xx, 3, min(xx + 14, cw - 18), 3), fill=ORO + (255,), width=4)
+                d.line((xx, ch - 4, min(xx + 14, cw - 18), ch - 4), fill=ORO + (255,), width=4)
+            for yy in range(14, ch - 14, 22):
+                d.line((3, yy, 3, min(yy + 12, ch - 14)), fill=ORO + (255,), width=4)
+                d.line((cw - 4, yy, cw - 4, min(yy + 12, ch - 14)), fill=ORO + (255,), width=4)
+            c.alpha_composite(txt("TU LOGO", fnt("Black", 36), ORO, cw), (0, 30))
+            items.append(It(c, x, y, 14.2, anim="pop", cx=False, dur=0.5))
+    items += [
+        It(txt("SÚMATE AL", fnt("Black", 110), BLANCO, 1000), 540, 760, 14.6, anim="slam", dur=0.35),
+        It(txt("PROYECTO 2028", fnt("Black", 110), ORO, 1000), 540, 880, 14.9, anim="slam", dur=0.35),
+        It(txt("Escríbenos por mensaje directo", fnt("SemiBold", 48), BLANCO, 1000), 540, 1050, 15.4, anim="up"),
+        It(pill(r["handle"], fnt("ExtraBold", 46), ORO + (255,), NAVY, 40, 18), 540, 1130, 15.7, anim="pop"),
+        It(txt(r["contacto"], fnt("Bold", 46), BLANCO, 1000), 540, 1260, 16.1, anim="fade"),
+        It(sello(BLANCO, ORO), 220, 1390, 16.5, anim="up", cx=False),
+    ]
+    return D, runner(bg, items, post=post), 2.4
+
+
 BUILD = {
     "hinaco": b_hinaco, "huescalamagia": b_huesca, "pratsadvocats": b_prats, "club": b_club, "logicinca": b_logicinca,
     "pedalstore": b_pedal, "fuentesrossello": b_fuentes, "talleresblanco": b_talleres, "altoaragon": b_altoaragon, "alumbra": b_alumbra,
+    "sumate2028": b_sumate,
 }
 
 

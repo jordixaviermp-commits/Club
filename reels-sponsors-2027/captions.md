@@ -97,3 +97,17 @@ Producto fresco, de calidad y #decerca desde hace más de 100 años. Gracias por
 Autoconsumo solar y luz 100 % renovable, también aquí en Monzón. Gracias por darnos energía para seguir pedaleando. 💙🚴
 
 #SeguimosJuntos2027 #ClubCiclistaMonzón #Monzón #Huesca #Ciclismo #Patrocinadores
+
+
+## 11 · Súmate En 2028  —  `videos/11-sumate2028.mp4`
+
+🚲 ¿Tu marca en el equipo en 2028?
+
+Más de 35 años pedaleando juntos en el corazón del Cinca Medio y seguimos creciendo: 27 corredores, 32 carreras en 7 provincias y 52 podios en 2026, y más de 11.000 reproducciones en Instagram en los últimos 30 días.
+
+Si tienes un negocio y quieres unir tu marca al deporte de la zona, escríbenos por mensaje directo o entra en clubciclistamonzon.com. ¡Súmate al proyecto 2028! 💙
+
+#SeguimosJuntos2027 #Sponsors2028 #ClubCiclistaMonzón #Monzón #Cinca #Huesca #Ciclismo #Patrocinio
+
+
+> ⚠️ Cifras de la base de datos del club (corredores, carreras y podios 2026) y de las estadísticas de Instagram a 30 días (captura del 14/11/2026, redondeadas). Actualizarlas antes de publicar si han cambiado. «+35 años» es lo que dice el propio perfil del club.

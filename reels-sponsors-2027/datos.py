@@ -36,7 +36,7 @@ REELS = [
     ),
     dict(
         clave="club", nombre="GRACIAS, SPONSORS", etiqueta="Hinaco · Club Ciclista Monzón",
-        handle="@hinacoccmonzon", contacto="clubciclistamonzon.com", acento=(14, 84, 160),
+        handle="@hinacoclubciclistamonzon", contacto="clubciclistamonzon.com", acento=(14, 84, 160),
         hechos=[
             "Hinaco · Huesca La Magia · Prats Advocats",
             "Logicinca · Pedal Store · Fuentes & Rosselló",
@@ -106,6 +106,18 @@ REELS = [
         ],
         caption="⚡ @alumbraenergia sigue con nosotros en 2027.\n\nAutoconsumo solar y luz 100 % renovable, también aquí en Monzón. Gracias por darnos energía para seguir pedaleando. 💙🚴",
     ),
+    dict(
+        clave="sumate2028", nombre="SÚMATE EN 2028", etiqueta="Buscamos sponsors para 2028",
+        handle="@hinacoclubciclistamonzon", contacto="clubciclistamonzon.com", acento=(255, 211, 122),
+        hashtags="#SeguimosJuntos2027 #Sponsors2028 #ClubCiclistaMonzón #Monzón #Cinca #Huesca #Ciclismo #Patrocinio",
+        hechos=[
+            "27 corredores, 32 carreras en 7 provincias y 52 podios en 2026",
+            "Más de 11.000 reproducciones en Instagram en 30 días",
+            "Tu logo en la equipación, en el cierre de cada crónica y en un reel como este",
+        ],
+        caption="🚲 ¿Tu marca en el equipo en 2028?\n\nMás de 35 años pedaleando juntos en el corazón del Cinca Medio y seguimos creciendo: 27 corredores, 32 carreras en 7 provincias y 52 podios en 2026, y más de 11.000 reproducciones en Instagram en los últimos 30 días.\n\nSi tienes un negocio y quieres unir tu marca al deporte de la zona, escríbenos por mensaje directo o entra en clubciclistamonzon.com. ¡Súmate al proyecto 2028! 💙",
+        nota="Cifras de la base de datos del club (corredores, carreras y podios 2026) y de las estadísticas de Instagram a 30 días (captura del 14/11/2026, redondeadas). Actualizarlas antes de publicar si han cambiado. «+35 años» es lo que dice el propio perfil del club.",
+    ),
 ]
 
 
@@ -114,7 +126,7 @@ def escribir_captions():
          "Todos van con `#SeguimosJuntos2027` y mencionan al sponsor. Revisa cada texto antes de publicar.\n"]
     for i, r in enumerate(REELS, 1):
         L.append(f"\n## {i:02d} · {r['nombre'].title()}  —  `videos/{i:02d}-{r['clave']}.mp4`\n")
-        L.append(r["caption"] + "\n\n#SeguimosJuntos2027 #ClubCiclistaMonzón #Monzón #Huesca #Ciclismo #Patrocinadores\n")
+        L.append(r["caption"] + "\n\n" + r.get("hashtags", "#SeguimosJuntos2027 #ClubCiclistaMonzón #Monzón #Huesca #Ciclismo #Patrocinadores") + "\n")
         if r.get("nota"):
             L.append(f"\n> ⚠️ {r['nota']}\n")
     (AQUI / "captions.md").write_text("\n".join(L), encoding="utf-8")
