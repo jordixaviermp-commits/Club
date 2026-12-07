@@ -13,5 +13,6 @@ llevan barras negras arriba y abajo: recortar al preparar la historia.
 | ivan/ivan-xco-dorsal70.jpg | Ivan, MTB (dorsal 70). Captura de Instagram (cuadrada 1080x1080) con contador "1/4" arriba a la derecha e icono de perfil abajo a la izquierda: recortar/tapar al usar. Carreras/resultados de Ivan. |
 | marc-jarne/marc-jarne-xco-dorsal016.jpg | Marc Jarne, MTB (dorsal 016). Captura de Instagram cuadrada con contador "1/5" arriba a la derecha e icono de perfil abajo a la izquierda: recortar/tapar al usar. Primer plano, buena nitidez. |
 | miquel-llaudet/miquel-llaudet-xco.jpg | Miquel Llaudet, MTB (dorsal poco legible). Captura de Instagram cuadrada con contador "1/4" arriba a la derecha: recortar/tapar al usar. Buena nitidez. |
+| marcal-tarragona/marcal-tarragona-carretera.jpg | Marçal Tarragona, carretera (placa de cuadro "2026 R13", sin dorsal en manillar). Captura de Instagram cuadrada con contador "1/4" arriba a la derecha: recortar/tapar al usar. Fondo de cielo blanco liso: muy bueno para poner texto encima. |
 
 Criterios acordados: dorsales visibles son normales y se publican tal cual.
