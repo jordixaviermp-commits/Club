@@ -1753,3 +1753,15 @@ export function streakCount(items, today, graceDays = 7) {
   }
   return n;
 }
+
+/**
+ * Revisión médica de un corredor: se hace una vez y vale ese año y el siguiente (2 años naturales).
+ * `year`: año en que la hizo (null = sin dato); `now`: año actual.
+ * Estados: 'none' (sin dato), 'ok' (vigente y aún queda un año más), 'last' (último año de validez: hay que renovarla para el siguiente) y 'expired' (ya caducó).
+ */
+export function medicalStatus(year, now) {
+  const y = Number(year);
+  if (!Number.isInteger(y) || y < 2000) return { state: 'none', done: null, until: null, renew: null };
+  const until = y + 1;
+  return { state: now < until ? 'ok' : now === until ? 'last' : 'expired', done: y, until, renew: until + 1 };
+}

@@ -813,7 +813,7 @@ export function demoApi(storage = globalThis.localStorage) {
     async runnerView(code) {
       const me = byCode(code); autoPromote(); const d = load();
       return clone({
-        me: { id: me.id, name: me.name, category: me.category }, today: todayISO(),
+        me: { id: me.id, name: me.name, category: me.category, medical_year: me.medical_year ?? null }, today: todayISO(),
         my_results: d.results.filter((x) => x.runner_id === me.id).map((x) => {
           const r = d.races.find((y) => y.id === x.race_id);
           return r && { race_id: r.id, name: r.name, date: r.date, end_date: r.end_date || null, place: r.place, province: r.province,

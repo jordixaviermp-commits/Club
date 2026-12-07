@@ -19,6 +19,7 @@ alter table public.runners add column if not exists shift_group text;
 alter table public.runners add column if not exists shift_enabled boolean not null default false;
 alter table public.runners drop constraint if exists runners_shift_group_check;
 alter table public.runners add constraint runners_shift_group_check check (shift_group is null or shift_group in ('E1','E2','E3','E4','E5'));
+alter table public.runners add column if not exists medical_year int check (medical_year is null or medical_year between 2000 and 2100);   -- año en que hizo la revisión médica (vale ese año y el siguiente)
 alter table public.runners add column if not exists kit_jersey text check (kit_jersey is null or length(kit_jersey) <= 20);   -- tallas de ropa
 alter table public.runners add column if not exists kit_bibs text check (kit_bibs is null or length(kit_bibs) <= 20);
 alter table public.runners add column if not exists kit_socks text check (kit_socks is null or length(kit_socks) <= 20);
@@ -997,7 +998,7 @@ begin
   perform public.auto_promote_registrations();   -- pasa solas a resultados las carreras ya disputadas con puestos
   select value -> v_year::text into v_cfg from settings where key = 'bonus';
   return jsonb_build_object(
-    'me', jsonb_build_object('id', me.id, 'name', me.name, 'category', me.category),
+    'me', jsonb_build_object('id', me.id, 'name', me.name, 'category', me.category, 'medical_year', me.medical_year),
     'today', current_date,
     -- Su bono de la temporada: solo lo suyo (sin la lista de quién es nuevo).
     -- Cada día de competición cuenta como una carrera (una de 3 días = 3).
