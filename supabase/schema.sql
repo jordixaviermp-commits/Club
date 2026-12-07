@@ -2948,7 +2948,7 @@ begin
   if p_lines is null or jsonb_typeof(p_lines) <> 'array' or jsonb_array_length(p_lines) > 60 then raise exception 'datos_no_validos'; end if;
 
   create temp table if not exists _cl (item uuid, size text, qty int, included boolean) on commit drop;
-  delete from _cl;
+  delete from _cl where true;   -- la base rechaza un DELETE sin WHERE (pg-safeupdate)
   insert into _cl select x2.item, btrim(x2.size), x2.qty, coalesce(x2.included, false)
     from jsonb_to_recordset(p_lines) as x2(item uuid, size text, qty int, included boolean);
   if exists (select 1 from _cl where item is null or size is null or qty is null or qty < 1 or qty > 20) then raise exception 'datos_no_validos'; end if;
