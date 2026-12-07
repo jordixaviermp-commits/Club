@@ -251,10 +251,29 @@ def tarjeta_logo(clave, ancho=760, alto=300):
     return img
 
 
+def tarjeta_foto(clave, ancho=840, alto=560):
+    """Foto encuadrada (sin recortar a vertical) con esquinas redondeadas: fotos/<clave>/tarjeta.jpg."""
+    p = AQUI / "fotos" / clave / "tarjeta.jpg"
+    if not p.exists():
+        return None
+    im = Image.open(p).convert("RGB")
+    k = max(ancho / im.width, alto / im.height)
+    im = im.resize((int(im.width * k + 1), int(im.height * k + 1)), Image.LANCZOS)
+    x, y = (im.width - ancho) // 2, (im.height - alto) // 2
+    im = im.crop((x, y, x + ancho, y + alto))
+    out = Image.new("RGBA", (ancho + 16, alto + 16), (0, 0, 0, 0))
+    d = ImageDraw.Draw(out)
+    d.rounded_rectangle((0, 0, ancho + 15, alto + 15), radius=44, fill=BLANCO + (255,))
+    m = Image.new("L", (ancho, alto), 0)
+    ImageDraw.Draw(m).rounded_rectangle((0, 0, ancho - 1, alto - 1), radius=36, fill=255)
+    out.paste(im, (8, 8), m)
+    return out
+
+
 def cargar_fotos(clave):
     """Fotos de fotos/<clave>/*.jpg ajustadas (cover) a un lienzo algo mayor que el reel."""
     out = []
-    for p in sorted((AQUI / "fotos" / clave).glob("*.jpg")):
+    for p in sorted(q for q in (AQUI / "fotos" / clave).glob("*.jpg") if q.stem != "tarjeta"):
         im = Image.open(p).convert("RGB")
         k = max(W / im.width, H / im.height)
         if k > 3.0:  # fuente de poca resolución: se suaviza para que no se vean píxeles
@@ -315,13 +334,14 @@ def preparar(r):
     # --- Escena 1: portada
     C["pill"] = pastilla("SPONSORS 2027", fuente("ExtraBold", 44), ORO, NAVY)
     C["logo_club"] = logo_club(300)
-    f, lin = ajustar(r["nombre"], "Black", 150, 940, 2, 70)
+    f, lin = ajustar(r["nombre"], "Black", 150, 940, 1 if (AQUI / "fotos" / r["clave"] / "tarjeta.jpg").exists() else 2, 60)
     C["nombre"] = capa_texto(lin, f, BLANCO, 960)
     f, lin = ajustar(r["etiqueta"], "SemiBold", 62, 900, 2, 38)
     C["etiqueta"] = capa_texto(lin, f, ORO, 960)
     f, lin = ajustar("SIGUE CON NOSOTROS EN 2027", "ExtraBold", 88, 940, 2, 50)
     C["sigue"] = capa_texto(lin, f, BLANCO, 1000)
     C["tarjeta_logo"] = tarjeta_logo(r["clave"])
+    C["tarjeta_foto"] = tarjeta_foto(r["clave"])
     # --- Escena 2: hechos
     titulo = r.get("titulo_hechos", r["nombre"])
     f, lin = ajustar(titulo, "ExtraBold", 78, 920, 2, 44)
@@ -386,10 +406,12 @@ def fotograma(t, C, bg, P):
     if t < T1 + 0.25:  # ---------------- portada
         fade_out = 1.0 if t < T1 else max(0.0, 1 - (t - T1) / 0.25)
         a = fade_out
+        hay_foto = C["tarjeta_foto"] is not None
         k = entra(0.05)
-        pegar(f, C["pill"], (W - C["pill"].width) // 2, (400 if C["tarjeta_logo"] is None else 290) - 40 * (1 - k), a * k)
+        pegar(f, C["pill"], (W - C["pill"].width) // 2, (400 if C["tarjeta_logo"] is None and not hay_foto else 255) - 40 * (1 - k), a * k)
         k = ease_back((t - 0.15) / 0.6)
-        pegar(f, C["logo_club"], (W - 300) // 2, 540 if C["tarjeta_logo"] is None else 400, a * min(1, k * 2), max(0.01, k))
+        if not hay_foto:
+            pegar(f, C["logo_club"], (W - 300) // 2, 540 if C["tarjeta_logo"] is None else 400, a * min(1, k * 2), max(0.01, k))
         k = entra(0.55)
         y0 = 920
         hay_logo = C["tarjeta_logo"] is not None
@@ -397,6 +419,9 @@ def fotograma(t, C, bg, P):
             pegar(f, C["tarjeta_logo"], (W - 760) // 2, 740 - 50 * (1 - k), a * k)
             y0 = 1080
         else:
+            if hay_foto:
+                pegar(f, C["tarjeta_foto"], (W - 856) // 2, 385 - 50 * (1 - k), a * k)
+                y0 = 985
             pegar(f, C["nombre"], 60, y0 + 70 * (1 - k), a * k)
         k = entra(1.0)
         y1 = y0 + (0 if hay_logo else C["nombre"].height + 10)
