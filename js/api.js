@@ -1055,6 +1055,7 @@ export function demoApi(storage = globalThis.localStorage) {
       const used = new Set(c.orderLines.filter((l) => mine.some((o) => o.id === l.order_id)).map((l) => l.item_id));
       return clone({
         contract: me.contract || null,
+        pay: (load().settings || []).find((x) => x.key === 'clothing_pay')?.value || null,
         lines: c.lines.map((l) => ({ ...l, is_open: l.is_open && (!l.deadline || l.deadline >= todayISO()) })),
         items: c.items.filter((i) => i.active || used.has(i.id)).sort((a, b) => a.line.localeCompare(b.line) || a.sort - b.sort)
           .map((i) => ({ id: i.id, line: i.line, name: i.name, ref: i.ref, price: i.price, old_price: i.old_price, sizes: i.sizes, included: inc(i), max_extra: i.max_extra, kit_col: i.kit_col, info: i.info || null, active: i.active })),

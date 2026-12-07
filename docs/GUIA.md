@@ -600,3 +600,4 @@ Si algún día te paso una versión nueva de este archivo, se repite este mismo 
 - Arreglo: enviar un pedido de ropa fallaba con «DELETE requires a WHERE clause» (la función `runner_clothing_save` borraba su tabla temporal sin WHERE). Requiere `supabase/cambios/2026-12-27-fix-pedido-ropa.sql`.
 - Mi temporada: las «i» de cada sección quedan siempre pegadas a la flecha, alineadas en la misma columna (antes flotaban a distinta altura según el título).
 - Mi temporada y Contrato: todas las filas plegables tienen la misma altura (60 px) y el mismo tamaño de título; las «i» ya no las hacen más altas.
+- Ropa: aviso de pago con el número de cuenta (y botón «Copiar») en Mi ropa y en Vestuario cuando hay algo que pagar. La cuenta la pone la dirección en Corredores › Ropa › «Cuenta para pagar» y vive en la base de datos (no en el código, que es público). Requiere `supabase/cambios/2026-12-28-cuenta-ropa.sql`.

@@ -20,6 +20,13 @@ function ropaAmountsHtml(fee, amount) {
       <p class="mr-big"><span>Extras</span><b>${eur2(amount)}</b></p>
       <p class="mr-big mrt-total"><span>Total <small>aportación + extras</small></span><b>${eur2(fee + amount)}</b></p>`;
 }
+/** Cuenta donde se paga el pedido (la pone la dirección; vive en la base de datos, no en el código). */
+const ibanText = (v) => String(v || '').replace(/\s+/g, '').replace(/(.{4})/g, '$1 ').trim();
+function payBox() {
+  const p = S.clo?.pay; if (!p?.iban) return '';
+  return `<div class="mr-pay"><p class="mr-pay-t">${esc(p.text || 'El pago de las prendas lo tienes que hacer una vez hayas hecho el pedido, en este número de cuenta:')}</p>
+    <div class="mr-pay-row"><b class="mr-iban">${esc(ibanText(p.iban))}</b><button type="button" class="btn small" data-act="mr-copy-iban" aria-label="Copiar el número de cuenta">Copiar</button></div></div>`;
+}
 export function miRopaSection() {
   const c = S.clo;
   if (!c || !c.orders?.length) return '';
@@ -48,6 +55,7 @@ export function miRopaSection() {
       <p class="mrt-st">${pay}</p>
       ${rowsOf(o)}
       ${ropaAmountsHtml(feeOf(o), t.amount)}
+      ${!o.paid && owe > 0 ? payBox() : ''}
       ${o.note ? `<p class="hint">Observaciones: ${esc(o.note)}</p>` : ''}
       ${edit ? `<a class="btn ghost small mrt-go" href="${runnerHref('ropa')}/${o.line}">Cambiar el pedido ›</a>` : ''}</article>`;
   };
@@ -186,7 +194,8 @@ function ropaLineBody(line) {
     ${L.info ? `<p class="hint">${esc(L.info)}</p>` : ''}
     <p class="mr-state">${L.is_open ? `<span class="mr-open">Abierto${L.deadline ? ` hasta el ${esc(formatDate(L.deadline))}` : ''}</span>` : '<span class="mr-closed">Pedido cerrado</span>'}
       ${order ? `<span class="mr-ok">${ico('check')}Tu pedido está enviado${order.paid ? ' y pagado' : ''}</span>` : ''}</p>
-    ${order?.paid ? '<p class="hint">Ya está pagado: si necesitas cambiar algo, díselo a la dirección.</p>' : ''}</section>`;
+    ${order?.paid ? '<p class="hint">Ya está pagado: si necesitas cambiar algo, díselo a la dirección.</p>' : ''}
+    ${order && !order.paid && feeFor(S.clo.contract, line, order.lines) + orderTotals(order.lines).amount > 0 ? payBox() : ''}</section>`;
   let contract = '';
   if (line === 'equipo') {
     const inc = items.filter((i) => i.included > 0);
@@ -276,6 +285,7 @@ export function viewClothingAdmin() {
       <div class="mr-acts"><button class="btn small${L.is_open ? '' : ' primary'}" data-act="ra-open" data-line="${line}">${L.is_open ? 'Cerrar pedido' : 'Abrir pedido'}</button>
       <button class="btn small" data-act="ra-line" data-line="${line}">${ico('pen')}Datos</button></div></div>
     ${camps.length > 1 ? `<label class="flabel-l mr-camp">Ver pedido de<select data-ra-camp="${line}">${camps.map((c) => `<option${c === camp ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>` : ''}</section>`;
+  const pay = S.data?.settings?.clothing_pay, payCard = `<section class="card mr-admin no-print"><div class="mr-ah"><div><h3>Cuenta para pagar</h3><p class="muted small">${pay?.iban ? esc(ibanText(pay.iban)) : 'Aún no hay cuenta: los corredores no ven cómo pagar.'}</p></div><div class="mr-acts"><button class="btn small" data-act="ra-pay">${ico('pen')}${pay?.iban ? 'Cambiar' : 'Poner'}</button></div></div></section>`;
   const tiles = `<div class="mr-tiles"><div><b>${T.people}</b><span>de ${S.data.runners.length} han pedido</span></div><div><b>${T.units}</b><span>prendas${eq && T.included ? ` · ${T.included} incluidas` : ''}</span></div>
     <div><b>${eur2(T.amount)}</b><span>importe</span></div><div class="ok"><b>${eur2(T.paid)}</b><span>cobrado</span></div><div class="${T.pending ? 'bad' : ''}"><b>${eur2(T.pending)}</b><span>pendiente</span></div></div>`;
   const tools = `<div class="mr-tools no-print"><button class="btn primary" data-act="ra-pdf">${ico('printer')}PDF</button><button class="btn" data-act="ra-xlsx" data-line="${line}">${ico('download')}Excel</button></div>`;
@@ -299,7 +309,7 @@ export function viewClothingAdmin() {
       <button class="icon-btn" data-act="ra-item" data-line="${line}" data-id="${esc(i.id)}" aria-label="Cambiar ${esc(i.name)}">${ico('pen')}</button></li>`).join('')}</ul>
     <button class="btn small" data-act="ra-item" data-line="${line}">${ico('plus')}Añadir prenda</button>
     <p class="hint">Los precios nuevos valen para los pedidos que se hagan o cambien a partir de ahora. Una prenda ya pedida no se puede borrar: desactívala.</p></details>`;
-  return wrap(`${status}${tiles}${tools}${sheetHtml}${missing}${catalog}`);
+  return wrap(`${status}${payCard}${tiles}${tools}${sheetHtml}${missing}${catalog}`);
 }
 
 /** Ventana con un formulario; devuelve FormData o null si se cancela. */
@@ -358,6 +368,21 @@ export const actions = {
     if (L.is_open && !await confirmAction('Cerrar el pedido', 'Los corredores ya no podrán hacer ni cambiar pedidos. Lo puedes volver a abrir cuando quieras.', 'Cerrar pedido', 'primary')) return;
     const okd = await run(async () => { await api.saveClothingLine(line, { is_open: !L.is_open }); return true; }, L.is_open ? 'Pedido cerrado' : 'Pedido abierto');
     if (okd) await loadClothingAdmin();
+  },
+  async 'mr-copy-iban'() {
+    const v = String(S.clo?.pay?.iban || '').replace(/\s+/g, '');
+    try { await navigator.clipboard.writeText(v); toast('Número de cuenta copiado'); } catch { prompt('Copia el número de cuenta:', ibanText(v)); }
+  },
+  async 'ra-pay'() {
+    const cur = S.data?.settings?.clothing_pay || {};
+    const fd = await askForm('Cuenta para pagar la ropa', `<label class="flabel-l">Número de cuenta (IBAN)<input name="iban" maxlength="40" autocomplete="off" inputmode="text" value="${esc(ibanText(cur.iban))}" placeholder="ES00 0000 0000 0000 0000 0000"></label>
+      <label class="flabel-l">Texto que verán los corredores <small class="muted">(opcional)</small><textarea name="text" rows="3" maxlength="300">${esc(cur.text || '')}</textarea></label>
+      <p class="hint">Solo lo ven los corredores que han hecho un pedido con algo que pagar. No se guarda en el código de la web. Vacío = no se enseña.</p>`);
+    if (!fd) return;
+    const iban = String(fd.get('iban') || '').replace(/\s+/g, '').toUpperCase(), text = String(fd.get('text') || '').trim();
+    if (iban && !/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(iban)) return toast('El número de cuenta no parece válido.', true);
+    const okd = await run(async () => { await api.saveSetting('clothing_pay', iban ? { iban, ...(text ? { text } : {}) } : {}); (S.data.settings ||= {}).clothing_pay = iban ? { iban, ...(text ? { text } : {}) } : {}; return true; }, iban ? 'Cuenta guardada' : 'Cuenta quitada');
+    if (okd) render();
   },
   async 'ra-line'(el) {
     const line = el.dataset.line, L = S.cloAdmin.lines.find((l) => l.line === line);
