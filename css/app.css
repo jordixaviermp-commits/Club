@@ -4074,3 +4074,11 @@ a.rc-pub.l.no.tappable { color: var(--warn, #b45309); border-color: color-mix(in
 .med-pill.bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); }
 .med-pill.none { color: var(--muted); border-style: dashed; }
 .med-card h3 .ico { width: 20px; height: 20px; flex: none; }
+
+/* Historia publicada: la imagen que se colgó en Instagram */
+.ar-story { margin: .5rem 0; text-align: center; }
+.ar-story a { display: block; }
+.ar-story img { display: block; width: 100%; max-width: 200px; aspect-ratio: 9 / 16; object-fit: cover; margin: 0 auto; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); }
+.ar-story figcaption { margin-top: .3rem; font-size: var(--fs-2); color: var(--muted); }
+.ar-story-fail { display: none; margin: .3rem 0 0; font-size: var(--fs-2); color: var(--muted); }
+.ar-story.fail img, .ar-story.fail figcaption { display: none; } .ar-story.fail .ar-story-fail { display: block; }

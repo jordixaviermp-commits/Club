@@ -513,13 +513,18 @@ export const stageKeyOf = (g, n) => `${postKeyOf(g)}|e${n}`;
 /** Día en que se publica la historia previa (automática): el día antes de la carrera (así entran los que se apuntan a última hora). */
 export const STORY_DAYS_BEFORE = 1;
 export const storyDateOf = (g) => { const d = new Date(String(g.date).slice(0, 10) + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - STORY_DAYS_BEFORE); return d.toISOString().slice(0, 10); };
+/** Nombre de un texto en minúsculas, sin tildes y con guiones (igual que `slugNombre` del generador de historias). */
+export const storySlug = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+/** Fichero de la imagen de una historia del registro: «AAAA-MM-DD-carrera[-eN]-página.jpg» (carpeta historias/ de la rama claude/historias-instagram). */
+export const storyFile = (h) => { const et = Number(h?.etapa); return `${String(h?.fecha || '').slice(0, 10)}-${storySlug(h?.carrera)}${Number.isInteger(et) && et >= 2 ? `-e${et}` : ''}-${Number(h?.pagina) || 1}.jpg`; };
 /** Interpreta el registro de historias publicadas (lo escribe la tarea automática): { desde, byKey: Map(clave → {n, publicada, ids}) }. */
 export function parseStoryLog(json) {
   const byKey = new Map();
   for (const h of Array.isArray(json?.historias) ? json.historias : []) {
     if (!h?.carrera || !h?.fecha) continue;
     const et = Number(h.etapa), k = postKeyOf({ date: String(h.fecha).slice(0, 10), name: h.carrera }) + (Number.isInteger(et) && et >= 2 ? `|e${et}` : '');   // la historia de una etapa no cuenta como la previa
-    const e = byKey.get(k) || { n: 0, publicada: null, ids: [] };
+    const e = byKey.get(k) || { n: 0, publicada: null, ids: [], pics: [] };
+    e.pics.push({ pagina: Number(h.pagina) || 1, etapa: Number.isInteger(et) && et >= 2 ? et : null, file: storyFile(h) });
     e.n++; if (h.publicada && (!e.publicada || h.publicada < e.publicada)) e.publicada = String(h.publicada).slice(0, 10); if (h.media_id) e.ids.push(String(h.media_id));
     byKey.set(k, e);
   }
