@@ -199,7 +199,7 @@ function ropaLineBody(line) {
     <p class="mr-state">${L.is_open ? `<span class="mr-open">Abierto${L.deadline ? ` hasta el ${esc(formatDate(L.deadline))}` : ''}</span>` : '<span class="mr-closed">Pedido cerrado</span>'}
       ${order ? `<span class="mr-ok">${ico('check')}Tu pedido está enviado${order.paid ? ' y pagado' : ''}</span>` : ''}</p>
     ${order?.paid ? '<p class="hint">Ya está pagado: si necesitas cambiar algo, díselo a la dirección.</p>' : ''}
-    ${order && !order.paid && feeFor(S.clo.contract, line, order.lines) + orderTotals(order.lines).amount > 0 ? payBox(line, order.campaign) : ''}</section>`;
+    ${order && !order.paid && !editable && feeFor(S.clo.contract, line, order.lines) + orderTotals(order.lines).amount > 0 ? payBox(line, order.campaign) : ''}</section>`;
   let contract = '';
   if (line === 'equipo') {
     const inc = items.filter((i) => i.included > 0);
@@ -238,6 +238,7 @@ function ropaLineBody(line) {
     <h3>Resumen</h3>
     ${lines.length ? ropaRowsHtml(lines, items, (l) => byId.get(l.item)?.price || 0) : '<p class="muted">Aún no has elegido nada.</p>'}
     ${ropaAmountsHtml(feeFor(S.clo.contract, line, lines), t.amount)}
+    ${feeFor(S.clo.contract, line, lines) + t.amount > 0 ? payBox(line, L.campaign) : ''}
     <label class="flabel-l">Observaciones <small class="muted">(opcional)</small><textarea data-mr-note="${line}" rows="2" maxlength="300" placeholder="Ej.: la M es para mi hijo…">${esc(d.note)}</textarea></label>
     <button class="btn primary block big-save" data-act="mr-save" data-line="${line}">${order ? 'Guardar cambios' : 'Enviar pedido'} de ${esc(L.title.toLowerCase())}</button>
     ${order ? `<button class="btn danger ghost block" data-act="mr-cancel" data-line="${line}">Anular mi pedido</button>` : ''}
