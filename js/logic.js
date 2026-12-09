@@ -1781,3 +1781,17 @@ export function medicalStatus(year, now) {
   const until = y + 1;
   return { state: now < until ? 'ok' : now === until ? 'last' : 'expired', done: y, until, renew: until + 1 };
 }
+
+/** Motivo por el que Claude no pudo corregir una crónica (columna ai_error), en palabras de la dirección y con qué hacer. */
+export function aiErrorHint(err) {
+  const e = String(err || '').trim();
+  if (!e) return '';
+  const code = Number(/^HTTP (\d{3})/.exec(e)?.[1]) || 0, low = e.toLowerCase();
+  if (code === 401 || code === 403) return 'la clave de la API de Claude no vale (caducada o borrada): hay que crear otra en console.anthropic.com y guardarla en Supabase → Vault como anthropic_key';
+  if (/credit|balance|billing|saldo/.test(low)) return 'no queda saldo en la cuenta de la API de Claude: recárgalo en console.anthropic.com';
+  if (code === 404 || /model/.test(low) && code === 400) return 'el modelo de Claude que usa la base ya no existe: hay que cambiarlo en chronicle_ai_queue (supabase/schema.sql)';
+  if (code === 429 || code === 529 || code >= 500) return 'Claude estaba saturado en ese momento: pulsa «Corregir otra vez con Claude»';
+  if (/^sin respuesta/.test(e)) return 'la respuesta no llegó a tiempo: pulsa «Corregir otra vez con Claude»';
+  if (/^sin conexión/.test(e)) return 'la base no pudo conectar con Claude: pulsa «Corregir otra vez con Claude»';
+  return e;
+}
