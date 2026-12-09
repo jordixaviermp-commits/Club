@@ -100,6 +100,48 @@ def preparar(req, image_url, post=False, texto=None):
     raise ApiError('el contenedor no terminó de procesarse en 60 s')
 
 
+def esperar(req, cid, intentos=12, pausa=5):
+    """Espera a que Meta termine de procesar un contenedor (los vídeos tardan más)."""
+    for _ in range(intentos):
+        st = req('GET', cid, {'fields': 'status_code'}).get('status_code')
+        if st in (None, 'FINISHED'):
+            return cid
+        if st in ('ERROR', 'EXPIRED'):
+            raise ApiError(f'el contenedor quedó en {st} (¿archivo no válido o no público?)')
+        time.sleep(pausa)
+    raise ApiError(f'el contenedor no terminó de procesarse en {intentos * pausa} s')
+
+
+def preparar_carrusel(req, items, texto):
+    """items = [('IMAGE'|'VIDEO', url), …] (2 a 10). Crea cada elemento y el carrusel con el texto."""
+    if not 2 <= len(items) <= 10:
+        raise ApiError('un carrusel necesita entre 2 y 10 elementos')
+    hijos = []
+    for tipo, url in items:
+        params = {'is_carousel_item': 'true'}
+        if tipo == 'VIDEO':
+            params.update(media_type='VIDEO', video_url=url)
+        else:
+            params['image_url'] = url
+        cid = req('POST', f'{IG_ID}/media', params).get('id')
+        if not cid:
+            raise ApiError('Meta no devolvió el id de un elemento del carrusel')
+        esperar(req, cid, intentos=36 if tipo == 'VIDEO' else 12)
+        hijos.append(cid)
+    cid = req('POST', f'{IG_ID}/media', {'media_type': 'CAROUSEL', 'children': ','.join(hijos), 'caption': texto}).get('id')
+    if not cid:
+        raise ApiError('Meta no devolvió el id del carrusel')
+    return esperar(req, cid, intentos=48)   # con vídeo, el carrusel tarda en quedar listo (hasta 4 min)
+
+
+def enlace(req, mid):
+    """Enlace público (permalink) de una publicación ya hecha; None si Meta no lo da."""
+    try:
+        return req('GET', mid, {'fields': 'permalink'}).get('permalink')
+    except ApiError:
+        return None
+
+
 def publicar(req, cid):
     mid = req('POST', f'{IG_ID}/media_publish', {'creation_id': cid}).get('id')
     if not mid:

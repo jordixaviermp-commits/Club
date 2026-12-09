@@ -3046,6 +3046,9 @@ async function openChroPost(id) {
     ${done ? '' : p.ai_state === 'pendiente' ? '<p class="muted small">⏳ Claude está corrigiendo la crónica… ábrela otra vez en unos segundos.</p>'
       : p.ai_state === 'hecho' ? '<p class="muted small">✅ Corregida por Claude: revísala antes de publicar.</p>'
       : p.ai_state === 'error' ? '<p class="muted small">⚠️ No se pudo corregir sola. Puedes reintentarlo o copiar la petición y pasársela a Claude.</p>' : ''}
+    ${p.ig_state === 'publicando' ? '<p class="muted small">⏳ Publicándose en Instagram ahora mismo…</p>'
+      : p.ig_state === 'error' ? `<p class="chro-edited">${ico('pen')}<span><b>No se pudo publicar sola en Instagram:</b> ${esc(p.ig_error || 'error desconocido')}. Corrígelo y vuelve a «Guardar como lista» para que lo intente otra vez.</span></p>`
+      : !done && 'ig_state' in p ? '<p class="muted small">📤 Al guardarla como lista, se publica sola en Instagram en menos de 2 horas (fotos + cierre de patrocinadores + texto final con las etiquetas). Necesita al menos una foto.</p>' : ''}
     ${done || !('ai_state' in p) || ('admin_notes' in p) ? '' : `<button type="button" class="btn block" data-cro="retry">${ico('refresh')} Corregir otra vez con Claude</button>`}
     ${done || (('ai_state' in p) && p.ai_state !== 'error') ? '' : `<button type="button" class="btn block ghost" data-cro="ai">${ico('share')} Copiar petición para Claude</button>`}
     ${done || !('admin_notes' in p) ? '' : `<div class="chro-notes"><label>Añadir datos al post <small class="muted">(opcional)</small><textarea name="notes" rows="4" maxlength="2000" placeholder="Ej.: Fue primero hasta el km 70 y los primeros 20 min siguió en cabeza. A 10 km de meta pinchó y perdió 3 minutos.">${esc(p.admin_notes || '')}</textarea></label>
@@ -3114,7 +3117,7 @@ async function openChroPost(id) {
       if (url && !/^https:\/\//i.test(url)) return toast('El enlace debe empezar por https://', true);
       await run(async () => { await api.updateChroPost(id, { post_url: url || null }); await loadChroPosts(true); }, url ? 'Enlace guardado' : 'Enlace quitado');
     }
-    else if (b.dataset.cro === 'save') { dlg.onclick = null; dlg.close(); await run(async () => { await api.updateChroPost(id, { final_text: final() || null, status: 'lista' }); await loadChroPosts(true); }, 'Guardada como lista'); render(); }
+    else if (b.dataset.cro === 'save') { dlg.onclick = null; dlg.close(); await run(async () => { await api.updateChroPost(id, { final_text: final() || null, status: 'lista' }); await loadChroPosts(true); }, 'ig_state' in p ? 'Lista: se publicará sola en Instagram' : 'Guardada como lista'); render(); }
     else if (b.dataset.cro === 'pub') {
       const url0 = (dlg.querySelector('input[name="posturl"]')?.value || '').trim();
       if (url0 && !/^https:\/\//i.test(url0)) return toast('El enlace debe empezar por https://', true);
