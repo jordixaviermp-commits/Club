@@ -518,6 +518,17 @@ export const storySlug = (t) => String(t || '').toLowerCase().normalize('NFD').r
 /** Fichero de la imagen de una historia del registro: «AAAA-MM-DD-carrera[-eN]-página.jpg» (carpeta historias/ de la rama claude/historias-instagram). */
 export const storyFile = (h) => { const et = Number(h?.etapa); return `${String(h?.fecha || '').slice(0, 10)}-${storySlug(h?.carrera)}${Number.isInteger(et) && et >= 2 ? `-e${et}` : ''}-${Number(h?.pagina) || 1}.jpg`; };
 /** Interpreta el registro de historias publicadas (lo escribe la tarea automática): { desde, byKey: Map(clave → {n, publicada, ids}) }. */
+/** Registro de crónicas publicadas solas en Instagram (cronicas/registro.json): clave de carrera → fotos, día y enlace. */
+export function parseCronLog(json) {
+  const byKey = new Map();
+  for (const c of Array.isArray(json?.cronicas) ? json.cronicas : []) {
+    if (!c?.key || typeof c.key !== 'string') continue;
+    const fotos = (Array.isArray(c.fotos) ? c.fotos : []).filter((f) => typeof f === 'string' && /^[\w.-]+\.jpg$/.test(f));
+    byKey.set(c.key, { fotos, publicada: /^\d{4}-\d{2}-\d{2}/.test(c.publicada || '') ? String(c.publicada).slice(0, 10) : null,
+      url: typeof c.url === 'string' && /^https:\/\//.test(c.url) ? c.url : null });
+  }
+  return byKey;
+}
 export function parseStoryLog(json) {
   const byKey = new Map();
   for (const h of Array.isArray(json?.historias) ? json.historias : []) {
