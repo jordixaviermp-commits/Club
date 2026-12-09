@@ -96,16 +96,18 @@ En el ordenador, con el perfil **Mi Ar** (unos 10 minutos):
    y copiar el `access_token` de «Hinaco - Club Ciclista Monzón» (token de **Página**).
 5. Pedir a Claude «guarda el token de Instagram»: abre el **formulario seguro** para el host `graph.facebook.com` (Bearer). **Nunca pegar tokens en el chat.**
 
-Hay un recordatorio programado una semana antes de que caduque.
+Después de guardarlo, **actualiza la fecha de última renovación** en la tarea programada «Vigilancia semanal: token de Instagram» (campo `ÚLTIMA RENOVACIÓN DEL TOKEN` de su texto; pídeselo a Claude con `update_trigger`).
+Esa tarea corre los lunes a las 10:07 (Madrid), comprueba que el token responde y avisa al móvil a partir de los 45 días desde la última renovación (o al instante si falla). Hay además un recordatorio puntual el 31/1/2027.
+Conviene mirar también la caducidad del token de **Página** (pegarlo en el depurador): si pone «Nunca caduca», la tarea semanal sobra salvo por el cambio de contraseña o de rol de «Mi Ar».
 
 ### Texto de las tareas programadas
 
-Los scripts están en la rama `ccr-0b914532-vo0wom` de este repositorio (todavía no en `main`); si se fusionan, cambiar la rama por `main`.
+Los scripts se descargan de la rama `main` de este repositorio (público) con `curl` desde `raw.githubusercontent.com`. No apuntar nunca las tareas a una rama temporal (`ccr-*`): si se borra, la captura y las publicaciones dejan de funcionar sin avisar.
 
 Estadísticas (diaria):
 ```
 Eres quien guarda las estadísticas de Instagram del Club Ciclista Monzón en la base de datos privada del club. Responde en castellano. No inventes ningún dato. No escribas ni muestres ninguna clave.
-1. mkdir -p /tmp/ig && git -C /home/user/Club fetch -q origin ccr-0b914532-vo0wom && git -C /home/user/Club archive FETCH_HEAD scripts/instagram_captura.py js/config.js | tar -x -C /tmp/ig
+1. mkdir -p /tmp/ig/scripts /tmp/ig/js && B=https://raw.githubusercontent.com/jordixaviermp-commits/Club/main && curl -fsSL "$B/scripts/instagram_captura.py" -o /tmp/ig/scripts/instagram_captura.py && curl -fsSL "$B/js/config.js" -o /tmp/ig/js/config.js
 2. python3 -I /tmp/ig/scripts/instagram_captura.py   (el HTTPS pasa por un proxy que añade solo las cabeceras secretas: NO las añadas tú ni las busques)
 3. Código 0: termina con «ESTADÍSTICAS GUARDADAS: ok». 3: guardó, pero repite los avisos. 2: «ERROR: token de Instagram caducado, hay que renovarlo (docs/instagram-captura.md)» y para. Otro: repite el error; si es de red o 5xx, espera 60 s y reintenta UNA vez.
 4. Resumen final con las líneas que imprime el script. No hagas nada más.
