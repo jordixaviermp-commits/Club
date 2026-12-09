@@ -7,6 +7,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts'))
 import instagram_captura as ic  # noqa: E402
 
+ic.IG_ID = 'me'  # la API simulada responde como «me»; el id real se prueba aparte
+
 NOW = datetime(2026, 12, 8, 23, 37, tzinfo=ic.MADRID)
 
 
@@ -161,3 +163,18 @@ class Rows(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class Defaults(unittest.TestCase):
+    def test_por_defecto_graph_facebook_y_cuenta_del_club(self):
+        import importlib, os
+        old = {k: os.environ.pop(k, None) for k in ('IG_HOST', 'IG_ID')}
+        try:
+            m = importlib.reload(ic)
+            self.assertEqual(m.HOST, 'https://graph.facebook.com')
+            self.assertEqual(m.IG_ID, '17841403987707094')
+        finally:
+            for k, v in old.items():
+                if v is not None:
+                    os.environ[k] = v
+            importlib.reload(ic).IG_ID = 'me'

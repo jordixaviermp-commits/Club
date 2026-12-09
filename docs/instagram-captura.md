@@ -32,18 +32,40 @@ Al repetir un periodo se fusionan los campos (se puede completar con otra captur
 
 ---
 
-## Captura con la API directa de Instagram (sustituye a Windsor)
+## Captura y publicación con la API directa de Meta (sustituye a Windsor, gratis)
 
-Script: `scripts/instagram_captura.py` (solo biblioteca estándar de Python; pruebas en `tests/py/`). Escribe **las mismas filas** que la app ya lee,
-con la API «Instagram API with Instagram Login» (`graph.instagram.com`). No lleva claves: Meta se autentica con la cabecera `Authorization: Bearer` que
-añade el proxy del entorno de Claude (credencial guardada con el formulario seguro) y Supabase con `x-ig-token`, como hasta ahora.
+Dos scripts, solo biblioteca estándar de Python (pruebas en `tests/py/`):
+
+- `scripts/instagram_captura.py`: estadísticas. Escribe **las mismas filas** que la app ya lee.
+- `scripts/instagram_publicar.py`: publica una **historia** (o un post con `--post`) a partir de una imagen con URL pública `https://`.
+
+Usan la Graph API de Facebook (`graph.facebook.com`, v27.0) con un **token de la Página** «Hinaco - Club Ciclista Monzón», que da acceso a su
+cuenta de Instagram (`17841403987707094`). No llevan claves: el proxy del entorno de Claude añade la cabecera `Authorization: Bearer`
+(credencial guardada con el formulario seguro) y la de Supabase (`x-ig-token`).
 
 ```
-python3 -I scripts/instagram_captura.py                  # captura normal: últimos 4 días + publicaciones de 30 días + historias vivas + audiencia
+python3 -I scripts/instagram_captura.py                  # normal: últimos 4 días + publicaciones de 30 días + historias vivas + audiencia
 python3 -I scripts/instagram_captura.py --dry-run --out /tmp/ig.json --days 7   # prueba: no guarda nada
-python3 -I scripts/instagram_captura.py --days 30        # rellenar huecos (p. ej. días sin captura)
+python3 -I scripts/instagram_publicar.py https://…/historia.jpg                 # publica una historia
+python3 -I scripts/instagram_publicar.py https://…/historia.jpg --solo-preparar # prueba: Meta valida la imagen, NO publica
+python3 -I scripts/instagram_publicar.py https://…/foto.jpg --post --texto "…"  # post del feed (crónicas)
 ```
-Salida: resumen corto y, al final, `ESTADÍSTICAS GUARDADAS: ok`. Código de salida: `0` bien · `3` guardado con avisos · `2` token caducado/inválido · `1` error.
+Captura: termina con `ESTADÍSTICAS GUARDADAS: ok`; salida `0` bien · `3` guardado con avisos · `2` token caducado/inválido · `1` error.
+Publicación: una línea JSON `{"ok": true, "media_id": "…"}`; salida `0` bien · `2` token o permiso · `1` otro error (imagen, red…).
+
+Comprobado el 9/12/2026: el día 6/12 da exactamente las mismas cifras que Windsor, y Meta aceptó una historia de prueba con `--solo-preparar`.
+
+### Por qué así (y no con el portfolio)
+
+La cuenta de Instagram y la Página están en el portfolio «Zona Sport - CC.Monzón», que tiene una **restricción de publicidad** («actividad inusual»)
+que impide añadir o compartir activos. Por eso fallaba la configuración de tipo **token de usuario del sistema** (exige portfolio). La que funciona es
+una configuración de **token de usuario**: el acceso se hereda del perfil de Facebook de Jordi («Mi Ar»), que administra la Página, sin pasar por ningún portfolio.
+
+- App de Meta: **CC Monzón** (`1174784441609469`), en modo desarrollo. Administradores: el perfil del club «Hinacoclub Ciclistamonzon» y «Mi Ar».
+- Configuración buena: **«Token usuario club»** (`2256075281997513`), en *Inicio de sesión con Facebook para empresas → Ajustes*.
+  Permisos: `pages_show_list`, `pages_read_engagement`, `instagram_basic`, `instagram_content_publish`, `instagram_manage_insights`.
+- La configuración antigua `1182717904691618` (token de sistema) no sirve mientras dure la restricción; no borrarla.
+- No borrar el perfil «Hinacoclub Ciclistamonzon»: es quien creó la app.
 
 ### Qué cambia frente a Windsor
 
@@ -51,38 +73,48 @@ Salida: resumen corto y, al final, `ESTADÍSTICAS GUARDADAS: ok`. Código de sal
 |---|---|
 | `day`: `views reach interactions engaged likes comments shares saves reposts replies taps views_f/nf reach_f/nf` | igual (una consulta por día natural de Madrid) |
 | `day.follows` (seguidores nuevos del día) | `follower_count`; necesita 100+ seguidores. El día en curso no lo trae hasta que acaba |
-| `day.unfollows` | **no se captura**: `follows_and_unfollows` no está comprobada con esta cuenta (antes tampoco era fiable) |
-| `media`: `ts type product link title views reach likes comments saves shares engagement visits follows activity` | igual; `engagement` = `total_interactions` de Meta (puede no coincidir con el `media_engagement` de Windsor) |
-| `media` de reels | `reel_avg_watch_ms`, `reel_total_watch_ms`, `reel_skip_rate` (la app aún no los usa); los reels no traen `visits` ni `activity` |
+| `day.unfollows` | **no se captura** (`follows_and_unfollows` no comprobada; antes tampoco era fiable) |
+| `media` | igual; `engagement` = `total_interactions` de Meta (puede no coincidir con el `media_engagement` de Windsor) |
+| `media` de reels | `reel_avg_watch_ms`, `reel_total_watch_ms`, `reel_skip_rate` (la app aún no los usa); sin `visits` ni `activity` |
 | `story` | igual; Meta no da cifras si la historia tiene menos de 5 espectadores (se omite la fila) |
 | `audience` | `follower_demographics`, periodo «este mes» (30 días), top 45 por desglose |
-| Histórico | las cifras diarias se pueden pedir hacia atrás con `--days` (Windsor solo daba 30 días); las historias siguen siendo solo 24 h |
+| Histórico | las cifras diarias se pueden pedir hacia atrás con `--days`; las historias siguen siendo solo 24 h |
 
-### Puesta en marcha (una vez)
+Al repetir un periodo, la base **pisa** los campos con los valores nuevos.
 
-1. **App de Meta** (la hace Jordi; Claude no puede): developers.facebook.com → *Crear app* → tipo *Empresa* → añadir el producto **Instagram** → *API setup with Instagram login*.
-   Añadir la cuenta del club como **Instagram tester** (roles de la app) y aceptar la invitación desde Instagram (Ajustes → Apps y sitios web → Invitaciones de testers).
-   Permisos: `instagram_business_basic` e `instagram_business_manage_insights`. La cuenta debe ser **profesional** (empresa o creador). En modo desarrollo y con tu propia cuenta no hace falta revisión de la app [Probable].
-2. En el panel de la app, junto a la cuenta, **Generar token** (dura 60 días). Copiarlo **sin pegarlo en ningún chat**.
-3. Pedir a Claude «guarda el token de Instagram»: usará el formulario seguro de credenciales para el host `graph.instagram.com` (cabecera `Authorization`, prefijo `Bearer`). Eso también autoriza ese host en el entorno «Club».
-4. **Prueba sin guardar**: `--dry-run --days 7 --out`. Comprobar a mano que las cifras de 2–3 días coinciden con las que ya hay de Windsor (misma fecha). Si el reparto por día difiere unas horas
-   [Especulando: Meta cuenta el día con su propio huso horario], **no rellenar con `--days 30` hacia atrás**: al repetir una fila, la base **pisa** los campos con los nuevos valores.
-5. Cambiar el texto de la tarea diaria por el de abajo y quitar la conexión con Windsor cuando ya no haga falta.
+### Renovar el token (cada ~2 meses)
 
-### Renovar el token (cada ~50 días)
+El token caduca a los ~2 meses (el depurador también muestra «acceso a datos: 3 meses»). También deja de valer si «Mi Ar» cambia la contraseña de
+Facebook o pierde su rol en la Página. Síntoma: la captura termina con código 2 y el semáforo de la app pasa a rojo; la historia del día no sale.
 
-El token dura 60 días. Cuando caduca, el script termina con `ERROR: el token de Instagram ha caducado…` (código 2) y el semáforo de la app pasa a rojo a los 4 días.
-Renovar = repetir los pasos 2–3. [Especulando] Meta tiene un endpoint de renovación automática (`refresh_access_token`), pero como el token solo lo ve el proxy, la sesión no puede guardar el nuevo; por eso se renueva a mano.
-Conviene un recordatorio mensual (puede ir con el de «pedir capturas de Insights»).
+En el ordenador, con el perfil **Mi Ar** (unos 10 minutos):
+1. `developers.facebook.com/tools/explorer` → *Meta App*: **CC Monzón** → *Usuario o página*: **Token de usuario** → pestaña *Configurations*: **Token usuario club**
+   → marcar los cinco permisos si los pide → **Generate Access Token** → aceptar las ventanas «Continuar como Mi Ar».
+2. Icono **«i»** junto al token → *Abrir en la herramienta de token de acceso* → al final, **Ampliar token de acceso** (pide la contraseña de Mi Ar).
+3. Pulsar **Depurar** junto a las líneas verdes: debe poner *Tipo: Usuario* y *Caduca: ~2 meses*. Si pone 1 hora, no está ampliado.
+4. En una ventana de incógnito: `https://graph.facebook.com/v27.0/me/accounts?fields=name,access_token&access_token=TOKEN_AMPLIADO`
+   y copiar el `access_token` de «Hinaco - Club Ciclista Monzón» (token de **Página**).
+5. Pedir a Claude «guarda el token de Instagram»: abre el **formulario seguro** para el host `graph.facebook.com` (Bearer). **Nunca pegar tokens en el chat.**
 
-### Texto de la tarea programada (sustituye al de Windsor)
+Hay un recordatorio programado una semana antes de que caduque.
 
+### Texto de las tareas programadas
+
+Los scripts están en la rama `ccr-0b914532-vo0wom` de este repositorio (todavía no en `main`); si se fusionan, cambiar la rama por `main`.
+
+Estadísticas (diaria):
 ```
 Eres quien guarda las estadísticas de Instagram del Club Ciclista Monzón en la base de datos privada del club. Responde en castellano. No inventes ningún dato. No escribas ni muestres ninguna clave.
-1. mkdir -p /tmp/ig && git -C /home/user/Club fetch -q origin main && git -C /home/user/Club archive origin/main scripts/instagram_captura.py js/config.js | tar -x -C /tmp/ig
+1. mkdir -p /tmp/ig && git -C /home/user/Club fetch -q origin ccr-0b914532-vo0wom && git -C /home/user/Club archive FETCH_HEAD scripts/instagram_captura.py js/config.js | tar -x -C /tmp/ig
 2. python3 -I /tmp/ig/scripts/instagram_captura.py   (el HTTPS pasa por un proxy que añade solo las cabeceras secretas: NO las añadas tú ni las busques)
-3. Código de salida 0: termina con «ESTADÍSTICAS GUARDADAS: ok». 3: guardó, pero repite los avisos. 2: «ERROR: token de Instagram caducado, hay que renovarlo» y para. Otro: repite el error; si es de red o 5xx, espera 60 s y reintenta UNA vez.
-4. Resumen final con las líneas que imprime el script. No hagas nada más (no publiques, no modifiques repositorios).
+3. Código 0: termina con «ESTADÍSTICAS GUARDADAS: ok». 3: guardó, pero repite los avisos. 2: «ERROR: token de Instagram caducado, hay que renovarlo (docs/instagram-captura.md)» y para. Otro: repite el error; si es de red o 5xx, espera 60 s y reintenta UNA vez.
+4. Resumen final con las líneas que imprime el script. No hagas nada más.
+```
+
+Historias: en el paso de publicar, en lugar de la acción `create_story` de Windsor:
+```
+python3 -I /tmp/ig/scripts/instagram_publicar.py <URL pública de la imagen>
+→ guarda el "media_id" de la línea JSON. Salida 2 = token caducado (avisar y no reintentar); 1 = espera 60 s y reintenta UNA vez.
 ```
 
 ---

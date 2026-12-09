@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Captura diaria de las estadísticas de Instagram con la API directa de Meta
-(Instagram API with Instagram Login, host graph.instagram.com) y guardado en
+(Graph API de Facebook con token de la Página del club, host graph.facebook.com) y guardado en
 `ig_snapshots` por la función `ig_save` de Supabase.
 
 Sustituye a Windsor.ai: produce las MISMAS filas (kind/key/data) que la app ya lee
@@ -8,7 +8,7 @@ Sustituye a Windsor.ai: produce las MISMAS filas (kind/key/data) que la app ya l
 
 SIN CLAVES EN EL CÓDIGO
   - Instagram: el proxy del entorno de Claude añade solo la cabecera
-    `Authorization: Bearer <token>` a graph.instagram.com (credencial guardada con
+    `Authorization: Bearer <token>` a graph.facebook.com (credencial guardada con
     el formulario seguro). El script no la ve. Para una prueba manual fuera de ese
     entorno se puede poner IG_TOKEN en el entorno.
   - Supabase: el proxy añade `x-ig-token` a <proyecto>.supabase.co; la clave pública
@@ -40,9 +40,10 @@ try:
 except Exception:  # pragma: no cover - sin base de zonas horarias
     MADRID = timezone(timedelta(hours=1))
 
-HOST = os.environ.get('IG_HOST', 'https://graph.instagram.com')
+HOST = os.environ.get('IG_HOST', 'https://graph.facebook.com')
 VERSION = os.environ.get('IG_API_VERSION', 'v27.0')
-IG_ID = os.environ.get('IG_ID', 'me')          # «me» = la cuenta a la que pertenece el token
+# Con un token de Página, «me» es la Página: hay que usar el id de la cuenta de Instagram.
+IG_ID = os.environ.get('IG_ID', '17841403987707094')  # @hinacoclubciclistamonzon
 DAY_METRICS = ['views', 'reach', 'accounts_engaged', 'total_interactions', 'likes', 'comments',
                'shares', 'saves', 'reposts', 'replies', 'profile_links_taps']
 DAY_KEYS = {'views': 'views', 'reach': 'reach', 'accounts_engaged': 'engaged', 'total_interactions': 'interactions',
