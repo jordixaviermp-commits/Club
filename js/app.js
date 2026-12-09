@@ -2,7 +2,7 @@
 import { CONFIG } from './config.js';
 import { supabaseApi, demoApi, friendlyError, cleanWeb } from './api.js';
 import {
-  CATEGORIES, MODALITIES, PODIUM_TYPES, RACE_TYPES, CIRCUIT_SCOPES, SUBTYPES, disciplineKey, parseKm, kmText, socialAudit, resKeyOf, parseStoryLog, storyState, storyDateOf, daysTo, daysToText, icsEvent, parseTime, formatTime, seasonByRunner, seasonStats, seasonDetail, SEASON_COLUMNS, SEASON_BONUS_COLUMNS, SEASON_DETAIL_COLUMNS, guessSubtype, missingFields, PROVINCES, DEFAULT_COUNTRY, podiumLabel, normalize, cleanName, stageName, podiumsOf,
+  CATEGORIES, MODALITIES, PODIUM_TYPES, RACE_TYPES, CIRCUIT_SCOPES, SUBTYPES, disciplineKey, parseKm, kmText, socialAudit, resKeyOf, parseStoryLog, parseCronLog, storyState, storyDateOf, daysTo, daysToText, icsEvent, parseTime, formatTime, seasonByRunner, seasonStats, seasonDetail, SEASON_COLUMNS, SEASON_BONUS_COLUMNS, SEASON_DETAIL_COLUMNS, guessSubtype, missingFields, PROVINCES, DEFAULT_COUNTRY, podiumLabel, normalize, cleanName, stageName, podiumsOf,
   teamMoves, parseBulkRunners, planRosterRenewal, isPodium, yearOf, availableYears, yearSummary, csvRows, toCsv, importResultsCsv,
   isLapRace, circuitTotals, preLight, postLight, lightRank, directorBoard, defaultStages, cleanStages, stageTotals, seasonRaces, mediaStats, MEDIA_KINDS, raceImpact, alDia, tierRanges, nextTeamRace, igLastUpdate, avgSpeed, postKeyOf, groupMessage, watchInfo, sortWatch, watchTbc, nextYearWatch, projectLeagueRaces, WATCH_TBC, watchMatch, parseElev, parsePrice, elevText, SOFT_GAPS, modalityTree, subLabel, fullLabel, yearInsights, WEEKDAYS, seenDays, seenText, seenLevel, extractCode, newCode, todayISO, pastLimit, formatDate, searchRaces, matchPeople, cleanGoogleLink, CONTRACTS, contractLabel, bonusConfigFor, bonusStatus, tiersFor, yearBonuses, MONTH_NAMES, igSummary, igPrevTotals, igPeriods, igHeadline, importantOf, IMPORTANT_KINDS, generalOf, uspacShift, USPAC_GROUPS, USPAC_NAMES, socialBoard, chronicleStatus, monthGrid, monthGridFull, addMonths, formatRange, daysOf, numDays,
   medicalStatus,
@@ -304,6 +304,15 @@ async function storyDialog(key, title, extra = '') {
     <figcaption>${p.etapa ? `Etapa ${p.etapa}` : 'Historia previa'}${pics.filter((q) => q.etapa === p.etapa).length > 1 ? ` · ${p.pagina}` : ''}${p.publicada ? ` · publicada el ${esc(day(p.publicada))}` : ''}</figcaption><p class="ar-story-fail">No se puede cargar la imagen.</p></figure>`).join('');
   return infoDialog('📸 Historia', `<p class="ar-sub">${esc(title)}</p>${figs || '<p class="ar-txt">El club ya la ha publicado en Instagram, pero no hay imagen guardada (se marcó a mano o es anterior al registro).</p>'}${extra}`);
 }
+/** Crónicas publicadas solas por la tarea automática: sus fotos (las mismas del post) y el registro, en una rama pública. */
+const CRON_BASE = 'https://raw.githubusercontent.com/jordixaviermp-commits/Club/claude/cronicas-instagram/cronicas/';
+let cronLogP = null;
+function loadCronLog(fresh = false) {
+  if (!cronLogP || fresh) cronLogP = fetch(CRON_BASE + 'registro.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((j) => parseCronLog(j)).catch(() => new Map());
+  return cronLogP;
+}
+/** Las fotos que salieron en el post de la crónica (vacío si se publicó a mano o es anterior a la publicación automática). */
+const cronPicsHtml = (e, title) => (e?.fotos?.length ? `<div class="chro-photos">${e.fotos.map((f, i) => `<figure class="ar-story"><a href="${CRON_BASE}${esc(f)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir la foto en grande"><img src="${CRON_BASE}${esc(f)}" alt="Foto ${i + 1} del post de ${esc(title)}" loading="lazy" onerror="this.closest('figure').classList.add('fail')"></a><p class="ar-story-fail">No se puede cargar la foto.</p></figure>`).join('')}</div>` : '');
 async function loadStories() {
   let log = null;
   for (const url of STORY_LOG_URLS) {
@@ -451,7 +460,8 @@ const myPubLine = (g) => { const p = myPub(g); if (!p) return '';
   // Historia y Crónica se pueden tocar (abren su ventana, con flechita); «Resultados» es solo un aviso
   const chip = (ic, label, when, title, t) => { const inner = `${ico(ic)}${ico('check', 'rc-pub-ok')}<b>${label}</b>${when ? `<small>${esc(when)}</small>` : ''}`;
     return t && !S.preview ? `<button type="button" class="rc-pub l tappable" data-act="ar-open" data-t="${t}" data-key="${esc(key)}" title="${esc(title)}">${inner}${ico('go', 'mt-chip-go')}</button>` : `<span class="rc-pub l" title="${esc(title)}">${inner}</span>`; };
-  return `<div class="rc-pubs">${p.story ? chip('camera', 'Historia', p.date ? dayMon(p.date) : '', 'Historia publicada: toca para verla', 'story') : ''}${p.res ? chip('image', 'Resultados', '', 'Post de resultados publicado') : ''}${p.cron ? chip('pen', 'Crónica', p.cronAt ? dayMon(p.cronAt) : '', `Crónica pasada${p.cronBy ? ' por ' + p.cronBy : ''}: toca para verla`, 'cron') : ''}</div>`; };
+  return `<div class="rc-pubs">${p.story ? chip('camera', 'Historia', p.date ? dayMon(p.date) : '', 'Historia publicada: toca para verla', 'story') : ''}${p.res ? chip('image', 'Resultados', '', 'Post de resultados publicado') : ''}${p.cron ? (() => { const cb = S.chronBy?.get?.(key), pd = cb?.pub && cb.pub_at ? String(cb.pub_at).slice(0, 10) : null;
+    return cb?.pub ? chip('pen', 'Crónica publicada', pd ? dayMon(pd) : '', 'Crónica publicada en Instagram: toca para verla', 'cron') : chip('pen', 'Crónica', p.cronAt ? dayMon(p.cronAt) : '', `Crónica pasada${p.cronBy ? ' por ' + p.cronBy : ''}: toca para verla`, 'cron'); })() : ''}</div>`; };
 /** «Mi participación» dentro de la ficha de una carrera ya corrida: historia, resultado y crónica, cada uno tocable (abre lo mismo que en Mi temporada). */
 function raceProgress(r) {
   if (S.preview || !S.runnerData) return '';
@@ -3033,10 +3043,11 @@ async function openChroPost(id) {
   let photos = [];
   if (p.photos) { try { photos = await api.getChroPhotos(id); } catch { photos = []; } }
   const done = p.status === 'publicada';
+  const pubPics = done ? cronPicsHtml((await loadCronLog(true)).get(p.race_key), p.race_name) : '';
   const canShareFiles = !!(navigator.share && navigator.canShare?.({ files: [new File([new Blob(['x'])], 'a.jpg', { type: 'image/jpeg' })] }));
   dlg.innerHTML = `<form method="dialog" class="dlg chro-dlg"><h2>${esc(p.race_name)}</h2>
     <p class="muted small">${esc(runnerById(p.runner_id)?.name || 'Corredor')}${p.race_date ? ' · ' + esc(formatDate(p.race_date, false)) : ''} · <span class="chro-st ${CHRO_ST[p.status][1]}">${esc(CHRO_ST[p.status][0])}</span></p>
-    ${done ? '<p class="muted small">Fotos ya borradas del servidor.</p>' : `<p class="muted small chro-order">${ico('layers')}<span>Orden del carrusel: <b>primero las fotos de los corredores</b> y <b>al final el cierre de patrocinadores</b>.</span></p>
+    ${done ? (pubPics || '<p class="muted small">Fotos ya borradas del servidor.</p>') : `<p class="muted small chro-order">${ico('layers')}<span>Orden del carrusel: <b>primero las fotos de los corredores</b> y <b>al final el cierre de patrocinadores</b>.</span></p>
     <div class="chro-photos chro-car">${photos.map((x, i) => `<figure><span class="chro-n">${i + 1}</span><img src="${esc(x.data)}" alt="Foto ${i + 1}"></figure>`).join('')}
       <figure class="chro-close"><span class="chro-n">${photos.length + 1}</span><video src="${SPONSOR_CLOSE}#t=0.4" preload="metadata" muted playsinline controls aria-label="Cierre de patrocinadores"></video></figure></div>
     <div class="chro-acts2"><button type="button" class="btn primary" data-cro="dlall">${ico('down')} Descargar todo</button><button type="button" class="btn" data-cro="copytxt">${ico('clip')} Copiar texto</button></div>
@@ -6309,7 +6320,8 @@ const actions = {
       : (x.text ? `<p class="ar-txt">${esc(x.text)}</p>` : `<p class="empty small">${x.pub ? 'El texto publicado no está disponible todavía.' : 'Aún no hay texto publicado de esta crónica.'}</p>`) + link;
     const used = (x.post?.edits || 0) >= 1, canEdit = x.mineText && x.post?.status === 'enviada' && !used;
     const editNote = x.mineText && x.post?.status === 'enviada' ? `<p class="hint ar-edit-note">${used ? 'Ya has usado tu edición: la crónica se manda una vez y se edita una sola vez. Si hay algún error, díselo a la dirección.' : 'Puedes editarla <b>una sola vez</b> mientras está en revisión; después ya no se podrá cambiar.'}</p>` : '';
-    const v = await infoDialog(`✍️ Crónica`, `<p class="ar-sub">${esc(ttl)} · <b>${esc(st)}</b></p>${who}${body}${editNote}`, [...(x.url ? [{ label: 'Compartir el post', value: 'share', kind: 'primary' }] : []), ...(canEdit ? [{ label: 'Editar mi crónica', value: 'edit', kind: x.url ? '' : 'primary' }] : [])]);
+    const pics = x.pub ? cronPicsHtml((await loadCronLog()).get(k), x.race.name) : '';
+    const v = await infoDialog(`✍️ Crónica`, `<p class="ar-sub">${esc(ttl)} · <b>${esc(st)}</b></p>${who}${pics}${body}${editNote}`, [...(x.url ? [{ label: 'Compartir el post', value: 'share', kind: 'primary' }] : []), ...(canEdit ? [{ label: 'Editar mi crónica', value: 'edit', kind: x.url ? '' : 'primary' }] : [])]);
     if (v === 'edit') await actions['chro-write']({ dataset: { key: k } });
     else if (v === 'share') {
       const data = { title: x.race.name, text: `${x.race.name}: mira cómo nos fue en la carrera 🚴 #CCMonzón`, url: x.url };

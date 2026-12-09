@@ -43,6 +43,7 @@ class FakeMeta:
 class Cronicas(unittest.TestCase):
     def run_main(self, cronicas, argv=('--repo', '.'), meta=None, estado_ok=True, publicar_falla=None):
         rpcs = []
+        self.quitadas, self.registro = [], []
 
         def rpc(fn, args=None):
             rpcs.append((fn, args))
@@ -54,7 +55,7 @@ class Cronicas(unittest.TestCase):
         meta = meta or FakeMeta()
         out = io.StringIO()
         with mock.patch.object(ic, 'rpc', rpc), mock.patch.object(ic, 'subir', lambda repo, f: [f'https://x/{n}' for n in f]), \
-                mock.patch.object(ic, 'vaciar', lambda repo: None), mock.patch.object(ic.Path, 'exists', lambda self: True), \
+                mock.patch.object(ic, 'quitar', lambda repo, n: self.quitadas.extend(n)), mock.patch.object(ic, 'registrar', lambda repo, e: self.registro.append(e)), mock.patch.object(ic.Path, 'exists', lambda self: True), \
                 mock.patch.object(pub.time, 'sleep', lambda s: None), redirect_stdout(out):
             if publicar_falla:
                 with mock.patch.object(pub, 'publicar', side_effect=publicar_falla):
@@ -64,7 +65,7 @@ class Cronicas(unittest.TestCase):
         return code, rpcs, meta, out.getvalue()
 
     def cron(self, **kw):
-        c = {'id': 'P1', 'carrera': 'Prueba 7', 'fecha': '2026-12-10', 'texto': 'Gran carrera @patro1', 'fotos': [foto(), foto(1200, 800)]}
+        c = {'id': 'P1', 'key': '2026-12-10|prueba 7', 'carrera': 'Prueba 7', 'fecha': '2026-12-10', 'texto': 'Gran carrera @patro1', 'fotos': [foto(), foto(1200, 800)]}
         c.update(kw)
         return c
 
@@ -80,6 +81,9 @@ class Cronicas(unittest.TestCase):
         self.assertEqual(estados, ['publicando', 'publicada'])
         self.assertEqual(rpcs[-1][1]['p_url'], 'https://www.instagram.com/p/abc/')
         self.assertIn('PUBLICADA', out)
+        self.assertEqual(self.registro[0]['key'], '2026-12-10|prueba 7')
+        self.assertEqual(self.registro[0]['fotos'], ['P1-1.jpg', 'P1-2.jpg'])
+        self.assertEqual(self.quitadas, [])
 
     def test_reservada_por_otra_ejecucion_se_salta(self):
         code, rpcs, meta, out = self.run_main([self.cron()], estado_ok=False)
@@ -113,6 +117,8 @@ class Cronicas(unittest.TestCase):
     def test_token_caducado_para(self):
         code, rpcs, meta, out = self.run_main([self.cron(), self.cron(id='P2')], publicar_falla=pub.ApiError('caducado', 190))
         self.assertEqual(code, 2)
+        self.assertEqual(self.quitadas, ['P1-1.jpg', 'P1-2.jpg'])   # no se publicó: se quitan las fotos subidas
+        self.assertEqual(self.registro, [])
         self.assertEqual(sum(1 for f, a in rpcs if f == 'ig_cronica_estado' and a['p_estado'] == 'publicando'), 1)
 
     def test_foto_4_5(self):

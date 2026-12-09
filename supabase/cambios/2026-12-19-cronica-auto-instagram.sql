@@ -38,7 +38,7 @@ begin
   if not public.ig_token_ok() then raise exception 'token_no_valido' using errcode = '42501'; end if;
   return jsonb_build_object(
     'tags', coalesce((select value -> 'handles' from settings where key = 'sponsors'), '[]'::jsonb),
-    'cronicas', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'carrera', p.race_name, 'fecha', p.race_date, 'texto', p.final_text,
+    'cronicas', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'key', p.race_key, 'carrera', p.race_name, 'fecha', p.race_date, 'texto', p.final_text,
                      'fotos', coalesce((select jsonb_agg(f.data order by f.ord) from chronicle_photos f where f.post_id = p.id), '[]'::jsonb)) order by p.updated_at)
        from chronicle_posts p
       where p.status = 'lista' and p.ig_state is null and coalesce(trim(p.final_text), '') <> ''), '[]'::jsonb));

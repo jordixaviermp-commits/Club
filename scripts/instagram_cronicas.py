@@ -3,12 +3,12 @@
 
 Por cada crónica lista (texto final + 1 o 2 fotos), en este orden:
   1. la reserva en la base («publicando»), para que nunca salga dos veces;
-  2. pasa las fotos a JPEG 1080×1350 (4:5, recorte centrado) y las sube a la rama
-     `claude/cronicas-instagram` del repositorio público (Meta solo publica desde una URL pública);
+  2. pasa las fotos a JPEG 1080×1350 (4:5, recorte centrado) y las sube a la rama pública
+     `claude/cronicas-instagram` (Meta solo publica desde una URL pública; la app las enseña después);
   3. publica un carrusel: fotos + vídeo de cierre de patrocinadores, con el texto final y las
      etiquetas de patrocinadores que no estén ya en el texto;
-  4. la marca como publicada con el enlace del post (la base borra entonces las fotos) y
-     vacía la rama de fotos.
+  4. la marca como publicada con el enlace del post (la base borra entonces sus fotos originales) y
+     la apunta en cronicas/registro.json, que la app lee para enseñar al corredor lo publicado.
 Si algo falla, la crónica queda con el error a la vista de la dirección y no se reintenta sola
 (se reintenta al volver a guardarla como lista).
 
@@ -28,6 +28,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -81,30 +82,64 @@ def foto_jpeg(data_url):
 
 
 def git(*args, cwd):
-    subprocess.run(['git', *args], cwd=cwd, check=True, capture_output=True, text=True)
+    return subprocess.run(['git', *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def en_rama(repo, cambiar, mensaje):
+    """Aplica cambiar(carpeta) sobre la rama pública de crónicas, hace commit y sube. Devuelve el sha.
+    La rama guarda las fotos publicadas y cronicas/registro.json, que la app lee (como las historias)."""
+    remoto = subprocess.run(['git', '-C', repo, 'remote', 'get-url', 'origin'], check=True, capture_output=True, text=True).stdout.strip()
+    ultimo = None
+    for _ in range(3):   # si otra ejecución subió algo a la vez, se vuelve a empezar
+        with tempfile.TemporaryDirectory() as d:
+            try:
+                git('clone', '-q', '--depth', '1', '--branch', RAMA_FOTOS, remoto, d, cwd=tempfile.gettempdir())
+            except subprocess.CalledProcessError:   # la rama aún no existe
+                git('init', '-q', cwd=d)
+                git('checkout', '-q', '--orphan', RAMA_FOTOS, cwd=d)
+            Path(d, 'cronicas').mkdir(exist_ok=True)
+            cambiar(Path(d, 'cronicas'))
+            git('add', '-A', cwd=d)
+            if not git('status', '--porcelain', cwd=d):
+                return git('rev-parse', 'HEAD', cwd=d)
+            git('-c', 'user.name=Claude', '-c', 'user.email=noreply@anthropic.com', 'commit', '-q', '-m', mensaje, cwd=d)
+            try:
+                git('push', '-q', remoto, f'HEAD:refs/heads/{RAMA_FOTOS}', cwd=d)
+                return git('rev-parse', 'HEAD', cwd=d)
+            except subprocess.CalledProcessError as e:
+                ultimo = e
+    raise ultimo
 
 
 def subir(repo, ficheros):
-    """Sube {nombre: bytes} como único contenido de la rama de fotos (sin historial) y devuelve las URL públicas."""
-    remoto = subprocess.run(['git', '-C', repo, 'remote', 'get-url', 'origin'], check=True, capture_output=True, text=True).stdout.strip()
-    with tempfile.TemporaryDirectory() as d:
-        git('init', '-q', cwd=d)
-        git('checkout', '-q', '--orphan', 'fotos', cwd=d)
+    """Sube {nombre: bytes} a cronicas/ de la rama pública y devuelve sus URL (fijadas al commit)."""
+    def poner(carpeta):
         for nombre, datos in ficheros.items():
-            Path(d, nombre).write_bytes(datos)
-        Path(d, 'README.md').write_text('Fotos temporales de crónicas para Instagram. Se vacía al publicar.\n')
-        git('add', '-A', cwd=d)
-        git('-c', 'user.name=Claude', '-c', 'user.email=noreply@anthropic.com', 'commit', '-q', '-m', 'Fotos de crónica para Instagram', cwd=d)
-        sha = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=d, check=True, capture_output=True, text=True).stdout.strip()
-        git('push', '-q', '--force', remoto, f'HEAD:refs/heads/{RAMA_FOTOS}', cwd=d)
-    return [f'https://raw.githubusercontent.com/{REPO_WEB}/{sha}/{n}' for n in ficheros]
+            (carpeta / nombre).write_bytes(datos)
+    sha = en_rama(repo, poner, 'Fotos de crónica para Instagram')
+    return [f'https://raw.githubusercontent.com/{REPO_WEB}/{sha}/cronicas/{n}' for n in ficheros]
 
 
-def vaciar(repo):
+def quitar(repo, nombres):
+    """Si no se llegó a publicar, se quitan las fotos subidas (no es grave si falla)."""
     try:
-        subir(repo, {})
-    except Exception as e:  # no es grave: la siguiente subida la sustituye
-        print(f'  aviso: no se pudo vaciar la rama de fotos ({e})')
+        en_rama(repo, lambda c: [(c / n).unlink() for n in nombres if (c / n).exists()], 'Quitar fotos de una crónica que no se publicó')
+    except Exception as e:
+        print(f'  aviso: no se pudieron quitar las fotos de la rama ({e})')
+
+
+def registrar(repo, entrada):
+    """Añade la crónica publicada a cronicas/registro.json (lo que ven los corredores en la app)."""
+    def poner(carpeta):
+        f = carpeta / 'registro.json'
+        try:
+            reg = json.loads(f.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            reg = {}
+        lista = [x for x in reg.get('cronicas', []) if x.get('key') != entrada['key']]
+        lista.append(entrada)
+        f.write_text(json.dumps({'cronicas': lista}, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+    en_rama(repo, poner, f'Crónica publicada: {entrada.get("carrera")}')
 
 
 def publicar_una(c, tags, req, repo, dry=False, solo_preparar=False):
@@ -116,14 +151,23 @@ def publicar_una(c, tags, req, repo, dry=False, solo_preparar=False):
     if dry:
         return {'fotos': len(jpgs), 'caracteres': len(texto)}
     urls = subir(repo, jpgs)
+    publicado = False
     try:
         cid = pub.preparar_carrusel(req, [('IMAGE', u) for u in urls] + [('VIDEO', VIDEO_CIERRE)], texto)
         if solo_preparar:
             return {'contenedor': cid, 'publicado': False}
         mid = pub.publicar(req, cid)
-        return {'media_id': mid, 'enlace': pub.enlace(req, mid)}
+        publicado = True
     finally:
-        vaciar(repo)
+        if not publicado:
+            quitar(repo, list(jpgs))
+    r = {'media_id': mid, 'enlace': pub.enlace(req, mid)}
+    try:
+        registrar(repo, {'key': c.get('key'), 'carrera': c.get('carrera'), 'fecha': c.get('fecha'),
+                         'publicada': time.strftime('%Y-%m-%d'), 'media_id': mid, 'url': r['enlace'], 'fotos': list(jpgs)})
+    except Exception as e:   # ya está publicada: no es motivo para tratarla como fallida
+        print(f'  aviso: publicada, pero no se pudo apuntar en el registro de la app ({e})')
+    return r
 
 
 def main(argv=None, req=None):

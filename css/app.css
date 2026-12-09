@@ -4082,6 +4082,7 @@ a.rc-pub.l.no.tappable { color: var(--warn, #b45309); border-color: color-mix(in
 .ar-story figcaption { margin-top: .3rem; font-size: var(--fs-2); color: var(--muted); }
 .ar-story-fail { display: none; margin: .3rem 0 0; font-size: var(--fs-2); color: var(--muted); }
 .ar-story.fail img, .ar-story.fail figcaption { display: none; } .ar-story.fail .ar-story-fail { display: block; }
+.chro-photos .ar-story { margin: 0; } .chro-photos .ar-story img { max-width: none; aspect-ratio: 4 / 5; }   /* fotos del post de una crónica (4:5, como en Instagram) */
 
 /* Contrato: Revisión médica y Mi licencia, plegables como el resto (Mi temporada) */
 .mt2 .med-card .med-pill { margin-left: auto; flex: none; }

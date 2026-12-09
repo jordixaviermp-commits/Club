@@ -886,3 +886,14 @@ test('panel de Redes: el desplegable de resultados lleva el puesto en la general
   const pg = b.items.find((i) => i.name === 'Otra').pieces.find((p) => p.k === 'res').people[0];
   assert.equal(pg.general, 14);
 });
+
+test('parseCronLog: registro de crónicas publicadas solas (solo .jpg seguros y enlaces https)', async () => {
+  const { parseCronLog } = await import('../js/logic.js');
+  const m = parseCronLog({ cronicas: [
+    { key: '2026-12-10|prueba 7', publicada: '2026-12-11', url: 'https://www.instagram.com/p/x/', fotos: ['a-1.jpg', '../x.jpg', 'b.png'] },
+    { key: '2026-12-12|otra', url: 'javascript:alert(1)', fotos: 'no' }, { fotos: ['z.jpg'] }] });
+  assert.equal(m.size, 2);
+  assert.deepEqual(m.get('2026-12-10|prueba 7'), { fotos: ['a-1.jpg'], publicada: '2026-12-11', url: 'https://www.instagram.com/p/x/' });
+  assert.deepEqual(m.get('2026-12-12|otra'), { fotos: [], publicada: null, url: null });
+  assert.equal(parseCronLog(null).size, 0);
+});
