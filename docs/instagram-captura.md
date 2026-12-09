@@ -117,7 +117,7 @@ python3 -I /tmp/ig/scripts/instagram_publicar.py <URL pública de la imagen>
 → guarda el "media_id" de la línea JSON. Salida 2 = token caducado (avisar y no reintentar); 1 = espera 60 s y reintenta UNA vez.
 ```
 
-Crónicas (cada 2 horas de 9 a 23): publica las que la dirección guarda como «lista» (ver `scripts/instagram_cronicas.py` y
+Crónicas (cada 2 horas de 9 a 23): publica las que la dirección aprueba con «📤 Aprobar y publicar» (en la base, status «lista») (ver `scripts/instagram_cronicas.py` y
 `supabase/cambios/2026-12-19-cronica-auto-instagram.sql`). Las fotos se suben un momento a la rama `claude/cronicas-instagram`
 (sin historial; se vacía al publicar), porque Meta solo publica desde una URL pública. Prueba sin publicar: `--dry-run`.
 ```

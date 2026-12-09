@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Publica solas en Instagram las crónicas que la dirección ha guardado como «lista».
+"""Publica solas en Instagram las crónicas que la dirección ha aprobado («Aprobar y publicar»; en la base, status «lista»).
 
 Por cada crónica lista (texto final + 1 o 2 fotos), en este orden:
   1. la reserva en la base («publicando»), para que nunca salga dos veces;
   2. pasa las fotos a JPEG 1080×1350 (4:5, recorte centrado) y las sube a la rama pública
      `claude/cronicas-instagram` (Meta solo publica desde una URL pública; la app las enseña después);
-  3. publica un carrusel: fotos + vídeo de cierre de patrocinadores, con el texto final y las
-     etiquetas de patrocinadores que no estén ya en el texto;
+  3. publica un carrusel: fotos + vídeo de cierre de patrocinadores, con el texto final tal cual
+     (la app ya le pone las etiquetas de patrocinadores marcadas al aprobarla);
   4. la marca como publicada con el enlace del post (la base borra entonces sus fotos originales) y
      la apunta en cronicas/registro.json, que la app lee para enseñar al corredor lo publicado.
 Si algo falla, la crónica queda con el error a la vista de la dirección y no se reintenta sola
@@ -57,11 +57,10 @@ def rpc(fn, args=None):
         raise pub.ApiError(f'Supabase {fn} ({e.code}): {txt}', status=e.code if 'token_no_valido' in txt else None)
 
 
-def texto_final(texto, tags):
+def texto_final(texto, tags=None):
+    """El texto tal cual lo aprobó la dirección: la app ya le pone las etiquetas de patrocinadores que dejó marcadas.
+    (tags se mantiene por compatibilidad y no se usa: añadirlas aquí volvería a poner las que la dirección quitó.)"""
     t = (texto or '').strip()
-    extra = [h for h in tags if h and h not in t]
-    if extra:
-        t = f'{t}\n\n{" ".join(extra)}'
     if len(t) > MAX_TEXTO:
         raise ValueError(f'el texto tiene {len(t)} caracteres y Instagram admite {MAX_TEXTO}: acórtalo')
     if t.count('#') > MAX_HASHTAGS:

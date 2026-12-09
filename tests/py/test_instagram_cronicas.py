@@ -69,14 +69,14 @@ class Cronicas(unittest.TestCase):
         c.update(kw)
         return c
 
-    def test_publica_carrusel_con_cierre_y_etiquetas(self):
+    def test_publica_carrusel_con_cierre_y_texto_tal_cual(self):
         code, rpcs, meta, out = self.run_main([self.cron()])
         self.assertEqual(code, 0, out)
         hijos = [c for c in meta.calls if c[2].get('is_carousel_item')]
         self.assertEqual([('video_url' in c[2]) for c in hijos], [False, False, True])
         self.assertEqual(hijos[2][2]['video_url'], ic.VIDEO_CIERRE)
         car = next(c for c in meta.calls if c[2].get('media_type') == 'CAROUSEL')
-        self.assertEqual(car[2]['caption'], 'Gran carrera @patro1\n\n@patro2')   # no repite la etiqueta que ya está
+        self.assertEqual(car[2]['caption'], 'Gran carrera @patro1')   # tal cual: las etiquetas las pone la app al aprobar
         estados = [a['p_estado'] for f, a in rpcs if f == 'ig_cronica_estado']
         self.assertEqual(estados, ['publicando', 'publicada'])
         self.assertEqual(rpcs[-1][1]['p_url'], 'https://www.instagram.com/p/abc/')
