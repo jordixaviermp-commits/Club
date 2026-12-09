@@ -331,6 +331,7 @@ create table if not exists public.chronicle_photos (
 );
 alter table public.chronicle_posts add column if not exists admin_notes text check (admin_notes is null or length(admin_notes) <= 2000);   -- datos que añade la dirección para el resumen (incidencias, momentos clave)
 alter table public.chronicle_posts add column if not exists ai_req bigint;   -- corrección automática con la API de Claude (ver cambios/2026-12-01-cronicas-ia.sql; necesita pg_net y la clave en Vault)
+alter table public.chronicle_posts add column if not exists ai_error text;   -- por qué falló la corrección con Claude (HTTP y mensaje de la API; cambios/2026-12-29-cronica-ia-recoger.sql)
 alter table public.chronicle_posts add column if not exists ai_at timestamptz;
 alter table public.chronicle_posts add column if not exists ai_tries int not null default 0;
 alter table public.chronicle_posts add column if not exists ai_state text check (ai_state is null or ai_state in ('pendiente','hecho','error'));
@@ -2196,30 +2197,47 @@ revoke all on function public.trg_chronicle_published() from public, anon, authe
 drop trigger if exists chronicle_published on public.chronicle_posts;
 create trigger chronicle_published after update of status on public.chronicle_posts for each row execute function public.trg_chronicle_published();
 
-create or replace function public.admin_chronicle_ai_collect()
+-- Recoge las respuestas de Claude ya llegadas. Interna: la llaman la tarea de pg_cron y admin_chronicle_ai_collect.
+create or replace function public.chronicle_ai_collect_all()
 returns int language plpgsql security definer set search_path = public as $$
-declare r record; resp record; txt text; n int := 0;
+declare r record; resp record; txt text; err text; n int := 0;
 begin
-  perform public.require_admin();
   for r in select id, ai_req, ai_at from chronicle_posts where ai_state = 'pendiente' and ai_req is not null loop
     select * into resp from net._http_response where id = r.ai_req;
     if resp.id is null then
-      if r.ai_at < now() - interval '30 minutes' then update chronicle_posts set ai_state = 'error' where id = r.id; n := n + 1; end if;
+      if r.ai_at < now() - interval '30 minutes' then
+        update chronicle_posts set ai_state = 'error', ai_error = 'sin respuesta: no llegó o caducó en el servidor' where id = r.id; n := n + 1;
+      end if;
     else
-      txt := null;
+      txt := null; err := null;
       begin
         if resp.status_code = 200 then
           select string_agg(b->>'text', E'\n') into txt from jsonb_array_elements(resp.content::jsonb->'content') b where b->>'type' = 'text';   -- puede venir un bloque de razonamiento antes del texto
           txt := nullif(trim(txt), '');
+          if txt is null then err := 'HTTP 200: respuesta sin texto'; end if;
+        elsif resp.status_code is null then
+          err := 'sin conexión: ' || coalesce(nullif(resp.error_msg, ''), 'error de red');
+        else
+          err := 'HTTP ' || resp.status_code || coalesce(': ' || nullif(resp.content::jsonb->'error'->>'message', ''), '');
         end if;
-      exception when others then txt := null;
+      exception when others then
+        err := coalesce(err, 'HTTP ' || coalesce(resp.status_code::text, '?') || ': respuesta ilegible');
       end;
       update chronicle_posts set ai_state = case when txt is null then 'error' else 'hecho' end,
+        ai_error = case when txt is null then left(coalesce(err, 'error desconocido'), 300) end,
         final_text = case when txt is not null and coalesce(final_text, '') = '' then left(txt, 4000) else final_text end where id = r.id;
       n := n + 1;
     end if;
   end loop;
   return n;
+end $$;
+revoke all on function public.chronicle_ai_collect_all() from public, anon, authenticated;
+
+create or replace function public.admin_chronicle_ai_collect()
+returns int language plpgsql security definer set search_path = public as $$
+begin
+  perform public.require_admin();
+  return public.chronicle_ai_collect_all();
 end $$;
 grant execute on function public.admin_chronicle_ai_collect() to authenticated;
 revoke execute on function public.admin_chronicle_ai_collect() from anon, public;
@@ -2228,11 +2246,21 @@ create or replace function public.admin_chronicle_ai_retry(p_id uuid)
 returns void language plpgsql security definer set search_path = public as $$
 begin
   perform public.require_admin();
-  update chronicle_posts set ai_tries = 0, ai_state = null where id = p_id and status in ('enviada', 'lista');
+  update chronicle_posts set ai_tries = 0, ai_state = null, ai_error = null where id = p_id and status in ('enviada', 'lista');
   perform public.chronicle_ai_queue(p_id);
 end $$;
 grant execute on function public.admin_chronicle_ai_retry(uuid) to authenticated;
 revoke execute on function public.admin_chronicle_ai_retry(uuid) from anon, public;
+
+-- Recogida automática de las respuestas de Claude cada 5 minutos (pg_net solo las guarda 6 horas). Ver cambios/2026-12-29-cronica-ia-recoger.sql.
+-- Solo si el servidor tiene pg_cron (Supabase sí; el PostgreSQL de las pruebas no).
+do $do$
+begin
+  if exists (select 1 from pg_available_extensions where name = 'pg_cron') then
+    create extension if not exists pg_cron;
+    execute $q$select cron.schedule('cronicas-ia-recoger', '*/5 * * * *', 'select public.chronicle_ai_collect_all()')$q$;
+  end if;
+end $do$;
 
 -- «Impacto en redes» de los corredores: publicaciones hechas por el club y cifras agregadas de Instagram (30 días)
 create or replace function public.runner_my_shift(p_code text)

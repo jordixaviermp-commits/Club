@@ -1095,6 +1095,7 @@ set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
 select pg_temp.check(admin_chronicle_ai_collect() = 1, 'ia: dirección recoge la respuesta');
 select pg_temp.check((select ai_state = 'hecho' and final_text like 'Mi crónica corregida.%' from chronicle_posts where race_key = '2026-04-02|ia con clave'), 'ia: el texto corregido queda como texto final');
+select pg_temp.check((select ai_error is null from chronicle_posts where race_key = '2026-04-02|ia con clave'), 'ia: si sale bien no queda motivo de error');
 select set_config('request.jwt.claim.sub', '', false);
 reset role;
 update chronicle_posts set final_text = 'Texto de dirección' where race_key = '2026-04-02|ia con clave';
@@ -1110,6 +1111,29 @@ select pg_temp.check((select ai_tries = 3 from chronicle_posts where race_key = 
 select pg_temp.check((select final_text = 'Texto de dirección' from chronicle_posts where race_key = '2026-04-02|ia con clave'), 'ia: nunca pisa el texto que dirección ya puso');
 update chronicle_posts set status = 'lista' where race_key = '2026-04-02|ia con clave';
 select pg_temp.check((select count(*) from net.calls) = 3, 'ia: ya revisada no se vuelve a mandar');
+-- Errores de la API: queda anotado el motivo (HTTP y mensaje) para la dirección
+set role anon;
+select runner_chronicle_send('codigo-valorador-dos-02', '2026-04-03|ia sin saldo', 'Carrera IA 3', '2026-04-03', 'Cronica sin saldo', null, null);
+select runner_chronicle_send('codigo-valorador-dos-02', '2026-04-04|ia caducada', 'Carrera IA 4', '2026-04-04', 'Cronica caducada', null, null);
+select runner_chronicle_send('codigo-valorador-dos-02', '2026-04-05|ia sin red', 'Carrera IA 5', '2026-04-05', 'Cronica sin red', null, null);
+select pg_temp.expect_fail($q$select chronicle_ai_collect_all()$q$, 'ia: el anónimo no puede lanzar la recogida interna');
+reset role;
+set role authenticated;
+select pg_temp.expect_fail($q$select chronicle_ai_collect_all()$q$, 'ia: un usuario autenticado tampoco puede lanzar la recogida interna');
+reset role;
+insert into net._http_response select ai_req, 400, '{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low"}}', null from chronicle_posts where race_key = '2026-04-03|ia sin saldo';
+insert into net._http_response select ai_req, null, null, 'Timeout of 60000 ms reached' from chronicle_posts where race_key = '2026-04-05|ia sin red';
+update chronicle_posts set ai_at = now() - interval '7 hours' where race_key = '2026-04-04|ia caducada';
+select pg_temp.check(chronicle_ai_collect_all() = 3, 'ia: la recogida automática (pg_cron) recoge sin que nadie abra la app');
+select pg_temp.check((select ai_state = 'error' and ai_error = 'HTTP 400: Your credit balance is too low' from chronicle_posts where race_key = '2026-04-03|ia sin saldo'), 'ia: error de la API con código y mensaje');
+select pg_temp.check((select ai_state = 'error' and ai_error like 'sin respuesta%' from chronicle_posts where race_key = '2026-04-04|ia caducada'), 'ia: respuesta caducada (más de 30 min sin ella) queda como error con motivo');
+select pg_temp.check((select ai_state = 'error' and ai_error = 'sin conexión: Timeout of 60000 ms reached' from chronicle_posts where race_key = '2026-04-05|ia sin red'), 'ia: fallo de red con su motivo');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select admin_chronicle_ai_retry(id) from chronicle_posts where race_key = '2026-04-03|ia sin saldo';
+select pg_temp.check((select ai_state = 'pendiente' and ai_error is null from chronicle_posts where race_key = '2026-04-03|ia sin saldo'), 'ia: al reintentar se borra el motivo anterior');
+select set_config('request.jwt.claim.sub', '', false);
+reset role;
 -- los datos de la carrera y del resultado viajan con la crónica
 insert into vault.decrypted_secrets values ('anthropic_key', 'sk-test-123');
 insert into races (id, name, date, place, province, modality, km, elevation) values ('00000000-0000-0000-0000-0000000000d1', 'Carrera Datos', '2026-05-01', 'Lleida', 'Lleida', 'BTT', 70, 1200);
