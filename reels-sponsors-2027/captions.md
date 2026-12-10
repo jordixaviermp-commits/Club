@@ -67,7 +67,7 @@ Pedal Store Barbastro (Calle Graus 54): tienda, taller especializado, montaje de
 
 🦷 @clinicafuentesyrossellomonzon sigue con nosotros en 2027.
 
-Salud y estética dental en Monzón (Calle Calvario, 10), con la última tecnología y trato cercano. Gracias por apoyar nuestro proyecto deportivo. 💙🚴
+Salud y estética dental en Monzón (Calle Calvario, 10), con la última tecnología y trato cercano. 📩 monzon@dentalfuentesyrossello.com · 974 401 754. Gracias por apoyar nuestro proyecto deportivo. 💙🚴
 
 #SeguimosJuntos2027 #ClubCiclistaMonzón #Monzón #Huesca #Ciclismo #Patrocinadores
 

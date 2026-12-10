@@ -43,7 +43,7 @@ Gracias por cuidar de nuestras bicis. 💙🚴
 ## 07 · Fuentes & Rosselló
 🦷 @clinicafuentesyrossellomonzon sigue con nosotros en 2027.
 Cuidan de tu salud y estética dental en Monzón, en una clínica hecha para que te sientas como en casa.
-Última tecnología, sin necesidad de desplazarte · fuentesrossellomonzon.com · 974 401 754.
+Última tecnología, sin necesidad de desplazarte · fuentesrossellomonzon.com · 974 401 754 · monzon@dentalfuentesyrossello.com.
 Gracias por cuidar de nuestra sonrisa y de nuestro proyecto. 💙
 
 ## 08 · Talleres Blanco

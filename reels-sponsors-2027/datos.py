@@ -74,7 +74,7 @@ REELS = [
             "Una clínica hecha para que te sientas como en casa",
             "Última tecnología, sin necesidad de desplazarte",
         ],
-        caption="🦷 @clinicafuentesyrossellomonzon sigue con nosotros en 2027.\n\nSalud y estética dental en Monzón (Calle Calvario, 10), con la última tecnología y trato cercano. Gracias por apoyar nuestro proyecto deportivo. 💙🚴",
+        caption="🦷 @clinicafuentesyrossellomonzon sigue con nosotros en 2027.\n\nSalud y estética dental en Monzón (Calle Calvario, 10), con la última tecnología y trato cercano. 📩 monzon@dentalfuentesyrossello.com · 974 401 754. Gracias por apoyar nuestro proyecto deportivo. 💙🚴",
     ),
     dict(
         clave="talleresblanco", nombre="TALLERES BLANCO", etiqueta="Renault · Dacia · 60 años en Monzón",
