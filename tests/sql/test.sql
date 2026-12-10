@@ -1571,6 +1571,12 @@ select pg_temp.check((:'hc'::jsonb) ? 'resultados_sospechosos' and (:'hc'::jsonb
 reset role;
 update results set time_seconds = 150 where id = (select id from results where dnf = false limit 1);
 set role anon;
+reset role;
+insert into ig_snapshots (kind, key, data) values ('day', to_char(current_date - 5, 'YYYY-MM-DD'), '{"views":1,"reach":1}'), ('day', to_char(current_date - 3, 'YYYY-MM-DD'), '{"views":1}')
+  on conflict (kind, key) do update set data = excluded.data;
+set role anon;
+select pg_temp.check(coalesce((health_report()->'instagram'->'huecos') @> to_jsonb(current_date - 4), false), 'vigilancia: detecta un día sin estadísticas de Instagram');
+select pg_temp.check(coalesce((health_report()->'instagram'->'dias_incompletos') @> to_jsonb(current_date - 3), false), 'vigilancia: detecta un día de Instagram a medias (sin alcance)');
 select pg_temp.check((select coalesce(bool_or(x->>'problema' like 'tiempo de 150 s%'), false) from jsonb_array_elements(health_report()->'resultados_sospechosos') x), 'vigilancia: detecta un tiempo de 2 min 30 s (horas puestas como minutos)');
 select set_config('request.headers', '{}', false);
 reset role;
