@@ -24,7 +24,7 @@ Gracias por defender también nuestros colores. 💙🚴
 ## 04 · Seguimos juntos (todos los sponsors)
 🚲 Seguimos juntos en 2027.
 Gracias a @hinacoinmobiliaria @huescalamagia @pratsadvocats @logicinca @pedal_store_
-y a @clinicafuentesyrossellomanacor @renaultmonzon @superaltoaragon @alumbraenergia
+y a @clinicafuentesyrossellomonzon @renaultmonzon @superaltoaragon @alumbraenergia
 por seguir apoyando nuestro proyecto deportivo.
 Sin vosotros no habría equipo. 💙
 
@@ -41,9 +41,9 @@ Taller especializado, montaje a medida, bicis de prueba y alquiler · 974 31 26 
 Gracias por cuidar de nuestras bicis. 💙🚴
 
 ## 07 · Fuentes & Rosselló
-🦷 @clinicafuentesyrossellomanacor sigue con nosotros en 2027.
-Cuidan de tu salud y estética dental en una clínica hecha para que te sientas como en casa.
-Última tecnología, sin necesidad de desplazarte · 974 401 754.
+🦷 @clinicafuentesyrossellomonzon sigue con nosotros en 2027.
+Cuidan de tu salud y estética dental en Monzón, en una clínica hecha para que te sientas como en casa.
+Última tecnología, sin necesidad de desplazarte · fuentesrossellomonzon.com · 974 401 754.
 Gracias por cuidar de nuestra sonrisa y de nuestro proyecto. 💙
 
 ## 08 · Talleres Blanco

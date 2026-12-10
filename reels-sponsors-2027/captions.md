@@ -37,7 +37,7 @@ Un despacho que defiende a sus clientes en toda España y que sigue defendiendo 
 
 🚲 Seguimos juntos en 2027.
 
-Gracias a @hinacoinmobiliaria @huescalamagia @pratsadvocats @logicinca @pedal_store_ @clinicafuentesyrossellomanacor @renaultmonzon @superaltoaragon @alumbraenergia por seguir apoyando nuestro proyecto deportivo. Sin vosotros no habría equipo. 💙
+Gracias a @hinacoinmobiliaria @huescalamagia @pratsadvocats @logicinca @pedal_store_ @clinicafuentesyrossellomonzon @renaultmonzon @superaltoaragon @alumbraenergia por seguir apoyando nuestro proyecto deportivo. Sin vosotros no habría equipo. 💙
 
 #SeguimosJuntos2027 #ClubCiclistaMonzón #Monzón #Huesca #Ciclismo #Patrocinadores
 
@@ -65,9 +65,9 @@ Pedal Store Barbastro (Calle Graus 54): tienda, taller especializado, montaje de
 
 ## 07 · Fuentes & Rosselló  —  `videos/07-fuentesrossello.mp4`
 
-🦷 @clinicafuentesyrossellomanacor sigue con nosotros en 2027.
+🦷 @clinicafuentesyrossellomonzon sigue con nosotros en 2027.
 
-Salud y estética dental en Manacor y Monzón, con la última tecnología y trato cercano. Gracias por apoyar nuestro proyecto deportivo. 💙🚴
+Salud y estética dental en Monzón (Calle Calvario, 10), con la última tecnología y trato cercano. Gracias por apoyar nuestro proyecto deportivo. 💙🚴
 
 #SeguimosJuntos2027 #ClubCiclistaMonzón #Monzón #Huesca #Ciclismo #Patrocinadores
 

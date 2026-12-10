@@ -43,7 +43,7 @@ REELS = [
             "Talleres Blanco · Altoaragón · Alumbra Energía",
         ],
         titulo_hechos="Siguen con nosotros", nombre_cierre="A TODOS LOS SPONSORS",
-        caption="🚲 Seguimos juntos en 2027.\n\nGracias a @hinacoinmobiliaria @huescalamagia @pratsadvocats @logicinca @pedal_store_ @clinicafuentesyrossellomanacor @renaultmonzon @superaltoaragon @alumbraenergia por seguir apoyando nuestro proyecto deportivo. Sin vosotros no habría equipo. 💙",
+        caption="🚲 Seguimos juntos en 2027.\n\nGracias a @hinacoinmobiliaria @huescalamagia @pratsadvocats @logicinca @pedal_store_ @clinicafuentesyrossellomonzon @renaultmonzon @superaltoaragon @alumbraenergia por seguir apoyando nuestro proyecto deportivo. Sin vosotros no habría equipo. 💙",
     ),
     dict(
         clave="logicinca", nombre="LOGICINCA", etiqueta="Logística integral · Monzón",
@@ -67,14 +67,14 @@ REELS = [
         nota="Datos de la tienda según la ficha de Pedal Store en la Asociación de Empresarios de Guara y su web; fotos de esa misma ficha.",
     ),
     dict(
-        clave="fuentesrossello", nombre="FUENTES & ROSSELLÓ", etiqueta="Clínica dental · Manacor y Monzón",
-        handle="@clinicafuentesyrossellomanacor", contacto="clinicafuentesrossello.com · 974 401 754", acento=(30, 140, 150),
+        clave="fuentesrossello", nombre="FUENTES & ROSSELLÓ", etiqueta="Clínica dental · Monzón",
+        handle="@clinicafuentesyrossellomonzon", contacto="fuentesrossellomonzon.com · 974 401 754", acento=(30, 140, 150),
         hechos=[
             "Cuidamos de tu salud y estética dental",
             "Una clínica hecha para que te sientas como en casa",
             "Última tecnología, sin necesidad de desplazarte",
         ],
-        caption="🦷 @clinicafuentesyrossellomanacor sigue con nosotros en 2027.\n\nSalud y estética dental en Manacor y Monzón, con la última tecnología y trato cercano. Gracias por apoyar nuestro proyecto deportivo. 💙🚴",
+        caption="🦷 @clinicafuentesyrossellomonzon sigue con nosotros en 2027.\n\nSalud y estética dental en Monzón (Calle Calvario, 10), con la última tecnología y trato cercano. Gracias por apoyar nuestro proyecto deportivo. 💙🚴",
     ),
     dict(
         clave="talleresblanco", nombre="TALLERES BLANCO", etiqueta="Renault · Dacia · 60 años en Monzón",
