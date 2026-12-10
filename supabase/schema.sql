@@ -3068,6 +3068,18 @@ begin
 
   -- 2. Estadísticas de Instagram: la captura de las 23:37 tiene que haber guardado algo en las últimas 30 h
   out := out || jsonb_build_object('instagram_ultima_captura', (select max(captured_at) from ig_snapshots where kind in ('day', 'account')));
+  -- 2b. Estadísticas completas para el resumen de fin de año: un día por fila «day», sin huecos ni días a medias.
+  --      La captura diaria repasa los últimos 4 días: un hueco más antiguo ya no se rellena solo (instagram_captura.py --days N).
+  out := out || jsonb_build_object('instagram', (
+    with d as (select key::date k, data from ig_snapshots where kind = 'day' and key ~ '^\d{4}-\d{2}-\d{2}$')
+    select jsonb_build_object(
+      'primer_dia', (select min(k) from d),
+      'ultimo_dia', (select max(k) from d),
+      'huecos', coalesce((select jsonb_agg(g::date order by g) from generate_series((select min(k) from d), hoy - 1, interval '1 day') g
+                          where not exists (select 1 from d where d.k = g::date)), '[]'),
+      'dias_incompletos', coalesce((select jsonb_agg(k order by k) from d where k >= hoy - 30 and k < hoy - 1 and not (data ? 'views' and data ? 'reach')), '[]'),
+      'ultima_cuenta', (select max(key) from ig_snapshots where kind = 'account'),
+      'ultima_audiencia', (select max(key) from ig_snapshots where kind = 'audience'))));
 
   -- 3. Historias: carreras de mañana con inscritos (toca historia «previa» hoy a las 10:17)
   out := out || jsonb_build_object('carreras_manana_con_inscritos', coalesce((select jsonb_agg(jsonb_build_object('carrera', g.name, 'fecha', g.date, 'inscritos', n)) from (

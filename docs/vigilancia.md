@@ -8,6 +8,11 @@ Se ejecuta a las 10:47 para ir **después** de la historia de Instagram de las 1
 
 ## Qué mira
 
+Lo primero son las **tres tareas automáticas**: estadísticas de Instagram, crónicas e historias. Un día de estadísticas que falte
+descuadra el resumen de fin de año. La captura de cada noche repasa los últimos 4 días, así que un hueco más antiguo **no se rellena solo**:
+hay que pedir a Claude `instagram_captura.py --days N` (ver `docs/instagram-captura.md`).
+
+
 | Qué | De dónde | Gravedad |
 |---|---|---|
 | Base de datos despierta y la credencial de las tareas vale | `health_report()` responde | 🔴 |
@@ -16,7 +21,8 @@ Se ejecuta a las 10:47 para ir **después** de la historia de Instagram de las 1
 | Crónicas aprobadas («lista») que llevan más de 4 h sin salir en Instagram | `chronicle_posts` | 🔴 |
 | Crónicas enviadas hace más de 7 días sin revisar | `chronicle_posts` | 🟡 |
 | Historia «previa» de cada carrera de mañana con inscritos: consta como publicada | `historias/registro.json` (rama `claude/historias-instagram`) | 🔴 |
-| La captura de estadísticas de Instagram se hizo en las últimas 30 h | `ig_snapshots` | 🔴 |
+| **Estadísticas de Instagram completas para el resumen de fin de año:** el último día guardado es ayer y no falta ningún día desde el primero | `ig_snapshots` (sección `instagram` del informe) | 🔴 |
+| Días guardados a medias (sin reproducciones o alcance) y seguidores/audiencia sin actualizar | `ig_snapshots` | 🟡 |
 | Token de Instagram (Meta) responde | `graph.facebook.com` | 🔴 |
 | Tareas programadas de Claude (historias, crónicas, estadísticas…): la última ejecución acabó bien y su resumen no trae «ERROR» ni «FALLIDA» | `list_triggers` + `list_events` | 🔴 |
 | Tareas internas de la base (pg_cron) sin fallos ni apagadas | `cron.job_run_details` | 🔴 |
@@ -30,7 +36,7 @@ GitHub Pages acabó bien. El saldo de la API de Claude no tiene una consulta dir
 
 ## SQL (ya aplicado el 10/12/2026)
 
-`supabase/cambios/2026-12-30-vigilancia.sql`: `health_report()` y `health_ai_ping()`. Solo funcionan con la cabecera secreta `x-ig-token`
+`supabase/cambios/2026-12-30-vigilancia.sql` y `2026-12-31-vigilancia-instagram.sql` (sección `instagram`): `health_report()` y `health_ai_ping()`. Solo funcionan con la cabecera secreta `x-ig-token`
 (la misma de las tareas de Instagram, la pone el proxy de Claude); sin ella, nadie ve nada.
 
 ## Avisos ya conocidos
