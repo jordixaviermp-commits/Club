@@ -1,37 +1,11 @@
 {
- "updated_at": "2026-12-07T05:38:04.158Z",
+ "updated_at": "2026-12-10T06:04:51.663Z",
  "sources": {
   "FCC": "https://www.ciclisme.cat/calendari/tot",
   "FAC": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
  },
  "errors": [],
  "races": [
-  {
-   "source": "FCC",
-   "date": "2026-12-08",
-   "name": "Trofeu Ciutat de Manresa de Ciclocròs",
-   "place": "Manresa",
-   "province": "Barcelona",
-   "country": "España",
-   "modality": "Ciclocross",
-   "discipline": "Ciclocròs · CX",
-   "kind": "Competición",
-   "info": "Copa Catalana Ciclocròs",
-   "url": "https://www.ciclisme.cat/cursa/ciclocros/trofeu-ciutat-de-manresa-de-ciclocros"
-  },
-  {
-   "source": "FCC",
-   "date": "2026-12-08",
-   "name": "TROFEU CIUTAT DE MANRESA DE CICLOCRÒS - Promoció",
-   "place": "Manresa",
-   "province": "Barcelona",
-   "country": "España",
-   "modality": "Ciclocross",
-   "discipline": "Ciclocròs · Promoció",
-   "kind": "Competición",
-   "info": "Copa Catalana Ciclocròs",
-   "url": "https://www.ciclisme.cat/cursa/ciclocros/trofeu-ciutat-de-manresa-de-ciclocros-promocio"
-  },
   {
    "source": "FCC",
    "date": "2026-12-12",
@@ -226,6 +200,19 @@
    "kind": "Competición",
    "info": "",
    "url": "https://www.ciclisme.cat/cursa/bmx/xvi-bmxmas"
+  },
+  {
+   "source": "FCC",
+   "date": "2026-12-20",
+   "name": "XVI BMXMAS - New Commers",
+   "place": "Terrassa",
+   "province": "Barcelona",
+   "country": "España",
+   "modality": "Otra",
+   "discipline": "BMX · Circuit",
+   "kind": "Ocio",
+   "info": "",
+   "url": "https://www.ciclisme.cat/cursa/bmx/xvi-bmxmas-new-commers"
   },
   {
    "source": "FCC",
