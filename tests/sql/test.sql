@@ -1553,4 +1553,25 @@ update clothing_lines set is_open = true, campaign = '2028' where line = 'equipo
 select pg_temp.check(jsonb_array_length(runner_clothing('codigo-valorador-uno-01')->'orders') = 1, 'ropa: al cambiar la campaña, el pedido de equipo anterior ya no sale (se guarda)');
 select pg_temp.check((select count(*) from clothing_orders where line = 'equipo') = 1, 'ropa: el pedido anterior sigue guardado');
 update clothing_lines set campaign = '2027' where line = 'equipo';
+-- Vigilancia diaria (health_report / health_ai_ping)
+reset role;
+select token as hctok from ig_secret \gset
+set role anon;
+select set_config('request.jwt.claim.sub', '', false);
+select set_config('request.headers', '{}', false);
+select pg_temp.expect_fail('select health_report()', 'vigilancia: sin token no se ve el informe');
+select pg_temp.expect_fail('select health_ai_ping()', 'vigilancia: sin token no se prueba la clave');
+select set_config('request.headers', '{"x-ig-token":"falso"}', false);
+select pg_temp.expect_fail('select health_report()', 'vigilancia: token falso rechazado');
+select set_config('request.headers', json_build_object('x-ig-token', :'hctok')::text, false);
+select health_ai_ping() as hcping \gset
+select pg_temp.check(:'hcping' in ('lanzada', 'sin_clave'), 'vigilancia: la prueba de la clave se lanza');
+select health_report() as hc \gset
+select pg_temp.check((:'hc'::jsonb) ? 'resultados_sospechosos' and (:'hc'::jsonb) ? 'claude_api' and (:'hc'::jsonb) ? 'cron_base', 'vigilancia: el informe trae todas las secciones');
+reset role;
+update results set time_seconds = 150 where id = (select id from results where dnf = false limit 1);
+set role anon;
+select pg_temp.check((select coalesce(bool_or(x->>'problema' like 'tiempo de 150 s%'), false) from jsonb_array_elements(health_report()->'resultados_sospechosos') x), 'vigilancia: detecta un tiempo de 2 min 30 s (horas puestas como minutos)');
+select set_config('request.headers', '{}', false);
+reset role;
 \echo TODAS LAS PRUEBAS SQL OK
