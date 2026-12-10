@@ -171,3 +171,10 @@ where r.race_id = ra.id and r.runner_id = ru.id and r.general_position is null
   and ra.name = 'DESPEÑACERA' and ra.date = '2026-10-17' and ru.name = 'Dani Díaz';
 
 commit;
+
+-- 4) (Hecho después, una sola vez) Campeonato de Cataluña XCM del 17/05 estaba duplicado:
+--    «Campeonato Cataluña BTT» (Iván) se fusiona en «Open Maxxis Marathon Castelldans (Campionat de Catalunya)» (David).
+-- update results set race_id = '0c82fdb6-627c-4abb-b297-1056e4df1b4f' where race_id = 'a6deac8b-a53f-484f-8c27-170dd58001ff';
+-- update chronicles set race_key = '2026-05-17|open maxxis marathon castelldans (campionat de catalunya)' where race_key = '2026-05-17|campeonato cataluna btt';
+-- delete from social_posts where key = 'res|2026-05-17|campeonato cataluna btt';
+-- delete from races where id = 'a6deac8b-a53f-484f-8c27-170dd58001ff';
