@@ -716,8 +716,9 @@ def b_fuentes(r):
         It(txt("Gracias", fnt("bi", 210, "bi"), TEAL, 960), 540, 430, t0, anim="up"),
         It(txt(wrap(MENSAJE, fnt("Medium", 56), 820), fnt("Medium", 56), INK, 960, lh=1.2), 540, 740, t0 + 0.5, anim="up"),
         It(pill(r["handle"], fnt("ExtraBold", 40), TEAL + (255,), BLANCO, 36, 18), 540, 990, t0 + 1.0, anim="pop"),
-        It(txt(r["contacto"], fnt("Medium", 42), INK, 960), 540, 1110, t0 + 1.4, anim="fade"),
-        It(sello(INK, TEAL), 220, 1260, t0 + 1.8, anim="up", cx=False),
+        It(txt(r["contacto"], fnt("Medium", 42), INK, 960), 540, 1100, t0 + 1.4, anim="fade"),
+        It(txt("monzon@dentalfuentesyrossello.com", fnt("Medium", 40), INK, 960), 540, 1165, t0 + 1.6, anim="fade"),
+        It(sello(INK, TEAL), 220, 1280, t0 + 1.8, anim="up", cx=False),
         It(logo_card("fuentesrossello", 460, 190, outline=TEAL + (255,)), 540, 1400, t0 + 0.6, anim="pop"),
     ]
     return D, runner(bg, items, pre=pre), 4.5
