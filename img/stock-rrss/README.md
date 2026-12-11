@@ -20,11 +20,14 @@ Material para generar las historias del perfil de Instagram del club.
 | `fran-valenzuela/listas/fran-valenzuela-entrenamiento.jpg` | Fran en entrenamiento, él solo (se retiró al segundo ciclista, que no es del equipo). Recorte sobre fondo desenfocado de la propia foto. Para anunciar carreras y carteles de carretera. Primer plano algo movido: no ampliar. |
 | `genericas-carretera/listas/carretera-generica-orbea-maillot-logicinca.jpg` | Genérica de carretera sin corredor concreto. Maillot de organización (no del equipo): solo para historias (son temporales), no para posts fijos. |
 | `ivan/listas/ivan-xco-dorsal70.jpg` | Ivan, MTB (dorsal 70). Recorte 9:16 ampliado ~1,8x. |
+| `jordi-miarnau/listas/jordi-miarnau-xco-dorsal81-bajada.jpg` | Jordi Miarnau, MTB (dorsal 81), bajando con tierra. Original de solo 800x533: el recorte 9:16 se amplía ~3,6x, queda blando. |
+| `jordi-miarnau/listas/jordi-miarnau-xco-dorsal81-grupo.jpg` | Jordi Miarnau, MTB (dorsal 81), primer plano en el grupo. Detrás va otro corredor con maillot del equipo; en el borde izquierdo asoma un brazo y una pierna de otro ciclista. Original de 533x800: se amplía ~2,4x. |
 | `marc-jarne/listas/marc-jarne-xco-dorsal016.jpg` | Marc Jarne, MTB (dorsal 016). Pose muy ancha: no cabe en un recorte 9:16 sin cortarle el brazo, así que va la foto limpia sobre fondo desenfocado. |
 | `marcal-tarragona/listas/marcal-tarragona-carretera.jpg` | Marçal Tarragona, carretera. Fondo de cielo liso, ideal para poner texto. Recorte 9:16 ampliado ~1,8x. |
 | `miquel-llaudet/listas/miquel-llaudet-xco.jpg` | Miquel Llaudet, MTB. Recorte 9:16 ampliado ~1,8x. |
 
 ## Pendiente
 
+- Jordi Miarnau: las dos fotos vienen en baja resolución (800 px). Si hay originales, sustituirlas.
 - Ivan: solo se conoce el nombre de pila. Si tiene apellido, renombrar la carpeta.
 - Las fotos de Ivan, Marc, Miquel y Marçal proceden de capturas de Instagram (1080x1080): la ampliación a 1080x1920 pierde algo de nitidez. Si hay originales, sustituirlos.
