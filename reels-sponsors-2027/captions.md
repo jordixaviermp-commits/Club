@@ -94,9 +94,11 @@ Producto fresco, de calidad y #decerca desde hace más de 100 años. Gracias por
 
 ⚡ @alumbraenergia sigue con nosotros en 2027.
 
-Autoconsumo solar y luz 100 % renovable, también aquí en Monzón. Gracias por darnos energía para seguir pedaleando. 💙🚴
+Luz 100 % verde y autoconsumo solar para casas, empresas y parques: de las placas con batería de alumbra Conecta a BaterIA, la fotovoltaica para quien no tiene tejado, y proyectos aquí al lado, como el parque solar El Cascabel (Monzón) y la planta de Litera Meat (Binéfar). Gracias por darnos energía para seguir pedaleando. 💙🚴
 
 #SeguimosJuntos2027 #ClubCiclistaMonzón #Monzón #Huesca #Ciclismo #Patrocinadores
+
+> ⚠️ Cifras de su web (alumbraenergia.es, 12/2026): precios sin IVA, «−30 % de la factura» y «IRPF hasta el 60 %» son afirmaciones de Alumbra y dependen de cada caso; confirmadlas con ellos antes de publicar.
 
 
 ## 11 · Súmate En 2028  —  `videos/11-sumate2028.mp4`

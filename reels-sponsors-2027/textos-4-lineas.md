@@ -60,8 +60,8 @@ Gracias por ayudarnos a llegar a meta con energía. 💙🚴
 
 ## 10 · Alumbra Energía
 ☀️ @alumbraenergia sigue con nosotros en 2027.
-Placas solares llave en mano: instalación y mantenimiento, con 10 años de garantía en inversores y 25 en paneles.
-Para empresas, Alumbra SinInversión: 0 € de inversión y la instalación se paga con el ahorro · 900 908 885.
+Luz 100 % verde y autoconsumo solar para casas, empresas y parques: placas con batería (alumbra Conecta), BaterIA para quien no tiene tejado y SinInversión para empresas.
+Proyectos aquí al lado: el parque solar El Cascabel (Monzón, 3,07 MWp) y la planta de Litera Meat (Binéfar, 4,79 MWp) · alumbraenergia.es · 900 908 885.
 Gracias por darle energía a nuestro equipo. 💙
 
 ## 11 · Súmate en 2028 (captación de sponsors)

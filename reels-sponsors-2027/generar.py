@@ -830,12 +830,11 @@ def b_altoaragon(r):
 
 # ------------------------------------------------------------------ 10 ALUMBRA · energía
 def b_alumbra(r):
-    D = 12.4
+    D = 27.6
     NAR, MOR = (244, 112, 28), (104, 40, 146)
     base = grad(W, H, NAR, MOR, diag=True).convert("RGBA")
-    solar = foto("alumbra", "1")
-    DI = 400
     ORG = (930, 330)
+    CREMA = (255, 240, 214)
 
     def bg(t):
         img = base.copy()
@@ -851,57 +850,78 @@ def b_alumbra(r):
         img.alpha_composite(ov)
         return img.convert("RGB")
 
-    def anillo(p, num, lab):
-        S, lado = 2, 300
-        lay = Image.new("RGBA", (lado * S, lado * S), (0, 0, 0, 0))
-        d = ImageDraw.Draw(lay)
-        box = (16 * S, 16 * S, (lado - 16) * S, (lado - 16) * S)
-        d.arc(box, 0, 360, fill=(255, 255, 255, 70), width=26 * S)
-        if p > 0.001:
-            d.arc(box, -90, -90 + 360 * p, fill=(255, 255, 255, 255), width=26 * S)
-        lay = lay.resize((lado, lado), Image.LANCZOS)
-        lay.alpha_composite(txt(num, fnt("Black", 112), BLANCO, lado), (0, 70))
-        lay.alpha_composite(txt(lab, fnt("Bold", 34), BLANCO, lado), (0, 186))
-        return lay
+    # fotos de su web: (nombre, x, y, w, h, t0, t1)
+    fotos = [("hogar", 100, 420, 880, 520, 3.9, 9.0), ("bateria", 100, 420, 880, 400, 9.3, 14.7),
+             ("parque", 100, 420, 880, 500, 14.9, 20.4), ("industria", 100, 420, 880, 500, 17.9, 23.3)]
+    ph = {n: foto("alumbra", n) for n, *_ in fotos}
+    mk = {n: rmask(w, h, 44) for n, x, y, w, h, *_ in fotos}
 
     def pre(img, t):
-        if 0.7 <= t <= 10.0:
-            a = c01((t - 0.7) / 0.5) * (1 - c01((t - 9.6) / 0.4))
-            s = max(40, int(DI * (0.5 + 0.5 * eb((t - 0.7) / 0.8))))
-            im = kb(solar, DI, DI, t, D, 1.0, 1.2).resize((s, s), Image.BILINEAR)
-            lay = Image.new("RGBA", (s + 24, s + 24), (0, 0, 0, 0))
-            ImageDraw.Draw(lay).ellipse((0, 0, s + 23, s + 23), fill=(255, 255, 255, 255))
-            lay.paste(im, (12, 12), omask(s))
-            paste(img, lay, 540 - (s + 24) / 2, 812 - (s + 24) / 2 + 10 * math.sin(t * 1.5), a)
-        if 3.0 <= t <= 7.0:
-            a = c01((t - 3.0) / 0.4) * (1 - c01((t - 6.6) / 0.4))
-            p = eo((t - 3.2) / 1.4)
-            paste(img, anillo(p, "%d" % int(25 * p + 0.5), "paneles"), 110, 1250, a)
-            paste(img, anillo(p, "%d" % int(10 * p + 0.5), "inversores"), 670, 1250, a)
-        if 7.2 <= t <= 10.1:
-            a = c01((t - 7.2) / 0.4) * (1 - c01((t - 9.7) / 0.4))
-            p = eo((t - 7.5) / 1.6)
-            lay = Image.new("RGBA", (900, 150), (0, 0, 0, 0))
-            d = ImageDraw.Draw(lay)
-            for i in range(10):
-                x = i * 90
-                d.rounded_rectangle((x, 20, x + 76, 130), radius=14, outline=(255, 255, 255, 255), width=5,
-                                    fill=(255, 255, 255, 255) if i < p * 10 else (255, 255, 255, 30))
-            paste(img, lay, 90, 1400, a)
+        for n, x, y, w, h, t0, t1 in fotos:
+            if t < t0 or t > t1 + 0.4:
+                continue
+            a = c01((t - t0) / 0.5) * (1 - c01((t - t1) / 0.4))
+            dy = 60 * (1 - eo((t - t0) / 0.7))
+            lay = Image.new("RGBA", (w + 16, h + 16), (255, 255, 255, 255))
+            lay = rr(w + 16, h + 16, (255, 255, 255, 255), 52)
+            lay.paste(kb(ph[n], w, h, t - t0, t1 - t0 + 1, 1.0, 1.1), (8, 8), mk[n])
+            paste(img, lay, x - 8, y - 8 + dy, a)
 
-    items = [
-        It(txt(["ALUMBRA", "ENERGÍA"], fnt("Black", 118), BLANCO, 960, lh=0.98, sombra=((60, 10, 90, 150), 5, 6)), 540, 250, 0.1, 10.0, anim="up"),
-        It(txt(r["etiqueta"], fnt("SemiBold", 40), BLANCO, 960), 540, 520, 0.5, 10.0, anim="fade"),
-        It(txt(wrap(r["hechos"][0], fnt("Bold", 50), 840), fnt("Bold", 50), BLANCO, 960, lh=1.18), 540, 1050, 1.6, 6.8, anim="up"),
-        It(txt("años de garantía", fnt("Black", 50), BLANCO, 960), 540, 1180, 3.0, 6.8, anim="fade"),
-        It(txt("Alumbra SinInversión · para empresas", fnt("Bold", 46), BLANCO, 960), 540, 1060, 7.3, 10.0, anim="up"),
-        It(txt("0 €", fnt("Black", 170), BLANCO, 960, sombra=((60, 10, 90, 140), 5, 6)), 540, 1130, 7.5, 10.0, anim="slam"),
-        It(txt("de inversión: se paga con el ahorro", fnt("SemiBold", 40), BLANCO, 960), 540, 1325, 8.0, 10.0, anim="fade"),
+    def tx(s, peso, tam, col=BLANCO, w=960, **k):
+        f = fnt(peso, tam)
+        return txt(wrap(s, f, w - 40) if isinstance(s, str) else s, f, col, w, **k)
+
+    sh = ((60, 10, 90, 150), 5, 6)
+    chip = lambda s, t, w=900: plate(s, fnt("Bold", 40), MOR, BLANCO + (255,), w, r=44, align="c", px=26, py=16)
+    items = []
+    # 1 · presentación
+    items += [
+        It(logo_card("alumbra", 600, 240, pad=16), 540, 330, 0.1, 3.7, anim="pop"),
+        It(tx(["ENERGÍA SOLAR", "Y LUZ 100 % VERDE"], "Black", 100, lh=1.0, sombra=sh), 540, 690, 0.5, 3.7, anim="up"),
+        It(tx("Hogares · Empresas · Parques solares", "SemiBold", 46), 540, 1010, 1.0, 3.7, anim="fade"),
+        It(tx("+20.000", "Black", 170, sombra=sh), 540, 1170, 1.5, 3.7, anim="slam"),
+        It(tx("usuarios ya tienen su luz con Alumbra · 4,6 en Google", "SemiBold", 44), 540, 1410, 1.9, 3.7, anim="up"),
     ]
-    items += cierre(r, 10.1, 500, fnt("Black", 210), fnt("SemiBold", 54), BLANCO, BLANCO, BLANCO + (255,), MOR, BLANCO, BLANCO,
+    # 2 · hogares
+    items += [
+        It(pill("PARA TU CASA", fnt("ExtraBold", 40), BLANCO + (255,), MOR, 40, 14), 540, 300, 3.8, 9.0, anim="pop"),
+        It(tx("alumbra Conecta", "Black", 96, sombra=sh), 540, 965, 4.3, 9.0, anim="up"),
+        It(tx("Placas solares + batería incluida", "SemiBold", 48), 540, 1080, 4.7, 9.0, anim="fade"),
+        It(tx("desde 5.900 €", "Black", 124, sombra=sh), 540, 1155, 5.1, 9.0, anim="slam"),
+        It(tx("+ IVA · 8 paneles · 4,76 kWp", "Medium", 40), 540, 1310, 5.5, 9.0, anim="fade"),
+        It(chip("Deducción de hasta el 60 % en el IRPF", 0), 540, 1395, 6.3, 9.0, anim="left"),
+        It(chip("Bonificación del IBI según tu ayuntamiento", 0), 540, 1490, 6.9, 9.0, anim="right"),
+    ]
+    # 3 · batería
+    items += [
+        It(pill("SIN TEJADO · SIN PLACAS", fnt("ExtraBold", 40), BLANCO + (255,), MOR, 40, 14), 540, 300, 9.3, 14.7, anim="pop"),
+        It(tx("BaterIA SGI", "Black", 104, sombra=sh), 540, 860, 9.6, 14.7, anim="up"),
+        It(tx("Fotovoltaica para los que no tienen tejado", "Bold", 46), 540, 985, 10.0, 14.7, anim="fade"),
+        It(chip("1 · Se carga cuando la luz es barata", 0), 540, 1140, 10.4, 12.5, anim="left"),
+        It(chip("2 · La usa tu casa cuando el precio sube", 0), 540, 1255, 11.0, 12.5, anim="right"),
+        It(chip("3 · Respaldo si se va la luz", 0), 540, 1370, 11.6, 12.5, anim="left"),
+        It(tx("−30 %", "Black", 230, sombra=sh), 540, 1100, 12.8, 14.7, anim="slam"),
+        It(tx("en tu factura de la luz*", "Bold", 54), 540, 1370, 13.1, 14.7, anim="up"),
+        It(tx("BaterIA desde 2.556 € antes de descuentos", "Medium", 38), 540, 1470, 13.3, 14.7, anim="fade"),
+        It(tx("*Según Alumbra Energía", "Medium", 32, col=CREMA), 540, 1540, 13.4, 14.7, anim="fade"),
+    ]
+    # 4 · empresas y parques
+    items += [
+        It(pill("EN NUESTRA TIERRA", fnt("ExtraBold", 40), BLANCO + (255,), MOR, 40, 14), 540, 300, 14.9, 23.3, anim="pop"),
+        It(tx("Parque solar El Cascabel", "Bold", 58), 540, 965, 15.2, 17.6, anim="up"),
+        It(tx("3,07 MWp", "Black", 190, sombra=sh), 540, 1055, 15.4, 17.6, anim="slam"),
+        It(tx("Monzón · 203 seguidores solares", "Medium", 44), 540, 1295, 15.8, 17.6, anim="fade"),
+        It(tx("Litera Meat · Binéfar", "Bold", 58), 540, 965, 17.9, 20.4, anim="up"),
+        It(tx("4,79 MWp", "Black", 190, sombra=sh), 540, 1055, 18.1, 20.4, anim="slam"),
+        It(tx("sobre suelo · el centro cubre el 40 % de su consumo con sol propio", "Medium", 42), 540, 1295, 18.5, 20.4, anim="fade"),
+        It(tx("alumbra SinInversión", "Bold", 58), 540, 965, 20.6, 23.3, anim="up"),
+        It(tx("0 €", "Black", 190, sombra=sh), 540, 1055, 20.8, 23.3, anim="slam"),
+        It(tx("para empresas desde 20 kWp: el ahorro paga tu instalación", "Medium", 42), 540, 1295, 21.2, 23.3, anim="fade"),
+    ]
+    items += cierre(r, 23.5, 500, fnt("Black", 210), fnt("SemiBold", 54), BLANCO, BLANCO, BLANCO + (255,), MOR, BLANCO, BLANCO,
                     nombre="ALUMBRA ENERGÍA", fn=fnt("Black", 76), cn=(255, 232, 160), anim_g="slam")
-    items.append(It(logo_card("alumbra", 500, 200, pad=14), 540, 255, 10.3, anim="pop"))
-    return D, runner(bg, items, pre=pre), 2.2
+    items.append(It(logo_card("alumbra", 500, 200, pad=14), 540, 255, 23.7, anim="pop"))
+    return D, runner(bg, items, pre=pre), 1.8
 
 
 # ------------------------------------------------------------------ 11 SÚMATE 2028 · llamada a nuevos sponsors

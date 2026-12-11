@@ -100,11 +100,11 @@ REELS = [
         clave="alumbra", nombre="ALUMBRA ENERGÍA", etiqueta="Luz 100 % verde · Autoconsumo solar",
         handle="@alumbraenergia", contacto="alumbraenergia.es · 900 908 885", acento=(224, 96, 34),
         hechos=[
-            "Placas solares llave en mano: instalación y mantenimiento",
-            "Garantías: 10 años en inversores y 25 años en paneles",
-            "Alumbra SinInversión: 0 € de inversión, la instalación se paga con el ahorro",
+            "alumbra Conecta: placas + batería incluida desde 5.900 € + IVA",
+            "BaterIA SGI: fotovoltaica sin tejado, para tu piso",
+            "Parque solar El Cascabel (Monzón, 3,07 MWp) y Litera Meat (Binéfar, 4,79 MWp)",
         ],
-        caption="⚡ @alumbraenergia sigue con nosotros en 2027.\n\nAutoconsumo solar y luz 100 % renovable, también aquí en Monzón. Gracias por darnos energía para seguir pedaleando. 💙🚴",
+        caption="⚡ @alumbraenergia sigue con nosotros en 2027.\n\nLuz 100 % verde y autoconsumo solar para casas, empresas y parques: de las placas con batería de alumbra Conecta a BaterIA, la fotovoltaica para quien no tiene tejado, y proyectos aquí al lado, como el parque solar El Cascabel (Monzón) y la planta de Litera Meat (Binéfar). Gracias por darnos energía para seguir pedaleando. 💙🚴",
     ),
     dict(
         clave="sumate2028", nombre="SÚMATE EN 2028", etiqueta="Buscamos sponsors para 2028",
