@@ -5,7 +5,7 @@ Por cada crónica lista (texto final + 1 o 2 fotos), en este orden:
   1. la reserva en la base («publicando»), para que nunca salga dos veces;
   2. pasa las fotos a JPEG 1080×1350 (4:5, recorte centrado) y las sube a la rama pública
      `claude/cronicas-instagram` (Meta solo publica desde una URL pública; la app las enseña después);
-  3. publica un carrusel: fotos + vídeo de cierre de patrocinadores, con el texto final tal cual
+  3. publica un carrusel: fotos + imagen de cierre de patrocinadores, con el texto final tal cual
      (la app ya le pone las etiquetas de patrocinadores marcadas al aprobarla);
   4. la marca como publicada con el enlace del post (la base borra entonces sus fotos originales) y
      la apunta en cronicas/registro.json, que la app lee para enseñar al corredor lo publicado.
@@ -39,7 +39,7 @@ from instagram_captura import supabase_conf  # noqa: E402
 
 REPO_WEB = 'jordixaviermp-commits/Club'
 RAMA_FOTOS = 'claude/cronicas-instagram'
-VIDEO_CIERRE = f'https://raw.githubusercontent.com/{REPO_WEB}/main/img/cierre-patrocinadores.mp4'
+IMAGEN_CIERRE = f'https://raw.githubusercontent.com/{REPO_WEB}/main/img/cierre-patrocinadores.jpg'   # JPEG 1080×1350: Instagram solo admite JPEG en carruseles
 MAX_TEXTO = 2200     # límite de Instagram para el texto de una publicación
 MAX_HASHTAGS = 30
 
@@ -152,7 +152,7 @@ def publicar_una(c, tags, req, repo, dry=False, solo_preparar=False):
     urls = subir(repo, jpgs)
     publicado = False
     try:
-        cid = pub.preparar_carrusel(req, [('IMAGE', u) for u in urls] + [('VIDEO', VIDEO_CIERRE)], texto)
+        cid = pub.preparar_carrusel(req, [('IMAGE', u) for u in urls] + [('IMAGE', IMAGEN_CIERRE)], texto)
         if solo_preparar:
             return {'contenedor': cid, 'publicado': False}
         mid = pub.publicar(req, cid)

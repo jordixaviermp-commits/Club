@@ -3036,8 +3036,8 @@ ${p.body}
 """`;
 }
 
-/** Vídeo de cierre con los patrocinadores: va siempre al final del carrusel, después de las fotos de los corredores. */
-const SPONSOR_CLOSE = 'img/cierre-patrocinadores.mp4';
+/** Imagen de cierre con los patrocinadores: va siempre al final del carrusel, después de las fotos de los corredores. */
+const SPONSOR_CLOSE = 'img/cierre-patrocinadores.jpg';   // imagen de cierre (1080×1350) que va siempre al final del carrusel
 async function openChroPost(id) {
   const p = S.chroPosts?.rows?.find((x) => x.id === id); if (!p) return;
   const dlg = document.getElementById('dialog'), sp = sponsorHandles();
@@ -3050,7 +3050,7 @@ async function openChroPost(id) {
     <p class="muted small">${esc(runnerById(p.runner_id)?.name || 'Corredor')}${p.race_date ? ' · ' + esc(formatDate(p.race_date, false)) : ''} · <span class="chro-st ${CHRO_ST[p.status][1]}">${esc(CHRO_ST[p.status][0])}</span></p>
     ${done ? (pubPics || '<p class="muted small">Fotos ya borradas del servidor.</p>') : `<p class="muted small chro-order">${ico('layers')}<span>Orden del carrusel: <b>primero las fotos de los corredores</b> y <b>al final el cierre de patrocinadores</b>.</span></p>
     <div class="chro-photos chro-car">${photos.map((x, i) => `<figure><span class="chro-n">${i + 1}</span><img src="${esc(x.data)}" alt="Foto ${i + 1}"></figure>`).join('')}
-      <figure class="chro-close"><span class="chro-n">${photos.length + 1}</span><video src="${SPONSOR_CLOSE}#t=0.4" preload="metadata" muted playsinline controls aria-label="Cierre de patrocinadores"></video></figure></div>
+      <figure class="chro-close"><span class="chro-n">${photos.length + 1}</span><img src="${SPONSOR_CLOSE}" alt="Cierre de patrocinadores" loading="lazy"></figure></div>
     <div class="chro-acts2"><button type="button" class="btn primary" data-cro="dlall">${ico('down')} Descargar todo</button><button type="button" class="btn" data-cro="copytxt">${ico('clip')} Copiar texto</button></div>
     ${canShareFiles ? `<button type="button" class="btn block" data-cro="share">${ico('share')} Compartir en Instagram <small>(copia el texto antes)</small></button>` : ''}`}
     ${p.edits ? `<p class="chro-edited">${ico('pen')}<span><b>El corredor ha editado esta crónica</b>${p.edited_at ? ` el ${esc(formatDate(String(p.edited_at).slice(0, 10), false))}` : ''}. Es su versión final (no puede cambiarla más): revísala.</span></p>` : ''}
@@ -3106,7 +3106,7 @@ async function openChroPost(id) {
       } catch (e) { ta.value = prev; wait.textContent = '⚠️ ' + friendlyError(e); }
       b.disabled = false;
     } else if (b.dataset.cro === 'dlall') {   // todo el material en orden, de una vez: fotos de los corredores y, al final, el cierre de patrocinadores
-      const list = [...photos.map((x, i) => ({ href: x.data, name: `${String(i + 1).padStart(2, '0')}-foto-${p.race_key.slice(0, 10)}.jpg` })), { href: SPONSOR_CLOSE, name: `${String(photos.length + 1).padStart(2, '0')}-cierre-patrocinadores.mp4` }];
+      const list = [...photos.map((x, i) => ({ href: x.data, name: `${String(i + 1).padStart(2, '0')}-foto-${p.race_key.slice(0, 10)}.jpg` })), { href: SPONSOR_CLOSE, name: `${String(photos.length + 1).padStart(2, '0')}-cierre-patrocinadores.jpg` }];
       b.disabled = true;
       for (const f of list) { const a = document.createElement('a'); a.href = f.href; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); await new Promise((r) => setTimeout(r, 450)); }
       b.disabled = false; toast(`${list.length} archivos descargados, en orden`);
@@ -3116,7 +3116,7 @@ async function openChroPost(id) {
       try {
         const files = [];
         for (const [i, x] of photos.entries()) files.push(new File([await (await fetch(x.data)).blob()], `${String(i + 1).padStart(2, '0')}-foto-${p.race_key.slice(0, 10)}.jpg`, { type: 'image/jpeg' }));
-        files.push(new File([await (await fetch(SPONSOR_CLOSE)).blob()], `${String(photos.length + 1).padStart(2, '0')}-cierre-patrocinadores.mp4`, { type: 'video/mp4' }));
+        files.push(new File([await (await fetch(SPONSOR_CLOSE)).blob()], `${String(photos.length + 1).padStart(2, '0')}-cierre-patrocinadores.jpg`, { type: 'image/jpeg' }));
         if (!navigator.canShare({ files })) throw new Error('no_compartir');
         try { await navigator.clipboard.writeText(withTags()); toast('Texto copiado: al abrir Instagram, pégalo en la descripción'); } catch { /* sin permiso: queda el botón de copiar */ }   // el menú de compartir solo lleva las fotos: el texto ya va en el portapapeles
         await navigator.share({ files });
