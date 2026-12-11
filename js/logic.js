@@ -16,8 +16,8 @@ export const RACE_TYPES = [
 ];
 /** Formato de la carrera según la modalidad (el resto de modalidades no lo piden). */
 export const SUBTYPES = {
-  Carretera: ['Critérium', 'Ciclodeportiva', 'Máster', 'Contrarreloj', 'Ultradistancia', 'Otra'],
-  BTT: ['XCO', 'XCM', 'UXCM', 'Rally', 'Descenso', 'Otra'],
+  Carretera: ['Critérium', 'Ciclodeportiva', 'Máster', 'Contrarreloj', 'Ultradistancia', 'Relevos', 'Otra'],
+  BTT: ['XCO', 'XCM', 'UXCM', 'Rally', 'Descenso', 'Relevos', 'Otra'],
 };
 /** Formatos que se corren dando vueltas a un circuito cerrado: se piden los km y el desnivel de UNA vuelta y el número de vueltas. */
 export const LAP_SUBTYPES = ['XCO', 'Critérium'];
@@ -44,12 +44,14 @@ export function guessSubtype(name, modality) {
     if (/\bxco\b/.test(n)) return 'XCO';
     if (/\brally\b|\brallye\b/.test(n)) return 'Rally';
     if (/\bdescenso\b|\bdownhill\b|\bdescens\b|\bdhi?\b/.test(n)) return 'Descenso';
+    if (/\brelevos?\b|\brelay\b|\brevezo\b|\brelleus\b/.test(n)) return 'Relevos';
   } else if (modality === 'Carretera') {
     if (/criterium/.test(n)) return 'Critérium';
     if (/contrarreloj|contrarellotge|\bcri\b|cronoescalada/.test(n)) return 'Contrarreloj';
     if (/ciclodeportiva|cicloturista|cicloturisme|gran ?fondo|\bmarxa\b/.test(n)) return 'Ciclodeportiva';
     if (/\bmaster\b/.test(n)) return 'Máster';
     if (/ultra ?distancia|ultra ?cycling|\bultra\b/.test(n)) return 'Ultradistancia';
+    if (/\brelevos?\b|\brelay\b|\brelleus\b/.test(n)) return 'Relevos';
   }
   return '';
 }
@@ -1118,7 +1120,7 @@ function oneEditAway(a, b) {
 const MOD_ALIASES = {
   BTT: 'btt mtb mountain bike bicicleta montana', Carretera: 'carretera ruta road', Gravel: 'gravel grava', Ciclocross: 'ciclocross cx cyclocross', Pista: 'pista velodromo',
   XCO: 'xco cross country olimpico', XCM: 'xcm maraton marathon', UXCM: 'uxcm ultra maraton', Descenso: 'descenso dh downhill', Rally: 'rally', Critérium: 'criterium', Contrarreloj: 'contrarreloj cri',
-  Ciclodeportiva: 'ciclodeportiva cicloturista marxa', Máster: 'master', Ultradistancia: 'ultradistancia ultra',
+  Ciclodeportiva: 'ciclodeportiva cicloturista marxa', Máster: 'master', Ultradistancia: 'ultradistancia ultra', Relevos: 'relevos relevo relay equipos',
 };
 /**
  * Puntuación de parecido entre lo buscado y una carrera (nombre y lugar). 0 = nada que ver.

@@ -306,6 +306,16 @@ alter table public.race_pairs add column if not exists partner_status text;
 alter table public.race_pairs drop constraint if exists race_pairs_status_check;
 alter table public.race_pairs add constraint race_pairs_status_check check (partner_status is null or partner_status in ('confirmada', 'rechazada'));
 alter table public.race_pairs enable row level security;
+
+create table if not exists public.race_relays (
+  race_key  text not null check (length(race_key) between 3 and 200),
+  runner_id uuid not null references public.runners(id) on delete cascade,
+  member    text not null check (length(btrim(member)) between 1 and 60),
+  member_id uuid references public.runners(id) on delete cascade,
+  updated_at timestamptz not null default now(),
+  primary key (race_key, runner_id, member)
+);
+alter table public.race_relays enable row level security;
 alter table public.stage_results enable row level security;
 
 -- Crónicas con fotos para publicar en redes (texto + hasta 2 fotos reducidas; solo las ve la dirección)
@@ -493,7 +503,7 @@ $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['runners','registrations','registration_entries','races','results','settings','runner_documents','contract_templates','ig_snapshots','chronicles','stage_results', 'race_pairs','circuit_podiums','announcements','change_log','announcement_replies','correction_requests','social_posts','chronicle_posts','chronicle_photos','media_mentions','media_photos','runner_race_plan','runner_plan_share'] loop
+  foreach t in array array['runners','registrations','registration_entries','races','results','settings','runner_documents','contract_templates','ig_snapshots','chronicles','stage_results', 'race_pairs', 'race_relays','circuit_podiums','announcements','change_log','announcement_replies','correction_requests','social_posts','chronicle_posts','chronicle_photos','media_mentions','media_photos','runner_race_plan','runner_plan_share'] loop
     execute format('drop policy if exists admin_all on public.%I', t);
     execute format('create policy admin_all on public.%I for all to authenticated using (public.is_admin()) with check (public.is_admin())', t);
   end loop;
@@ -939,6 +949,54 @@ begin
   on conflict (race_key, runner_id, stage) do nothing;                                                   -- no pisa lo que ya hubiera puesto
 end $$;
 grant execute on function public.runner_answer_pair(text, text, uuid, boolean) to anon, authenticated;
+
+-- Relevos: equipo de compañeros etiquetados en una carrera
+-- p_members: [{"id": "<corredor del club>"} | {"name": "Nombre libre"}, …]. Sustituye el equipo anterior; [] lo quita.
+create or replace function public.runner_set_relay(p_code text, p_kind text, p_id uuid, p_members jsonb)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_runner uuid; v_date date; v_name text; v_key text; m jsonb; v_n text; v_mid uuid;
+begin
+  select id into v_runner from runners where code = p_code;
+  if v_runner is null then raise exception 'enlace_no_valido' using errcode = '28000'; end if;
+  if p_kind = 'reg' then
+    select date, name into v_date, v_name from registrations where id = p_id;
+    if not exists (select 1 from registration_entries where registration_id = p_id and runner_id = v_runner) then raise exception 'no_es_tuya' using errcode = '42501'; end if;
+  elsif p_kind = 'race' then
+    select date, name into v_date, v_name from races where id = p_id;
+    if not exists (select 1 from results where race_id = p_id and runner_id = v_runner) then raise exception 'no_es_tuya' using errcode = '42501'; end if;
+  else raise exception 'tipo_no_valido'; end if;
+  if v_date is null then raise exception 'no_existe'; end if;
+  if p_members is null or jsonb_typeof(p_members) <> 'array' or jsonb_array_length(p_members) > 40 then raise exception 'datos_no_validos'; end if;
+  perform public.assert_result_open(p_kind, p_id, v_runner);
+  v_key := to_char(v_date, 'YYYY-MM-DD') || '|' || public.cron_name_key(v_name);
+  delete from race_relays where race_key = v_key and runner_id = v_runner;
+  for m in select value from jsonb_array_elements(p_members) loop
+    v_mid := nullif(m->>'id', '')::uuid;
+    v_n := left(btrim(coalesce(m->>'name', '')), 60);
+    if v_mid is not null then
+      if v_mid = v_runner then continue; end if;
+      select left(name, 60) into v_n from runners where id = v_mid;
+      if v_n is null then continue; end if;
+    end if;
+    if v_n = '' then continue; end if;
+    insert into race_relays (race_key, runner_id, member, member_id) values (v_key, v_runner, v_n, v_mid) on conflict do nothing;
+  end loop;
+end $$;
+grant execute on function public.runner_set_relay(text, text, uuid, jsonb) to anon, authenticated;
+
+-- Mis equipos de relevos y los equipos en los que me han etiquetado: [{key, owner_id, owner, mine, members: [{name, id}]}]
+create or replace function public.runner_relays(p_code text)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v_runner uuid;
+begin
+  select id into v_runner from runners where code = p_code;
+  if v_runner is null then raise exception 'enlace_no_valido' using errcode = '28000'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('key', t.race_key, 'owner_id', t.runner_id, 'owner', o.name, 'mine', t.runner_id = v_runner,
+                     'members', (select jsonb_agg(jsonb_build_object('name', m.member, 'id', m.member_id) order by m.member) from race_relays m where m.race_key = t.race_key and m.runner_id = t.runner_id)))
+                   from (select distinct race_key, runner_id from race_relays where runner_id = v_runner or member_id = v_runner) t
+                   join runners o on o.id = t.runner_id), '[]'::jsonb);
+end $$;
+grant execute on function public.runner_relays(text) to anon, authenticated;
 
 -- Borrar un corredor. Su historial se conserva con su nombre;
 -- con p_anonymize = true el nombre del historial se sustituye (derecho de supresión).
@@ -2797,7 +2855,7 @@ grant execute on function public.runner_set_registration_url(text, uuid, text), 
                           public.runner_update_race(text, uuid, jsonb), public.runner_delete_race(text, uuid), public.runner_set_suspended(text, uuid, boolean),
                           public.runner_report_result(text, text, uuid, int, text, text, int, boolean),
                           public.runner_documents_list(text), public.runner_get_document(text, uuid), public.runner_contract_template(text), public.runner_get_contract_template(text),
-                          public.runner_team(text), public.runner_set_stages(text, text, uuid, jsonb), public.runner_set_stage_result(text, text, uuid, int, int, int, int), public.runner_stage_results(text), public.runner_set_pair(text, text, uuid, text, uuid), public.runner_pairs(text), public.runner_pair_invites(text), public.runner_answer_pair(text, text, uuid, boolean), public.runner_streaks(text), public.runner_team_moves(text), public.runner_notes_list(text), public.runner_note_set(text, uuid, text), public.runner_chronicles(text), public.runner_chronicles_team(text), public.runner_social_impact(text), public.runner_cars(text), public.runner_car_save(text, uuid, int, text, text, text), public.runner_car_delete(text, uuid), public.runner_car_join(text, uuid), public.runner_car_leave(text, uuid), public.runner_set_general(text, text, uuid, int), public.runner_generals(text), public.runner_my_kit(text), public.runner_my_shift(text), public.runner_set_my_shift(text, text), public.runner_shift_info(text), public.runner_chronicle_set(text, text, boolean), public.runner_chronicle_send(text, text, text, date, text, text, text, text, uuid, jsonb), public.runner_race_group(text, text, uuid), public.runner_chronicle_posts(text),
+                          public.runner_team(text), public.runner_set_stages(text, text, uuid, jsonb), public.runner_set_stage_result(text, text, uuid, int, int, int, int), public.runner_stage_results(text), public.runner_set_pair(text, text, uuid, text, uuid), public.runner_pairs(text), public.runner_pair_invites(text), public.runner_answer_pair(text, text, uuid, boolean), public.runner_streaks(text), public.runner_team_moves(text), public.runner_notes_list(text), public.runner_note_set(text, uuid, text), public.runner_chronicles(text), public.runner_chronicles_team(text), public.runner_social_impact(text), public.runner_cars(text), public.runner_car_save(text, uuid, int, text, text, text), public.runner_car_delete(text, uuid), public.runner_car_join(text, uuid), public.runner_car_leave(text, uuid), public.runner_set_general(text, text, uuid, int), public.runner_generals(text), public.runner_my_kit(text), public.runner_my_shift(text), public.runner_set_my_shift(text, text), public.runner_shift_info(text), public.runner_chronicle_set(text, text, boolean), public.runner_chronicle_send(text, text, text, date, text, text, text, text, uuid, jsonb), public.runner_race_group(text, text, uuid), public.runner_chronicle_posts(text), public.runner_set_relay(text, text, uuid, jsonb), public.runner_relays(text),
                           public.runner_leave(text, uuid), public.runner_set_paid(text, uuid, boolean, numeric, date), public.runner_join_race(text, uuid, text),
                           public.runner_set_race_type(text, uuid, text, text), public.runner_propose_circuit(text, text, int, int, text),
                           public.runner_cancel_circuit(text, uuid), public.runner_news(text), public.runner_set_race_details(text, uuid, text, numeric), public.runner_complete_race(text, text, uuid, jsonb), public.auto_promote_registrations(),

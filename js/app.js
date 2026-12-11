@@ -498,10 +498,11 @@ async function loadShift() {
 }
 /** Mis resultados por etapa: clave «carrera|n» → {position, time}. Sin el SQL de etapas queda vacío. */
 async function loadStageResults() {
-  S.myStages = new Map(); S.myPairs = new Map(); S.myPairInfo = new Map(); S.pairInvites = [];
+  S.myStages = new Map(); S.myPairs = new Map(); S.myPairInfo = new Map(); S.pairInvites = []; S.myRelays = new Map();
   try { const l = await api.runnerStageResults(S.code || S.previewCode); for (const x of Array.isArray(l) ? l : []) S.myStages.set(`${x.key}|${x.stage}`, { position: x.position, general: x.general ?? null, time: x.time }); } catch { /* sin el SQL de resultados por etapa */ }
   try { const l = await api.runnerPairs(S.code || S.previewCode); for (const x of Array.isArray(l) ? l : []) { S.myPairs.set(x.key, x.partner); S.myPairInfo.set(x.key, { id: x.partner_id || null, status: x.status || null }); } } catch { /* sin el SQL de parejas */ }
   try { const l = await api.runnerPairInvites(S.code || S.previewCode); S.pairInvites = Array.isArray(l) ? l : []; } catch { S.pairInvites = []; }   // sin el SQL de parejas del club
+  try { const l = await api.runnerRelays(S.code || S.previewCode); for (const x of Array.isArray(l) ? l : []) if (x.mine || !S.myRelays.get(x.key)?.mine) S.myRelays.set(x.key, x); } catch { /* sin el SQL de relevos */ }
 }
 async function loadRunner() {
   if (!S.session?.isAdmin) api.runnerPing?.(S.code).catch(() => {});   // actividad: última vez que abrió la app
@@ -1132,7 +1133,7 @@ const isPastReg = (id) => { const g = S.runnerData?.registrations.find((x) => x.
 /** Pantalla para poner el resultado: de una inscripción (reg_) o de una carrera ya en resultados (race_). */
 const resultHref = (id) => (S.runnerData?.registrations.some((g) => g.id === id) ? `#/resultado/reg_${id}` : `#/resultado/race_${id}`);
 const emptyRunnerDraft = (pre = {}) => ({ name: '', date: '', multi: false, end_date: '', place: '', province: '', country: DEFAULT_COUNTRY,
-  modality: 'Carretera', race_type: 'suelta', circuit: '', subtype: '', km: '', category: '', url: '', elevation: '', price: '', paid: false, paid_on: '', paid_amount: '', lap_km: '', lap_elev: '', laps: '', stages: [], pair: false, partner: '', partner_id: '', ...pre });
+  modality: 'Carretera', race_type: 'suelta', circuit: '', subtype: '', km: '', category: '', url: '', elevation: '', price: '', paid: false, paid_on: '', paid_amount: '', lap_km: '', lap_elev: '', laps: '', stages: [], pair: false, partner: '', partner_id: '', relay: false, relay_ids: [], relay_names: '', ...pre });
 
 /** «Gral. 12º»: el puesto en la clasificación general (todas las categorías), si se conoce. */
 const genTag = (g) => (g ? `<small class="gen-tag" title="Puesto en la general (todas las categorías)">Gral. ${g}º</small>` : '');
@@ -1203,7 +1204,8 @@ function viewRunnerNew() {
         ${S.plans ? `<div class="rf-prio"><span class="flabel">Tu prioridad en esta carrera <small class="muted">(solo la ves tú)</small></span><div class="rf-prio-b" role="group" aria-label="Prioridad">${[[0, 'Sin'], [1, '1 Máxima'], [2, '2 Importante'], [3, '3 Tranquila']].map(([n, l]) => `<button type="button" class="rf-pb p${n}${(d.priority || 0) === n ? ' on' : ''}" data-act="rf-prio" data-v="${n}" aria-pressed="${(d.priority || 0) === n}">${l}</button>`).join('')}</div></div>` : ''}
         ${`<label class="check"><input type="checkbox" data-rf-pair ${d.pair ? 'checked' : ''}> La hago por parejas</label>
           ${d.pair ? `${(S.team?.runners || []).filter((r) => r.id !== S.runnerData?.me?.id).length ? `<label class="flabel-l">Tu compañero o compañera<select data-rf="partner_id"><option value="">Otra persona (no es del club)</option>${(S.team.runners || []).filter((r) => r.id !== S.runnerData?.me?.id).sort((a, b) => String(a.name).localeCompare(String(b.name), 'es')).map((r) => `<option value="${esc(r.id)}"${r.id === d.partner_id ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>` : ''}
-            ${d.partner_id ? '' : `<label class="flabel-l">Nombre del compañero<input data-rf="partner" value="${esc(d.partner || '')}" maxlength="60" placeholder="Nombre (aunque no sea del club)" autocomplete="off"></label>`}` : ''}`}`, '#e07800', false, mk[2])}
+            ${d.partner_id ? '' : `<label class="flabel-l">Nombre del compañero<input data-rf="partner" value="${esc(d.partner || '')}" maxlength="60" placeholder="Nombre (aunque no sea del club)" autocomplete="off"></label>`}` : ''}`}
+        ${relayForm(d)}`, '#e07800', false, mk[2])}
       ${fsecD('rf4', 4, 'mountain', 'Más datos', pv[3], `<label class="flabel-l">Precio de la inscripción (€)<input type="text" inputmode="decimal" data-rf="price" value="${esc(d.price ?? '')}" maxlength="8" placeholder="25" autocomplete="off"></label>
         ${isRace ? '' : `<label class="flabel-l">Web de la carrera<input type="text" inputmode="url" data-rf="url" value="${esc(d.url || '')}" maxlength="500" placeholder="https://…" autocomplete="off"></label>`}
         <p class="hint">Los ven todos los corredores: así saben lo que cuesta apuntarse y si hay web. El precio de la inscripción es una orientación (suele subir con el tiempo). Si no sabes alguno, déjalo vacío y cualquier compañero podrá completarlo. 0 = gratis.</p>`, '#2f6fd6')}
@@ -1972,6 +1974,12 @@ function pairBlock(g, kind, { admin = false, mine = false } = {}) {
 }
 /** En las carreras de un solo día el botón de parejas va suelto (en las de varios días va dentro del bloque de etapas). */
 const soloPairs = (g, kind, o) => (g?.end_date && g.end_date > g.date ? '' : pairBlock(g, kind, o));
+/** Equipo de relevos: el mío («Relevos · con A, B, C») o aquel en el que me han etiquetado («Equipo de relevos de X: X, A, B»). Solo lectura: se cambia al editar la carrera. */
+function relayLine(g) {
+  const rl = !S.preview && S.myRelays?.get(postKeyOf(g)); if (!rl?.members?.length) return '';
+  const names = rl.members.map((m) => `<b>${esc(m.name)}</b>`).join(', ');
+  return `<p class="stg-pair set rl-line">${ico('users')}<span>${rl.mine ? `Relevos · con ${names}` : `Equipo de relevos de <b>${esc(rl.owner)}</b>: ${names}`}</span></p>`;
+}
 function stagesBlock(g, kind = 'reg', { admin = false, mine = false } = {}) {
   if (!g?.end_date || g.end_date <= g.date) return '';
   const st = Array.isArray(g.stage_info) ? g.stage_info : [], tot = stageTotals(st), canEdit = admin;   // las etapas se ponen al crear/editar la carrera, no desde la tarjeta
@@ -2079,6 +2087,7 @@ function doneRaceBody(r, { admin = false, meId = null } = {}) {
     ${pods.length ? `<p class="pods">${pods.map((x) => `${medal(x.position)} ${esc(x.runner_name)}`).join(' · ')}</p>` : ''}
     ${mine || admin ? stagesBlock(r, 'race', { admin, mine: !!mine }) : ''}
     ${mine || admin ? soloPairs(r, 'race', { admin, mine: !!mine }) : ''}
+    ${relayLine(r)}
     ${mine ? `<p class="joined-done">✓ Participaste${mine.position ? ` · ${mine.position}º` : ''}${mine.general_position ? ` · Gral. ${mine.general_position}º` : ''}</p>` : ''}
     ${!admin && meId && !mine && r.date >= pastLimit() && !S.preview ? `<p><button class="btn small" data-act="r-join-race" data-id="${r.id}">La hice y no salgo: añadirme</button></p>` : ''}${admin ? `<a class="btn small ghost" href="#/carreras/${r.id}">${ico('pen')}Editar${ico('go')}</a>` : ''}`;
 }
@@ -2159,6 +2168,7 @@ function runnerRegCard(g, opts = {}) {
       ${g.notes ? `<p class="notes">${esc(g.notes)}</p>` : ''}
       ${mine || open ? stagesBlock(g, 'reg', { mine: !!mine }) : ''}
       ${mine ? soloPairs(g, 'reg', { mine: true }) : ''}
+      ${relayLine(g)}
       ${myPubLine(g)}
       ${opts.notes && mine && !S.preview && !notesInRow ? noteBlock(g) : ''}
       ${open && !g.suspended ? lodgeBlock(g) : ''}
@@ -2429,10 +2439,29 @@ async function loadNotes() {
 const noteOf = (g) => (S.notes && S.notes[g.id]) || '';
 // ---------- plan de carrera: prioridad y hotel ----------
 const PRIO = { 1: 'Máxima', 2: 'Importante', 3: 'Tranquila' };
+const relayCountText = (d) => { const n = (d.relay_ids || []).length; return n ? `${n} marcado${n === 1 ? '' : 's'}` : 'ninguno'; };
+/** Relevos: casilla y, al marcarla, los compañeros del club (varios) y otros nombres. Sin límite de compañeros. */
+function relayForm(d) {
+  const mates = (S.team?.runners || []).filter((r) => r.id !== S.runnerData?.me?.id).sort((a, b) => String(a.name).localeCompare(String(b.name), 'es'));
+  return `<label class="check"><input type="checkbox" data-rf-relay ${d.relay ? 'checked' : ''}> La hago en relevos (equipo)</label>
+    ${d.relay ? `${mates.length ? `<details class="rl-pick chro-tags-det" data-open-key="rlpick"${S.open?.rlpick ? ' open' : ''}><summary>${ico('users')}<span>Compañeros del equipo</span><b class="tag-n rl-n">${relayCountText(d)}</b>${ico('chevd', 'tag-chev')}</summary>
+        <div class="rl-list">${mates.map((r) => `<label class="check"><input type="checkbox" data-rf-relay-id="${esc(r.id)}"${(d.relay_ids || []).includes(r.id) ? ' checked' : ''}> ${esc(r.name)}</label>`).join('')}</div></details>` : ''}
+      <label class="flabel-l">Otras personas del equipo <small class="muted">(no son del club; separa los nombres con comas)</small><input data-rf="relay_names" value="${esc(d.relay_names || '')}" maxlength="400" placeholder="Nombre, Nombre…" autocomplete="off"></label>` : ''}`;
+}
+/** Equipo de relevos del borrador: compañeros del club (por id) y nombres libres (separados por comas o saltos de línea), sin repetir. */
+function relayMembers(d) {
+  if (!d?.relay) return [];
+  const ids = [...new Set(d.relay_ids || [])].map((id) => ({ id })), seen = new Set();
+  const names = String(d.relay_names || '').split(/[,;\n]/).map((x) => x.trim().slice(0, 60)).filter((x) => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase())).map((name) => ({ name }));
+  return [...ids, ...names];
+}
+const relayKey = (d) => JSON.stringify(relayMembers(d).map((m) => m.id || m.name.toLowerCase()).sort());
 /** Lo personal de una carrera que ya existe, para el formulario de editar: mi prioridad y con quién la hago por parejas. */
 function draftPlan(g, id) {
   const k = postKeyOf(g), partner = S.myPairs?.get(k) || '', team = (S.team?.runners || []).find((r) => r.name === partner);
-  return { priority: (S.plans && S.plans.get(k)?.priority) || 0, priority0: (S.plans && S.plans.get(k)?.priority) || 0, pair: !!partner, pair0: partner, partner: team ? '' : partner, partner_id: team ? team.id : '' };
+  const rl = S.myRelays?.get(k)?.mine ? S.myRelays.get(k) : null, rm = rl ? rl.members : [];
+  const rd = { relay: !!rl, relay_ids: rm.filter((m) => m.id).map((m) => m.id), relay_names: rm.filter((m) => !m.id).map((m) => m.name).join(', ') };
+  return { priority: (S.plans && S.plans.get(k)?.priority) || 0, priority0: (S.plans && S.plans.get(k)?.priority) || 0, pair: !!partner, pair0: partner, partner: team ? '' : partner, partner_id: team ? team.id : '', ...rd, relay0: relayKey(rd) };
 }
 /** Guarda lo personal del formulario (prioridad y pareja) si ha cambiado. kind: 'reg' | 'race'. */
 async function saveDraftPlan(d, kind, id, name) {
@@ -2445,6 +2474,10 @@ async function saveDraftPlan(d, kind, id, name) {
   const pname = d.pair ? (d.partner_id ? ((S.team?.runners || []).find((r) => r.id === d.partner_id)?.name || '') : String(d.partner || '').trim()) : '';
   if (pname !== (d.pair0 || '') && (pname || d.pair0)) {
     await api.runnerSetPair(S.code, kind, id, d.partner_id ? '' : pname, d.partner_id || null);
+    await loadStageResults().catch(() => {});
+  }
+  if (relayKey(d) !== (d.relay0 ?? relayKey({}))) {   // equipo de relevos: solo si ha cambiado
+    await api.runnerSetRelay(S.code, kind, id, relayMembers(d));
     await loadStageResults().catch(() => {});
   }
 }
@@ -7026,6 +7059,7 @@ const forms = {
       if (d.paid) { const raw = String(d.paid_amount ?? '').trim().replace(',', '.'); await api.runnerSetPaid(S.code, id, true, raw === '' ? null : Math.round(Number(raw) * 100) / 100, d.paid_on || todayISO()).catch((e) => toast(friendlyError(e), true)); }   // lo pagado de verdad (puede ser distinto del precio de referencia)
       if (d.priority && S.plans) await api.runnerPlanSave(S.code, { key: postKeyOf({ date: d.date, name }), name, date: d.date, priority: d.priority }).then(loadPlan).catch((e) => toast(friendlyError(e), true));
       if (d.pair && (d.partner_id || String(d.partner || '').trim())) await api.runnerSetPair(S.code, 'reg', id, d.partner_id ? '' : String(d.partner).trim(), d.partner_id || null).catch((e) => toast(friendlyError(e), true));
+      if (relayMembers(d).length) await api.runnerSetRelay(S.code, 'reg', id, relayMembers(d)).catch((e) => toast(friendlyError(e), true));
       await loadRunner(); await loadStageResults().catch(() => {});
       if (d.multi && d.stages?.length) {   // las etapas puestas en el formulario se guardan con la carrera
         await api.runnerSetStages(S.code, 'reg', id, d.stages).catch((e) => toast(friendlyError(e), true)); await loadRunner();
@@ -7340,7 +7374,7 @@ $app.addEventListener('change', async (ev) => {
   if (t.dataset.f === 'modality' && S.draft) { // cambia la modalidad: el formato depende de ella
     S.draft.modality = t.value; if (!SUBTYPES[t.value]?.includes(S.draft.subtype)) S.draft.subtype = guessSubtype(S.draft.name, t.value); render(); return;
   }
-  if (t.dataset.rf === 'subtype' && S.rdraft) { S.rdraft.subtype = t.value; render(); return; }   // XCO y Critérium abren los datos del circuito
+  if (t.dataset.rf === 'subtype' && S.rdraft) { S.rdraft.subtype = t.value; if (t.value === 'Relevos' && !S.rdraft.relay) { S.rdraft.relay = true; S.rdraft.pair = false; if (!S.team) await ensureTeamQuiet(); } render(); return; }   // XCO y Critérium abren los datos del circuito
   if (t.dataset.rf === 'modality' && S.rdraft) {
     S.rdraft.modality = t.value; if (!SUBTYPES[t.value]?.includes(S.rdraft.subtype)) S.rdraft.subtype = guessSubtype(S.rdraft.name, t.value); render(); return;
   }
@@ -7350,7 +7384,9 @@ $app.addEventListener('change', async (ev) => {
     return;
   }
   if ('rfPaid' in t.dataset && S.rdraft) { const r = S.rdraft; r.paid = t.checked; if (t.checked) { r.paid_on = r.paid_on || todayISO(); if (r.paid_amount === '' || r.paid_amount == null) r.paid_amount = parsePrice(r.price) ? String(r.price) : ''; } render(); return; }
-  if ('rfPair' in t.dataset && S.rdraft) { S.rdraft.pair = t.checked; if (t.checked && !S.team) await ensureTeamQuiet(); render(); return; }
+  if ('rfPair' in t.dataset && S.rdraft) { S.rdraft.pair = t.checked; if (t.checked) S.rdraft.relay = false; if (t.checked && !S.team) await ensureTeamQuiet(); render(); return; }
+  if ('rfRelay' in t.dataset && S.rdraft) { S.rdraft.relay = t.checked; if (t.checked) S.rdraft.pair = false; if (t.checked && !S.team) await ensureTeamQuiet(); render(); return; }
+  if ('rfRelayId' in t.dataset && S.rdraft) { const ids = new Set(S.rdraft.relay_ids || []); if (t.checked) ids.add(t.dataset.rfRelayId); else ids.delete(t.dataset.rfRelayId); S.rdraft.relay_ids = [...ids]; const c = $app.querySelector('.rl-n'); if (c) c.textContent = relayCountText(S.rdraft); return; }
   if (t.dataset.rf === 'partner_id' && S.rdraft) { S.rdraft.partner_id = t.value; if (t.value) S.rdraft.partner = ''; render(); return; }
   if ('rfMulti' in t.dataset && S.rdraft) {
     S.rdraft.multi = t.checked; if (!t.checked) { S.rdraft.end_date = ''; S.rdraft.stages = []; } else if (S.rdraft.date && (!S.rdraft.end_date || S.rdraft.end_date < S.rdraft.date)) S.rdraft.end_date = nextDayISO(S.rdraft.date); render(); return;
