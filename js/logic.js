@@ -838,6 +838,16 @@ export function extractCode(s) {
 export function todayISO(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
+/**
+ * «Hoy» a efectos de resultados y crónicas: las carreras son casi siempre por la mañana, así que a partir de las 13:00
+ * la carrera de hoy ya cuenta como disputada (el corredor puede poner su resultado, lo tiene fresco). Antes de esa hora, hoy es hoy.
+ * `today`: 'AAAA-MM-DD' de hoy; `now`: la hora del dispositivo; `from`: hora a partir de la cual cuenta (13).
+ */
+export function resultDay(today, now = new Date(), from = 13) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(today || '')) || now.getHours() < from) return today;
+  const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
 /** Primer día en que un corredor puede apuntar una carrera ya pasada que se olvidó: 1 de enero del año anterior. */
 export function pastLimit(d = new Date()) { return `${d.getFullYear() - 1}-01-01`; }
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];

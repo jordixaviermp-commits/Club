@@ -5,7 +5,7 @@ import {
   CATEGORIES, MODALITIES, PODIUM_TYPES, RACE_TYPES, CIRCUIT_SCOPES, SUBTYPES, disciplineKey, parseKm, kmText, socialAudit, resKeyOf, parseStoryLog, parseCronLog, storyState, storyDateOf, daysTo, daysToText, icsEvent, parseTime, formatTime, seasonByRunner, seasonStats, seasonDetail, SEASON_COLUMNS, SEASON_BONUS_COLUMNS, SEASON_DETAIL_COLUMNS, guessSubtype, missingFields, PROVINCES, DEFAULT_COUNTRY, podiumLabel, normalize, cleanName, stageName, podiumsOf,
   teamMoves, parseBulkRunners, planRosterRenewal, isPodium, yearOf, availableYears, yearSummary, csvRows, toCsv, importResultsCsv,
   isLapRace, circuitTotals, preLight, postLight, lightRank, directorBoard, defaultStages, cleanStages, stageTotals, seasonRaces, mediaStats, MEDIA_KINDS, raceImpact, alDia, tierRanges, nextTeamRace, igLastUpdate, avgSpeed, postKeyOf, groupMessage, watchInfo, sortWatch, watchTbc, nextYearWatch, projectLeagueRaces, WATCH_TBC, watchMatch, parseElev, parsePrice, elevText, SOFT_GAPS, modalityTree, subLabel, fullLabel, yearInsights, WEEKDAYS, seenDays, seenText, seenLevel, extractCode, newCode, todayISO, pastLimit, formatDate, searchRaces, matchPeople, cleanGoogleLink, CONTRACTS, contractLabel, bonusConfigFor, bonusStatus, tiersFor, yearBonuses, MONTH_NAMES, igSummary, igPrevTotals, igPeriods, igHeadline, importantOf, IMPORTANT_KINDS, generalOf, uspacShift, USPAC_GROUPS, USPAC_NAMES, socialBoard, chronicleStatus, monthGrid, monthGridFull, addMonths, formatRange, daysOf, numDays,
-  medicalStatus,
+  medicalStatus, resultDay,
   aiErrorHint,
 } from './logic.js';
 
@@ -1128,7 +1128,7 @@ function dupSuggestions(name, regs, forRunner) {
 }
 
 /** Inscripción ya disputada (para llevar al corredor a poner su resultado al apuntarse). */
-const isPastReg = (id) => { const g = S.runnerData?.registrations.find((x) => x.id === id); return !!g && g.date < (S.runnerData.today || todayISO()); };
+const isPastReg = (id) => { const g = S.runnerData?.registrations.find((x) => x.id === id); return !!g && g.date < resultDay(S.runnerData.today || todayISO()); };
 /** Pantalla para poner el resultado: de una inscripción (reg_) o de una carrera ya en resultados (race_). */
 const resultHref = (id) => (S.runnerData?.registrations.some((g) => g.id === id) ? `#/resultado/reg_${id}` : `#/resultado/race_${id}`);
 const emptyRunnerDraft = (pre = {}) => ({ name: '', date: '', multi: false, end_date: '', place: '', province: '', country: DEFAULT_COUNTRY,
@@ -1348,13 +1348,13 @@ function pairInviteCount(d) {
 /** ¿Hay algo en rojo? Una tarea urgente (pago a punto, resultado o crónica a punto de pasarse el plazo) o una carrera mía dentro de 2 días o menos. */
 function myUrgent() {
   const d = S.runnerData; if (!d?.me || !d.registrations || S.preview) return false;
-  const today = d.today || todayISO();
+  const today = resultDay(d.today || todayISO());
   const ad = alDia(d, S.chron instanceof Set ? S.chron : null, today, S.myYear || new Date().getFullYear());
   return ad.items.some((x) => x.light === 'red') || d.registrations.some((g) => !g.suspended && g.date >= today && myEntry(g) && raceLightOf(g) === 'red');
 }
 function myTaskCount() {
   const d = S.runnerData; if (!d?.my_results || !d.me || !d.registrations || S.preview) return 0;
-  const ad = alDia(d, S.chron instanceof Set ? S.chron : null, d.today || todayISO(), S.myYear || new Date().getFullYear());
+  const ad = alDia(d, S.chron instanceof Set ? S.chron : null, resultDay(d.today || todayISO()), S.myYear || new Date().getFullYear());
   return ad.total + d.my_results.filter((x) => missingFields(x).length).length + pairInviteCount(d);
 }
 /** Tarjeta grande de la próxima carrera en «Mi temporada»: fecha, nombre, lugar, cuánto falta, con cuántos compañeros vas y, si toca, el botón de marcar el pago. */
@@ -1500,7 +1500,7 @@ function numbersGrid({ d, year, list, sent, ad, upN, upcoming = [], top = '' }) 
 function myRacesCard(d) {
   const results = d.my_results;
   if (!results) return ''; // base de datos aún sin actualizar
-  const today = d.today || todayISO();
+  const today = resultDay(d.today || todayISO());   // a partir de las 13:00 la carrera de hoy ya cuenta como disputada
   const mineReg = d.registrations.filter((g) => g.entries.some((e) => e.runner_id === d.me.id));
   const pastReg = mineReg.filter((g) => g.date < today && !g.suspended);
   const pending = pastReg.filter((g) => !g.my_result);   // les falta poner el puesto
@@ -1658,7 +1658,7 @@ function chroActs(x, isDone) {
 function impactBody(d) {
   const year = S.myYear || new Date().getFullYear();
   if (!(S.chron instanceof Set)) return '<p class="empty small">Cargando…</p>';
-  const c = chronicleStatus(d, S.chron, d.today || todayISO(), year);
+  const c = chronicleStatus(d, S.chron, resultDay(d.today || todayISO()), year);
     if (S.impact === undefined || S.impact === 'loading') return '<p class="empty small">Cargando…</p>';
   if (S.impact === null) return '<p class="hint">Todavía no está activado: la dirección tiene que ejecutar un SQL en Supabase (<code>2026-11-20-impacto-redes.sql</code>).</p>';
   const mineKeys = new Set([...(d.my_results || []).filter((r) => r.position || r.dnf).map(postKeyOf), ...(d.registrations || []).filter((g) => g.my_result).map(postKeyOf)]);   // carreras donde ya puso su puesto
@@ -1698,7 +1698,7 @@ function raceDetail(key) {
   const d = S.runnerData; if (!d) return null;
   const reg = (d.registrations || []).find((g) => postKeyOf(g) === key), mine = (d.my_results || []).find((x) => postKeyOf(x) === key), res = mine || reg?.my_result || null;
   let race = mine || reg;
-  if (!race && S.chron instanceof Set) { const c = chronicleStatus(d, S.chron, d.today || todayISO(), Number(key.slice(0, 4))); race = [...c.pending, ...c.done].find((x) => x.key === key) || null; }
+  if (!race && S.chron instanceof Set) { const c = chronicleStatus(d, S.chron, resultDay(d.today || todayISO()), Number(key.slice(0, 4))); race = [...c.pending, ...c.done].find((x) => x.key === key) || null; }
   const post = S.myPosts && S.myPosts.get(key), by = S.chronBy?.get?.(key);
   return { race, res, cat: res?.category || (reg?.entries || []).find((e) => e.runner_id === d.me?.id)?.category || '', post, by, pub: !!by?.pub, pubAt: by?.pub_at || post?.pub_at || null, url: (by?.pub && by?.url) || null,
     text: String((post && (post.final || post.body)) || by?.text || '').trim(), mineText: !!post, closed: reg ? resultClosed(reg) : false, regId: reg?.id || null, raceId: mine?.race_id || null };
@@ -1713,7 +1713,7 @@ function afterRaceModel(d, { pending, noPos, sent, today, ad, results, upcoming,
   for (const g of sent) mk(postKeyOf(g), { kind: 'reg', id: g.id, name: g.name, date: g.date, end_date: g.end_date || null, place: g.place || '', res: g.my_result.dnf ? 'dnf' : 'sent', resHref: `#/resultado/reg_${g.id}`, g, txt: g.my_result.dnf ? 'Abandonó' : `${g.my_result.position}º${g.my_result.general_position ? ` · Gral. ${g.my_result.general_position}º` : ''}${g.my_result.time_seconds ? ' · ' + formatTime(g.my_result.time_seconds) : ''}` });
   for (const it of (ad?.items || []).filter((x) => x.type === 'pay')) { const g = (upcoming || []).find((u) => u.id === it.id); if (g) mk(`${postKeyOf(g)}|pay`, { kind: 'reg', id: g.id, name: g.name, date: g.date, end_date: g.end_date || null, place: g.place || '', res: 'none', pay: true, payIn: it.in, g }); }
   for (const x of (results || [])) { const k = postKeyOf(x); if (!rows.has(k) && (x.position || x.dnf)) mk(k, { kind: 'race', id: x.race_id, name: x.name, date: x.date, end_date: x.end_date || null, place: x.place || '', res: 'done', resHref: `#/resultado/race_${x.race_id}` }); }
-  if (hasChron) { const c = chronicleStatus(d, S.chron, d.today || today, year);
+  if (hasChron) { const c = chronicleStatus(d, S.chron, today, year);
     for (const x of [...c.pending, ...c.done]) if (!rows.has(x.key)) mk(x.key, { ...x, res: 'done', resHref: `#/resultado/race_${x.id}` }); }
   if (!S.preview) for (const x of (results || []).filter((r) => missingFields(r).length)) { const k = postKeyOf(x), cur = rows.get(k);
     mk(k, { ...(cur ? {} : { kind: 'race', id: x.race_id, name: x.name, date: x.date, end_date: x.end_date || null, place: x.place || '', res: 'done', resHref: `#/resultado/race_${x.race_id}` }), miss: missingFields(x).map((f) => FIELD_LABELS[f]), missHref: `${runnerHref('carrera')}/race_${x.race_id}` }); }
@@ -1841,7 +1841,7 @@ function bonusZones(st, cfg, planned = 0, sent = 0) {
 
 /** Lo que le falta rellenar al corredor en la temporada: carreras sin su resultado o sin crónica. */
 function bonusTodo(d, year) {
-  const today = d.today || todayISO();
+  const today = resultDay(d.today || todayISO());
   let rows = [];
   if (S.chron instanceof Set) {
     const c = chronicleStatus(d, S.chron, today, year), doneKeys = new Set(c.done.map((x) => x.key));
@@ -6341,7 +6341,7 @@ const actions = {
   },
   async 'story-view'(el) { await storyDialog(el.dataset.key, `${el.dataset.name} · ${formatDate(el.dataset.date, false)}`); },
   async 'chro-write'(el) {
-    const c = chronicleStatus(S.runnerData, S.chron, S.runnerData.today || todayISO(), S.myYear || new Date().getFullYear());
+    const c = chronicleStatus(S.runnerData, S.chron, resultDay(S.runnerData.today || todayISO()), S.myYear || new Date().getFullYear());
     const x = [...c.pending, ...c.done].find((y) => y.key === el.dataset.key); if (!x) return;
     let group = null; try { group = await api.runnerRaceGroup(S.code, x.kind, x.id); } catch { group = null; }   // null = sin el SQL de grupo: solo el autor
     if (S.myPosts?.get(x.key)?.status === 'publicada') return;   // ya publicada en redes: no se toca más

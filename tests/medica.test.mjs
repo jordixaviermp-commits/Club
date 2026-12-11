@@ -27,3 +27,13 @@ test('historias: el registro conserva las imágenes de cada entrada', () => {
   assert.deepEqual(pre.pics.map((p) => p.file), ['2026-11-20-prova-1.jpg', '2026-11-20-prova-2.jpg']);
   assert.equal([...log.byKey.entries()].find(([k]) => k.endsWith('|e2'))[1].pics[0].etapa, 2);
 });
+
+import { resultDay } from '../js/logic.js';
+test('resultados: a partir de las 13:00 la carrera de hoy ya cuenta como disputada', () => {
+  const at = (h, m = 0) => new Date(2026, 11, 12, h, m);
+  assert.equal(resultDay('2026-12-12', at(9, 30)), '2026-12-12');      // por la mañana, hoy sigue siendo hoy
+  assert.equal(resultDay('2026-12-12', at(12, 59)), '2026-12-12');
+  assert.equal(resultDay('2026-12-12', at(13, 0)), '2026-12-13');      // desde la 1 del mediodía: la de hoy ya es «pasada»
+  assert.equal(resultDay('2026-12-31', at(18)), '2027-01-01');         // cambio de año
+  assert.equal(resultDay(undefined, at(18)), undefined);
+});
