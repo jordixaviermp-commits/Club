@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Imagen de la ropa del club con pedido y precios para corredores (para el WhatsApp del equipo).
+"""Imagen de la ropa del club con precios para corredores (para el WhatsApp del equipo).
 
 Uso:  python3 reels-sponsors-2027/ropa_equipo.py   ->  pantallas/ropa-equipo.png (1080x1620)
 Fotos de las prendas en fotos/ropa/ (imágenes oficiales de Joma). Edita PRENDAS para cambiar precios o cantidades.
@@ -14,7 +14,7 @@ sys.path.insert(0, str(AQUI))
 import generar as g  # noqa: E402
 
 NAVY, ROJO, GRIS = (16, 42, 92), (200, 30, 45), (125, 135, 150)
-# (foto, nombre, referencia, unidades del pedido, precio normal, precio corredores)
+# (foto, nombre, referencia, unidades del pedido del club (no se muestran), precio normal, precio corredores)
 PRENDAS = [
     ("pantalon", "Pantalón largo Nilo marino", "100165.300", 15, 27, 15),
     ("chaqueta", "Chaqueta Winner marino y blanco", "103816.332", 15, 25, 15),
@@ -37,7 +37,7 @@ def main():
     img.alpha_composite(lg, (60, 60))
     img.alpha_composite(g.txt("ROPA CLUB", g.fnt("Black", 66), g.BLANCO, 800, "l"), (220, 56))
     img.alpha_composite(g.txt("CICLISTA MONZÓN", g.fnt("Black", 66), (255, 211, 122), 800, "l"), (220, 124))
-    img.alpha_composite(g.txt("Pedido y precios para corredores", g.fnt("SemiBold", 40), NAVY, W), (0, 276))
+    img.alpha_composite(g.txt("Precios para corredores", g.fnt("SemiBold", 40), NAVY, W), (0, 276))
 
     y0, alto, sep = 372, 262, 24
     f_n, f_r, f_u = g.fnt("Bold", 40), g.fnt("Medium", 28), g.fnt("SemiBold", 30)
@@ -53,9 +53,8 @@ def main():
         img.paste(ph, (72, y + 12), m)
         # datos
         x = 72 + alto - 24 + 30
-        img.alpha_composite(g.txt(g.wrap(nombre, f_n, 330), f_n, NAVY, 340, "l"), (x - 12, y + 34))
-        img.alpha_composite(g.txt(f"Ref. {ref}", f_r, GRIS, 340, "l"), (x - 12, y + 140))
-        img.alpha_composite(g.pill(f"Pedido: {uds} uds.", f_u, (225, 233, 248, 255), NAVY, 22, 8), (x, y + 188))
+        img.alpha_composite(g.txt(g.wrap(nombre, f_n, 330), f_n, NAVY, 340, "l"), (x - 12, y + 62))
+        img.alpha_composite(g.txt(f"Ref. {ref}", f_r, GRIS, 340, "l"), (x - 12, y + 172))
         # precios
         px = W - 60 - 250
         a = euros(antes).replace(",00", "")
