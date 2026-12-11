@@ -894,8 +894,9 @@ def b_alumbra(r):
         It(txt(r["etiqueta"], fnt("SemiBold", 40), BLANCO, 960), 540, 520, 0.5, 10.0, anim="fade"),
         It(txt(wrap(r["hechos"][0], fnt("Bold", 50), 840), fnt("Bold", 50), BLANCO, 960, lh=1.18), 540, 1050, 1.6, 6.8, anim="up"),
         It(txt("años de garantía", fnt("Black", 50), BLANCO, 960), 540, 1180, 3.0, 6.8, anim="fade"),
-        It(txt("Parque solar El Cascabel · Monzón", fnt("Bold", 46), BLANCO, 960), 540, 1060, 7.3, 10.0, anim="up"),
-        It(txt("3,07 MWp", fnt("Black", 170), BLANCO, 960, sombra=((60, 10, 90, 140), 5, 6)), 540, 1130, 7.5, 10.0, anim="slam"),
+        It(txt("Alumbra SinInversión · para empresas", fnt("Bold", 46), BLANCO, 960), 540, 1060, 7.3, 10.0, anim="up"),
+        It(txt("0 €", fnt("Black", 170), BLANCO, 960, sombra=((60, 10, 90, 140), 5, 6)), 540, 1130, 7.5, 10.0, anim="slam"),
+        It(txt("de inversión: se paga con el ahorro", fnt("SemiBold", 40), BLANCO, 960), 540, 1325, 8.0, 10.0, anim="fade"),
     ]
     items += cierre(r, 10.1, 500, fnt("Black", 210), fnt("SemiBold", 54), BLANCO, BLANCO, BLANCO + (255,), MOR, BLANCO, BLANCO,
                     nombre="ALUMBRA ENERGÍA", fn=fnt("Black", 76), cn=(255, 232, 160), anim_g="slam")

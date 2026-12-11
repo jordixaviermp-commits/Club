@@ -102,7 +102,7 @@ REELS = [
         hechos=[
             "Placas solares llave en mano: instalación y mantenimiento",
             "Garantías: 10 años en inversores y 25 años en paneles",
-            "Parque solar El Cascabel: 3,07 MWp en Monzón",
+            "Alumbra SinInversión: 0 € de inversión, la instalación se paga con el ahorro",
         ],
         caption="⚡ @alumbraenergia sigue con nosotros en 2027.\n\nAutoconsumo solar y luz 100 % renovable, también aquí en Monzón. Gracias por darnos energía para seguir pedaleando. 💙🚴",
     ),

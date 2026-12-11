@@ -61,7 +61,7 @@ Gracias por ayudarnos a llegar a meta con energía. 💙🚴
 ## 10 · Alumbra Energía
 ☀️ @alumbraenergia sigue con nosotros en 2027.
 Placas solares llave en mano: instalación y mantenimiento, con 10 años de garantía en inversores y 25 en paneles.
-Parque solar El Cascabel: 3,07 MWp en Monzón · 900 908 885.
+Para empresas, Alumbra SinInversión: 0 € de inversión y la instalación se paga con el ahorro · 900 908 885.
 Gracias por darle energía a nuestro equipo. 💙
 
 ## 11 · Súmate en 2028 (captación de sponsors)
