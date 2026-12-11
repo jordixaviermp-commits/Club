@@ -1376,6 +1376,29 @@ reset role;
 -- las etapas se guardan siempre por orden de día
 select stages_apply('reg', '30000000-0000-0000-0000-0000000000e5', stages_clean(jsonb_build_array(jsonb_build_object('name', 'B', 'date', (current_date + 1)::text), jsonb_build_object('name', 'A', 'date', (current_date - 1)::text)), current_date - 1, current_date + 2));
 select pg_temp.check((select stage_info->0->>'name' = 'A' and stage_info->1->>'name' = 'B' from registrations where id = '30000000-0000-0000-0000-0000000000e5'), 'etapas: se guardan ordenadas por día');
+-- relevos: el resultado de un miembro del equipo se copia a los demás (sin pisar un resultado distinto ya puesto)
+insert into registrations (id, name, date) values ('ee000000-0000-0000-0000-0000000000b1', 'Carrera Relevos A', current_date - 2), ('ee000000-0000-0000-0000-0000000000b2', 'Carrera Relevos B', current_date - 2);
+insert into registration_entries (registration_id, runner_id, category)
+  select v.g, r.id, 'M40' from runners r, (values ('ee000000-0000-0000-0000-0000000000b1'::uuid), ('ee000000-0000-0000-0000-0000000000b2'::uuid)) v(g) where r.code in ('codigo-valorador-uno-01', 'codigo-valorador-dos-02');
+select id as v_rl_dos from runners where code = 'codigo-valorador-dos-02' \gset
+set role anon;
+select runner_set_relay('codigo-valorador-uno-01', 'reg', 'ee000000-0000-0000-0000-0000000000b1', jsonb_build_array(jsonb_build_object('id', :'v_rl_dos')));
+select runner_set_relay('codigo-valorador-uno-01', 'reg', 'ee000000-0000-0000-0000-0000000000b2', jsonb_build_array(jsonb_build_object('id', :'v_rl_dos')));
+select runner_report_result('codigo-valorador-uno-01', 'reg', 'ee000000-0000-0000-0000-0000000000b1', 3, 'M40', 'suelta', 3600, false);
+reset role;
+select pg_temp.check((select self_position = 3 and self_time_seconds = 3600 and not coalesce(self_dnf, false) from registration_entries e join runners r on r.id = e.runner_id where r.code = 'codigo-valorador-dos-02' and e.registration_id = 'ee000000-0000-0000-0000-0000000000b1'), 'relevos: el resultado se copia al compañero del equipo');
+set role anon;
+select runner_set_general('codigo-valorador-uno-01', 'reg', 'ee000000-0000-0000-0000-0000000000b1', 12);
+reset role;
+select pg_temp.check((select self_general_position = 12 from registration_entries e join runners r on r.id = e.runner_id where r.code = 'codigo-valorador-dos-02' and e.registration_id = 'ee000000-0000-0000-0000-0000000000b1'), 'relevos: la general también se copia');
+set role anon;
+select runner_report_result('codigo-valorador-dos-02', 'reg', 'ee000000-0000-0000-0000-0000000000b2', 7, 'M40', 'suelta', 4000, false);
+select runner_report_result('codigo-valorador-uno-01', 'reg', 'ee000000-0000-0000-0000-0000000000b2', 3, 'M40', 'suelta', 3600, false);
+reset role;
+select pg_temp.check((select self_position = 7 from registration_entries e join runners r on r.id = e.runner_id where r.code = 'codigo-valorador-dos-02' and e.registration_id = 'ee000000-0000-0000-0000-0000000000b2'), 'relevos: no pisa un resultado distinto que el compañero ya había puesto');
+reset role;
+select pg_temp.check((select self_position = 3 from registration_entries e join runners r on r.id = e.runner_id where r.code = 'codigo-valorador-uno-01' and e.registration_id = 'ee000000-0000-0000-0000-0000000000b2'), 'relevos: el resultado propio sigue siendo el suyo');
+reset role;
 -- ===== Pasar a resultados conserva el puesto en la general =====
 insert into registrations (id, name, date) values ('20000000-0000-0000-0000-0000000000e1', 'Carrera General', current_date - 9);
 insert into registration_entries (registration_id, runner_id, category, self_position, self_general_position, self_time_seconds)

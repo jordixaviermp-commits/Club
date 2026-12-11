@@ -884,6 +884,18 @@ export function demoApi(storage = globalThis.localStorage) {
         logc(me.name, 'resultado', old ? `cambió su resultado: ${old}º → ${position}º en ${d.races.find((x) => x.id === id)?.name}` : `puso su resultado: ${position}º en ${d.races.find((x) => x.id === id)?.name}`);
       }
       d.correction_requests = (d.correction_requests || []).filter((c) => !(c.runner_id === me.id && c.target_id === id && c.status === 'pendiente'));
+      // relevos: el resultado se copia a los compañeros del club del equipo (los que no tenían resultado o tenían ese mismo puesto)
+      { const t = kind === 'reg' ? d.registrations.find((x) => x.id === id) : d.races.find((x) => x.id === id), key = t && `${t.date}|${normalize(t.name)}`, rel = d.race_relays || [];
+        const mates = new Set(rel.filter((x) => x.key === key && x.runner_id === me.id).map((x) => x.member_id).filter(Boolean));
+        for (const x of rel.filter((y) => y.key === key && y.member_id === me.id)) { mates.add(x.runner_id); for (const y of rel.filter((z) => z.key === key && z.runner_id === x.runner_id && z.member_id)) mates.add(y.member_id); }
+        mates.delete(me.id);
+        for (const mid of mates) {
+          const m = kind === 'reg' ? d.registration_entries.find((x) => x.registration_id === id && x.runner_id === mid) : d.results.find((x) => x.race_id === id && x.runner_id === mid); if (!m) continue;
+          const cur = kind === 'reg' ? m.self_position : m.position, curDnf = kind === 'reg' ? !!m.self_dnf : !!m.dnf;
+          if (!((cur == null && !curDnf) || (cur === position && curDnf === !!dnf))) continue;
+          if (kind === 'reg') Object.assign(m, { self_position: position, self_dnf: !!dnf, self_podium_type: pod, self_time_seconds: timeSeconds || null, self_general_position: generalPosition || null, self_reported_at: new Date().toISOString() });
+          else Object.assign(m, { position, dnf: !!dnf, podium_type: pod || 'suelta', time_seconds: timeSeconds || null, general_position: generalPosition || null, self_reported: true });
+        } }
       save();
     },
     async runnerSetSuspended(code, id, suspended) {

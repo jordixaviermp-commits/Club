@@ -1153,6 +1153,8 @@ function viewRunnerReport(key) {
   return frame(cur ? 'Cambiar mi resultado' : 'Mi resultado', `${previewBanner()}
     <form class="card stack" data-form="r-report" data-kind="${kind}" data-id="${id}">
       <div><h3 class="rname">${esc(race.name)}</h3><p class="muted">${when(race)}${place(race) ? ' · ' + esc(place(race)) : ''} · ${esc(modText(race))}</p></div>
+      ${(() => { const rl = S.myRelays?.get(postKeyOf(race)); if (!rl?.members?.length) return ''; const meId = d.me?.id, ids = new Set(rl.members.map((m) => m.id).filter(Boolean)), others = [...(rl.mine ? [] : [{ name: rl.owner }]), ...rl.members.filter((m) => m.id !== meId)].filter((m) => m.name);
+        return others.length ? `<p class="hint rl-share">${ico('users')}<span>Relevos: tus compañeros <b>${others.map((m) => esc(m.name)).join(', ')}</b> tendrán este mismo resultado (el equipo corre junto).</span></p>` : ''; })()}
       <label class="check dnf-check"><input type="checkbox" name="dnf"${cur?.dnf ? ' checked' : ''}><span>🚫 No terminé la carrera (abandoné)<small class="muted">Cuenta como carrera hecha, sin puesto ni tiempo</small></span></label>
       <div class="rr-fields stack"${cur?.dnf ? ' hidden' : ''}>
       <div class="grid2">
