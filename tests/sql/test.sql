@@ -1339,6 +1339,17 @@ select pg_temp.expect_fail($q$select runner_set_pair('codigo-valorador-dos-02', 
 select runner_set_pair('codigo-valorador-uno-01', 'reg', '30000000-0000-0000-0000-0000000000e5', '');
 select pg_temp.check((select jsonb_array_length(runner_pairs('codigo-valorador-uno-01')) = 0), 'pareja: vacío la quita');
 reset role;
+-- relevos: equipo de compañeros etiquetados (sin límite), los etiquetados lo ven, solo quien está inscrito, vacío lo quita
+select id as v_r_dos from runners where code = 'codigo-valorador-dos-02' \gset
+set role anon;
+select runner_set_relay('codigo-valorador-uno-01', 'reg', '30000000-0000-0000-0000-0000000000e5', jsonb_build_array(jsonb_build_object('id', :'v_r_dos'), jsonb_build_object('name', '  Pere Libre '), jsonb_build_object('name', 'Ana Libre'), jsonb_build_object('name', '')));
+select pg_temp.check((select jsonb_array_length(runner_relays('codigo-valorador-uno-01')->0->'members') = 3 and (runner_relays('codigo-valorador-uno-01')->0->>'mine')::boolean), 'relevos: se guardan los 3 compañeros (club y libres), sin vacíos');
+select pg_temp.check((select (runner_relays('codigo-valorador-dos-02')->0->>'mine')::boolean = false and runner_relays('codigo-valorador-dos-02')->0->>'owner' is not null), 'relevos: el compañero etiquetado ve el equipo como ajeno');
+select pg_temp.expect_fail($q$select runner_set_relay('codigo-valorador-tres-03', 'reg', '30000000-0000-0000-0000-0000000000e5', '[]'::jsonb)$q$, 'relevos: solo quien está inscrito');
+select pg_temp.expect_fail($q$select runner_set_relay('codigo-valorador-uno-01', 'reg', '30000000-0000-0000-0000-0000000000e5', '{"a":1}'::jsonb)$q$, 'relevos: el equipo tiene que ser una lista');
+select runner_set_relay('codigo-valorador-uno-01', 'reg', '30000000-0000-0000-0000-0000000000e5', '[]'::jsonb);
+select pg_temp.check((select jsonb_array_length(runner_relays('codigo-valorador-uno-01')) = 0 and jsonb_array_length(runner_relays('codigo-valorador-dos-02')) = 0), 'relevos: lista vacía quita el equipo');
+reset role;
 -- pareja del club: invitación, aceptar copia los resultados, rechazar no copia nada
 select id as v_uno from runners where code = 'codigo-valorador-uno-01' \gset
 select id as v_dos from runners where code = 'codigo-valorador-dos-02' \gset

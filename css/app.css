@@ -4124,3 +4124,8 @@ a.rc-pub.l.no.tappable { color: var(--warn, #b45309); border-color: color-mix(in
 .chro-tagall { display: flex; align-items: center; gap: .5rem; font-weight: 700; }
 .chro-tagall small { font-weight: 500; }
 .chro-tags-list { margin: .35rem 0 0; font-size: var(--fs-2); color: var(--muted); overflow-wrap: anywhere; }
+
+/* Relevos: equipo de compañeros */
+.rl-pick { margin: .5rem 0; }
+.rl-list { display: flex; flex-wrap: wrap; gap: .25rem .9rem; margin-top: .3rem; max-height: 14rem; overflow: auto; }
+.rl-line { margin: .4rem 0; }
