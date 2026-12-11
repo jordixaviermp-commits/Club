@@ -4114,3 +4114,13 @@ a.rc-pub.l.no.tappable { color: var(--warn, #b45309); border-color: color-mix(in
 .mr-pay .mr-iban { color: var(--text); font-weight: 800; }
 .mr-pay .mr-pay-c { margin-top: .6rem; }
 .mr-pay .mr-concept { color: var(--text); font-weight: 700; font-size: var(--fs-3); overflow-wrap: anywhere; user-select: all; }
+
+/* El cierre de patrocinadores es ahora una imagen (antes un vídeo) */
+.chro-close img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 12px; border: 1px solid var(--line); background: #0d2a4a; display: block; }
+.chro-car .chro-close img { aspect-ratio: 1; }
+
+/* Crónicas: se etiqueta a todos los patrocinadores o a ninguno (sin elegir uno a uno) */
+.chro-tags-det { padding: .55rem .75rem; }
+.chro-tagall { display: flex; align-items: center; gap: .5rem; font-weight: 700; }
+.chro-tagall small { font-weight: 500; }
+.chro-tags-list { margin: .35rem 0 0; font-size: var(--fs-2); color: var(--muted); overflow-wrap: anywhere; }
