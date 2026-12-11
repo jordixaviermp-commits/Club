@@ -486,7 +486,7 @@ export function demoApi(storage = globalThis.localStorage) {
         it('invierno', 'Culotte largo Absolute', null, 65, null, 5, { sizes: big, info: '0 a 15 ºC' }), it('invierno', 'Guante invierno Grizzly', null, 25, null, 6, { sizes: big.slice(0, 7), info: '5 a 12 ºC' }),
         it('equipo', 'Maillot', null, 25, null, 1, { info: 'Carrera', incl_nuevo: 2, incl_renovacion: 1, max_extra: 3, kit_col: 'kit_jersey' }), it('equipo', 'Culotte', null, 40, null, 2, { info: 'Absolute', incl_nuevo: 2, incl_renovacion: 1, max_extra: 3, kit_col: 'kit_bibs' }),
         it('equipo', 'Manga larga Hyder', null, 45, null, 3, { incl_nuevo: 1, max_extra: 3 }), it('equipo', 'Calcetines aero (par)', null, 15, null, 4, { info: 'Vortex', sizes: sz.slice(0, 6), incl_nuevo: 1, incl_renovacion: 1, max_extra: 3, kit_col: 'kit_socks' }),
-        it('equipo', 'Camiseta del sponsor', null, 0, null, 5, { sizes: sz.slice(0, 6), incl_nuevo: 1, incl_renovacion: 1, incl_sin_licencia: 1, max_extra: 0 })];
+        it('equipo', 'Camiseta del sponsor', null, 0, null, 5, { info: 'Essential', sizes: sz.slice(0, 6), incl_nuevo: 1, incl_renovacion: 1, incl_sin_licencia: 1, max_extra: 0 })];
       d.clothing_orders = []; d.clothing_order_lines = []; save();
     }
     return { lines: d.clothing_lines, items: d.clothing_items, orders: d.clothing_orders, orderLines: d.clothing_order_lines };
