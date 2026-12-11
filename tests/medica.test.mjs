@@ -37,3 +37,13 @@ test('resultados: a partir de las 13:00 la carrera de hoy ya cuenta como disputa
   assert.equal(resultDay('2026-12-31', at(18)), '2027-01-01');         // cambio de año
   assert.equal(resultDay(undefined, at(18)), undefined);
 });
+
+import { SUBTYPES, guessSubtype } from '../js/logic.js';
+test('relevos: es un formato de BTT y de Carretera y se adivina por el nombre', () => {
+  assert.ok(SUBTYPES.BTT.includes('Relevos') && SUBTYPES.Carretera.includes('Relevos'));
+  assert.equal(SUBTYPES.BTT.at(-1), 'Otra');   // «Otra» sigue siendo la última
+  assert.equal(guessSubtype('Campionat de relleus BTT', 'BTT'), 'Relevos');
+  assert.equal(guessSubtype('Relevos Monzón 24 h', 'BTT'), 'Relevos');
+  assert.equal(guessSubtype('Open Relay Team', 'Carretera'), 'Relevos');
+  assert.equal(guessSubtype('Open XCM Graus', 'BTT'), 'XCM');   // lo de antes no cambia
+});
