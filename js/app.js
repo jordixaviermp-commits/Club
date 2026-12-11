@@ -2439,11 +2439,13 @@ async function loadNotes() {
 const noteOf = (g) => (S.notes && S.notes[g.id]) || '';
 // ---------- plan de carrera: prioridad y hotel ----------
 const PRIO = { 1: 'Máxima', 2: 'Importante', 3: 'Tranquila' };
+const relayCountText = (d) => { const n = (d.relay_ids || []).length; return n ? `${n} marcado${n === 1 ? '' : 's'}` : 'ninguno'; };
 /** Relevos: casilla y, al marcarla, los compañeros del club (varios) y otros nombres. Sin límite de compañeros. */
 function relayForm(d) {
   const mates = (S.team?.runners || []).filter((r) => r.id !== S.runnerData?.me?.id).sort((a, b) => String(a.name).localeCompare(String(b.name), 'es'));
   return `<label class="check"><input type="checkbox" data-rf-relay ${d.relay ? 'checked' : ''}> La hago en relevos (equipo)</label>
-    ${d.relay ? `${mates.length ? `<div class="rl-pick"><span class="flabel">Compañeros del equipo <small class="muted">(marca los que corren contigo)</small></span><div class="rl-list">${mates.map((r) => `<label class="check"><input type="checkbox" data-rf-relay-id="${esc(r.id)}"${(d.relay_ids || []).includes(r.id) ? ' checked' : ''}> ${esc(r.name)}</label>`).join('')}</div></div>` : ''}
+    ${d.relay ? `${mates.length ? `<details class="rl-pick chro-tags-det" data-open-key="rlpick"${S.open?.rlpick ? ' open' : ''}><summary>${ico('users')}<span>Compañeros del equipo</span><b class="tag-n rl-n">${relayCountText(d)}</b>${ico('chevd', 'tag-chev')}</summary>
+        <div class="rl-list">${mates.map((r) => `<label class="check"><input type="checkbox" data-rf-relay-id="${esc(r.id)}"${(d.relay_ids || []).includes(r.id) ? ' checked' : ''}> ${esc(r.name)}</label>`).join('')}</div></details>` : ''}
       <label class="flabel-l">Otras personas del equipo <small class="muted">(no son del club; separa los nombres con comas)</small><input data-rf="relay_names" value="${esc(d.relay_names || '')}" maxlength="400" placeholder="Nombre, Nombre…" autocomplete="off"></label>` : ''}`;
 }
 /** Equipo de relevos del borrador: compañeros del club (por id) y nombres libres (separados por comas o saltos de línea), sin repetir. */
@@ -7384,7 +7386,7 @@ $app.addEventListener('change', async (ev) => {
   if ('rfPaid' in t.dataset && S.rdraft) { const r = S.rdraft; r.paid = t.checked; if (t.checked) { r.paid_on = r.paid_on || todayISO(); if (r.paid_amount === '' || r.paid_amount == null) r.paid_amount = parsePrice(r.price) ? String(r.price) : ''; } render(); return; }
   if ('rfPair' in t.dataset && S.rdraft) { S.rdraft.pair = t.checked; if (t.checked) S.rdraft.relay = false; if (t.checked && !S.team) await ensureTeamQuiet(); render(); return; }
   if ('rfRelay' in t.dataset && S.rdraft) { S.rdraft.relay = t.checked; if (t.checked) S.rdraft.pair = false; if (t.checked && !S.team) await ensureTeamQuiet(); render(); return; }
-  if ('rfRelayId' in t.dataset && S.rdraft) { const ids = new Set(S.rdraft.relay_ids || []); if (t.checked) ids.add(t.dataset.rfRelayId); else ids.delete(t.dataset.rfRelayId); S.rdraft.relay_ids = [...ids]; return; }
+  if ('rfRelayId' in t.dataset && S.rdraft) { const ids = new Set(S.rdraft.relay_ids || []); if (t.checked) ids.add(t.dataset.rfRelayId); else ids.delete(t.dataset.rfRelayId); S.rdraft.relay_ids = [...ids]; const c = $app.querySelector('.rl-n'); if (c) c.textContent = relayCountText(S.rdraft); return; }
   if (t.dataset.rf === 'partner_id' && S.rdraft) { S.rdraft.partner_id = t.value; if (t.value) S.rdraft.partner = ''; render(); return; }
   if ('rfMulti' in t.dataset && S.rdraft) {
     S.rdraft.multi = t.checked; if (!t.checked) { S.rdraft.end_date = ''; S.rdraft.stages = []; } else if (S.rdraft.date && (!S.rdraft.end_date || S.rdraft.end_date < S.rdraft.date)) S.rdraft.end_date = nextDayISO(S.rdraft.date); render(); return;
