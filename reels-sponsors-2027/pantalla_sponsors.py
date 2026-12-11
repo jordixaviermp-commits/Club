@@ -16,10 +16,12 @@ import generar as g  # noqa: E402
 
 BLANCO, ORO, CIAN = (255, 255, 255), (255, 211, 122), (60, 205, 245)
 # (clave del logo, texto bajo el logo)
-SPONSORS = [
+PRINCIPALES = [
     ("hinaco", "Construcción e inmobiliaria"),
-    ("huescalamagia", "Turismo de Huesca"),
     ("pratsadvocats", "Despacho de abogados"),
+    ("huescalamagia", "Turismo de la provincia de Huesca"),
+]
+OTROS = [
     ("logicinca", "Logística integral"),
     ("pedalstore", "Tienda y taller de bicis"),
     ("fuentesrossello", "Clínica dental"),
@@ -27,6 +29,26 @@ SPONSORS = [
     ("altoaragon", "Supermercados"),
     ("alumbra", "Energía solar y luz verde"),
 ]
+
+
+def tarjeta(img, clave, x, y, w, h, texto, f_t, color_t, principal=False):
+    from PIL import ImageFilter
+    sh = Image.new("RGBA", (w + 40, h + 40), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rounded_rectangle((20, 26, w + 20, h + 26), radius=30, fill=(0, 0, 0, 90))
+    img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(12)), (x - 20, y - 20))
+    oscuro = clave == "talleresblanco"
+    bg = (14, 34, 66, 255) if oscuro else g.BLANCO + (255,)
+    ol = ORO + (255,) if principal else ((130, 170, 220, 255) if oscuro else None)
+    img.alpha_composite(g.logo_card(clave, w, h, bg=bg, r=34 if principal else 28, pad=30 if principal else 20, outline=ol), (x, y))
+    tl = g.txt(g.wrap(texto, f_t, w + 30)[:2], f_t, color_t, w + 40)
+    img.alpha_composite(tl, (x - 20, y + h + 8))
+    return tl.height
+
+
+def etiqueta(img, W, y, texto, color, tam=28):
+    t = g.txt(texto, g.fnt("ExtraBold", tam), color, W, track=5)
+    img.alpha_composite(t, (0, y))
+    return t.height
 
 
 def pantalla(W, H):
@@ -39,38 +61,37 @@ def pantalla(W, H):
     img = Image.alpha_composite(fondo, ov)
 
     corto = H < 1300
-    y = 34 if corto else 50
-    logo = g.logo_club(110 if corto else 140)
+    y = 30 if corto else 44
+    logo = g.logo_club(96 if corto else 120)
     img.alpha_composite(logo, ((W - logo.width) // 2, y))
-    y += logo.height + 4
-    t = g.txt("GRACIAS", g.fnt("Black", 112 if corto else 132), ORO, W)
+    y += logo.height + 2
+    t = g.txt("GRACIAS", g.fnt("Black", 96 if corto else 116), ORO, W)
     img.alpha_composite(t, (0, y))
-    y += t.height - int(t.height * 0.12)
-    s = g.txt("a los sponsors que nos acompañan en cada carrera", g.fnt("SemiBold", 37), BLANCO, W)
+    y += t.height - int(t.height * 0.14)
+    s = g.txt("a los sponsors que nos acompañan en cada carrera", g.fnt("SemiBold", 36), BLANCO, W)
     img.alpha_composite(s, (0, y))
-    hh = y + 50
+    y += 66 if corto else 74
 
-    # cuadrícula 3x3
     mx, gap = 60, 26
     cw = (W - 2 * mx - 2 * gap) // 3
-    top = hh + (24 if corto else 40)
-    pie = 120
-    pitch = (H - top - pie) // 3
-    ch = min(190, pitch - 62)
-    f_s = g.fnt("SemiBold", 25)
-    for i, (clave, texto) in enumerate(SPONSORS):
-        c, r = i % 3, i // 3
-        x = mx + c * (cw + gap)
-        y = top + r * pitch
-        sh = Image.new("RGBA", (cw + 40, ch + 40), (0, 0, 0, 0))
-        ImageDraw.Draw(sh).rounded_rectangle((20, 26, cw + 20, ch + 26), radius=30, fill=(0, 0, 0, 90))
-        from PIL import ImageFilter
-        img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(12)), (x - 20, y - 20))
-        img.alpha_composite(g.logo_card(clave, cw, ch, r=30, pad=24, bg=(14, 34, 66, 255) if clave == 'talleresblanco' else g.BLANCO + (255,), outline=(130, 170, 220, 255) if clave == 'talleresblanco' else None), (x, y))
-        tl = g.txt(g.wrap(texto, f_s, cw + gap - 10)[:2], f_s, (205, 225, 255), cw + gap)
-        img.alpha_composite(tl, (x - gap // 2, y + ch + 10))
+    pie = 112
+    # alturas según el formato
+    mh, oh = (170, 96) if corto else (240, 128)
+    f_m, f_o = g.fnt("Bold", 28), g.fnt("SemiBold", 23)
 
-    # pie
+    etiqueta(img, W, y, "SPONSORS PRINCIPALES", ORO, 27)
+    y += 42
+    th = 0
+    for i, (clave, texto) in enumerate(PRINCIPALES):
+        th = tarjeta(img, clave, mx + i * (cw + gap), y, cw, mh, texto, f_m, BLANCO, True)
+    y += mh + th + (26 if corto else 40)
+
+    etiqueta(img, W, y, "Y TAMBIÉN CON NOSOTROS", (170, 205, 255), 24)
+    y += 38
+    fila = oh + 8 + int(f_o.size * 1.6) + (14 if corto else 22)
+    for i, (clave, texto) in enumerate(OTROS):
+        tarjeta(img, clave, mx + (i % 3) * (cw + gap), y + (i // 3) * fila, cw, oh, texto, f_o, (205, 225, 255))
+
     sl = g.sello(BLANCO, ORO, size=96)
     img.alpha_composite(sl, ((W - 560) // 2, H - pie + 12))
     return img.convert("RGB")
