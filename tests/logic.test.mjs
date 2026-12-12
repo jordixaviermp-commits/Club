@@ -949,3 +949,21 @@ test('revisión médica por mirar: la comparten Hoy y Plantilla; «renovación s
   assert.equal(medicalDue({ contract: 'nuevo', medical_year: null }, 2026), true);         // sin fecha
   assert.equal(medicalDue({ contract: 'renovacion_sin_licencia', medical_year: null }, 2026), false);
 });
+
+test('nota de prensa: los datos que se mandan a Claude son solo los compartibles', async () => {
+  const { pressFacts } = await import('../js/logic.js');
+  const s = { totals: { races: 65, runners: 27, participations: 140, podiums: 28, wins: 9, km: 4321.4 }, provinces: ['Huesca', 'Lleida'], countries: ['España', 'Andorra'],
+    podiumList: [{ position: 2, runner: 'Ana Puig', category: 'M40', race: 'Prova B', date: '2026-05-02' }, { position: 1, runner: 'Pere Soler', category: '', race: 'Prova A', date: '2026-04-01' }],
+    longest: { race: 'Gran Fondo', km: 160.4 }, hardest: { race: 'Montsec', elevation: 3200 }, farthest: { race: 'Cerdanya', value: 210 } };
+  const txt = pressFacts({ year: 2026, s, prev: { totals: { races: 50, podiums: 30 } }, ig: { views: 12345, followers: 946, from: '14 nov', to: '11 dic' }, sponsors: ['Hinaco Inmobiliaria', 'Pedal Store'] });
+  assert.match(txt, /Carreras disputadas por el club: 65 \(\+15 frente a 2025\)/);
+  assert.match(txt, /Podios: 28 \(-2 frente a 2025\), de ellos 9 victorias/);
+  assert.match(txt, /- 1\.º Pere Soler en Prova A/); assert.ok(txt.indexOf('Pere Soler') < txt.indexOf('Ana Puig'));   // primero el oro
+  assert.match(txt, /Provincias en las que se ha competido: 2 y 2 países/);
+  assert.match(txt, /Carrera más dura: Montsec \(3[.\s]?200 m/);
+  assert.match(txt, /12[.\s]?345 visualizaciones y 946 seguidores/);
+  assert.match(txt, /Patrocinadores: Hinaco Inmobiliaria, Pedal Store/);
+  assert.doesNotMatch(txt, /bono|contrato|pedido|DNI|correo/i);
+  const vacio = pressFacts({ year: 2026, s: { totals: { races: 0, runners: 0, participations: 0, podiums: 0, wins: 0, km: 0 }, provinces: [], podiumList: [] } });
+  assert.doesNotMatch(vacio, /Podios|Redes|Patrocinadores/);
+});

@@ -295,6 +295,13 @@ export function supabaseApi(url, key) {
     async updateChroPost(id, patch) { ok(await sb.from('chronicle_posts').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id)); },
     async collectChroAi() { try { return ok(await sb.rpc('admin_chronicle_ai_collect')); } catch { return null; } },   // recoge las correcciones de Claude ya listas (null = sin el SQL de IA)
     async retryChroAi(id) { ok(await sb.rpc('admin_chronicle_ai_retry', { p_id: id })); },
+    // Nota de prensa del final de temporada (la redacta Claude con los datos que manda la pantalla)
+    async listPressNotes() { const { data, error } = await sb.from('press_notes').select('*').order('created_at', { ascending: false }); return error ? null : data; },
+    async requestPressNote(year, facts, angle) { return ok(await sb.rpc('admin_press_note_request', { p_year: year, p_facts: facts, p_angle: angle || '' })); },
+    async retryPressNote(id) { ok(await sb.rpc('admin_press_note_retry', { p_id: id })); },
+    async collectPressNotes() { try { return ok(await sb.rpc('admin_press_note_collect')); } catch { return null; } },
+    async updatePressNote(id, body) { ok(await sb.from('press_notes').update({ body, updated_at: new Date().toISOString() }).eq('id', id)); },
+    async deletePressNote(id) { ok(await sb.from('press_notes').delete().eq('id', id)); },
     async deleteChroPhotos(id) { ok(await sb.from('chronicle_photos').delete().eq('post_id', id)); ok(await sb.from('chronicle_posts').update({ photos: 0 }).eq('id', id)); },
     /** Dirección: marca o desmarca la crónica de un corredor (por si la pasó y no la marcó en su perfil). */
     async setChronicle(runnerId, key, done) {
@@ -742,6 +749,13 @@ export function demoApi(storage = globalThis.localStorage) {
     },
     async listPosts() { requireAdmin(); return clone(load().social_posts || []); },
     async listIg() { requireAdmin(); return clone(load().ig_snapshots || []); },
+    // Nota de prensa (demo): la «respuesta de Claude» llega a los 2 segundos con un texto de ejemplo hecho con los datos
+    async listPressNotes() { requireAdmin(); return clone((load().press_notes || []).sort((a, b) => b.created_at.localeCompare(a.created_at))); },
+    async requestPressNote(year, facts, angle) { requireAdmin(); const d = load(); d.press_notes = d.press_notes || []; const id = 'pn' + Date.now(); d.press_notes.push({ id, year, facts, angle: angle || '', body: '', ai_state: 'pendiente', ai_at: new Date().toISOString(), ai_error: null, created_at: new Date().toISOString(), updated_at: new Date().toISOString() }); save(); return id; },
+    async retryPressNote(id) { requireAdmin(); const d = load(), n = (d.press_notes || []).find((x) => x.id === id); if (n) { n.ai_state = 'pendiente'; n.ai_at = new Date().toISOString(); n.ai_error = null; save(); } },
+    async collectPressNotes() { requireAdmin(); const d = load(); let c = 0; for (const n of d.press_notes || []) if (n.ai_state === 'pendiente' && Date.now() - Date.parse(n.ai_at) > 2000) { n.ai_state = 'hecho'; n.body = `Titular de ejemplo de la temporada ${n.year}\n\n(Texto de prueba del modo demostración.)\n\n${String(n.facts).split('\n').slice(0, 6).join('\n')}`; c++; } if (c) save(); return c; },
+    async updatePressNote(id, body) { requireAdmin(); const d = load(), n = (d.press_notes || []).find((x) => x.id === id); if (n) { n.body = body; n.updated_at = new Date().toISOString(); save(); } },
+    async deletePressNote(id) { requireAdmin(); const d = load(); d.press_notes = (d.press_notes || []).filter((x) => x.id !== id); save(); },
     async deleteIgPeriod(key) { requireAdmin(); const d = load(); d.ig_snapshots = (d.ig_snapshots || []).filter((x) => !(x.kind === 'period' && x.key === key)); save(); },
     async setPosted(keys, value) {
       requireAdmin(); const d = load(); const set = new Set(keys);
