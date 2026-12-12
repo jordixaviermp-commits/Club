@@ -1865,3 +1865,25 @@ export function pressFacts({ year, s, prev = null, ig = null, sponsors = [] }) {
   if (sponsors.length) L.push(`Patrocinadores: ${sponsors.join(', ')}`);
   return L.join('\n');
 }
+
+// ---------- Galería de la temporada ----------
+/**
+ * Las imágenes de un año agrupadas por carrera: las historias publicadas (`stories` = parseStoryLog) y las fotos de las crónicas (`cron` = parseCronLog).
+ * `nameOf(key)` da el nombre de la carrera si se conoce (si no, sale del final de la clave). Las carreras más recientes primero.
+ */
+export function seasonGallery(year, stories, cron, nameOf = () => null) {
+  const groups = new Map();
+  const add = (key, item) => {
+    const base = String(key).split('|e')[0], date = base.slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number(date.slice(0, 4)) !== year) return;
+    const g = groups.get(base) || { key: base, date, name: nameOf(base) || base.split('|')[1] || base, items: [] };
+    g.items.push(item); groups.set(base, g);
+  };
+  for (const [key, e] of stories?.byKey || []) {
+    for (const p of [...e.pics].sort((a, b) => (a.etapa || 0) - (b.etapa || 0) || a.pagina - b.pagina)) {
+      add(key, { kind: 'historia', file: p.file, label: p.etapa ? `Historia · etapa ${p.etapa}` : `Historia${e.pics.filter((q) => !q.etapa).length > 1 ? ` · ${p.pagina}` : ''}`, date: e.publicada });
+    }
+  }
+  for (const [key, e] of cron || []) e.fotos.forEach((f, i) => add(key, { kind: 'cronica', file: f, label: `Crónica · foto ${i + 1}`, date: e.publicada }));
+  return [...groups.values()].sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name, 'es'));
+}
