@@ -911,3 +911,12 @@ test('panel de Redes: una crónica enviada o aprobada no sale ✓ en verde; qued
   const lista = cro(new Map([[pk, [{ id: 'cp2', name: 'Jordi', status: 'lista' }]]]));
   assert.equal(lista.st, 'curso'); assert.match(lista.text, /aprobada/);
 });
+
+test('revisión médica por mirar: la comparten Hoy y Plantilla; «renovación sin licencia» no la necesita', async () => {
+  const { medicalDue } = await import('../js/logic.js');
+  assert.equal(medicalDue({ contract: 'renovacion', medical_year: 2026 }, 2026), false);   // al día
+  assert.equal(medicalDue({ contract: 'renovacion', medical_year: 2025 }, 2026), true);    // último año
+  assert.equal(medicalDue({ contract: 'nuevo', medical_year: 2023 }, 2026), true);         // caducada
+  assert.equal(medicalDue({ contract: 'nuevo', medical_year: null }, 2026), true);         // sin fecha
+  assert.equal(medicalDue({ contract: 'renovacion_sin_licencia', medical_year: null }, 2026), false);
+});

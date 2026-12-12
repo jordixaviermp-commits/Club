@@ -167,3 +167,30 @@ export function sheetWorkbook(sheet, title) {
     { name: 'Por prenda', cols: [36, ...S.map(() => 7), 10, ...(eq ? [10, 8] : []), 12], rows: pr },
   ];
 }
+
+// ---------- Dirección: estado de la ropa de cada corredor (lo usan Hoy y Plantilla, para que nunca salgan cifras distintas) ----------
+/** Lo que se paga por un pedido: sus extras (lo que no incluye el contrato) y, en el de equipo con prendas incluidas, la aportación del contrato. */
+export function orderAmount(order, orderLines, contract) {
+  const ls = (orderLines || []).filter((l) => l.order_id === order.id);
+  let eur = ls.filter((l) => !l.included).reduce((n, l) => n + l.qty * l.unit_price, 0);
+  if (order.line === 'equipo' && ls.some((l) => l.included)) eur += CONTRACT_FEE[contract] || 0;
+  return round2(eur);
+}
+/** Pedidos de la campaña abierta de cada línea (los de campañas antiguas no cuentan). */
+export const currentOrders = (c) => (c?.orders || []).filter((o) => (c.lines || []).some((l) => l.line === o.line && l.campaign === o.campaign));
+/**
+ * Estado de la ropa de un corredor. `equipo`: su pedido de la campaña de equipo (null = aún no lo ha hecho; es el que todos deben hacer).
+ * `orders`: todos sus pedidos actuales con su importe. `due`/`dueN`: lo que queda por cobrar (pedidos sin pagar con algo que pagar).
+ */
+export function ropaStatus(c, runner) {
+  const orders = currentOrders(c).filter((o) => o.runner_id === runner.id)
+    .map((o) => ({ order: o, line: o.line, eur: orderAmount(o, c.orderLines, runner.contract), paid: !!o.paid }));
+  const owing = orders.filter((x) => !x.paid && x.eur > 0);
+  return { equipo: orders.find((x) => x.line === 'equipo') || null, orders, due: round2(owing.reduce((n, x) => n + x.eur, 0)), dueN: owing.length };
+}
+/** Lo que queda por cobrar en total: `n` = corredores que deben algo (el mismo número que la ficha «Debe pago» de Equipo), `orders` = pedidos sin pagar y `eur` = el importe. */
+export function ropaDueTotals(c, runners) {
+  let n = 0, orders = 0, eur = 0;
+  for (const r of runners || []) { const s = ropaStatus(c, r); if (s.dueN) n++; orders += s.dueN; eur += s.due; }
+  return { n, orders, eur: round2(eur) };
+}
