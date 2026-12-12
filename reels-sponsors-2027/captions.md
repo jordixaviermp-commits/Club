@@ -98,18 +98,16 @@ Luz 100 % verde y autoconsumo solar para casas, empresas y parques: de las placa
 
 #SeguimosJuntos2027 #ClubCiclistaMonzón #Monzón #Huesca #Ciclismo #Patrocinadores
 
-> ⚠️ Cifras de su web (alumbraenergia.es, 12/2026): precios sin IVA, «−30 % de la factura» y «IRPF hasta el 60 %» son afirmaciones de Alumbra y dependen de cada caso; confirmadlas con ellos antes de publicar.
-
 
 ## 11 · Súmate En 2028  —  `videos/11-sumate2028.mp4`
 
 🚲 ¿Tu marca en el equipo en 2028?
 
-Más de 35 años pedaleando juntos en el corazón del Cinca Medio y seguimos creciendo: 32 carreras en 7 provincias, 18 podios (5 victorias) y 2.757 km de competición en 2026, y más de 11.000 reproducciones en Instagram en los últimos 30 días.
+Más de 35 años pedaleando juntos en el corazón del Cinca Medio y seguimos creciendo: 65 carreras en 8 provincias, 32 podios (10 victorias) y 4.987 km de competición en 2026, y más de 11.000 reproducciones en Instagram en los últimos 30 días.
 
 Si tienes un negocio y quieres unir tu marca al deporte de la zona, escríbenos por mensaje directo o entra en clubciclistamonzon.com. ¡Súmate al proyecto 2028! 💙
 
 #SeguimosJuntos2027 #Sponsors2028 #ClubCiclistaMonzón #Monzón #Cinca #Huesca #Ciclismo #Patrocinio
 
 
-> ⚠️ Cifras de la base de datos del club (Memoria de la temporada 2026: carreras, podios y km) y de las estadísticas de Instagram a 30 días (captura del 14/11/2026, redondeadas). Actualizarlas antes de publicar si han cambiado. «+35 años» es lo que dice el propio perfil del club.
+> ⚠️ Cifras de la base de datos del club (Memoria de la temporada 2026, datos del 12/12/2026: carreras, podios y km) y de las estadísticas de Instagram a 30 días (captura del 14/11/2026, redondeadas). Actualizarlas antes de publicar si han cambiado. «+35 años» es lo que dice el propio perfil del club.

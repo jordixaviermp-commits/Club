@@ -970,8 +970,8 @@ def b_sumate(r):
         It(txt(wrap("Buscamos sponsors para nuestro equipo ciclista en 2028", fnt("SemiBold", 52), 820), fnt("SemiBold", 52), BLANCO, 1000), 540, 1240, 1.9, 2.9, anim="up"),
     ]
     # cifras
-    stats = [(32, "", "carreras en 2026, en 7 provincias"), (18, "", "podios, 5 de ellos victorias"),
-             (2757, "", "km recorridos en competición"), (11000, "+", "reproducciones en Instagram en 30 días")]
+    stats = [(65, "", "carreras en 2026, en 8 provincias"), (32, "", "podios, 10 de ellos victorias"),
+             (4987, "", "km recorridos en competición"), (11000, "+", "reproducciones en Instagram en 30 días")]
     CWd, CHt = 460, 290
     pos = [(70, 580), (550, 580), (70, 890), (550, 890)]
     items.append(It(txt("NUESTRO 2026 EN CIFRAS", fnt("Black", 66), BLANCO, 1000), 540, 390, 3.1, 9.4, anim="up"))
