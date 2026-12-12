@@ -8,7 +8,6 @@ import { makeXlsx } from '../xlsx.js';
 
 // Lo que sigue en app.js (se enchufa al arrancar):
 const loadKit = () => ui.loadKit();
-const runnersTabs = (...a) => ui.runnersTabs(...a);
 
 /** «Mi ropa» dentro de Mi temporada: lo que he pedido (prendas, tallas, lo que queda por pagar), para tenerlo a mano al recoger la ropa. */
 /** Aportación del contrato que va con un pedido de equipo (solo si tiene prendas incluidas). */
@@ -266,7 +265,7 @@ function ropaReadOnly(items, order, line) {
 // ---------- Dirección: hoja de pedidos ----------
 export async function loadClothingAdmin() {
   try { S.cloAdmin = await api.adminClothing(); } catch { S.cloAdmin = null; }
-  if (['ropa', '', 'hoy'].includes(parseRoute().view)) render();   // Hoy también enseña lo que queda por cobrar
+  if (['ropa', 'corredores', '', 'hoy'].includes(parseRoute().view)) render();   // Hoy también enseña lo que queda por cobrar
 }
 function adminRopaSheet(line, camp) {
   const c = S.cloAdmin;
@@ -277,7 +276,7 @@ const ropaCamp = (line) => { const L = S.cloAdmin?.lines.find((l) => l.line === 
 export function viewClothingAdmin() {
   const line = ROPA_LINES.some(([k]) => k === parseRoute().id) ? parseRoute().id : 'calle';
   const tabs = `<div class="years subtabs no-print">${ROPA_LINES.map(([k, l]) => `<a class="chip${k === line ? ' on' : ''}" href="#/ropa/${k}" aria-current="${k === line}">${ROPA_ICON[k]} ${k === 'equipo' ? l : l.replace(/^Ropa de /, 'Club · ').replace(/· (\w)/, (m, c) => '· ' + c.toUpperCase())}</a>`).join('')}</div>`;
-  const wrap = (inner) => frame('Corredores', `<div class="no-print">${runnersTabs('ropa')}</div>${tabs}${inner}`);
+  const wrap = (inner) => frame('Ropa', `${tabs}${inner}`, { back: '#/corredores' });
   if (S.cloAdmin === undefined) { loadClothingAdmin(); return wrap('<p class="empty">Cargando…</p>'); }
   if (S.cloAdmin === null) return wrap('<p class="card warn">Mi ropa aún no está activada: falta ejecutar en Supabase <code>supabase/cambios/2026-12-24-mi-ropa.sql</code> (3 trozos, uno a uno).</p>');
   const L = S.cloAdmin.lines.find((l) => l.line === line);
