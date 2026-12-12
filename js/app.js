@@ -530,14 +530,14 @@ const ADMIN_TABS = [
   ['hoy', 'Hoy', 'M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z'],
   ['inscripciones', 'Carreras', 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3'],
   ['corredores', 'Equipo', 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8'],
-  ['resumen', 'Resumen', 'M4 20V10M10 20V4M16 20v-7M22 20H2'],
+  ['resumen', 'Temporada', 'M4 20V10M10 20V4M16 20v-7M22 20H2'],
   ['redes', 'Redes', 'M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4'],
 ];
 /** Pestaña de la dirección a la que pertenece cada pantalla (y su color). */
 const ADMIN_GROUP = { '': 'hoy', hoy: 'hoy', movimientos: 'hoy', avisos: 'hoy', mensajes: 'hoy', calidad: 'hoy', actividad: 'hoy', noticias: 'hoy', historial: 'hoy',
   inscripciones: 'inscripciones', carreras: 'inscripciones', federaciones: 'inscripciones',
-  corredores: 'corredores', contratos: 'corredores', computo: 'corredores', informe: 'corredores', bonos: 'corredores', corredor: 'corredores', docs: 'corredores', ropa: 'corredores',
-  resumen: 'resumen', instagram: 'redes', dossier: 'redes', datos: 'hoy', temporada: 'resumen', memoria: 'hoy', vista: 'corredores', equipo: 'resumen',
+  corredores: 'corredores', contratos: 'corredores', computo: 'resumen', informe: 'resumen', bonos: 'resumen', memoria: 'resumen', corredor: 'corredores', docs: 'corredores', ropa: 'corredores',
+  resumen: 'resumen', instagram: 'redes', dossier: 'redes', datos: 'hoy', temporada: 'resumen', vista: 'corredores', equipo: 'resumen',
   redes: 'redes', semana: 'redes', publicaciones: 'redes', cronicas: 'redes', medios: 'redes' };
 const SEC_OF = { hoy: 'hoy', inscripciones: 'car', corredores: 'eq', resumen: 'res', redes: 'red', '': 'car', federaciones: 'fed', mi: 'hoy', contrato: 'eq', ropa: 'eq', equipo: 'res', noticias: 'hoy', carrera: 'car', nueva: 'car' };
 // Menú de pie de página de los corredores (y de la vista previa de la dirección).
@@ -3629,11 +3629,7 @@ function reportsAndDataHtml() {
   const days = daysSince(BACKUP_KEY), stale = days === null || days > 30;
   return `<h2 class="sec-h">${ico('db')} Informes y copias</h2>
     <section class="card bk-card${stale ? ' stale' : ''}"><span class="pi">${ico('db')}</span><span class="pt"><b>Copia de datos</b><small>Última: ${agoText(days)}</small></span><button type="button" class="btn small primary" data-act="backup">${ico('download')}Descargar</button></section>
-    <section class="card rs-card rs-links"><h2>Informes y exportar</h2>
-      <a class="rs-link" href="#/memoria">${ico('book')}<span><b>Memoria para sponsors</b><small>Una página limpia para imprimir o PDF, sin bonos ni contratos</small></span>${ico('go')}</a>
-      <a class="rs-link" href="#/computo">${ico('money')}<span><b>Cómputo de la temporada</b><small>Bonos, control antes de cerrar e informe por corredor</small></span>${ico('go')}</a>
-      <a class="rs-link" href="#/calidad">${ico('list')}<span><b>Datos incompletos</b><small>Carreras a las que les falta algo</small></span>${ico('go')}</a>
-      <div class="row-btns"><button class="btn" data-act="csv-year">📊 Resultados ${S.year} (Excel)</button><button class="btn" data-act="tp-csv-runners">📊 Corredores</button><button class="btn" data-act="tp-csv-disc">📊 Disciplinas</button></div></section>
+    <section class="card rs-card rs-links"><a class="rs-link" href="#/resumen">${ico('book')}<span><b>Cierre de temporada</b><small>Memoria, informes, dossier y Excel, en la pestaña Temporada</small></span>${ico('go')}</a></section>
     <details class="card data-det" data-open-key="datos"${S.open?.datos ? ' open' : ''}><summary>${ico('settings')} Datos y copias <small class="muted">· restaurar, importar, borrar datos antiguos, aspecto y cerrar sesión</small></summary>${dataBody()}</details>`;
 }
 /** Historias de la semana: cuántas faltan (debían salir y no constan), cuántas salen hoy y cuántas constan. null mientras no ha cargado el registro. */
@@ -4674,7 +4670,7 @@ function viewMemoria() {
       <nav class="mem-toc no-print-links" aria-label="Índice"><h3>Índice</h3><ol>${CH.map((c, k) => `<li><a href="#" data-act="goto-sec" data-to="mem-${c.id}"><span>${num(k)}</span>${esc(c.title)}</a></li>`).join('')}</ol></nav>
       ${CH.map((c, k) => `<section class="mem-ch" id="mem-${c.id}"><header class="mem-ch-h"><span class="mem-n">${num(k)}</span>${ico(c.ic)}<h2>${esc(c.title)}</h2></header>${c.lead ? `<p class="mem-lead">${c.lead}</p>` : ''}${c.body}</section>`).join('')}
       <footer class="mem-foot"><img src="icons/logo.png" alt=""><p><b>Club Ciclista Monzón</b> · Memoria ${year}<br>Datos del club a ${dateEs(todayISO())}. Desplazamientos y costes de viaje son estimaciones.</p></footer>
-    </article>`, { back: '#/hoy' });
+    </article>`, { back: '#/resumen' });
 }
 
 
@@ -4740,10 +4736,32 @@ const mateIds = () => new Set([...teamRoster().map((x) => x.id), S.runnerData?.m
 const personTag = (key, name) => (viewerIsAdmin() ? `<a href="#/corredor/${esc(key)}"><b>${esc(name)}</b></a>`
   : S.runnerData && mateIds().has(key) ? `<button type="button" class="mate-link" data-act="mate-open" data-id="${esc(key)}" aria-label="Ver en qué carreras ha participado ${esc(name)}"><b>${esc(name)}</b></button>` : `<b>${esc(name)}</b>`);
 const RES_TABS = [['pan', 'Panorama', 'bars'], ['pod', 'Podios', 'trophy'], ['eq', 'Equipo', 'users'], ['alc', 'Alcance', 'flag']];
+/** Pestañas de Temporada (solo dirección): las del resumen del equipo y, delante, el Cierre de final de año. */
+const TEMP_TABS = [['cie', 'Cierre', 'book'], ...RES_TABS];
 const cap1 = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 /** «▲ 4» o «▼ 2» (sobre fondo claro u oscuro) frente al año anterior; vacío si no hay año anterior. */
 const rsDelta = (pk, cur, old, fmt = (n) => n) => (!pk.hasPrev || (cur === 0 && old === 0) ? '' : `<em class="rs-d ${cur > old ? 'up' : cur < old ? 'down' : ''}" title="frente a ${pk.year - 1}">${cur > old ? '▲' : cur < old ? '▼' : '='}${cur === old ? '' : ' ' + fmt(Math.abs(cur - old))}</em>`);
 
+/** Temporada › Cierre: lo que hay que hacer al acabar el año, en orden, y todo lo que se puede sacar (cada cosa con un solo sitio).
+ *  Dos grupos: lo interno (dinero y contratos) y lo que se comparte (memoria, dossier, Excel), que nunca lleva bonos ni datos personales. */
+function resCierre() {
+  const y = S.year, checks = seasonChecks(y), bad = checks.filter((c) => c.bad && !c.info).length;
+  const frozen = S.data.settings?.[`cierre_${y}`] || null;
+  const st = (ok, txt) => `<em class="cz-st ${ok ? 'ok' : 'warn'}">${esc(txt)}</em>`;
+  const link = (href, icon, title, sub, state = '') => `<a class="rs-link" href="${href}">${ico(icon)}<span><b>${esc(title)}</b><small>${sub}</small></span>${state}${ico('go')}</a>`;
+  return `<section class="card rs-card rs-links cz-card"><h2><span class="cz-n">1</span> Antes de cerrar ${y} <small class="muted">· interno</small></h2>
+      ${link('#/calidad', 'list', 'Datos completos', 'Carreras a las que les falta algo (puesto, tiempo, km…)')}
+      ${link('#/computo', 'money', 'Control y cómputo', 'Control antes de cerrar y descarga para Excel', st(!bad, bad ? `${bad} por revisar` : 'todo bien'))}
+      ${link('#/bonos', 'money', 'Bonos', 'Tramos, plus de circuito y penalizaciones')}
+      ${link('#/informe', 'book', 'Informe y cierre', 'Saldo de cada corredor. Aquí se guarda el cierre', st(!!frozen, frozen ? `cerrada ${dateEs(frozen.date)}` : 'sin cerrar'))}
+    </section>
+    <section class="card rs-card rs-links cz-card"><h2><span class="cz-n">2</span> Para compartir <small class="muted">· sin bonos ni contratos</small></h2>
+      ${link('#/memoria', 'book', 'Memoria de la temporada', 'Informe completo para imprimir o PDF: sponsors, resultados, alcance')}
+      ${link('#/dossier', 'bars', 'Dossier de Instagram', 'A4 con el alcance, el contenido y la audiencia del club')}
+      <div class="row-btns"><button class="btn" data-act="csv-year">📊 Resultados ${y} (Excel)</button><button class="btn" data-act="tp-csv-runners">📊 Corredores</button><button class="btn" data-act="tp-csv-disc">📊 Disciplinas</button></div>
+    </section>
+`;
+}
 function resPack(year, mod, src = null) {
   const base = src || { races: S.data.races, runners: S.data.runners, registrations: S.data.registrations };
   const keep = (r) => !mod || (mod.includes('|') ? disciplineKey(r.modality, r.subtype) === mod : r.modality === mod);   // modalidad («BTT») o, en la pantalla del corredor, disciplina («BTT|XCO»)
@@ -5185,13 +5203,15 @@ function viewSummary() {
   if (S.sumMod && S.sumMod !== 'all' && !mods.some((m) => m.modality === S.sumMod.split('|')[0])) S.sumMod = 'all';
   const mod = S.sumMod && S.sumMod !== 'all' ? S.sumMod : null;
   const modLabel = mod ? mod.split('|').filter(Boolean).join(' · ') : '';
-  const tab = RES_TABS.some(([k]) => k === S.resTab) ? S.resTab : 'pan';
+  const nowM = new Date().getMonth(), closing = S.year < new Date().getFullYear() || nowM >= 10 || nowM <= 1;   // de noviembre a febrero (o un año ya pasado) se abre en el Cierre
+  const tab = TEMP_TABS.some(([k]) => k === S.resTab) ? S.resTab : closing ? 'cie' : 'pan';
   const pk = resPack(S.year, mod);
-  const body = { pan: resPanorama, pod: resPodiums, eq: resTeam, alc: resReach }[tab](pk);
+  const body = { cie: resCierre, pan: resPanorama, pod: resPodiums, eq: resTeam, alc: resReach }[tab](pk);
   const filterOn = !!mod || S.year !== years[0];
-  return frame('Resumen', `<div class="eq-bar"><nav class="rs-tabs" role="tablist" aria-label="Apartados del resumen">${RES_TABS.map(([k, l, ic]) => `<button type="button" class="${k === tab ? 'on' : ''}" data-act="res-tab" data-t="${k}" role="tab" aria-selected="${k === tab}">${ico(ic)}<span>${l}</span></button>`).join('')}</nav>
-      <button type="button" class="eq-fbtn${filterOn ? ' on' : ''}" data-act="eq-filters" aria-label="Filtros${filterOn ? ' (activos)' : ''}" title="Filtros">${icon(ICON_FILTER)}${filterOn ? '<i class="fdot"></i>' : ''}</button></div>
-    ${filterOn ? `<div class="eq-active"><span>${S.year}${mod ? ` · ${esc(modLabel)}` : ''}</span><button type="button" class="link" data-act="eq-clear">Quitar filtros ✕</button></div>` : ''}
+  return frame('Temporada', `<div class="eq-bar"><nav class="rs-tabs" role="tablist" aria-label="Apartados de la temporada">${TEMP_TABS.map(([k, l, ic]) => `<button type="button" class="${k === tab ? 'on' : ''}" data-act="res-tab" data-t="${k}" role="tab" aria-selected="${k === tab}">${ico(ic)}<span>${l}</span></button>`).join('')}</nav>
+      ${tab === 'cie' ? '' : `<button type="button" class="eq-fbtn${filterOn ? ' on' : ''}" data-act="eq-filters" aria-label="Filtros${filterOn ? ' (activos)' : ''}" title="Filtros">${icon(ICON_FILTER)}${filterOn ? '<i class="fdot"></i>' : ''}</button>`}</div>
+    ${tab === 'cie' ? yearPicker(years) : ''}
+    ${filterOn && tab !== 'cie' ? `<div class="eq-active"><span>${S.year}${mod ? ` · ${esc(modLabel)}` : ''}</span><button type="button" class="link" data-act="eq-clear">Quitar filtros ✕</button></div>` : ''}
     ${body}`);
 }
 
@@ -5341,7 +5361,7 @@ function viewBonus() {
         <button class="btn primary">Guardar condiciones de ${S.year}</button>
       </form>
     </details>
-    <button class="btn block" data-act="bonus-csv">Exportar bonos ${S.year} a CSV (Excel)</button>`, { back: '#/corredores' });
+    <button class="btn block" data-act="bonus-csv">Exportar bonos ${S.year} a CSV (Excel)</button>`, { back: '#/resumen' });
 }
 
 /** Dirección: podios en la general final de un circuito de la temporada (confirmar, añadir o borrar). */
@@ -5772,7 +5792,7 @@ function askCategory(name, okLabel = 'Apuntarme', current = '') {
 }
 
 /** Pestañas de arriba de Corredores: plantilla y contratos por tipo. */
-const runnersTabs = (cur) => `<div class="years subtabs">${[['corredores', '👥 Plantilla'], ['contratos', '📄 Contratos'], ['computo', '📊 Cómputo'], ['ropa', '👕 Ropa']].map(([v, l]) =>
+const runnersTabs = (cur) => `<div class="years subtabs">${[['corredores', '👥 Plantilla'], ['contratos', '📄 Contratos'], ['ropa', '👕 Ropa']].map(([v, l]) =>
   `<a class="chip${cur === v ? ' on' : ''}" href="#/${v}" aria-current="${cur === v}">${l}</a>`).join('')}</div>`;
 
 /** Cómputo de fin de temporada: lo que ha hecho cada corredor y descarga para Excel. */
@@ -5784,7 +5804,7 @@ function viewSeasonCount() {
   const ix = (name) => SEASON_COLUMNS.indexOf(name);
   const list = rows.filter((r) => r[ix('Carreras')] > 0);
   const idle = rows.filter((r) => r[ix('Carreras')] === 0 && !String(r[0]).endsWith('(baja)'));
-  return frame('Corredores', `${runnersTabs('computo')}
+  return frame('Cómputo de la temporada', `
     ${yearPicker(years)}
     <section class="card stack"><h2>✅ Control antes de cerrar ${S.year}</h2>
       <ul class="chk-list">${seasonChecks(S.year).map((c) => `<li class="${c.info ? 'info' : c.bad ? 'bad' : 'ok'}">${c.info ? 'ℹ️' : c.bad ? '⚠️' : '✅'} ${c.bad ? `<a href="${c.href}">${esc(c.text)} ›</a>` : esc(c.text)}</li>`).join('')}</ul>
@@ -5806,7 +5826,7 @@ function viewSeasonCount() {
           <small class="muted">${r[ix('Carreras')]} carrera${r[ix('Carreras')] === 1 ? '' : 's'} · ${r[ix('Días de carrera')]} día${r[ix('Días de carrera')] === 1 ? '' : 's'}${r[ix('Km')] ? ` · ${kmText(r[ix('Km')])}` : ''}${r[ix('Tiempo total (h:mm:ss)')] ? ` · ⏱️ ${r[ix('Tiempo total (h:mm:ss)')]}` : ''}${r[ix('Podios')] ? ` · 🏅 ${r[ix('Podios')]}` : ''}${r[ix('Provincias')] ? `<br>📍 ${esc(r[ix('Provincias')])}` : ''}</small></${id ? 'a' : 'div'}></li>`; }).join('')}</ul>`
         : '<p class="empty">Todavía no hay carreras con resultados este año.</p>'}
       ${idle.length ? `<p class="muted small">Sin carreras: ${esc(idle.map((r) => r[0]).join(', '))}.</p>` : ''}
-    </section>`);
+    </section>`, { back: '#/resumen' });
 }
 
 /** Cifras de una temporada: filas por corredor y totales. Es lo que se guarda al congelar el cierre. */
@@ -5960,7 +5980,7 @@ function viewSeasonReport() {
           <td class="num sal ${t.bal > 0 ? 'good' : t.bal < 0 ? 'bad' : ''}"><b>${signEuros(t.bal)}</b></td><td class="num">${t.podiums}</td><td class="num">${t.km ? kmText(Math.round(t.km)) : '—'}</td><td class="num">${t.timed ? formatTime(t.time, true) : '—'}</td><td></td></tr></tfoot>
       </table></div>
       <p class="rp-note"><b>Cómo leerlo.</b> <b>Bono</b>: según el tramo alcanzado por contrato (${tiersByContractLine(cfg)}). <b>Penalización</b>: solo si no llega al mínimo de ${m.minimum} carreras (${penaltiesLine(cfg)}). <b>Saldo</b> = bono − penalización; en verde lo que debe el club al corredor, en rojo lo que se descuenta. Los plus de liga (+${cfg.circuitExtra ?? 4}) suben el tramo pero no cuentan para el mínimo; una carrera suspendida cuenta para el mínimo, no para el bono. ${hasPrev ? `Las flechas comparan con ${S.year - 1} (con la plantilla actual). ` : ''}Cifras ${S.repFrozen && frozen ? 'del cierre guardado el ' + dateEs(frozen.date) : 'registradas a fecha de ' + dateEs(todayISO())}. Tiempo y km solo donde se han anotado.</p>
-    </article>`, { back: '#/computo' });
+    </article>`, { back: '#/resumen' });
 }
 
 /** Contratos por tipo: se sube uno de cada y cada corredor ve el de su tipo (el que se le asignó en su ficha). */
@@ -6050,7 +6070,7 @@ function viewRunners() {
     <div class="rr-sort"><span class="muted">Ordenar:</span>${[['nombre', 'A–Z'], ['carreras', 'Más carreras'], ['bono', 'Más bono']].map(([id, l]) => `<button class="chip${(S.rsort || 'nombre') === id ? ' on' : ''}" data-act="r-sort" data-s="${id}">${l}</button>`).join('')}</div>
     <div id="runner-list">${runnersListHtml()}</div>
     <details class="card manage" id="manage" data-open-key="rmanage"${all.length && !S.open?.rmanage ? '' : ' open'}>
-      <summary><b>⚙️ Gestionar plantilla</b> <span class="muted">· añadir, renovar, enlaces, bonos</span></summary>
+      <summary><b>⚙️ Gestionar plantilla</b> <span class="muted">· añadir, renovar y enlaces</span></summary>
       <div class="stack">
         <div class="quick"><a class="btn" href="#/bonos">💶 Bonos ${year}</a>${all.length ? '<button class="btn" data-act="all-links">🔗 Copiar todos los enlaces</button>' : ''}</div>
         <details class="card">
