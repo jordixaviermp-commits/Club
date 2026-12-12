@@ -1,6 +1,6 @@
 # Reels sponsors 2027 — Club Ciclista Monzón
 
-11 reels verticales (10 de agradecimiento a sponsors + 1 llamada a nuevos sponsors para 2028) (1080×1920, 30 fps, H.264, 9,6–14 s) en `videos/`, con su portada (`*-portada.jpg`).
+11 reels verticales (10 de agradecimiento a sponsors + 1 llamada a nuevos sponsors para 2028) (1080×1920, 30 fps, H.264, 9,6–27,6 s) en `videos/`, con su portada (`*-portada.jpg`).
 Textos para publicar (caption + hashtags): `captions.md`.
 
 Cada reel tiene **su propio diseño** (paleta, tipografía, estructura y ritmo) para que, publicados seguidos, no parezcan el mismo vídeo:

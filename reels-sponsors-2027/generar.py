@@ -926,7 +926,7 @@ def b_alumbra(r):
 
 # ------------------------------------------------------------------ 11 SÚMATE 2028 · llamada a nuevos sponsors
 def b_sumate(r):
-    D = 18.2
+    D = 23.0
     NAVY, NAVY2, ORO, CIAN = (8, 30, 66), (20, 54, 108), (255, 211, 122), (60, 205, 245)
     base = grad(W, H, (10, 38, 84), (4, 16, 40))
     def _f(n, fb):
@@ -934,7 +934,7 @@ def b_sumate(r):
 
     # Fotos de fondo: si existen fotos/club/hook.jpg, beneficios.jpg o cierre.jpg (corredores de bici), se usan en su tramo
     segs = [(0, 3.0, _f("hook", "peloton"), .62, .5, .55), (3.0, 9.6, None, 0, .5, .5),
-            (9.6, 12.8, _f("beneficios", None), .68, .5, .45), (12.8, D, _f("cierre", None), .72, .5, .4)]
+            (9.6, 14.4, None, 0, .5, .5), (14.4, 17.6, _f("beneficios", None), .68, .5, .45), (17.6, D, _f("cierre", None), .72, .5, .4)]
     azul = Image.new("RGB", (W, H), (6, 24, 56))
 
     def render(i, t):
@@ -998,8 +998,25 @@ def b_sumate(r):
                 f = fnt("Black", 120 if len(n) < 6 else 100)
                 paste(img, txt(n, f, ORO, 460), cx - 230, y + 40, a)
 
+    # carrusel: cómo luce el maillot con los sponsors
+    def tarjeta(n, pie):
+        im = Image.open(AQUI / "fotos" / "club" / f"{n}.jpg").convert("RGB").resize((900, 900), Image.LANCZOS).convert("RGBA")
+        m = Image.new("L", (900, 900), 0)
+        ImageDraw.Draw(m).rounded_rectangle((0, 0, 899, 899), 40, fill=255)
+        c = Image.new("RGBA", (900, 980), (0, 0, 0, 0))
+        c.paste(im, (0, 0), m)
+        ImageDraw.Draw(c).rounded_rectangle((0, 0, 899, 899), 40, outline=ORO + (255,), width=5)
+        return c
+    items += [
+        It(txt("ASÍ LUCE TU MARCA", fnt("Black", 70), BLANCO, 1000), 540, 330, 9.7, 14.3, anim="up"),
+        It(tarjeta("equipo-ruta", ""), 90, 450, 10.0, 12.3, anim="left", cx=False, dur=0.45),
+        It(tarjeta("equipo-mtb", ""), 90, 450, 12.3, 14.3, anim="right", cx=False, dur=0.45),
+        It(txt("En ruta y en MTB, con los logos de", fnt("SemiBold", 44), BLANCO, 1000), 540, 1380, 10.4, 14.3, anim="up"),
+        It(txt("nuestros sponsors en el maillot", fnt("SemiBold", 44), ORO, 1000), 540, 1440, 10.6, 14.3, anim="up"),
+    ]
+
     # ventajas
-    items.append(It(txt("QUÉ GANA TU MARCA", fnt("Black", 68), BLANCO, 1000), 540, 420, 9.6, 12.6, anim="up"))
+    items.append(It(txt("QUÉ GANA TU MARCA", fnt("Black", 68), BLANCO, 1000), 540, 420, 14.4, 17.4, anim="up"))
     ventajas = ["Tu logo en la equipación del equipo", "Tu logo en el cierre de cada crónica de carrera", "Un reel como este, para tu marca"]
     f_v = fnt("Bold", 52)
     for i, v in enumerate(ventajas):
@@ -1010,9 +1027,9 @@ def b_sumate(r):
         lin = wrap(v, f_v, 700)[:3]
         t_ = txt(lin, f_v, BLANCO, 720, "l", lh=1.12)
         bar.alpha_composite(t_, (190, max(8, (190 - t_.height) // 2 + 2)))
-        items.append(It(bar, 60, 560 + i * 235, 9.9 + i * 0.5, 12.6, anim="left" if i % 2 == 0 else "right", cx=False, dur=0.45))
+        items.append(It(bar, 60, 560 + i * 235, 14.7 + i * 0.5, 17.4, anim="left" if i % 2 == 0 else "right", cx=False, dur=0.45))
     # logos + llamada
-    items.append(It(txt("YA CONFÍAN EN NOSOTROS", fnt("Bold", 40), ORO, 960, track=6), 540, 340, 12.8, anim="fade"))
+    items.append(It(txt("YA CONFÍAN EN NOSOTROS", fnt("Bold", 40), ORO, 960, track=6), 540, 340, 17.6, anim="fade"))
     orden = ["hinaco", "huescalamagia", "pratsadvocats", "logicinca", "pedalstore", "fuentesrossello",
              "talleresblanco", "altoaragon", "alumbra"]
     cw, ch, gap = 180, 112, 14
@@ -1022,7 +1039,7 @@ def b_sumate(r):
         y = 420 + (k // 5) * (ch + gap)
         if k < 9:
             c = logo_card(orden[k], cw, ch, (NAVY2 if orden[k] == "talleresblanco" else BLANCO) + (255,), 20, 12)
-            items.append(It(c, x, y, 12.9 + k * 0.12, anim="slam", cx=False, dur=0.3))
+            items.append(It(c, x, y, 17.7 + k * 0.12, anim="slam", cx=False, dur=0.3))
         else:
             c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
             d = ImageDraw.Draw(c)
@@ -1033,14 +1050,14 @@ def b_sumate(r):
                 d.line((3, yy, 3, min(yy + 12, ch - 14)), fill=ORO + (255,), width=4)
                 d.line((cw - 4, yy, cw - 4, min(yy + 12, ch - 14)), fill=ORO + (255,), width=4)
             c.alpha_composite(txt("TU LOGO", fnt("Black", 36), ORO, cw), (0, 30))
-            items.append(It(c, x, y, 14.2, anim="pop", cx=False, dur=0.5))
+            items.append(It(c, x, y, 19.0, anim="pop", cx=False, dur=0.5))
     items += [
-        It(txt("SÚMATE AL", fnt("Black", 110), BLANCO, 1000), 540, 760, 14.6, anim="slam", dur=0.35),
-        It(txt("PROYECTO 2028", fnt("Black", 110), ORO, 1000), 540, 880, 14.9, anim="slam", dur=0.35),
-        It(txt("Escríbenos por mensaje directo", fnt("SemiBold", 48), BLANCO, 1000), 540, 1050, 15.4, anim="up"),
-        It(pill(r["handle"], fnt("ExtraBold", 46), ORO + (255,), NAVY, 40, 18), 540, 1130, 15.7, anim="pop"),
-        It(txt(r["contacto"], fnt("Bold", 46), BLANCO, 1000), 540, 1260, 16.1, anim="fade"),
-        It(sello(BLANCO, ORO), 220, 1390, 16.5, anim="up", cx=False),
+        It(txt("SÚMATE AL", fnt("Black", 110), BLANCO, 1000), 540, 760, 19.4, anim="slam", dur=0.35),
+        It(txt("PROYECTO 2028", fnt("Black", 110), ORO, 1000), 540, 880, 19.7, anim="slam", dur=0.35),
+        It(txt("Escríbenos por mensaje directo", fnt("SemiBold", 48), BLANCO, 1000), 540, 1050, 20.2, anim="up"),
+        It(pill(r["handle"], fnt("ExtraBold", 46), ORO + (255,), NAVY, 40, 18), 540, 1130, 20.5, anim="pop"),
+        It(txt(r["contacto"], fnt("Bold", 46), BLANCO, 1000), 540, 1260, 20.9, anim="fade"),
+        It(sello(BLANCO, ORO), 220, 1390, 21.3, anim="up", cx=False),
     ]
     return D, runner(bg, items, post=post), 2.4
 
