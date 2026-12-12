@@ -971,7 +971,7 @@ def b_sumate(r):
     ]
     # cifras
     stats = [(65, "", "carreras en 2026, en 8 provincias"), (32, "", "podios, 10 de ellos victorias"),
-             (4987, "", "km recorridos en competición"), (11000, "+", "reproducciones en Instagram en 30 días")]
+             (4987, "", "km recorridos en competición"), (20000, "+", "reproducciones en Instagram en 2 meses")]
     CWd, CHt = 460, 290
     pos = [(70, 580), (550, 580), (70, 890), (550, 890)]
     items.append(It(txt("NUESTRO 2026 EN CIFRAS", fnt("Black", 66), BLANCO, 1000), 540, 390, 3.1, 9.4, anim="up"))

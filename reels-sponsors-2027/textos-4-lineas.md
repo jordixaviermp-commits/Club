@@ -67,5 +67,5 @@ Gracias por darle energía a nuestro equipo. 💙
 ## 11 · Súmate en 2028 (captación de sponsors)
 🚴 ¿Tu marca en el equipo ciclista en 2028?
 En 2026: 65 carreras en 8 provincias, 32 podios (10 victorias) y 4.987 km de competición.
-Más de 11.000 reproducciones en Instagram en 30 días y una audiencia local fiel (6 de cada 10 tienen entre 35 y 54 años).
+Más de 20.000 reproducciones en Instagram en 2 meses y una audiencia local fiel (6 de cada 10 tienen entre 35 y 54 años).
 Tu logo en la equipación, en el cierre de cada crónica y en un reel como este. Escríbenos por mensaje directo. 📩
