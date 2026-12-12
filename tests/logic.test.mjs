@@ -911,3 +911,32 @@ test('panel de Redes: una crónica enviada o aprobada no sale ✓ en verde; qued
   const lista = cro(new Map([[pk, [{ id: 'cp2', name: 'Jordi', status: 'lista' }]]]));
   assert.equal(lista.st, 'curso'); assert.match(lista.text, /aprobada/);
 });
+
+test('memoria por sponsor: publicaciones y crónicas que citan a cada patrocinador, sin contar dos veces', async () => {
+  const { sponsorMentions, sponsorName, sponsorKey } = await import('../js/logic.js');
+  const media = (key, ts, data) => ({ kind: 'media', key, data: { ts, views: 100, reach: 80, likes: 5, ...data } });
+  const rows = [
+    media('a', '2026-12-08T08:00:00+0000', { title: '🏠 @hinacoinmobiliaria sigue con nosotros en 2027.' }),                       // por el titular
+    media('b', '2026-12-09T08:00:00+0000', { title: '🏁 Crónica', tags: ['hinacoinmobiliaria', 'pedal_store_'], views: 300 }),   // por las etiquetas del final del texto
+    media('c', '2026-12-10T08:00:00+0000', { title: '@Hinacoinmobiliaria otra vez', tags: ['hinacoinmobiliaria'] }),              // en las dos: cuenta una vez
+    media('d', '2026-12-10T09:00:00+0000', { title: 'Con @hinaco y @pedal_store' }),                                               // cuentas distintas: no es ninguna de las dos
+    media('e', '2025-12-31T08:00:00+0000', { title: '@hinacoinmobiliaria del año pasado' }),                                      // fuera del año
+    { kind: 'story', key: 's', data: { ts: '2026-12-09T08:00:00+0000', title: '@hinacoinmobiliaria' } },                           // una historia no es una publicación
+  ];
+  const chro = [
+    { status: 'publicada', published_at: '2026-12-09T10:00:00Z', race_name: 'PROVA 9', final_text: 'Gracias a @hinacoinmobiliaria, @pedal_store_.' },
+    { status: 'publicada', published_at: '2026-12-02T10:00:00Z', race_name: 'PROVA 8', final_text: 'Sin etiquetas' },
+    { status: 'lista', published_at: null, race_date: '2026-12-11', race_name: 'PROVA 10', final_text: '@hinacoinmobiliaria' },                 // aún sin publicar
+  ];
+  const h = sponsorMentions(rows, chro, '@HinacoInmobiliaria', '2026-01-01', '2026-12-31');
+  assert.equal(h.n, 3); assert.deepEqual(h.posts.map((p) => p.id), ['b', 'a', 'c']);   // por visualizaciones
+  assert.equal(h.views, 500); assert.equal(h.reach, 240); assert.equal(h.likes, 15);
+  assert.equal(h.chronicles, 1); assert.deepEqual(h.chroRaces, ['PROVA 9']); assert.equal(h.chroPublished, 2);
+  const p = sponsorMentions(rows, chro, 'pedal_store_', '2026-01-01', '2026-12-31');
+  assert.equal(p.n, 1); assert.equal(p.chronicles, 1);   // «@pedal_store» (sin la barra baja final) es otra cuenta
+  assert.equal(sponsorMentions(rows, chro, '@nadie', '2026-01-01', '2026-12-31').n, 0);
+  assert.equal(sponsorKey(' @Pedal_Store_ '), 'pedal_store_');
+  assert.equal(sponsorName('@clinicafuentesyrossellomonzon'), 'Clínica Fuentes y Rosselló');
+  assert.equal(sponsorName('@pedal_store_', { pedal_store_: 'Pedal Store Monzón' }), 'Pedal Store Monzón');
+  assert.equal(sponsorName('@otra.cuenta'), 'otra.cuenta');
+});

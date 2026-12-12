@@ -5,7 +5,7 @@ import {
   CATEGORIES, MODALITIES, PODIUM_TYPES, RACE_TYPES, CIRCUIT_SCOPES, SUBTYPES, disciplineKey, parseKm, kmText, socialAudit, resKeyOf, parseStoryLog, parseCronLog, storyState, storyDateOf, daysTo, daysToText, icsEvent, parseTime, formatTime, seasonByRunner, seasonStats, seasonDetail, SEASON_COLUMNS, SEASON_BONUS_COLUMNS, SEASON_DETAIL_COLUMNS, guessSubtype, missingFields, PROVINCES, DEFAULT_COUNTRY, podiumLabel, normalize, cleanName, stageName, podiumsOf,
   teamMoves, parseBulkRunners, planRosterRenewal, isPodium, yearOf, availableYears, yearSummary, csvRows, toCsv, importResultsCsv,
   isLapRace, circuitTotals, preLight, postLight, lightRank, directorBoard, defaultStages, cleanStages, stageTotals, seasonRaces, mediaStats, MEDIA_KINDS, raceImpact, alDia, tierRanges, nextTeamRace, igLastUpdate, avgSpeed, postKeyOf, groupMessage, watchInfo, sortWatch, watchTbc, nextYearWatch, projectLeagueRaces, WATCH_TBC, watchMatch, parseElev, parsePrice, elevText, SOFT_GAPS, modalityTree, subLabel, fullLabel, yearInsights, WEEKDAYS, seenDays, seenText, seenLevel, extractCode, newCode, todayISO, pastLimit, formatDate, searchRaces, matchPeople, cleanGoogleLink, CONTRACTS, contractLabel, bonusConfigFor, bonusStatus, tiersFor, yearBonuses, MONTH_NAMES, igSummary, igPrevTotals, igPeriods, igHeadline, importantOf, IMPORTANT_KINDS, generalOf, uspacShift, USPAC_GROUPS, USPAC_NAMES, socialBoard, chronicleStatus, monthGrid, monthGridFull, addMonths, formatRange, daysOf, numDays,
-  medicalStatus, resultDay,
+  medicalStatus, resultDay, sponsorMentions, sponsorName, sponsorKey,
   aiErrorHint,
 } from './logic.js';
 
@@ -536,7 +536,7 @@ const ADMIN_TABS = [
 /** Pestaña de la dirección a la que pertenece cada pantalla (y su color). */
 const ADMIN_GROUP = { '': 'hoy', hoy: 'hoy', movimientos: 'hoy', avisos: 'hoy', mensajes: 'hoy', calidad: 'hoy', actividad: 'hoy', noticias: 'hoy', historial: 'hoy',
   inscripciones: 'inscripciones', carreras: 'inscripciones', federaciones: 'inscripciones',
-  corredores: 'corredores', contratos: 'corredores', computo: 'resumen', informe: 'resumen', bonos: 'resumen', memoria: 'resumen', corredor: 'corredores', docs: 'corredores', ropa: 'corredores',
+  corredores: 'corredores', contratos: 'corredores', computo: 'resumen', informe: 'resumen', bonos: 'resumen', memoria: 'resumen', sponsor: 'resumen', corredor: 'corredores', docs: 'corredores', ropa: 'corredores',
   resumen: 'resumen', instagram: 'redes', dossier: 'redes', datos: 'hoy', temporada: 'resumen', vista: 'corredores', equipo: 'resumen',
   redes: 'redes', semana: 'redes', publicaciones: 'redes', cronicas: 'redes', medios: 'redes' };
 const SEC_OF = { hoy: 'hoy', inscripciones: 'car', corredores: 'eq', resumen: 'res', redes: 'red', '': 'car', federaciones: 'fed', mi: 'hoy', contrato: 'eq', ropa: 'eq', equipo: 'res', noticias: 'hoy', carrera: 'car', nueva: 'car' };
@@ -562,6 +562,7 @@ const adminScreens = () => [
   ['👕', 'Pedidos de ropa (club y equipo)', '#/ropa', 'ropa pedido pedidos maillot culotte anorak chaqueta pantalon tallas pagado cobrar excel pdf'],
   ['📄', 'Contratos por tipo', '#/contratos', 'contratos contrato nuevo renovacion licencia pdf subir antiguos'],
   ['📈', 'Resumen: panorama, podios, equipo y alcance', '#/resumen', 'temporada fin de ano disciplinas podios records corredores comparar anterior exportar excel panorama alcance bonos'],
+  ['🤝', 'Memoria por sponsor (una por patrocinador)', '#/sponsor', 'memoria sponsor patrocinador agradecimiento informe imprimir pdf marca alcance'],
   ['📘', 'Memoria para sponsors', '#/memoria', 'memoria sponsors patrocinadores informe imprimir pdf temporada resumen'],
   ['📸', 'Dossier de Instagram', '#/dossier', 'dossier instagram sponsors patrocinadores colaboradores redes pdf estadisticas'],
   ['📊', 'Cómputo de la temporada', '#/computo', 'computo fin temporada descargar csv excel control cerrar'],
@@ -725,7 +726,7 @@ function render() {
       '': viewToday, hoy: viewToday, movimientos: viewMovements,
       inscripciones: S.draft ? viewRegistrationEdit : viewRegistrations,
       carreras: S.draft ? viewRaceEdit : viewRaces,
-      resumen: viewSummary, temporada: viewSummary, memoria: viewMemoria, dossier: viewIgDossier, instagram: viewInstagram, redes: viewNetworks,
+      resumen: viewSummary, temporada: viewSummary, memoria: viewMemoria, dossier: viewIgDossier, instagram: viewInstagram, sponsor: viewSponsors, redes: viewNetworks,
       semana: () => viewNetworks('encargado'), publicaciones: () => viewNetworks('net-clean'),   // antiguas pestañas Calendario y Publicar: ahora son bloques del Panel
       cronicas: viewChronicles, corredores: viewRunners, contratos: viewContracts, computo: viewSeasonCount, informe: viewSeasonReport, datos: viewData, federaciones: viewFed, bonos: viewBonus, avisos: viewAlerts, noticias: viewAdminNews, historial: viewHistory, corredor: () => viewRunnerCard(parseRoute().id), docs: () => viewDocs(parseRoute().id), ropa: ropa.viewClothingAdmin,
       vista: () => (S.preview && S.runnerData ? runnerScreen(parseRoute().id || '') : viewRunners()),
@@ -4161,7 +4162,7 @@ async function loadIg(force = false) {
   S.ig = { loading: true };
   try { const rows = await api.listIg(); S.ig = rows ? { rows } : { missing: true }; }
   catch (e) { S.ig = { failed: friendlyError(e) }; }
-  if (['instagram', 'memoria', 'dossier'].includes(parseRoute().view)) render();
+  if (['instagram', 'memoria', 'dossier', 'sponsor'].includes(parseRoute().view)) render();
 }
 
 function viewInstagram() {
@@ -4674,6 +4675,70 @@ function viewMemoria() {
 }
 
 
+
+// ======================================================================
+//  Memoria por sponsor (dirección): una para cada patrocinador, en A4
+// ======================================================================
+
+/** Una memoria de patrocinador: portada, la temporada del club, lo que ha tenido su marca y el alcance del club. Sin bonos ni datos personales. */
+function sponsorMemoHtml(handle, ctx) {
+  const { year, pk, from, to, g, ig, chro } = ctx, t = pk.s.totals, i = pk.ins;
+  const names = S.data.settings?.sponsors?.names || {}, name = sponsorName(handle, names), m = sponsorMentions(ig, chro, handle, from, to);
+  const plural = (n, a, b = `${a}s`) => `${nfEs(n)} ${n === 1 ? a : b}`;
+  const tile = (v, l) => `<div class="rp-kpi"><b>${v}</b><span>${l}</span></div>`;
+  const inter = m.likes + m.comments + m.shares + m.saves;
+  const span = i.first && i.last ? `${formatDate(i.first, false)} – ${formatDate(i.last, false)}` : '';
+  const top = m.posts.slice(0, 5).map((p) => `<li><div><b>${esc(p.title || 'Publicación')}</b><small class="muted">${esc(formatDate(p.date, false))} · ${nfEs(p.views || 0)} visualizaciones${p.likes != null ? ` · ${nfEs(p.likes)} me gusta` : ''}</small></div>${p.link ? `<a class="no-print" href="${esc(p.link)}" target="_blank" rel="noopener noreferrer">Ver ↗</a>` : ''}</li>`).join('');
+  const igRange = g.nDays ? `${dateEs(g.first)} – ${dateEs(g.last)}` : '';
+  return `<article class="report memoria sponsor-memo" data-nofold>
+    <header class="mem-cover"><img src="icons/logo.png" alt=""><p class="mem-kick">Club Ciclista Monzón · equipo de competición</p><h2>Gracias, ${esc(name)}</h2><p class="mem-span">Temporada ${year}${span ? ` · ${esc(span)}` : ''}</p>
+      <div class="mem-cover-n"><div><b>${t.races}</b><span>carreras</span></div><div><b>${t.runners}</b><span>corredores</span></div><div><b>${t.podiums}</b><span>podios</span></div><div><b>${t.km ? kmShort(t.km) : '—'}</b><span>km</span></div></div></header>
+    <section class="mem-ch"><header class="mem-ch-h"><span class="mem-n">01</span>${ico('bars')}<h2>La temporada del club</h2></header>
+      <p class="mem-lead">En ${year}, el equipo corrió <b>${plural(t.races, 'carrera')}</b>${t.podiums ? ` y subió al podio <b>${plural(t.podiums, 'vez', 'veces')}</b>` : ''}. Cada kilómetro lleva también el nombre de quienes nos apoyan.</p>
+      ${seasonKpis(pk)}</section>
+    <section class="mem-ch"><header class="mem-ch-h"><span class="mem-n">02</span>${ico('star')}<h2>Tu marca con nosotros</h2></header>
+      <div class="rp-kpis">${tile(nfEs(m.n), m.n === 1 ? 'publicación que te cita' : 'publicaciones que te citan')}${tile(nfEs(m.views), 'visualizaciones')}${tile(nfEs(m.reach), 'alcance sumado')}${tile(nfEs(inter), 'interacciones')}</div>
+      <p class="mem-lead">${m.chronicles ? `Saliste con tu etiqueta en <b>${plural(m.chronicles, 'crónica')}</b> de carreras${m.chroRaces.length ? ` (${esc(m.chroRaces.slice(0, 4).join(', '))}${m.chroRaces.length > 4 ? '…' : ''})` : ''}. ` : ''}${m.chroPublished ? (m.chroPublished === 1 ? 'Además, la crónica publicada termina con una imagen de agradecimiento a los patrocinadores.' : `Además, cada una de las <b>${nfEs(m.chroPublished)}</b> crónicas publicadas termina con una imagen de agradecimiento a los patrocinadores.`) : ''}</p>
+      ${top ? `<div class="mem-box"><h3>Tus publicaciones con más visualizaciones</h3><ul class="mini-list">${top}</ul></div>` : `<p class="hint">Aún no hay publicaciones que citen a ${esc(name)} en los datos de ${year}.</p>`}</section>
+    <section class="mem-ch"><header class="mem-ch-h"><span class="mem-n">03</span>${ico('share')}<h2>El club en Instagram</h2></header>
+      ${g.nDays ? `<div class="rp-kpis">${tile(nfEs(g.totals.views), 'visualizaciones del club')}${g.account?.followers != null ? tile(nfEs(g.account.followers), 'seguidores') : ''}${tile(nfEs(g.totals.interactions), 'interacciones')}${g.totals.follows ? tile(nfEs(g.totals.follows), 'nuevos seguidores') : ''}</div>
+      <p class="hint">Datos de ${esc(igRange)}.</p>` : '<p class="hint">Todavía no hay datos de Instagram de este periodo.</p>'}</section>
+    <footer class="mem-foot"><img src="icons/logo.png" alt=""><p><b>Club Ciclista Monzón</b> · Memoria de ${esc(name)} · ${year}<br>Se cuentan las publicaciones que citan a ${esc(handle)}: en la primera línea de su texto y, desde diciembre de 2026, en todo el texto. Las visualizaciones y el alcance se suman publicación a publicación, así que una misma persona puede contarse más de una vez.${igRange ? ` Datos de Instagram: ${esc(igRange)}.` : ''}</p></footer>
+  </article>`;
+}
+
+function viewSponsors() {
+  const years = availableYears(S.data.races);
+  if (!years.includes(S.year)) S.year = years[0];
+  if (!S.ig) loadIg();
+  if (S.session?.isAdmin && !S.chroPosts) loadChroPosts();
+  const year = S.year, handles = sponsorHandles(), which = parseRoute().id;
+  const back = which ? '#/sponsor' : '#/resumen';
+  if (!S.ig || S.ig.loading) return frame('Memoria por sponsor', '<p class="empty">Cargando…</p>', { back });
+  const ig = Array.isArray(S.ig.rows) ? S.ig.rows : [], chro = S.chroPosts?.rows || [], from = `${year}-01-01`, to = `${year}-12-31`;
+  const ctx = { year, pk: resPack(year, null), from, to, g: igSummary(ig, from, to), ig, chro };
+  const names = S.data.settings?.sponsors?.names || {};
+  if (!handles.length) return frame('Memoria por sponsor', '<p class="empty">Aún no hay patrocinadores guardados. Se añaden en Redes › Crónicas › «Patrocinadores a etiquetar».</p>', { back });
+  if (which) {
+    const list = which === 'todos' ? handles : handles.filter((h) => sponsorKey(h) === which);
+    if (!list.length) return frame('Memoria por sponsor', '<p class="empty">No encuentro ese patrocinador.</p>', { back });
+    return frame(which === 'todos' ? 'Memorias de los sponsors' : `Memoria · ${sponsorName(list[0], names)}`, `
+      <div class="no-print">${yearPicker(years)}<div class="row-btns rp-actions"><button class="btn primary" data-act="print-report">🖨️ Imprimir o guardar PDF</button></div>
+        <p class="hint">${which === 'todos' ? `Una memoria por patrocinador (${list.length}), cada una en su página.` : 'Una página para enviar al patrocinador, sin bonos ni datos de contratos.'}</p></div>
+      ${list.map((h) => sponsorMemoHtml(h, ctx)).join('')}`, { back });
+  }
+  const card = (h) => { const m = sponsorMentions(ig, chro, h, from, to), nm = sponsorName(h, names);
+    return `<article class="card sp-card"><div class="sp-h"><div><b>${esc(nm)}</b><small class="muted">${esc(h)}</small></div><button type="button" class="icon-btn" data-act="sp-rename" data-h="${esc(h)}" aria-label="Cambiar el nombre de ${esc(nm)}" title="Cambiar el nombre">${ico('pen')}</button></div>
+      <p class="hint">${m.n ? `<b>${m.n}</b> ${m.n === 1 ? 'publicación' : 'publicaciones'} · ${nfEs(m.views)} visualizaciones` : 'Sin publicaciones que lo citen todavía'}${m.chronicles ? ` · <b>${m.chronicles}</b> crónica${m.chronicles === 1 ? '' : 's'} con su etiqueta` : ''}</p>
+      <a class="btn small primary" href="#/sponsor/${esc(sponsorKey(h))}">Abrir su memoria${ico('go')}</a></article>`; };
+  return frame('Memoria por sponsor', `
+    ${yearPicker(years)}
+    <p class="hint">Una memoria para cada patrocinador: la temporada del club y lo que ha tenido su marca en las redes. Se pueden imprimir una a una o todas juntas.</p>
+    <a class="btn block" href="#/sponsor/todos">🖨️ Todas juntas (${handles.length})</a>
+    ${handles.map(card).join('')}
+    <p class="hint">Hoy se cuentan sobre todo los titulares con su nombre; las etiquetas del final de cada crónica se guardan en Instagram desde diciembre de 2026, así que el año completo se verá con la temporada 2027.</p>`, { back });
+}
+
 // ======================================================================
 //  Ubicación de las carreras (desplazamientos): la dirección busca sola las poblaciones que no están en el listado de la app
 // ======================================================================
@@ -4757,6 +4822,7 @@ function resCierre() {
     </section>
     <section class="card rs-card rs-links cz-card"><h2><span class="cz-n">2</span> Para compartir <small class="muted">· sin bonos ni contratos</small></h2>
       ${link('#/memoria', 'book', 'Memoria de la temporada', 'Informe completo para imprimir o PDF: sponsors, resultados, alcance')}
+      ${link('#/sponsor', 'star', 'Memoria por sponsor', 'Una por patrocinador: la temporada del club y lo que ha tenido su marca', `<em class="cz-st ok">${sponsorHandles().length}</em>`)}
       ${link('#/dossier', 'bars', 'Dossier de Instagram', 'A4 con el alcance, el contenido y la audiencia del club')}
       <div class="row-btns"><button class="btn" data-act="csv-year">📊 Resultados ${y} (Excel)</button><button class="btn" data-act="tp-csv-runners">📊 Corredores</button><button class="btn" data-act="tp-csv-disc">📊 Disciplinas</button></div>
     </section>
@@ -6442,7 +6508,7 @@ const actions = {
   async 'cro-open'(el) { await openChroPost(el.dataset.id); },
   async 'cro-sponsors'() {
     const h = await askSponsors(sponsorHandles()); if (h === null) return;
-    await run(async () => { await api.saveSetting('sponsors', { handles: h }); await reload(); }, h.length ? 'Patrocinadores guardados' : 'Lista vaciada');
+    await run(async () => { await api.saveSetting('sponsors', { ...(S.data.settings?.sponsors || {}), handles: h }); await reload(); }, h.length ? 'Patrocinadores guardados' : 'Lista vaciada');
     render();
   },
   async 'r-leave'(el) {
@@ -6688,6 +6754,13 @@ const actions = {
   'season-detail-csv'() { download(`monzon-participaciones-${S.year}.csv`, toCsv(seasonDetail(S.year, S.data.races), SEASON_DETAIL_COLUMNS), 'text/csv;charset=utf-8'); },
   'r-filter'(el) { S.rfilter = S.rfilter === el.dataset.f ? 'todos' : el.dataset.f; render(); },
   'r-sort'(el) { S.rsort = el.dataset.s; render(); },
+  async 'sp-rename'(el) {
+    const h = el.dataset.h, prev = S.data.settings?.sponsors || {}, names = prev.names || {}, cur = sponsorName(h, names);
+    const v = prompt(`Nombre de ${h} en su memoria:`, cur);
+    if (v === null) return;
+    const next = { ...names }; if (v.trim() && v.trim() !== sponsorName(h, {})) next[sponsorKey(h)] = v.trim().slice(0, 60); else delete next[sponsorKey(h)];
+    await run(async () => { await api.saveSetting('sponsors', { ...prev, names: next }); await reload(); }, 'Nombre guardado'); render();
+  },
   'r-manage'() { (S.open ||= {}).rmanage = true; render(); document.getElementById('manage')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
   'theme'(el) { store.set(THEME_KEY, el.dataset.t); applyTheme(el.dataset.t); render(); },
   'r-ics'(el) {
