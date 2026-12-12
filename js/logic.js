@@ -1426,7 +1426,11 @@ export function socialBoard(races, registrations, posted, today, log = null, { b
         const ok = chron.done.get(pk) || new Set();
         const people = [...part].map(([id, name]) => ({ id, name, done: ok.has(id) })).sort((a, b) => a.name.localeCompare(b.name, 'es'));
         const by = people.filter((x) => x.done).map((x) => x.name);
-        pieces.push(ok.size ? { k: 'cro', st: 'ok', text: `Crónica ${chron.published?.has(pk) ? '✓ publicada' : '✓'} (la pasó ${by.slice(0, 2).join(' y ') || chron.nameOf?.([...ok][0]) || 'un corredor'}${by.length > 2 ? ` y ${by.length - 2} más` : ''})`, key: pk, people }
+        const rv = chron.review?.get(pk);   // crónicas enviadas (por revisar) o aprobadas (a la espera de salir en Instagram): la dirección aún tiene algo que hacer
+        if (rv?.length) {
+          const names = rv.map((x) => x.name).slice(0, 2).join(' y ') + (rv.length > 2 ? ` y ${rv.length - 2} más` : '');
+          pieces.push({ k: 'cro', st: 'curso', text: rv.some((x) => x.status === 'enviada') ? `Crónica por revisar: ${names}` : `Crónica aprobada: sale en Instagram (${names})`, key: pk, people, review: rv });
+        } else pieces.push(ok.size ? { k: 'cro', st: 'ok', text: `Crónica ${chron.published?.has(pk) ? '✓ publicada' : '✓'} (la pasó ${by.slice(0, 2).join(' y ') || chron.nameOf?.([...ok][0]) || 'un corredor'}${by.length > 2 ? ` y ${by.length - 2} más` : ''})`, key: pk, people }
           : { k: 'cro', st: lastDays > 7 ? 'late' : 'curso', text: `Crónica: nadie la ha pasado todavía (${part.size} ${part.size === 1 ? 'corredor' : 'corredores'})`, key: pk, people });
       }
     }
