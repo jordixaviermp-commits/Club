@@ -3196,7 +3196,7 @@ async function openChroPost(id) {
       if (!final()) { toast('Falta el texto final'); return; }
       if (!nf) { toast('Necesita al menos una foto para Instagram. Si la publicas a mano, usa «Ya la publiqué a mano».'); return; }
       if (t.length > 2200) { toast(`El texto con las etiquetas tiene ${t.length} caracteres e Instagram admite 2200: acórtalo`); return; }
-      dlg.onclick = null; dlg.close();
+      dlg.onclick = null;   // sin cerrar la ventana antes: el «close» de ese cierre llegaba después y cancelaba la confirmación nada más abrirla
       if (!await confirmAction('Aprobar y publicar', `Saldrá en el <b>Instagram del club</b> en menos de 2 horas: ${nf} foto${nf > 1 ? 's' : ''} + cierre de patrocinadores, con este texto y las etiquetas. ¿La apruebas?`, 'Sí, publicar', 'primary')) { openChroPost(id); return; }
       await run(async () => { await api.updateChroPost(id, { final_text: t, status: 'lista' }); await loadChroPosts(true); }, 'Aprobada: saldrá sola en Instagram'); render(); }
     else if (b.dataset.cro === 'draft') { dlg.onclick = null; dlg.close(); await run(async () => { await api.updateChroPost(id, { final_text: final() || null, ...(p.status === 'lista' ? { status: 'enviada' } : {}) }); await loadChroPosts(true); }, p.status === 'lista' ? 'Guardada y retirada de la publicación' : 'Guardada sin publicar'); render(); }

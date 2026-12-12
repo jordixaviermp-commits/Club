@@ -121,7 +121,7 @@ export function choose(title, text, options) {
       <div class="dlg-actions">${options.map((o, i) =>
         `<button value="${i}" class="btn ${o.kind || ''}">${esc(o.label)}</button>`).join('')}
         <button value="" class="btn ghost">Cancelar</button></div></form>`;
-    dlg.onclose = () => { const v = dlg.returnValue; resolve(v === '' ? null : options[Number(v)]?.value ?? null); };
+    dlg.onclose = () => { if (dlg.open) return; const v = dlg.returnValue; resolve(v === '' ? null : options[Number(v)]?.value ?? null); };   // si la ventana ya se ha vuelto a abrir, es el «close» rezagado de otro cierre: no cancela esta pregunta
     dlg.returnValue = '';
     dlg.showModal();
   });
@@ -149,7 +149,7 @@ export function infoDialog(title, html, options = []) {
     const dlg = document.getElementById('dialog');
     dlg.innerHTML = `<form method="dialog" class="dlg dlg-info"><h2>${esc(title)}</h2><div class="dlg-body">${html}</div>
       <div class="dlg-actions">${options.map((o, i) => `<button value="${i}" class="btn ${o.kind || ''}">${esc(o.label)}</button>`).join('')}<button value="" class="btn ghost">Cerrar</button></div></form>`;
-    dlg.onclose = () => { const v = dlg.returnValue; resolve(v === '' ? null : options[Number(v)]?.value ?? null); };
+    dlg.onclose = () => { if (dlg.open) return; const v = dlg.returnValue; resolve(v === '' ? null : options[Number(v)]?.value ?? null); };   // si la ventana ya se ha vuelto a abrir, es el «close» rezagado de otro cierre: no cancela esta pregunta
     dlg.returnValue = ''; dlg.showModal();
   });
 }

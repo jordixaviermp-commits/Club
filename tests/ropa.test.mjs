@@ -78,7 +78,9 @@ test('hoja de ropa de club: detalle por corredor, por prenda y talla, totales y 
 
 test('hoja de ropa de equipo: lo incluido no se cobra', () => {
   const s = clothingSheet(data, 'equipo', '2027');
-  assert.equal(s.people[0].amount, 25);
+  assert.equal(s.people[0].extras, 25);                                  // los extras
+  assert.equal(s.people[0].fee, 175);                                    // más la aportación del contrato (nuevo): lo que ve el corredor
+  assert.equal(s.people[0].amount, 200);                                 // = el total que paga
   assert.deepEqual(s.perItem[0], { item_id: 'mai', name: 'Maillot', ref: '', bySize: { M: 3 }, units: 3, included: 2, extra: 1, amount: 25 });
   assert.equal(s.totals.included, 2);
 });
@@ -104,4 +106,23 @@ test('grupos: verano, invierno y calle son ropa de club', () => {
 test('aportación del contrato: nuevo 175, renovación 65, sin licencia 0', async () => {
   const { CONTRACT_FEE } = await import('../js/ropa.js');
   assert.deepEqual(CONTRACT_FEE, { nuevo: 175, renovacion: 65, renovacion_sin_licencia: 0 });
+});
+
+test('hoja de equipo: cada corredor paga la aportación del contrato más sus extras (igual que lo ve él), también sin extras', () => {
+  const mk = (id, contract, extra) => ({ r: { id, name: id, contract }, o: { id: 'o' + id, runner_id: id, line: 'equipo', campaign: '2027', paid: false },
+    l: [{ order_id: 'o' + id, item_id: 'mai', size: 'M', qty: 1, included: true, unit_price: 0 }, ...(extra ? [{ order_id: 'o' + id, item_id: 'mai', size: 'M', qty: 1, included: false, unit_price: 25 }] : [])] });
+  const a = mk('ren', 'renovacion', false), b = mk('nue', 'nuevo', true), c = mk('sin', 'renovacion_sin_licencia', false);
+  const s = clothingSheet({ items: [mai], runners: [a.r, b.r, c.r], orders: [a.o, b.o, c.o], orderLines: [...a.l, ...b.l, ...c.l] }, 'equipo', '2027');
+  const by = Object.fromEntries(s.people.map((p) => [p.name, p]));
+  assert.deepEqual([by.ren.fee, by.ren.extras, by.ren.amount], [65, 0, 65]);    // renovación solo con lo incluido: 65 € que se pueden marcar como pagados
+  assert.deepEqual([by.nue.fee, by.nue.extras, by.nue.amount], [175, 25, 200]);
+  assert.deepEqual([by.sin.fee, by.sin.extras, by.sin.amount], [0, 0, 0]);      // sin licencia y sin extras: nada que pagar
+  assert.equal(s.totals.amount, 265); assert.equal(s.totals.pending, 265); assert.equal(s.totals.paid, 0);
+  a.o.paid = true;   // marcar la aportación de «ren» como pagada mueve sus 65 € de pendiente a cobrado
+  const s2 = clothingSheet({ items: [mai], runners: [a.r, b.r, c.r], orders: [a.o, b.o, c.o], orderLines: [...a.l, ...b.l, ...c.l] }, 'equipo', '2027');
+  assert.equal(s2.totals.paid, 65); assert.equal(s2.totals.pending, 200);
+  const wb = sheetWorkbook(s, 'Ropa de equipo 2027'), det = wb[0].rows;
+  const i = det.findIndex((r) => r[0]?.v === 'Total ren');
+  assert.equal(det[i][6].v, 65); assert.match(det[i][6].f, /^SUM\(G\d+:G\d+\)$/);   // la aportación entra en la suma
+  assert.equal(det.find((r) => r[0]?.v === 'TOTAL GENERAL')[6].v, 265);
 });
