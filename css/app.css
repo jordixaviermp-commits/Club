@@ -1550,7 +1550,7 @@ h2.section::before { content: ""; align-self: stretch; min-height: 1.1em; border
 /* =====================================================================
    v156 · Resumen de la dirección (Panorama · Podios · Equipo · Alcance)
    ===================================================================== */
-.rs-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 4px; margin: 0 0 .7rem; border-radius: 16px; background: color-mix(in srgb, var(--sec) 10%, var(--card)); border: 1px solid var(--sec-line); position: sticky; top: calc(58px + env(safe-area-inset-top)); z-index: 4; backdrop-filter: blur(6px); }
+.rs-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; margin: 0 0 .7rem; border-radius: 16px; background: color-mix(in srgb, var(--sec) 10%, var(--card)); border: 1px solid var(--sec-line); position: sticky; top: calc(58px + env(safe-area-inset-top)); z-index: 4; backdrop-filter: blur(6px); }
 .rs-tabs button { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: .35rem 0 .3rem; border: 0; border-radius: var(--r-md); background: transparent; color: var(--muted); font: inherit; font-size: var(--fs-1); font-weight: 700; cursor: pointer; min-height: 48px; }
 .rs-tabs button .ico { width: 20px; height: 20px; }
 .rs-tabs button.on { background: var(--sec); color: var(--sec-ink); box-shadow: 0 2px 8px color-mix(in srgb, var(--sec) 35%, transparent); }
@@ -3003,7 +3003,7 @@ details.rcard { margin: 0 0 .8rem; border-radius: 16px; border-top: 1px solid va
 .ds2 .month-head::before { display: none; }
 /* controles segmentados: el mismo aspecto en toda la app (fondo suave, la opción elegida en blanco) */
 .ds2 .seg-sw, .ds2 .rs-tabs { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; padding: 3px; border: 0; border-radius: 12px; background: var(--ds-soft); box-shadow: none; overflow: visible; }
-.ds2 .rs-tabs { display: grid; grid-auto-flow: unset; grid-template-columns: repeat(5, 1fr); }
+.ds2 .rs-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
 .ds2 .seg-sw button, .ds2 .rs-tabs button { border: 0; border-radius: 9px; background: none; color: var(--muted); box-shadow: none; font-weight: 600; min-height: 36px; }
 .ds2 .seg-sw button.on, .ds2 .rs-tabs button.on { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.14); }
 .ds2 .rs-tabs button.on .ico { color: var(--kpi); }
