@@ -3081,36 +3081,57 @@ async function openChroPost(id) {
   const done = p.status === 'publicada';
   const pubPics = done ? cronPicsHtml((await loadCronLog(true)).get(p.race_key), p.race_name) : '';
   const canShareFiles = !!(navigator.share && navigator.canShare?.({ files: [new File([new Blob(['x'])], 'a.jpg', { type: 'image/jpeg' })] }));
-  dlg.innerHTML = `<form method="dialog" class="dlg chro-dlg"><h2>${esc(p.race_name)}</h2>
-    <p class="muted small">${esc(runnerById(p.runner_id)?.name || 'Corredor')}${p.race_date ? ' · ' + esc(formatDate(p.race_date, false)) : ''} · <span class="chro-st ${CHRO_ST[p.status][1]}">${esc(CHRO_ST[p.status][0])}</span></p>
-    ${done ? (pubPics || '<p class="muted small">Fotos ya borradas del servidor.</p>') : `<p class="muted small chro-order">${ico('layers')}<span>Orden del carrusel: <b>primero las fotos de los corredores</b> y <b>al final el cierre de patrocinadores</b>.</span></p>
-    <div class="chro-photos chro-car">${photos.map((x, i) => `<figure><span class="chro-n">${i + 1}</span><img src="${esc(x.data)}" alt="Foto ${i + 1}"></figure>`).join('')}
-      <figure class="chro-close"><span class="chro-n">${photos.length + 1}</span><img src="${SPONSOR_CLOSE}" alt="Cierre de patrocinadores" loading="lazy"></figure></div>
-    <div class="chro-acts2"><button type="button" class="btn primary" data-cro="dlall">${ico('down')} Descargar todo</button><button type="button" class="btn" data-cro="copytxt">${ico('clip')} Copiar texto</button></div>
-    ${canShareFiles ? `<button type="button" class="btn block" data-cro="share">${ico('share')} Compartir en Instagram <small>(copia el texto antes)</small></button>` : ''}`}
-    ${p.edits ? `<p class="chro-edited">${ico('pen')}<span><b>El corredor ha editado esta crónica</b>${p.edited_at ? ` el ${esc(formatDate(String(p.edited_at).slice(0, 10), false))}` : ''}. Es su versión final (no puede cambiarla más): revísala.</span></p>` : ''}
-    <details class="chro-orig"><summary>Texto original</summary><p>${esc(p.body).replace(/\n/g, '<br>')}</p></details>
-    ${done ? '' : p.ai_state === 'pendiente' ? '<p class="muted small">⏳ Claude está corrigiendo la crónica… ábrela otra vez en unos segundos.</p>'
-      : p.ai_state === 'hecho' ? '<p class="muted small">✅ Corregida por Claude: revísala antes de publicar.</p>'
-      : p.ai_state === 'error' ? `<p class="muted small">⚠️ No se pudo corregir sola${p.ai_error ? `: <b>${esc(aiErrorHint(p.ai_error))}</b> <span class="muted">(${esc(p.ai_error)})</span>` : ''}. Puedes reintentarlo o copiar la petición y pasársela a Claude.</p>` : ''}
-    ${p.ig_state === 'publicando' ? '<p class="muted small">⏳ Publicándose en Instagram ahora mismo…</p>'
-      : p.ig_state === 'error' ? `<p class="chro-edited">${ico('pen')}<span><b>No se pudo publicar sola en Instagram:</b> ${esc(p.ig_error || 'error desconocido')}. Corrígelo y pulsa otra vez «Aprobar y publicar» para que lo intente de nuevo.</span></p>`
-      : !done && p.status === 'lista' ? '<p class="muted small">✅ <b>Aprobada.</b> Sale sola en Instagram en menos de 2 horas (entre las 9 y las 23). Si cambias algo, pulsa otra vez «Aprobar y publicar».</p>'
-      : !done ? '<p class="muted small">📤 <b>Aprobar y publicar</b>: sale sola en Instagram en menos de 2 horas (fotos + cierre de patrocinadores + texto final con las etiquetas). <b>Guardar sin publicar</b>: guarda el texto y no sale nada.</p>' : ''}
-    ${done || !('ai_state' in p) || ('admin_notes' in p) ? '' : `<button type="button" class="btn block" data-cro="retry">${ico('refresh')} Corregir otra vez con Claude</button>`}
-    ${done || (('ai_state' in p) && p.ai_state !== 'error') ? '' : `<button type="button" class="btn block ghost" data-cro="ai">${ico('share')} Copiar petición para Claude</button>`}
-    ${done || !('admin_notes' in p) ? '' : `<div class="chro-notes"><label>Añadir datos al post <small class="muted">(opcional)</small><textarea name="notes" rows="4" maxlength="2000" placeholder="Ej.: Fue primero hasta el km 70 y los primeros 20 min siguió en cabeza. A 10 km de meta pinchó y perdió 3 minutos.">${esc(p.admin_notes || '')}</textarea></label>
-      <button type="button" class="btn block" data-cro="regen">${ico('refresh')} Volver a crear con estos datos</button>
-      <p class="muted small" id="cro-wait" aria-live="polite"></p></div>`}
-    <label>Texto final<textarea name="final" rows="9" maxlength="4000" ${done ? 'readonly' : ''}>${esc(p.final_text || '')}</textarea></label>
-    ${'post_url' in p ? `<label>Enlace del post en Instagram <small class="muted">(opcional: así los corredores lo pueden compartir)</small><input type="url" name="posturl" inputmode="url" maxlength="500" placeholder="https://www.instagram.com/p/…" value="${esc(p.post_url || '')}"></label>${done ? `<button type="button" class="btn block" data-cro="saveurl">Guardar el enlace</button>` : ''}` : ''}
-    ${sp.length ? `<div class="chro-tags-det"><label class="check chro-tagall"><input type="checkbox" name="tagall" checked> <span>Etiquetar a los patrocinadores <small class="muted">(${sp.length}, todos los de la temporada)</small></span></label>
-      <p class="chro-tags-list">${sp.map(esc).join(' ')}</p></div>` : '<p class="muted small">Sin patrocinadores guardados: añádelos en la lista de Crónicas.</p>'}
-    <div class="dlg-actions"><button type="button" class="btn" data-cro="copy">${ico('clip')} Copiar texto + etiquetas</button>
-      ${done ? '' : `<button type="button" class="btn primary" data-cro="save">📤 Aprobar y publicar</button><button type="button" class="btn" data-cro="draft">Guardar sin publicar</button><button type="button" class="btn ghost" data-cro="pub">Ya la publiqué a mano</button>`}<button value="" class="btn ghost" formnovalidate>Cerrar</button></div></form>`;
+  // la ventana va en el orden en que se revisa una crónica: 01 lo que escribió → 02 el post que saldrá → 03 las fotos → aprobar. Lo que se usa poco va plegado.
+  const author = runnerById(p.runner_id)?.name || 'Corredor', first = author.split(' ')[0];
+  const st = (() => {   // un solo aviso de estado (antes eran tres sueltos)
+    if (done) return ['ok', 'Publicada en redes.'];
+    if (p.ig_state === 'publicando') return ['wait', 'Se está publicando en Instagram ahora mismo…'];
+    if (p.ig_state === 'error') return ['bad', `No se pudo publicar sola en Instagram: ${esc(p.ig_error || 'error desconocido')}. Corrígelo y pulsa otra vez «Aprobar y publicar».`];
+    if (p.status === 'lista') return ['ok', '<b>Aprobada.</b> Sale sola en Instagram en menos de 2 horas (entre las 9 y las 23). Si cambias algo, pulsa otra vez «Aprobar y publicar».'];
+    if (p.ai_state === 'pendiente') return ['wait', 'Claude está corrigiendo la crónica… Ábrela otra vez en unos segundos.'];
+    if (p.ai_state === 'error') return ['bad', `Claude no pudo corregirla sola${p.ai_error ? `: <b>${esc(aiErrorHint(p.ai_error))}</b> <span class="muted">(${esc(p.ai_error)})</span>` : ''}. Pide otra corrección o copia la petición y pásasela a Claude.`];
+    if (p.ai_state === 'hecho') return ['ok', 'Corregida por Claude. Revísala y apruébala.'];
+    return ['', 'Revísala y apruébala.'];
+  })();
+  const hasNotes = 'admin_notes' in p && !done, hasAi = 'ai_state' in p;
+  const needAi = !done && (!hasAi || p.ai_state === 'error');
+  dlg.innerHTML = `<form method="dialog" class="dlg chro-dlg cr-dlg"><h2>${esc(p.race_name)}</h2>
+    <p class="cr-meta"><span>${esc(author)}${p.race_date ? ' · ' + esc(formatDate(p.race_date, false)) : ''}</span><span class="chro-st ${CHRO_ST[p.status][1]}">${esc(CHRO_ST[p.status][0])}</span></p>
+    <p class="cr-status ${st[0]}">${st[1]}</p>
+    ${p.edits ? `<p class="chro-edited">${ico('pen')}<span><b>${esc(first)} ha editado su crónica</b>${p.edited_at ? ` el ${esc(formatDate(String(p.edited_at).slice(0, 10), false))}` : ''}. Es su versión final (no puede cambiarla más): revísala.</span></p>` : ''}
+    <section class="cr-step"><h3><span class="cr-n">01</span>Lo que escribió ${esc(first)}</h3>
+      <blockquote class="cr-quote">${esc(p.body).replace(/\n/g, '<br>')}</blockquote></section>
+    <section class="cr-step"><h3><span class="cr-n">02</span>${done ? 'El post publicado' : 'El post que saldrá'}</h3>
+      <label class="cr-final"><span class="sr-only">Texto del post</span><textarea name="final" rows="9" maxlength="4000" ${done ? 'readonly' : ''}>${esc(p.final_text || '')}</textarea></label>
+      <p class="cr-count" id="cro-count" aria-live="polite"></p>
+      ${sp.length ? `<div class="chro-tags-det"><label class="check chro-tagall"><input type="checkbox" name="tagall" checked> <span>Etiquetar a los patrocinadores <small class="muted">(${sp.length}, todos los de la temporada)</small></span></label>
+        <p class="chro-tags-list">${sp.map(esc).join(' ')}</p></div>` : '<p class="muted small">Sin patrocinadores guardados: añádelos en la lista de Crónicas.</p>'}
+      ${hasNotes ? `<details class="cr-det chro-notes"><summary>Añadir datos de la carrera <small class="muted">(opcional)</small>${ico('chevd', 'tag-chev')}</summary>
+        <label><span class="sr-only">Datos de la carrera</span><textarea name="notes" rows="4" maxlength="2000" placeholder="Ej.: Fue primero hasta el km 70 y los primeros 20 min siguió en cabeza. A 10 km de meta pinchó y perdió 3 minutos.">${esc(p.admin_notes || '')}</textarea></label>
+        <button type="button" class="btn block" data-cro="regen">${ico('refresh')} Volver a crear el post con estos datos</button>
+        <p class="muted small" id="cro-wait" aria-live="polite"></p></details>` : ''}
+      ${!done && hasAi && !('admin_notes' in p) ? `<button type="button" class="btn block" data-cro="retry">${ico('refresh')} Pedir otra corrección a Claude</button>` : ''}</section>
+    <section class="cr-step"><h3><span class="cr-n">03</span>${done ? 'Fotos publicadas' : `Fotos del carrusel <small class="muted">(${photos.length} + cierre de patrocinadores)</small>`}</h3>
+      ${done ? (pubPics || '<p class="muted small">Fotos ya borradas del servidor.</p>') : `<div class="chro-photos chro-car">${photos.map((x, i) => `<figure><span class="chro-n">${i + 1}</span><img src="${esc(x.data)}" alt="Foto ${i + 1}"></figure>`).join('')}
+        <figure class="chro-close"><span class="chro-n">${photos.length + 1}</span><img src="${SPONSOR_CLOSE}" alt="Cierre de patrocinadores" loading="lazy"></figure></div>`}</section>
+    ${done ? '' : `<div class="cr-actions"><button type="button" class="btn primary block" data-cro="save">Aprobar y publicar</button>
+      <button type="button" class="btn block" data-cro="draft">${p.status === 'lista' ? 'Retirar y guardar sin publicar' : 'Guardar sin publicar'}</button>
+      <p class="muted small">${p.status === 'lista' ? 'Si la retiras, no sale nada.' : '«Aprobar» la deja programada: sale sola en Instagram con las fotos, el cierre de patrocinadores y las etiquetas. «Guardar» solo guarda el texto.'}</p></div>`}
+    <details class="cr-det"><summary>Más opciones${ico('chevd', 'tag-chev')}</summary>
+      <div class="cr-more">
+        <button type="button" class="btn block" data-cro="copy">${ico('clip')} Copiar el texto con las etiquetas</button>
+        ${done ? '' : `<button type="button" class="btn block" data-cro="dlall">${ico('down')} Descargar fotos y cierre, en orden</button>
+        ${canShareFiles ? `<button type="button" class="btn block" data-cro="share">${ico('share')} Compartir en Instagram <small>(copia el texto antes)</small></button>` : ''}`}
+        ${needAi ? `<button type="button" class="btn block ghost" data-cro="ai">${ico('share')} Copiar la petición para Claude</button>` : ''}
+        ${'post_url' in p ? `<label>Enlace del post en Instagram <small class="muted">(opcional: así los corredores lo pueden compartir)</small><input type="url" name="posturl" inputmode="url" maxlength="500" placeholder="https://www.instagram.com/p/…" value="${esc(p.post_url || '')}"></label>${done ? `<button type="button" class="btn block" data-cro="saveurl">Guardar el enlace</button>` : ''}` : ''}
+        ${done ? '' : `<button type="button" class="btn block ghost" data-cro="pub">Ya la publiqué a mano</button>`}
+      </div></details>
+    <div class="dlg-actions"><button value="" class="btn ghost" formnovalidate>Cerrar</button></div></form>`;
   const final = () => dlg.querySelector('textarea[name="final"]').value.trim();
   const tags = () => (dlg.querySelector('input[name="tagall"]')?.checked ? sp : []);   // se etiqueta a todos los patrocinadores de la temporada o a ninguno
   const withTags = () => { const t = final() || p.body, hs = tags().filter((h) => !t.includes(h)); return hs.length ? `${t}\n\n${hs.join(' ')}` : t; };
+  const count = () => { const el = dlg.querySelector('#cro-count'); if (!el) return; const n = withTags().length; el.textContent = `${n.toLocaleString('es-ES')} de 2.200 caracteres (con etiquetas)`; el.classList.toggle('bad', n > 2200); };
+  dlg.oninput = count; dlg.onchange = count; count();
   dlg.onclick = async (ev) => {
     const b = ev.target.closest('[data-cro]'); if (!b) return;
     ev.preventDefault();
@@ -3183,7 +3204,7 @@ async function openChroPost(id) {
       render();
     }
   };
-  dlg.onclose = () => { dlg.onclick = null; };
+  dlg.onclose = () => { dlg.onclick = null; dlg.oninput = null; dlg.onchange = null; };
   dlg.returnValue = '';
   if (!dlg.open) dlg.showModal();
 }
