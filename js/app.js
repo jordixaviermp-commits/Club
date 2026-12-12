@@ -569,8 +569,8 @@ const adminScreens = () => [
   ['💶', 'Bonos', '#/bonos', 'bonos bonificacion minimo penalizacion tramos plus circuito condiciones'],
   ['📈', 'Estadísticas de Instagram (en Redes)', '#/instagram', 'instagram estadisticas seguidores alcance interacciones visualizaciones publicaciones redes'],
   ['📱', 'Redes: panel de historias, avisos y resultados', '#/redes', 'redes instagram historia post resultados avisos publicar pendiente encargado panel'],
-  ['📸', 'Publicaciones en redes (control detallado)', '#/publicaciones', 'redes instagram historia post resultados publicar anomalias encargado'],
-  ['📅', 'Próximas carreras (para redes)', '#/semana', 'semana redes avisar encargado proximas'],
+  ['📅', 'Avisar al encargado de redes (próximas carreras)', '#/semana', 'semana redes avisar encargado proximas calendario whatsapp'],
+  ['🧹', 'Marcas de publicadas sin carrera, resultados antiguos', '#/publicaciones', 'redes limpiar marcas huerfanas antiguas publicaciones control anomalias'],
   ['🔔', 'Avisos', '#/avisos', 'avisos pendientes campanita correcciones puestos'],
   ['📣', 'Noticias para los corredores', '#/noticias', 'noticias anuncios quedada comunicado'],
   ['🗂️', 'Datos: copias, versión y aspecto (en Hoy)', '#/hoy', 'datos copia seguridad backup restaurar importar csv version aspecto oscuro claro sesion cerrar'],
@@ -725,7 +725,9 @@ function render() {
       '': viewToday, hoy: viewToday, movimientos: viewMovements,
       inscripciones: S.draft ? viewRegistrationEdit : viewRegistrations,
       carreras: S.draft ? viewRaceEdit : viewRaces,
-      resumen: viewSummary, temporada: viewSummary, memoria: viewMemoria, dossier: viewIgDossier, instagram: viewInstagram, redes: viewNetworks, cronicas: viewChronicles, corredores: viewRunners, contratos: viewContracts, computo: viewSeasonCount, informe: viewSeasonReport, publicaciones: viewPublications, datos: viewData, federaciones: viewFed, bonos: viewBonus, avisos: viewAlerts, noticias: viewAdminNews, semana: viewWeek, historial: viewHistory, corredor: () => viewRunnerCard(parseRoute().id), docs: () => viewDocs(parseRoute().id), ropa: ropa.viewClothingAdmin,
+      resumen: viewSummary, temporada: viewSummary, memoria: viewMemoria, dossier: viewIgDossier, instagram: viewInstagram, redes: viewNetworks,
+      semana: () => viewNetworks('encargado'), publicaciones: () => viewNetworks('net-clean'),   // antiguas pestañas Calendario y Publicar: ahora son bloques del Panel
+      cronicas: viewChronicles, corredores: viewRunners, contratos: viewContracts, computo: viewSeasonCount, informe: viewSeasonReport, datos: viewData, federaciones: viewFed, bonos: viewBonus, avisos: viewAlerts, noticias: viewAdminNews, historial: viewHistory, corredor: () => viewRunnerCard(parseRoute().id), docs: () => viewDocs(parseRoute().id), ropa: ropa.viewClothingAdmin,
       vista: () => (S.preview && S.runnerData ? runnerScreen(parseRoute().id || '') : viewRunners()),
       equipo: () => (S.preview ? viewTeam() : viewSummary()),
       ...screenViews.admin,
@@ -2998,13 +3000,15 @@ function viewSocial() {
 /** Dirección: todo lo del encargado de redes en un solo desplegable pequeño (avisarle de las próximas carreras y su enlace). */
 function socialAdminCard() {
   const code = S.data.settings?.social?.code;
-  const a = adminAlerts();
+  const days = S.weekDays || 7, list = weekRaces(days), posted = postedSet(), todo = list.filter((g) => !posted.has(postKey(g)));
   return `<details class="card enc-det" data-open-key="encargado"${S.open?.encargado ? ' open' : ''}>
-    <summary>👤 Encargado de redes <small class="muted">· avisarle y su enlace${a.weekTodo.length ? ` · ${a.weekTodo.length} por avisar` : ''}</small></summary>
+    <summary>👤 Encargado de redes <small class="muted">· avisarle y su enlace${todo.length ? ` · ${todo.length} por avisar` : ''}</small></summary>
     <p class="net-sub"><b>Avisarle de las próximas carreras</b> <small class="muted">(cláusula 8: con una semana de antelación)</small></p>
-    ${a.week.length ? `<p class="hint">Próximos 7 días: <b>${a.week.length}</b> carrera${a.week.length === 1 ? '' : 's'} con inscritos, ${a.weekTodo.length} sin publicar.</p>
-      ${a.weekTodo.length ? `<div class="row"><button class="btn primary small" data-act="alert-week-copy">📋 Copiar texto</button><button class="btn small" data-act="alert-week-wa">WhatsApp</button><button class="btn small ghost" data-act="post-all">✓ Marcar todas</button></div>` : '<p class="pen ok">✅ Todas avisadas.</p>'}`
-      : '<p class="hint">No hay carreras con inscritos en los próximos 7 días.</p>'}
+    <div class="years">${[7, 14, 30].map((n) => `<button class="chip${n === days ? ' on' : ''}" data-act="week-days" data-n="${n}">${n} días</button>`).join('')}</div>
+    ${list.length ? `<p class="hint">Próximos ${days} días: <b>${list.length}</b> carrera${list.length === 1 ? '' : 's'} con inscritos, ${todo.length} sin publicar. La casilla «Aviso» de cada carrera de arriba es la misma.</p>
+      <div class="row">${todo.length ? `<button class="btn primary small" data-act="week-copy">📋 Copiar texto</button><button class="btn small" data-act="week-wa">WhatsApp</button>` : ''}<button class="btn small ghost" data-act="week-all">${todo.length ? '✓ Marcar todas' : '↺ Desmarcar todas'}</button></div>
+      ${todo.length ? '' : '<p class="pen ok">✅ Todas avisadas.</p>'}`
+      : `<p class="hint">No hay carreras con inscritos en los próximos ${days} días.</p>`}
     <p class="net-sub"><b>Su enlace</b> <small class="muted">(verá solo las próximas carreras con quién va y los resultados recientes; lo que marque lo ves tú)</small></p>
     ${S.data.socialPosts === null ? '<p class="warn card">Falta ejecutar en Supabase <code>supabase/cambios/2026-11-12-redes.sql</code>.</p>'
       : code ? `<p><code class="break">${esc(socialLink(code))}</code></p>
@@ -3226,8 +3230,8 @@ function askSponsors(current) {
 
 function netTabs(on) {
   if (S.session?.isAdmin && !S.chroPosts) loadChroPosts();
-  let pend = 0, due = 0; try { pend = socialPending(); due = pubDue(); } catch { /* sin datos aún */ }
-  return `<nav class="net-tabs no-print" aria-label="Redes">${[['panel', 'list', 'Panel', '#/redes', pend], ['cal', 'cal', 'Calendario', '#/semana', 0], ['pub', 'camera', 'Publicar', '#/publicaciones', due], ['cro', 'pen', 'Crónicas', '#/cronicas', chroPending()], ['med', 'file', 'Medios', '#/medios', 0], ['ig', 'bars', 'Instagram', '#/instagram', 0]]
+  let pend = 0; try { pend = socialPending(); } catch { /* sin datos aún */ }
+  return `<nav class="net-tabs no-print" aria-label="Redes">${[['panel', 'list', 'Panel', '#/redes', pend], ['cro', 'pen', 'Crónicas', '#/cronicas', chroPending()], ['med', 'file', 'Medios', '#/medios', 0], ['ig', 'bars', 'Instagram', '#/instagram', 0]]
     .map(([k, i, l, h, n]) => `<a class="net-tab${on === k ? ' on' : ''}" href="${h}"><span aria-hidden="true">${ico(i)}</span><b>${l}</b>${n ? `<em>${n}</em>` : ''}</a>`).join('')}</nav>`;
 }
 
@@ -3245,39 +3249,6 @@ function weekText(days, list = weekRaces(days)) {
 /** Casilla «publicada en redes» (se guarda en este móvil). */
 const postCheck = (g, k = postKey(g), label = 'Publicada en redes') => `<label class="check post-check"><input type="checkbox" data-act-change="post" data-key="${esc(k)}" ${postedSet().has(k) ? 'checked' : ''}> ✓ ${label}</label>`;
 /** Tarjeta de una carrera con inscritos (inscripción o carrera ya con resultados) y su casilla de publicada. */
-function postCard(g, done = false) {
-  const names = (done ? (g.results || []).map((x) => x.runner_name) : (g.entries || []).map((e) => runnerById(e.runner_id)?.name)).filter(Boolean)
-    .sort((a, b) => a.localeCompare(b, 'es'));
-  const isDone = done || g.date < todayISO();
-  const k = done ? resKey(g) : postKey(g);
-  return `<article class="card race ${modClass(g.modality)}${postedSet().has(k) ? ' gone' : ''}">${raceHead(g)}${typeTag(g)}
-    <p class="count">${isDone ? '🏁 Disputada · ' : ''}👥 ${esc(names.join(', '))}</p>
-    ${g.suspended ? '<p class="state-tag">⛔ Suspendida</p>' : ''}
-    <div class="row">${done ? postCheck(g, k, 'Resultados publicados') : postCheck(g, k, 'Aviso publicado')}<a class="btn small ghost" href="#/${done ? 'carreras' : 'inscripciones'}/${g.id}">Abrir</a></div></article>`;
-}
-function viewWeek() {
-  const days = S.weekDays || 14, cal = S.weekView === 'cal';
-  const views = `<div class="years"><button class="chip${cal ? '' : ' on'}" data-act="week-view" data-v="list">📋 Lista</button><button class="chip${cal ? ' on' : ''}" data-act="week-view" data-v="cal">📅 Calendario</button></div>`;
-  if (cal) {
-    const regs = S.data.registrations.filter((g) => g.entries.length && !g.suspended);
-    const done = S.data.races.filter((r) => (r.results || []).length);
-    return frame('Próximas carreras', `${netTabs('cal')}${views}
-      <p class="hint">Todas las carreras del club, próximas y ya hechas. En cada día sale ✓ si está publicada en redes (½ si hay alguna sin publicar). Toca un día y marca las casillas.</p>
-      ${calendarView(regs, (g) => postCard(g), () => false, { done, doneCard: (r) => postCard(r, true), isPosted: (g) => postedSet().has(g.results ? resKey(g) : postKey(g)) })}`, { back: '#/redes' });
-  }
-  const list = weekRaces(days), posted = postedSet(), todo = list.filter((g) => !posted.has(postKey(g)));
-  return frame('Próximas carreras', `${netTabs('cal')}${views}
-    <p class="hint">Para avisar al encargado de redes con una semana de antelación (cláusula 8 del contrato). Salen las carreras con algún inscrito, sin las suspendidas. Marca ✓ las que ya has publicado.</p>
-    <div class="years">${[7, 14, 30].map((n) => `<button class="chip${n === days ? ' on' : ''}" data-act="week-days" data-n="${n}">${n} días</button>`).join('')}</div>
-    ${list.length ? `<p class="hint"><b>${todo.length}</b> sin publicar de ${list.length}.</p>
-      <div class="row">${todo.length ? `<button class="btn primary" data-act="week-copy">📋 Copiar texto</button><button class="btn" data-act="week-wa">WhatsApp</button>` : ''}
-        <button class="btn ghost" data-act="week-all">${todo.length ? '✓ Marcar todas' : '↺ Desmarcar todas'}</button></div>
-      ${list.map((g) => postCard(g)).join('')}
-      <details class="card"><summary><b>Ver el texto que se copia</b></summary><pre class="week-pre">${esc(weekText(days, todo.length ? todo : list))}</pre></details>`
-      : `<p class="empty">No hay carreras con inscritos en los próximos ${days} días.</p>`}
-    `, { back: '#/redes' });
-}
-
 /** Dirección: marca o desmarca la crónica de uno o varios corredores en una carrera (clave «AAAA-MM-DD|nombre»). */
 async function setChronicleFor(runnerIds, key, done) {
   const ok = await run(async () => {
@@ -3315,52 +3286,6 @@ const raceResultText = (r) => resultText({ name: r.name, date: r.date, end_date:
   podium: (r.results || []).filter((x) => x.position >= 1 && x.position <= 3).sort((a, b) => a.position - b.position).map((x) => ({ position: x.position, name: x.runner_name, category: x.category })),
   participants: (r.results || []).length });
 
-/** Dirección: carpeta de publicaciones en redes: qué falta, qué está hecho y qué tiene alguna anomalía. */
-function viewPublications() {
-  const years = availableYears(S.data.races);
-  if (!years.includes(S.year)) S.year = years[0];
-  const a = pubAudit(S.year);
-  const warn = S.data.socialPosts === null ? '<p class="warn card">Falta ejecutar en Supabase <code>supabase/cambios/2026-11-12-redes.sql</code>: sin él las marcas solo se guardan en este móvil.</p>' : '';
-  const ago = (n) => (n <= 0 ? 'hoy' : n === 1 ? 'ayer' : `hace ${n} días`);
-  const open = (r) => `<a class="btn small ghost" href="#/carreras/${r.id}">Abrir</a>`;
-  const resCard = (x, late = false) => { const r = x.race; return `<article class="card race ${modClass(r.modality)}${late ? ' late' : ''}">${raceHead(r, { side: `<span class="rc-cd${late ? ' now' : ''}">terminó ${ago(x.days)}</span>` })}
-      <p class="pods">${(r.results || []).filter((y) => y.position >= 1 && y.position <= 3).sort((p, q) => p.position - q.position).map((y) => `${medal(y.position)} ${esc(y.runner_name)}${y.category ? ` <small>${esc(y.category)}</small>` : ''}`).join(' · ') || '<span class="muted small">Sin podio</span>'}</p>
-      <p class="count">${(r.results || []).length} del club</p>
-      <div class="row">${postCheck(r, x.key, 'Resultados publicados')}<button class="btn small" data-act="pub-copy" data-id="${r.id}">📋 Copiar texto</button>${open(r)}</div></article>`; };
-  const anomalies = [
-    ...a.resLate.map((x) => ({ icon: '⚠️', text: `Resultados sin publicar desde hace ${x.days} días: <b>${esc(x.race.name)}</b>`, card: resCard(x, true) })),
-    ...a.noResults.map((x) => ({ icon: '❓', text: `<b>${esc(x.reg.name)}</b> terminó ${ago(x.days)} y nadie ha puesto su puesto (${x.people} inscrito${x.people === 1 ? '' : 's'}): no hay resultados que publicar`, link: `#/inscripciones/${x.reg.id}` })),
-    ...a.suspendedPosted.map((x) => ({ icon: '⛔', text: `Se publicó el aviso de <b>${esc(x.name)}</b>, pero la carrera está suspendida: conviene publicar que se ha suspendido`, link: `#/inscripciones/${x.id}` })),
-    ...a.storyMissing.map((g) => ({ icon: '📸', text: `No consta la historia previa de <b>${esc(g.name)}</b> (${esc(shortDate(g.date))}); debía salir el ${esc(shortDate(storyDateOf(g)))}. Si se publicó y no consta, márcala a mano`, link: `#/${g.results ? 'carreras' : 'inscripciones'}/${g.id}`, storyKey: postKey(g) })),
-    ...(a.orphans.length ? [{ icon: '🔗', text: `<b>${a.orphans.length}</b> marca${a.orphans.length === 1 ? '' : 's'} de «publicada» sin carrera (se cambió el nombre o la fecha después de marcarla, o se borró): ${esc(a.orphans.slice(0, 3).map((o) => o.key.replace('res|', '').split('|')[1] || o.key).join(', '))}${a.orphans.length > 3 ? '…' : ''}`, orphan: true }] : []),
-  ];
-  return frame('Publicaciones en redes', `
-    ${netTabs('pub')}
-    ${yearPicker(years)}
-    <div class="rr-kpis pub-kpis">
-      <div class="rr-kpi good"><b>${a.done}</b><span>✅ hechas</span></div>
-      <div class="rr-kpi warn${a.pending ? '' : ' zero'}"><b>${a.pending}</b><span>⏳ pendientes</span></div>
-      <div class="rr-kpi bad${a.anomalies ? '' : ' zero'}"><b>${a.anomalies}</b><span>⚠️ anomalías</span></div>
-    </div>
-    <p class="hint">Cada carrera tiene <b>dos publicaciones</b>: el <b>aviso</b> antes y los <b>resultados</b> unos días después. Marca ✓ cada una cuando esté hecha (el encargado de redes también las marca desde su enlace). Si ya has publicado la <b>crónica</b> de una carrera, sus resultados se dan por publicados: la crónica los lleva dentro.</p>
-    ${warn}
-    ${anomalies.length ? `<h2 class="section">⚠️ Anomalías (${a.anomalies})</h2>${anomalies.map((x) => x.card || `<article class="card pen bad-box"><p>${x.icon} ${x.text}</p>
-      ${x.storyKey ? `<button class="btn small" data-act="pub-story-manual" data-key="${esc(x.storyKey)}">Marcar como publicada</button>` : ''}${x.link ? `<a class="btn small" href="${x.link}">Abrir</a>` : ''}${x.orphan ? '<button class="btn small danger ghost" data-act="pub-orphans-del">Quitar esas marcas</button>' : ''}</article>`).join('')}` : '<p class="card pen ok">✅ Sin anomalías.</p>'}
-    ${a.resOld.length ? `<article class="card"><p>📦 <b>${a.resOld.length}</b> carrera${a.resOld.length === 1 ? '' : 's'} de hace más de 45 días sin marca de «resultados publicados». No se vigilan (son de antes de este control), así que no cuentan como pendientes ni anomalías.</p>
-      <button class="btn small" data-act="pub-old-done">✓ Darlas por publicadas</button></article>` : ''}
-    <h2 class="section">🏁 Resultados por publicar (${a.resPending.length})</h2>
-    ${a.resPending.length ? `<p class="hint">Carreras ya disputadas con los resultados que han puesto los corredores. Copia el texto, publícalo y marca ✓. Pasados 7 días sin publicar, salen como anomalía.</p>
-      ${a.resPending.length > 1 ? `<button class="btn ghost" data-act="pub-all-res">✓ Marcar todas como publicadas</button>` : ''}
-      ${a.resPending.map((x) => resCard(x)).join('')}` : '<p class="empty small">No hay resultados pendientes de publicar. 🎉</p>'}
-    ${a.waiting.length ? `<h2 class="section">🕓 A la espera de los resultados (${a.waiting.length})</h2>
-      <p class="hint">Ya se han corrido, pero los corredores aún no han puesto su puesto (tienen una semana; luego pasan solas a resultados, y quien no lo puso lo puede poner después).</p>
-      ${a.waiting.map((x) => `<article class="card"><p><b>${esc(x.reg.name)}</b> · ${esc(when(x.reg))}<br><small class="muted">terminó ${ago(x.days)} · ${x.people} inscrito${x.people === 1 ? '' : 's'}</small></p><a class="btn small ghost" href="#/inscripciones/${x.reg.id}">Abrir</a></article>`).join('')}` : ''}
-    ${a.resDone.length ? `<details class="card"><summary><b>✅ Resultados ya publicados (${a.resDone.length})</b></summary><ul class="mini-list">${a.resDone.map((x) => `<li><div><b>${esc(x.race.name)}</b><small class="muted">${esc(when(x.race))}</small></div>
-      <label class="check"><input type="checkbox" data-act-change="post" data-key="${esc(x.key)}" checked> ✓</label></li>`).join('')}</ul><p class="hint">Quita la marca si te equivocaste.</p></details>` : ''}
-    <p class="hint">Las historias previas automáticas, el aviso y los resultados de cada carrera, de un vistazo, están en el <a href="#/redes">Panel</a>.</p>`, { back: '#/redes', actions: '<button class="icon-btn" data-act="pub-refresh" aria-label="Actualizar">↻</button>' });
-}
-
-
 // ======================================================================
 //  Redes (dirección): panel de lo pendiente, en curso y hecho
 // ======================================================================
@@ -3369,7 +3294,19 @@ const NET_ICON = { story: '📸', aviso: '📝', res: '🖼️', cro: '✍️' }
 const NET_LABEL = { story: 'Historia previa', aviso: 'Aviso', res: 'Resultados', cro: 'Crónicas de los corredores' };
 const NET_GLYPH = { ok: '✓', curso: '⏳', pend: '❗', late: '⚠️', na: '' };
 
-function viewNetworks() {
+/** Panel de Redes › bloque plegado de limpieza: marcas sin carrera, resultados antiguos y «marcar todos» (solo sale si hay algo). */
+function cleanFold(a) {
+  const n = a.orphans.length + a.resOld.length + (a.resPending.length > 1 ? 1 : 0);
+  if (!n) return '';
+  return `<details class="card enc-det" data-open-key="net-clean"${S.open?.['net-clean'] ? ' open' : ''}><summary>🧹 Limpieza de marcas <small class="muted">· ${a.orphans.length + a.resOld.length ? `${a.orphans.length + a.resOld.length} por revisar` : 'opcional'}</small></summary>
+    ${a.orphans.length ? `<p>🔗 <b>${a.orphans.length}</b> marca${a.orphans.length === 1 ? '' : 's'} de «publicada» sin carrera (se cambió el nombre o la fecha después de marcarla, o se borró).</p>
+      <button class="btn small danger ghost" data-act="pub-orphans-del">Quitar esas marcas</button>` : ''}
+    ${a.resOld.length ? `<p>📦 <b>${a.resOld.length}</b> carrera${a.resOld.length === 1 ? '' : 's'} de hace más de 45 días sin marca de «resultados publicados». No se vigilan: son de antes de este control.</p>
+      <button class="btn small" data-act="pub-old-done">✓ Darlas por publicadas</button>` : ''}
+    ${a.resPending.length > 1 ? `<p>🏁 <b>${a.resPending.length}</b> resultados por publicar.</p><button class="btn small ghost" data-act="pub-all-res">✓ Marcar todos como publicados</button>` : ''}</details>`;
+}
+function viewNetworks(openKey) {
+  if (openKey) { S.open = { ...(S.open || {}), [openKey]: true }; try { history.replaceState(null, '', '#/redes'); } catch { /* sin historial */ } }   // antiguas pestañas Calendario y Publicar: abren su bloque en el Panel
   const wide = !!S.netAll;
   const b = netBoard(wide ? { back: 365, ahead: 365 } : undefined);
   const f = S.netFilter || (b.counts.pend ? 'pend' : b.counts.curso ? 'curso' : 'hecho');
@@ -3381,6 +3318,7 @@ function viewNetworks() {
     if (x.k === 'cro') {   // crónicas: desplegable con una casilla por corredor (la dirección marca si lo pasó y no lo marcó él)
       const ok = `net-cro:${x.key}`, missing = x.people.filter((q) => !q.done).map((q) => q.id);
       return `<li class="net-piece ${x.st}"><details class="net-cro" data-open-key="${esc(ok)}"${S.open?.[ok] ? ' open' : ''}><summary><span class="net-k" title="${NET_LABEL.cro}">${NET_ICON.cro}</span><span class="net-tx">${esc(x.text)}</span><span class="net-glyph" aria-hidden="true">${NET_GLYPH[x.st]}</span></summary>
+        ${(S.chroPosts?.rows || []).filter((p) => p.race_key === x.key && (p.status === 'enviada' || p.status === 'lista')).map((p) => `<button type="button" class="btn small primary net-cro-open" data-act="cro-open" data-id="${esc(p.id)}">${ico('pen')} ${p.status === 'enviada' ? 'Revisar' : 'Ver'} la crónica de ${esc(runnerById(p.runner_id)?.name || 'un corredor')}</button>`).join('')}
         <ul class="net-people">${x.people.map((q) => `<li><label class="check"><input type="checkbox" data-act-change="chro-admin" data-runner="${esc(q.id)}" data-key="${esc(x.key)}" ${q.done ? 'checked' : ''}> ${esc(q.name)}</label></li>`).join('')}</ul>
         ${missing.length ? `<button class="btn small" data-act="chro-admin-all" data-ids="${esc(missing.join(','))}" data-key="${esc(x.key)}">✓ Todos la pasaron</button>` : ''}
         <p class="hint">Basta con que la pase uno: en cuanto alguien la marca, la crónica queda hecha para todos. Marca a quien ya la pasó aunque no lo haya marcado en su perfil.</p></details></li>`;
@@ -3424,7 +3362,7 @@ function viewNetworks() {
     <div class="years"><button class="chip${wide ? '' : ' on'}" data-act="net-range" data-w="0">Próximas y recientes</button><button class="chip${wide ? ' on' : ''}" data-act="net-range" data-w="1">Toda la temporada</button></div>
     ${shown.length ? shown.slice(0, cap).map(card).join('') : `<p class="empty">${f === 'pend' ? 'Nada pendiente. 🎉' : f === 'curso' ? 'Nada en curso.' : 'Todavía no hay nada hecho en este rango.'}</p>`}
     ${shown.length > cap ? `<button class="btn block ghost" data-act="net-more">Ver las ${shown.length}</button>` : ''}
-    ${audit.orphans.length ? `<a class="card pen bad-box net-orph" href="#/publicaciones">🔗 ${audit.orphans.length} marca${audit.orphans.length === 1 ? '' : 's'} de «publicada» sin carrera: revisar en el control detallado</a>` : ''}
+    ${cleanFold(audit)}
     ${socialAdminCard()}`, { actions: '<button class="icon-btn" data-act="pub-refresh" aria-label="Actualizar">↻</button>' });
 }
 
@@ -3620,7 +3558,6 @@ function adminAlerts() {
 }
 const pubAudit = (year = new Date().getFullYear()) => socialAudit(year, S.data.races, S.data.registrations, Array.isArray(S.data.socialPosts) ? S.data.socialPosts : [...postedSet()].map((key) => ({ key })), todayISO(), S.stories?.byKey ? S.stories : null, new Set((S.chroPosts?.rows || []).filter((p) => p.status === 'publicada').map((p) => p.race_key)));
 /** Publicaciones que la dirección tiene por hacer: resultados con 3 o más días sin publicar y anomalías. */
-const pubDue = () => { const a = pubAudit(); return a.resPending.filter((x) => x.days >= 3).length + a.anomalies; };
 const alertCount = () => { const a = adminAlerts(); return a.circuits.length + a.backup.length + a.corrections.length; };   // lo de redes está en la pestaña Redes
 /** Estado de las publicaciones de cada carrera (panel de Redes) y cuántas tienen algo pendiente. */
 const chronOpts = () => {
@@ -6585,7 +6522,7 @@ const actions = {
   async 'insc-menu'() {
     const c = await choose('Más opciones', '', [
       { label: 'Carreras de las federaciones', value: 'fed', kind: 'primary' },
-      { label: '📅 Próximas carreras (para redes)', value: 'week' },
+      { label: '📅 Avisar al encargado de redes', value: 'week' },
       ...FED_CALENDARS.map((f, i) => ({ label: f.label + ' ↗', value: 'link' + i })),
     ]);
     if (c === 'fed') go('#/federaciones');
@@ -6928,8 +6865,7 @@ const actions = {
   'goto-sec'(el) { if (el.dataset.tab) { S.calTab = el.dataset.tab; render(); } const t = document.getElementById(el.dataset.to); if (t) { const dt = t.matches('details') ? t : t.querySelector('details'); if (dt) { dt.open = true; S.open = { ...(S.open || {}), [dt.dataset.openKey]: true }; } for (let a = t.parentElement; a; a = a.parentElement) if (a.tagName === 'DETAILS' && !a.open) { a.open = true; if (a.dataset.openKey) S.open = { ...(S.open || {}), [a.dataset.openKey]: true }; } t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } else toast('No tienes carreras en este apartado.'); },
   'mov-filter'(el) { S.movFilter = el.dataset.f; render(); },
   'hist-filter'(el) { S.histFilter = el.dataset.f; render(); },
-  'week-view'(el) { S.weekView = el.dataset.v; render(); },
-  'week-all'() { const set = postedSet(), list = weekRaces(S.weekDays || 14); setPostedKeys(list.map(postKey), !list.every((g) => set.has(postKey(g)))); },
+  'week-all'() { const set = postedSet(), list = weekRaces(S.weekDays || 7); setPostedKeys(list.map(postKey), !list.every((g) => set.has(postKey(g)))); },
   'post-all'() { setPostedKeys(adminAlerts().week.map(postKey), true); },
   async 'alert-week-copy'() {
     const t = weekText(7, adminAlerts().weekTodo);
@@ -6955,10 +6891,10 @@ const actions = {
   },
   'week-days'(el) { S.weekDays = Number(el.dataset.n) || 14; render(); },
   async 'week-copy'() {
-    const t = weekText(S.weekDays || 14);
+    const t = weekText(S.weekDays || 7);
     try { await navigator.clipboard.writeText(t); toast('Texto copiado: pégalo en WhatsApp'); } catch { prompt('Copia el texto:', t); }
   },
-  'week-wa'() { window.open('https://wa.me/?text=' + encodeURIComponent(weekText(S.weekDays || 14)), '_blank'); },
+  'week-wa'() { window.open('https://wa.me/?text=' + encodeURIComponent(weekText(S.weekDays || 7)), '_blank'); },
   'ann-edit'(el) { S.annEdit = el.dataset.id; render(); window.scrollTo(0, 0); },
   'ann-cancel'() { S.annEdit = null; render(); },
   async 'ann-del'(el) {
