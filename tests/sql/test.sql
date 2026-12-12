@@ -1614,4 +1614,42 @@ select pg_temp.check(coalesce((health_report()->'instagram'->'dias_incompletos')
 select pg_temp.check((select coalesce(bool_or(x->>'problema' like 'tiempo de 150 s%'), false) from jsonb_array_elements(health_report()->'resultados_sospechosos') x), 'vigilancia: detecta un tiempo de 2 min 30 s (horas puestas como minutos)');
 select set_config('request.headers', '{}', false);
 reset role;
+
+-- ===== Nota de prensa del final de temporada =====
+set role anon;
+select pg_temp.expect_fail($q$select admin_press_note_request(2031, 'datos')$q$, 'prensa: el anónimo no pide notas');
+select pg_temp.expect_fail($q$select admin_press_note_collect()$q$, 'prensa: el anónimo no recoge respuestas');
+select pg_temp.expect_fail($q$select press_note_ai_queue('00000000-0000-0000-0000-000000000000')$q$, 'prensa: el anónimo no manda peticiones');
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '', false);
+select pg_temp.expect_fail($q$select admin_press_note_request(2031, 'datos')$q$, 'prensa: un usuario que no es dirección no pide notas');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select admin_press_note_request(2031, E'Carreras: 12\nPodios: 5', 'Destaca el trabajo en equipo');
+reset role;
+select pg_temp.check((select ai_state = 'pendiente' and ai_req is not null and body = '' from press_notes where year = 2031), 'prensa: al pedirla sale hacia Claude y espera la respuesta');
+set role anon;
+select pg_temp.check((select count(*) from press_notes) = 0, 'prensa: el anónimo no ve ninguna nota (seguridad por filas)');
+reset role;
+select pg_temp.check((select headers->>'x-api-key' = 'sk-test-123' and body->>'model' = 'claude-opus-5-5' and body->'output_config'->>'effort' = 'high' and (body->>'max_tokens')::int >= 4000 from net.calls order by id desc limit 1), 'prensa: usa Opus con esfuerzo alto y margen para pensar');
+select pg_temp.check((select body->>'system' like '%nota de prensa%' and body->>'system' like '%No inventes declaraciones%' and body->'messages'->0->>'content' like '%Carreras: 12%' and body->'messages'->0->>'content' like '%Destaca el trabajo en equipo%' from net.calls order by id desc limit 1), 'prensa: lleva el guion, los datos y lo que la dirección quiere destacar');
+insert into net._http_response select ai_req, 200, '{"content":[{"type":"thinking","thinking":""},{"type":"text","text":"Titular de la nota\n\nCuerpo de la nota."}]}', null from press_notes where year = 2031;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select pg_temp.check(admin_press_note_collect() = 1, 'prensa: dirección recoge la respuesta');
+select set_config('request.jwt.claim.sub', '', false);
+select pg_temp.expect_fail($q$select admin_press_note_collect()$q$, 'prensa: quien no es dirección no recoge');
+reset role;
+select pg_temp.check((select ai_state = 'hecho' and body like 'Titular de la nota%' and ai_error is null from press_notes where year = 2031), 'prensa: el texto de Claude queda como texto de la nota');
+-- volver a redactar y que falle (sin saldo): queda el motivo y el texto anterior no se pierde
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select admin_press_note_retry((select id from press_notes where year = 2031));
+reset role;
+insert into net._http_response select ai_req, 400, '{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low"}}', null from press_notes where year = 2031;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select admin_press_note_collect();
+reset role;
+select pg_temp.check((select ai_state = 'error' and ai_error like 'HTTP 400%credit balance%' and body like 'Titular de la nota%' from press_notes where year = 2031), 'prensa: si falla al volver a redactar, queda el motivo y se conserva el texto anterior');
 \echo TODAS LAS PRUEBAS SQL OK

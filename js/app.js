@@ -5,7 +5,7 @@ import {
   CATEGORIES, MODALITIES, PODIUM_TYPES, RACE_TYPES, CIRCUIT_SCOPES, SUBTYPES, disciplineKey, parseKm, kmText, socialAudit, resKeyOf, parseStoryLog, parseCronLog, storyState, storyDateOf, daysTo, daysToText, icsEvent, parseTime, formatTime, seasonByRunner, seasonStats, seasonDetail, SEASON_COLUMNS, SEASON_BONUS_COLUMNS, SEASON_DETAIL_COLUMNS, guessSubtype, missingFields, PROVINCES, DEFAULT_COUNTRY, podiumLabel, normalize, cleanName, stageName, podiumsOf,
   teamMoves, parseBulkRunners, planRosterRenewal, isPodium, yearOf, availableYears, yearSummary, csvRows, toCsv, importResultsCsv,
   isLapRace, circuitTotals, preLight, postLight, lightRank, directorBoard, defaultStages, cleanStages, stageTotals, seasonRaces, mediaStats, MEDIA_KINDS, raceImpact, alDia, tierRanges, nextTeamRace, igLastUpdate, avgSpeed, postKeyOf, groupMessage, watchInfo, sortWatch, watchTbc, nextYearWatch, projectLeagueRaces, WATCH_TBC, watchMatch, parseElev, parsePrice, elevText, SOFT_GAPS, modalityTree, subLabel, fullLabel, yearInsights, WEEKDAYS, seenDays, seenText, seenLevel, extractCode, newCode, todayISO, pastLimit, formatDate, searchRaces, matchPeople, cleanGoogleLink, CONTRACTS, contractLabel, bonusConfigFor, bonusStatus, tiersFor, yearBonuses, MONTH_NAMES, igSummary, igPrevTotals, igPeriods, igHeadline, importantOf, IMPORTANT_KINDS, generalOf, uspacShift, USPAC_GROUPS, USPAC_NAMES, socialBoard, chronicleStatus, monthGrid, monthGridFull, addMonths, formatRange, daysOf, numDays,
-  medicalStatus, resultDay, sponsorMentions, sponsorName, sponsorKey,
+  medicalStatus, resultDay, sponsorMentions, sponsorName, sponsorKey, pressFacts,
   aiErrorHint,
 } from './logic.js';
 
@@ -536,7 +536,7 @@ const ADMIN_TABS = [
 /** Pestaña de la dirección a la que pertenece cada pantalla (y su color). */
 const ADMIN_GROUP = { '': 'hoy', hoy: 'hoy', movimientos: 'hoy', avisos: 'hoy', mensajes: 'hoy', calidad: 'hoy', actividad: 'hoy', noticias: 'hoy', historial: 'hoy',
   inscripciones: 'inscripciones', carreras: 'inscripciones', federaciones: 'inscripciones',
-  corredores: 'corredores', contratos: 'corredores', computo: 'resumen', informe: 'resumen', bonos: 'resumen', memoria: 'resumen', sponsor: 'resumen', corredor: 'corredores', docs: 'corredores', ropa: 'corredores',
+  corredores: 'corredores', contratos: 'corredores', computo: 'resumen', informe: 'resumen', bonos: 'resumen', memoria: 'resumen', sponsor: 'resumen', prensa: 'resumen', corredor: 'corredores', docs: 'corredores', ropa: 'corredores',
   resumen: 'resumen', instagram: 'redes', dossier: 'redes', datos: 'hoy', temporada: 'resumen', vista: 'corredores', equipo: 'resumen',
   redes: 'redes', semana: 'redes', publicaciones: 'redes', cronicas: 'redes', medios: 'redes' };
 const SEC_OF = { hoy: 'hoy', inscripciones: 'car', corredores: 'eq', resumen: 'res', redes: 'red', '': 'car', federaciones: 'fed', mi: 'hoy', contrato: 'eq', ropa: 'eq', equipo: 'res', noticias: 'hoy', carrera: 'car', nueva: 'car' };
@@ -563,6 +563,7 @@ const adminScreens = () => [
   ['📄', 'Contratos por tipo', '#/contratos', 'contratos contrato nuevo renovacion licencia pdf subir antiguos'],
   ['📈', 'Resumen: panorama, podios, equipo y alcance', '#/resumen', 'temporada fin de ano disciplinas podios records corredores comparar anterior exportar excel panorama alcance bonos'],
   ['🤝', 'Memoria por sponsor (una por patrocinador)', '#/sponsor', 'memoria sponsor patrocinador agradecimiento informe imprimir pdf marca alcance'],
+  ['📰', 'Nota de prensa de la temporada (la redacta Claude)', '#/prensa', 'nota prensa comunicado medios periodico redactar claude balance temporada'],
   ['📘', 'Memoria para sponsors', '#/memoria', 'memoria sponsors patrocinadores informe imprimir pdf temporada resumen'],
   ['📸', 'Dossier de Instagram', '#/dossier', 'dossier instagram sponsors patrocinadores colaboradores redes pdf estadisticas'],
   ['📊', 'Cómputo de la temporada', '#/computo', 'computo fin temporada descargar csv excel control cerrar'],
@@ -726,7 +727,7 @@ function render() {
       '': viewToday, hoy: viewToday, movimientos: viewMovements,
       inscripciones: S.draft ? viewRegistrationEdit : viewRegistrations,
       carreras: S.draft ? viewRaceEdit : viewRaces,
-      resumen: viewSummary, temporada: viewSummary, memoria: viewMemoria, dossier: viewIgDossier, instagram: viewInstagram, sponsor: viewSponsors, redes: viewNetworks,
+      resumen: viewSummary, temporada: viewSummary, memoria: viewMemoria, dossier: viewIgDossier, instagram: viewInstagram, sponsor: viewSponsors, prensa: viewPress, redes: viewNetworks,
       semana: () => viewNetworks('encargado'), publicaciones: () => viewNetworks('net-clean'),   // antiguas pestañas Calendario y Publicar: ahora son bloques del Panel
       cronicas: viewChronicles, corredores: viewRunners, contratos: viewContracts, computo: viewSeasonCount, informe: viewSeasonReport, datos: viewData, federaciones: viewFed, bonos: viewBonus, avisos: viewAlerts, noticias: viewAdminNews, historial: viewHistory, corredor: () => viewRunnerCard(parseRoute().id), docs: () => viewDocs(parseRoute().id), ropa: ropa.viewClothingAdmin,
       vista: () => (S.preview && S.runnerData ? runnerScreen(parseRoute().id || '') : viewRunners()),
@@ -4739,6 +4740,62 @@ function viewSponsors() {
     <p class="hint">Hoy se cuentan sobre todo los titulares con su nombre; las etiquetas del final de cada crónica se guardan en Instagram desde diciembre de 2026, así que el año completo se verá con la temporada 2027.</p>`, { back });
 }
 
+
+// ======================================================================
+//  Nota de prensa del final de temporada (dirección): la redacta Claude con los datos del club; se edita y se copia
+// ======================================================================
+
+/** Los datos compartibles de la temporada que se mandan a Claude (nunca bonos, contratos, pedidos ni datos personales). */
+function pressFactsNow() {
+  const year = S.year, pk = resPack(year, null), names = S.data.settings?.sponsors?.names || {};
+  const g = Array.isArray(S.ig?.rows) ? igSummary(S.ig.rows, `${year}-01-01`, `${year}-12-31`) : null;
+  return pressFacts({ year, s: pk.s, prev: pk.hasPrev ? pk.prev : null,
+    ig: g?.nDays ? { views: g.totals.views, followers: g.account?.followers, from: dateEs(g.first), to: dateEs(g.last) } : null,
+    sponsors: sponsorHandles().map((h) => sponsorName(h, names)) });
+}
+/** Carga las notas y recoge las respuestas de Claude ya llegadas; mientras haya una esperando, vuelve a mirar cada pocos segundos (sin repintar si nada cambia). */
+async function loadPress(force = false) {
+  if (S.press && !force) return;
+  const before = JSON.stringify((S.press?.rows || []).map((n) => [n.id, n.ai_state]));
+  try { await api.collectPressNotes(); const rows = await api.listPressNotes(); S.press = rows ? { rows } : { missing: true }; }
+  catch (e) { S.press = { failed: friendlyError(e) }; }
+  const after = JSON.stringify((S.press.rows || []).map((n) => [n.id, n.ai_state]));
+  if (parseRoute().view === 'prensa' && (!force || before !== after)) render();
+  clearTimeout(S.pressT);
+  if ((S.press.rows || []).some((n) => n.ai_state === 'pendiente')) S.pressT = setTimeout(() => loadPress(true), 4000);
+}
+function viewPress() {
+  const years = availableYears(S.data.races);
+  if (!years.includes(S.year)) S.year = years[0];
+  if (!S.ig) loadIg();
+  if (!S.press) loadPress();
+  const back = '#/resumen', head = (inner) => frame('Nota de prensa', inner, { back });
+  if (!S.press) return head('<p class="empty">Cargando…</p>');
+  if (S.press.missing) return head('<p class="card warn">Aún no está activada: falta ejecutar en Supabase <code>supabase/cambios/2026-12-13-nota-prensa.sql</code>.</p>');
+  if (S.press.failed) return head(`<p class="card warn">${esc(S.press.failed)}</p>`);
+  const year = S.year, rows = S.press.rows.filter((n) => n.year === year), busy = rows.some((n) => n.ai_state === 'pendiente');
+  const card = (n) => {
+    const when = formatDate(String(n.created_at).slice(0, 10), false);
+    const st = n.ai_state === 'pendiente' ? '<span class="chro-st warn">⏳ Claude la está redactando…</span>' : n.ai_state === 'error' ? '<span class="chro-st bad">⚠️ No se pudo redactar</span>' : '<span class="chro-st ok">✅ Lista para revisar</span>';
+    return `<article class="card press-card"><div class="pc-h"><b>${esc(when)}</b>${st}</div>
+      ${n.ai_state === 'error' ? `<p class="hint">${esc(aiErrorHint(n.ai_error) || n.ai_error || 'Error desconocido')}</p>` : ''}
+      ${n.ai_state === 'pendiente' ? '<p class="hint">Suele tardar menos de un minuto. Puedes quedarte aquí: se actualiza sola.</p>' : ''}
+      ${n.body || n.ai_state !== 'pendiente' ? `<textarea class="press-body" rows="16" data-press-body="${esc(n.id)}" aria-label="Texto de la nota de prensa">${esc(n.body || '')}</textarea>
+        <div class="row"><button type="button" class="btn small primary" data-act="press-save" data-id="${esc(n.id)}">Guardar cambios</button><button type="button" class="btn small" data-act="press-copy" data-id="${esc(n.id)}">📋 Copiar</button>
+          <button type="button" class="btn small ghost" data-act="press-retry" data-id="${esc(n.id)}"${busy ? ' disabled' : ''}>Volver a redactar</button><button type="button" class="btn small danger ghost" data-act="press-del" data-id="${esc(n.id)}">Borrar</button></div>` : ''}
+      <details class="card"><summary><b>Datos que se enviaron a Claude</b></summary><pre class="week-pre">${esc(n.facts)}${n.angle ? `\n\nLo que se quería destacar:\n${esc(n.angle)}` : ''}</pre></details></article>`;
+  };
+  return head(`
+    ${yearPicker(years)}
+    <p class="hint">Claude redacta la nota de prensa del año con los datos del club (cifras, podios, desplazamientos, alcance en redes y patrocinadores). <b>No lleva bonos, contratos ni pedidos.</b> Revísala y corrígela antes de enviarla: puede equivocarse.</p>
+    <section class="card stack"><h2>Redactar la nota de ${year}</h2>
+      <label>¿Qué quieres destacar? <small class="muted">(opcional)</small><textarea id="press-angle" rows="3" maxlength="1500" placeholder="Por ejemplo: el podio de la Marxa del Montsec, que el club renueva con todos sus patrocinadores…"></textarea></label>
+      <button type="button" class="btn primary block" data-act="press-new"${busy ? ' disabled' : ''}>✍️ Redactar la nota de ${year}</button>
+      <details><summary class="muted">Ver los datos que se enviarán</summary><pre class="week-pre">${esc(pressFactsNow())}</pre></details>
+      <p class="hint">Cada nota cuesta unos pocos céntimos de la API de Claude.</p></section>
+    ${rows.length ? rows.map(card).join('') : '<p class="empty">Todavía no hay ninguna nota de este año.</p>'}`);
+}
+
 // ======================================================================
 //  Ubicación de las carreras (desplazamientos): la dirección busca sola las poblaciones que no están en el listado de la app
 // ======================================================================
@@ -4823,6 +4880,7 @@ function resCierre() {
     <section class="card rs-card rs-links cz-card"><h2><span class="cz-n">2</span> Para compartir <small class="muted">· sin bonos ni contratos</small></h2>
       ${link('#/memoria', 'book', 'Memoria de la temporada', 'Informe completo para imprimir o PDF: sponsors, resultados, alcance')}
       ${link('#/sponsor', 'star', 'Memoria por sponsor', 'Una por patrocinador: la temporada del club y lo que ha tenido su marca', `<em class="cz-st ok">${sponsorHandles().length}</em>`)}
+      ${link('#/prensa', 'pen', 'Nota de prensa', 'La redacta Claude con los datos del club; la revisas y la copias')}
       ${link('#/dossier', 'bars', 'Dossier de Instagram', 'A4 con el alcance, el contenido y la audiencia del club')}
       <div class="row-btns"><button class="btn" data-act="csv-year">📊 Resultados ${y} (Excel)</button><button class="btn" data-act="tp-csv-runners">📊 Corredores</button><button class="btn" data-act="tp-csv-disc">📊 Disciplinas</button></div>
     </section>
@@ -6754,6 +6812,29 @@ const actions = {
   'season-detail-csv'() { download(`monzon-participaciones-${S.year}.csv`, toCsv(seasonDetail(S.year, S.data.races), SEASON_DETAIL_COLUMNS), 'text/csv;charset=utf-8'); },
   'r-filter'(el) { S.rfilter = S.rfilter === el.dataset.f ? 'todos' : el.dataset.f; render(); },
   'r-sort'(el) { S.rsort = el.dataset.s; render(); },
+  async 'press-new'() {
+    const angle = ($app.querySelector('#press-angle')?.value || '').trim();
+    const ok = await run(async () => { await api.requestPressNote(S.year, pressFactsNow(), angle); return true; }, 'Pedida: Claude la está redactando');
+    if (ok) { S.press = undefined; await loadPress(); }
+  },
+  async 'press-save'(el) {
+    const ta = $app.querySelector(`textarea[data-press-body="${el.dataset.id}"]`); if (!ta) return;
+    await run(async () => { await api.updatePressNote(el.dataset.id, ta.value); const n = S.press?.rows?.find((x) => x.id === el.dataset.id); if (n) n.body = ta.value; }, 'Nota guardada');
+  },
+  async 'press-copy'(el) {
+    const ta = $app.querySelector(`textarea[data-press-body="${el.dataset.id}"]`);
+    if (ta) await copyText(ta.value, 'Nota copiada');
+  },
+  async 'press-retry'(el) {
+    if (!await confirmAction('Volver a redactar', 'El texto nuevo <b>sustituirá</b> al actual (también si lo has corregido). ¿Seguimos?', 'Sí, redactar otra vez', 'primary')) return;
+    const ok = await run(async () => { await api.retryPressNote(el.dataset.id); return true; }, 'Claude la está redactando otra vez');
+    if (ok) { S.press = undefined; await loadPress(); }
+  },
+  async 'press-del'(el) {
+    if (!await confirmAction('Borrar la nota', 'Se borra esta nota y sus datos. No se puede deshacer.', 'Borrar', 'danger')) return;
+    const ok = await run(async () => { await api.deletePressNote(el.dataset.id); return true; }, 'Nota borrada');
+    if (ok) { S.press = undefined; await loadPress(); }
+  },
   async 'sp-rename'(el) {
     const h = el.dataset.h, prev = S.data.settings?.sponsors || {}, names = prev.names || {}, cur = sponsorName(h, names);
     const v = prompt(`Nombre de ${h} en su memoria:`, cur);

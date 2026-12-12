@@ -1840,3 +1840,28 @@ export function sponsorMentions(igRows, chroPosts, handle, from = '', to = '') {
   return { posts, n: posts.length, views: sum('views'), reach: sum('reach'), likes: sum('likes'), comments: sum('comments'), shares: sum('shares'), saves: sum('saves'),
     chronicles: tagged.length, chroRaces: tagged.map((p) => p.race_name).filter(Boolean), chroPublished: pub.length };
 }
+
+// ---------- Nota de prensa ----------
+/**
+ * Los datos de la temporada que se mandan a Claude para redactar la nota de prensa. Solo lo que ya es público o se comparte en la memoria:
+ * cifras del club, podios y carreras destacadas, alcance en Instagram y patrocinadores. Nunca bonos, contratos, pedidos ni datos personales.
+ * `s` = yearSummary del año, `prev` = el del año anterior (o null), `ig` = { views, followers, from, to } (o null), `sponsors` = nombres.
+ */
+export function pressFacts({ year, s, prev = null, ig = null, sponsors = [] }) {
+  const t = s.totals, o = prev?.totals, L = [];
+  const plus = (a, b) => (o && b != null ? ` (${a >= b ? '+' : ''}${a - b} frente a ${year - 1})` : '');
+  L.push(`Carreras disputadas por el club: ${t.races}${plus(t.races, o?.races)}`);
+  L.push(`Corredores del club que han competido: ${t.runners}`);
+  L.push(`Participaciones: ${t.participations}`);
+  if (t.podiums) L.push(`Podios: ${t.podiums}${plus(t.podiums, o?.podiums)}${t.wins ? `, de ellos ${t.wins} victorias` : ''}`);
+  if (t.km) L.push(`Kilómetros recorridos en competición: ${Math.round(t.km).toLocaleString('es-ES')}`);
+  if (s.provinces?.length) L.push(`Provincias en las que se ha competido: ${s.provinces.length}${s.countries?.length > 1 ? ` y ${s.countries.length} países` : ''}`);
+  const pods = [...(s.podiumList || [])].sort((a, b) => a.position - b.position || a.date.localeCompare(b.date)).slice(0, 12);
+  if (pods.length) L.push(`Podios más destacados:\n${pods.map((p) => `- ${p.position}.º ${p.runner}${p.category ? ` (${p.category})` : ''} en ${p.race} (${p.date})`).join('\n')}`);
+  if (s.longest) L.push(`Carrera más larga: ${s.longest.race} (${Math.round(s.longest.km)} km)`);
+  if (s.hardest) L.push(`Carrera más dura: ${s.hardest.race}${s.hardest.elevation ? ` (${Math.round(s.hardest.elevation).toLocaleString('es-ES')} m de desnivel)` : ''}`);
+  if (s.farthest) L.push(`Carrera más lejana: ${s.farthest.race} (${Math.round(s.farthest.value)} km desde Monzón)`);
+  if (ig?.views || ig?.followers) L.push(`Redes (Instagram${ig.from ? `, del ${ig.from} al ${ig.to}` : ''}): ${ig.views ? `${Math.round(ig.views).toLocaleString('es-ES')} visualizaciones` : ''}${ig.views && ig.followers ? ' y ' : ''}${ig.followers ? `${Math.round(ig.followers).toLocaleString('es-ES')} seguidores` : ''}`);
+  if (sponsors.length) L.push(`Patrocinadores: ${sponsors.join(', ')}`);
+  return L.join('\n');
+}
