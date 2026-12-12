@@ -6005,15 +6005,15 @@ function viewContracts() {
   return frame('Contratos', body, { back: '#/corredores' });
 }
 
-const RFILTERS = [['todos', 'Corredores', ''], ['bajo', 'Bajo el mínimo', 'bad'], ['sincontrato', 'Sin contrato', 'warn'], ['sinropa', 'Sin ropa', 'warn'], ['debe', 'Debe pago', 'bad'], ['medica', 'Médica', 'warn'], ['bono', 'Con bono', 'good'], ['app', 'Sin usar la app', 'violet']];
+const RFILTERS = [['todos', 'Corredores', ''], ['bajo', 'Bajo el mínimo', 'bad'], ['sincontrato', 'Sin contrato', 'warn'], ['sinropa', 'Sin ropa', 'warn'], ['debe', 'Debe pago', 'bad'], ['medica', 'Médica', 'warn'], ['sinres', 'Sin resultado', 'warn'], ['app', 'Sin usar la app', 'violet']];
 const rfilters = () => RFILTERS.filter(([id]) => (id !== 'app' || S.data.runners.some((r) => Object.prototype.hasOwnProperty.call(r, 'last_seen'))) && (!['sinropa', 'debe'].includes(id) || !!S.cloAdmin));
 /** La plantilla con lo que se mira cada día: su ropa (la de la campaña abierta) y su revisión médica. Una sola cuenta para Equipo y Hoy. */
 function rosterX() {
-  const year = new Date().getFullYear();
-  return rosterRows().map((x) => { const rs = S.cloAdmin ? ropaStatus(S.cloAdmin, x.r) : null; return { ...x, rs, sinropa: !!rs && !rs.equipo && x.r.contract !== 'renovacion_sin_licencia', debe: !!rs && rs.dueN > 0, med: medicalDue(x.r, year) }; });
+  const year = new Date().getFullYear(), pend = board().pendingResults;   // carreras ya corridas a las que les falta el puesto de algún inscrito (el mismo dato que Hoy)
+  return rosterRows().map((x) => { const rs = S.cloAdmin ? ropaStatus(S.cloAdmin, x.r) : null; const sr = pend.filter((p) => p.missing.includes(x.r.id)); return { ...x, rs, sr, sinres: sr.length > 0, sinropa: !!rs && !rs.equipo && x.r.contract !== 'renovacion_sin_licencia', debe: !!rs && rs.dueN > 0, med: medicalDue(x.r, year) }; });
 }
 /** Franja de estados de cada corredor: carreras, ropa y revisión médica; el de ropa y el de médica se abren ahí mismo. */
-function rosterStrip({ r, b, rs, med }, year) {
+function rosterStrip({ r, b, rs, med, sr }, year) {
   const open = S.rrOpen?.[r.id] || '';
   const chip = (kind, tone, txt) => `<button type="button" class="rr-chip ${tone}${open === kind ? ' on' : ''}" data-act="rr-chip" data-id="${r.id}" data-k="${kind}" aria-expanded="${open === kind}">${txt}</button>`;
   const ropa = !S.cloAdmin ? chip('ropa', 'mute', '👕 …')
@@ -6022,8 +6022,11 @@ function rosterStrip({ r, b, rs, med }, year) {
   const ms = medicalStatus(r.medical_year, new Date().getFullYear());
   const medChip = r.contract === 'renovacion_sin_licencia' && ms.state === 'none' ? ''
     : chip('med', ms.state === 'ok' ? 'ok' : !med ? 'mute' : ms.state === 'last' ? 'warn' : 'bad', `🩺 ${ms.state === 'ok' ? 'ok' : ms.state === 'last' ? 'renovar' : ms.state === 'expired' ? 'caducada' : 'sin fecha'}`);
+  const resChip = sr.length ? chip('res', 'warn', `🏁 ${sr.length} sin resultado`) : '';
   let det = '';
-  if (open === 'ropa' && S.cloAdmin) {
+  if (open === 'res') {
+    det = `<div class="rr-det">${sr.map((p) => `<div class="rr-ord"><span>${esc(p.reg.name)} <small class="muted">· ${dateEs(p.reg.date)} · hace ${p.days} día${p.days === 1 ? '' : 's'}</small></span><a class="btn small primary" href="#/inscripciones/${p.reg.id}/${r.id}">Poner resultado</a></div>`).join('')}</div>`;
+  } else if (open === 'ropa' && S.cloAdmin) {
     const title = (l) => (ROPA_LINES.find(([id]) => id === l) || [l, l])[1];
     det = `<div class="rr-det">${rs.orders.length ? rs.orders.map((x) => `<div class="rr-ord"><span>${ROPA_ICON[x.line] || '👕'} ${esc(title(x.line))} · <b>${euros(x.eur)}</b></span>${x.paid ? `<button type="button" class="btn small ghost" data-act="ra-paid" data-id="${esc(x.order.id)}">✓ Pagado · deshacer</button>` : x.eur > 0 ? `<button type="button" class="btn small primary" data-act="ra-paid" data-id="${esc(x.order.id)}">Marcar pagado</button>` : '<small class="muted">nada que pagar</small>'}</div>`).join('')
       : '<p class="hint">Aún no ha hecho ningún pedido de esta campaña.</p>'}<a class="btn small ghost" href="#/ropa">Hoja de pedidos</a></div>`;
@@ -6031,7 +6034,7 @@ function rosterStrip({ r, b, rs, med }, year) {
     det = `<div class="rr-det"><label>Revisión médica (año)<select data-runner-medical="${r.id}" aria-label="Año de la revisión médica de ${esc(r.name)}"><option value="">Sin dato</option>${[0, 1, 2, 3].map((k) => year - k).map((y) => `<option${r.medical_year === y ? ' selected' : ''}>${y}</option>`).join('')}</select></label>
       <small class="muted">Vale ese año y el siguiente${ms.renew ? `; toca renovarla en ${ms.renew}` : ''}.</small></div>`;
   }
-  return `<div class="rr-st">${ropa}${medChip}</div>${det}`;
+  return `<div class="rr-st">${ropa}${medChip}${resChip}</div>${det}`;
 }
 
 /** Equipo › «Campañas del año»: lo que se usa una vez al año (contratos y ropa), a un toque pero sin ocupar la Plantilla. */
@@ -6050,12 +6053,12 @@ function runnersListHtml() {
   const q = S.q.rlist || '';
   let rows = rosterX();
   const f = S.rfilter || 'todos';
-  if (f === 'sinropa') rows = rows.filter((x) => x.sinropa);
+  if (f === 'sinres') rows = rows.filter((x) => x.sinres);
+  else if (f === 'sinropa') rows = rows.filter((x) => x.sinropa);
   else if (f === 'debe') rows = rows.filter((x) => x.debe);
   else if (f === 'medica') rows = rows.filter((x) => x.med);
   else if (f === 'sincontrato') rows = rows.filter((x) => x.noContract);
   else if (f === 'bajo') rows = rows.filter((x) => x.low);
-  else if (f === 'bono') rows = rows.filter((x) => x.withBonus);
   else if (f === 'app') rows = rows.filter((x) => x.noApp);
   if (normalize(q).length >= 1) { const ids = new Set(matchPeople(q, rows.map((x) => x.r)).map((m) => m.id)); rows = rows.filter((x) => ids.has(x.r.id)); }
   const sort = S.rsort || 'nombre';
@@ -6093,7 +6096,7 @@ function viewRunners() {
   const rid = parseRoute().id;
   if (rid && RFILTERS.some(([k]) => k === rid)) { S.rfilter = rid; try { history.replaceState(null, '', '#/corredores'); } catch { /* sin historial */ } }   // los enlaces de Hoy llegan ya filtrados
   const all = rosterX();
-  const n = { todos: all.length, sincontrato: all.filter((x) => x.noContract).length, bajo: all.filter((x) => x.low).length, bono: all.filter((x) => x.withBonus).length, app: all.filter((x) => x.noApp).length,
+  const n = { todos: all.length, sincontrato: all.filter((x) => x.noContract).length, bajo: all.filter((x) => x.low).length, sinres: all.filter((x) => x.sinres).length, app: all.filter((x) => x.noApp).length,
     sinropa: all.filter((x) => x.sinropa).length, debe: all.filter((x) => x.debe).length, medica: all.filter((x) => x.med).length };
   const f = S.rfilter || 'todos';
   return frame(`Equipo (${all.length})`, `
