@@ -3089,11 +3089,12 @@ async function openChroPost(id) {
     if (p.ig_state === 'error') return ['bad', `No se pudo publicar sola en Instagram: ${esc(p.ig_error || 'error desconocido')}. Corrígelo y pulsa otra vez «Aprobar y publicar».`];
     if (p.status === 'lista') return ['ok', '<b>Aprobada.</b> Sale sola en Instagram en menos de 2 horas (entre las 9 y las 23). Si cambias algo, pulsa otra vez «Aprobar y publicar».'];
     if (p.ai_state === 'pendiente') return ['wait', 'Claude está corrigiendo la crónica… Ábrela otra vez en unos segundos.'];
-    if (p.ai_state === 'error') return ['bad', `Claude no pudo corregirla sola${p.ai_error ? `: <b>${esc(aiErrorHint(p.ai_error))}</b> <span class="muted">(${esc(p.ai_error)})</span>` : ''}. Pide otra corrección o copia la petición y pásasela a Claude.`];
+    if (p.ai_state === 'error') return ['bad', `Claude no pudo corregirla sola${p.ai_error ? `: <b>${esc(aiErrorHint(p.ai_error))}</b> <span class="muted">(${esc(p.ai_error)})</span>` : ''}. Pulsa «Volver a crear el post» (más abajo, en «Añadir datos de la carrera») o copia la petición desde «Más opciones».`];
     if (p.ai_state === 'hecho') return ['ok', 'Corregida por Claude. Revísala y apruébala.'];
     return ['', 'Revísala y apruébala.'];
   })();
   const hasNotes = 'admin_notes' in p && !done, hasAi = 'ai_state' in p;
+  const openNotes = hasNotes && (p.ai_state === 'error' || (!String(p.final_text || '').trim() && p.ai_state !== 'pendiente'));   // sin texto o con error, el botón de volver a crear tiene que estar a la vista
   const needAi = !done && (!hasAi || p.ai_state === 'error');
   dlg.innerHTML = `<form method="dialog" class="dlg chro-dlg cr-dlg"><h2>${esc(p.race_name)}</h2>
     <p class="cr-meta"><span>${esc(author)}${p.race_date ? ' · ' + esc(formatDate(p.race_date, false)) : ''}</span><span class="chro-st ${CHRO_ST[p.status][1]}">${esc(CHRO_ST[p.status][0])}</span></p>
@@ -3106,7 +3107,7 @@ async function openChroPost(id) {
       <p class="cr-count" id="cro-count" aria-live="polite"></p>
       ${sp.length ? `<div class="chro-tags-det"><label class="check chro-tagall"><input type="checkbox" name="tagall" checked> <span>Etiquetar a los patrocinadores <small class="muted">(${sp.length}, todos los de la temporada)</small></span></label>
         <p class="chro-tags-list">${sp.map(esc).join(' ')}</p></div>` : '<p class="muted small">Sin patrocinadores guardados: añádelos en la lista de Crónicas.</p>'}
-      ${hasNotes ? `<details class="cr-det chro-notes"><summary>Añadir datos de la carrera <small class="muted">(opcional)</small>${ico('chevd', 'tag-chev')}</summary>
+      ${hasNotes ? `<details class="cr-det chro-notes"${openNotes ? ' open' : ''}><summary>Añadir datos de la carrera <small class="muted">(opcional)</small>${ico('chevd', 'tag-chev')}</summary>
         <label><span class="sr-only">Datos de la carrera</span><textarea name="notes" rows="4" maxlength="2000" placeholder="Ej.: Fue primero hasta el km 70 y los primeros 20 min siguió en cabeza. A 10 km de meta pinchó y perdió 3 minutos.">${esc(p.admin_notes || '')}</textarea></label>
         <button type="button" class="btn block" data-cro="regen">${ico('refresh')} Volver a crear el post con estos datos</button>
         <p class="muted small" id="cro-wait" aria-live="polite"></p></details>` : ''}

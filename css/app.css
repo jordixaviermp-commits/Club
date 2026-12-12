@@ -4163,3 +4163,6 @@ a.rc-pub.l.no.tappable { color: var(--warn, #b45309); border-color: color-mix(in
 .cr-actions p { margin: 0; }
 .cr-det > :not(summary) { margin-top: .5rem; }
 .cr-det > summary + * { margin-top: .1rem; }
+.cr-dlg .cr-det > :not(summary) { margin-top: .6rem; }
+.cr-dlg .cr-det > summary + * { margin-top: .15rem; }
+.cr-dlg .cr-det > #cro-wait:empty { display: none; }
