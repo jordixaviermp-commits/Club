@@ -5403,7 +5403,7 @@ async function saveBonus(year, cfg) {
 }
 
 /** Desplegable en la plantilla: carreras de un corredor en el año e inscripciones. */
-function adminRunnerRaces(r, year, forceOpen = false) {
+function adminRunnerRaces(r, year, forceOpen = false, compact = false) {
   const today = todayISO();
   const races = S.data.races.filter((x) => yearOf(x.date) === year && x.results.some((y) => y.runner_id === r.id))
     .sort((a, b) => b.date.localeCompare(a.date));
@@ -5415,7 +5415,7 @@ function adminRunnerRaces(r, year, forceOpen = false) {
   const res = (x) => { const y = x.results.find((z) => z.runner_id === r.id);
     return y.position ? `${isPodium(y.position) ? medal(y.position) + ' ' : ''}${y.position}º` : '<span class="muted">sin puesto</span>'; };
   return `<details class="runner-races"${forceOpen || S.open?.[key] ? ' open' : ''} data-open-key="${key}">
-    <summary>Carreras ${year}: <b>${races.length}</b>${days !== races.length ? ` (${days} días)` : ''} · apuntado a ${upcomingYear.length} próxima${upcomingYear.length === 1 ? '' : 's'}${upcoming.length !== upcomingYear.length ? ` (+${upcoming.length - upcomingYear.length} de otros años)` : ''}${pending.length ? ` · ${pending.length} ya disputada${pending.length === 1 ? '' : 's'} sin pasar a resultados` : ''}</summary>
+    <summary>${compact ? `Ver carreras${upcomingYear.length ? ` · <b>${upcomingYear.length}</b> próxima${upcomingYear.length === 1 ? '' : 's'}` : ''}${pending.length ? ` · <b>${pending.length}</b> sin resultado` : ''}` : `Carreras ${year}: <b>${races.length}</b>${days !== races.length ? ` (${days} días)` : ''} · apuntado a ${upcomingYear.length} próxima${upcomingYear.length === 1 ? '' : 's'}${upcoming.length !== upcomingYear.length ? ` (+${upcoming.length - upcomingYear.length} de otros años)` : ''}${pending.length ? ` · ${pending.length} ya disputada${pending.length === 1 ? '' : 's'} sin pasar a resultados` : ''}`}</summary>
     <p class="hint">Toca una carrera para abrirla y editarla o borrarla.</p>
     ${races.length ? `<ul class="mini-list">${races.map((x) => miniRow(x, `<a class="pos" href="#/carreras/${x.id}/${r.id}">${res(x)} ✏️</a>`, `#/carreras/${x.id}/${r.id}`)).join('')}</ul>` : `<p class="hint">Sin carreras con resultados en ${year}.</p>`}
     ${pending.length ? `<p class="hint"><b>Ya disputadas, aún sin pasar a resultados</b> (le cuentan para el bono si puso su puesto):</p><ul class="mini-list">${pending.map((g) => miniRow(g, `<a class="btn small" href="#/inscripciones/${g.id}/${r.id}">✏️ Editar</a>`, `#/inscripciones/${g.id}/${r.id}`)).join('')}</ul>` : ''}
@@ -6010,7 +6010,7 @@ const rfilters = () => RFILTERS.filter(([id]) => (id !== 'app' || S.data.runners
 /** La plantilla con lo que se mira cada día: su ropa (la de la campaña abierta) y su revisión médica. Una sola cuenta para Equipo y Hoy. */
 function rosterX() {
   const year = new Date().getFullYear();
-  return rosterRows().map((x) => { const rs = S.cloAdmin ? ropaStatus(S.cloAdmin, x.r) : null; return { ...x, rs, sinropa: !!rs && !rs.equipo, debe: !!rs && rs.dueN > 0, med: medicalDue(x.r, year) }; });
+  return rosterRows().map((x) => { const rs = S.cloAdmin ? ropaStatus(S.cloAdmin, x.r) : null; return { ...x, rs, sinropa: !!rs && !rs.equipo && x.r.contract !== 'renovacion_sin_licencia', debe: !!rs && rs.dueN > 0, med: medicalDue(x.r, year) }; });
 }
 /** Franja de estados de cada corredor: carreras, ropa y revisión médica; el de ropa y el de médica se abren ahí mismo. */
 function rosterStrip({ r, b, rs, med }, year) {
@@ -6018,10 +6018,10 @@ function rosterStrip({ r, b, rs, med }, year) {
   const chip = (kind, tone, txt) => `<button type="button" class="rr-chip ${tone}${open === kind ? ' on' : ''}" data-act="rr-chip" data-id="${r.id}" data-k="${kind}" aria-expanded="${open === kind}">${txt}</button>`;
   const ropa = !S.cloAdmin ? chip('ropa', 'mute', '👕 …')
     : rs.dueN ? chip('ropa', 'bad', `👕 Debe ${euros(rs.due)}`)
-    : rs.equipo ? chip('ropa', 'ok', '👕 Equipo ✓') : chip('ropa', 'warn', '👕 sin pedido');
+    : rs.equipo ? chip('ropa', 'ok', '👕 Equipo ✓') : chip('ropa', r.contract === 'renovacion_sin_licencia' ? 'mute' : 'warn', '👕 sin pedido');
   const ms = medicalStatus(r.medical_year, new Date().getFullYear());
   const medChip = r.contract === 'renovacion_sin_licencia' && ms.state === 'none' ? ''
-    : chip('med', ms.state === 'ok' ? 'ok' : ms.state === 'last' ? 'warn' : 'bad', `🩺 ${ms.state === 'ok' ? 'ok' : ms.state === 'last' ? 'renovar' : ms.state === 'expired' ? 'caducada' : 'sin fecha'}`);
+    : chip('med', ms.state === 'ok' ? 'ok' : !med ? 'mute' : ms.state === 'last' ? 'warn' : 'bad', `🩺 ${ms.state === 'ok' ? 'ok' : ms.state === 'last' ? 'renovar' : ms.state === 'expired' ? 'caducada' : 'sin fecha'}`);
   let det = '';
   if (open === 'ropa' && S.cloAdmin) {
     const title = (l) => (ROPA_LINES.find(([id]) => id === l) || [l, l])[1];
@@ -6062,6 +6062,7 @@ function runnersListHtml() {
   if (sort === 'carreras') rows.sort((a, b) => (b.b?.count || 0) - (a.b?.count || 0) || byName(a.r, b.r));
   else if (sort === 'bono') rows.sort((a, b) => (b.b?.amount || 0) - (a.b?.amount || 0) || (b.b?.count || 0) - (a.b?.count || 0) || byName(a.r, b.r));
   else rows.sort((a, b) => byName(a.r, b.r));
+  if (['sinropa', 'debe'].includes(f) && !S.cloAdmin) return '<p class="empty">Cargando…</p>';
   if (!rows.length) return `<p class="empty">${q ? `Ningún corredor se parece a «${esc(q)}».` : f === 'todos' ? 'Todavía no hay corredores.' : 'Nadie en esta lista. 🎉'}</p>`;
   const row = (x) => {
     const { r, b, total, noContract, low } = x;
@@ -6080,7 +6081,7 @@ function runnersListHtml() {
         <small><b>${b.bonusCount}</b> en ${year} · ${b.reachesMinimum ? (b.tier ? `✅ bono ${euros(b.amount)}` : '✅ mínimo') : `<span class="bad-txt">⚠️ faltan ${b.missingToMinimum}</span>`}</small></div>` : ''}
       ${rosterStrip(x, year)}
       ${noContract || !r.category ? sels : `<details class="rr-edit"><summary>Cambiar categoría o contrato</summary>${sels}</details>`}
-      ${adminRunnerRaces(r, year)}</li>`;
+      ${adminRunnerRaces(r, year, false, true)}</li>`;
   };
   const owe = f === 'debe' && S.cloAdmin ? ` · ${euros(round2(rows.reduce((n, x) => n + x.rs.due, 0)))} por cobrar` : '';
   return `<p class="hint rr-count">${rows.length} corredor${rows.length === 1 ? '' : 'es'}${q || f !== 'todos' ? ' (filtrado)' : ''}${owe}</p><ul class="roster">${rows.map(row).join('')}</ul>`;
@@ -6088,6 +6089,7 @@ function runnersListHtml() {
 
 function viewRunners() {
   const year = new Date().getFullYear();
+  if (['sinropa', 'debe'].includes(S.rfilter) && S.cloAdmin === null) S.rfilter = 'todos';   // la ropa no está activada: no hay nada que filtrar
   const rid = parseRoute().id;
   if (rid && RFILTERS.some(([k]) => k === rid)) { S.rfilter = rid; try { history.replaceState(null, '', '#/corredores'); } catch { /* sin historial */ } }   // los enlaces de Hoy llegan ya filtrados
   const all = rosterX();
