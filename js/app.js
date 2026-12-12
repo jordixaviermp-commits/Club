@@ -3001,8 +3001,9 @@ function viewSocial() {
 function socialAdminCard() {
   const code = S.data.settings?.social?.code;
   const days = S.weekDays || 7, list = weekRaces(days), posted = postedSet(), todo = list.filter((g) => !posted.has(postKey(g)));
+  const due7 = weekRaces(7).filter((g) => !posted.has(postKey(g))).length;
   return `<details class="card enc-det" data-open-key="encargado"${S.open?.encargado ? ' open' : ''}>
-    <summary>👤 Encargado de redes <small class="muted">· avisarle y su enlace${todo.length ? ` · ${todo.length} por avisar` : ''}</small></summary>
+    <summary>👤 Encargado de redes <small class="muted">· avisarle y su enlace${due7 ? ` · ${due7} por avisar` : ''}</small></summary>
     <p class="net-sub"><b>Avisarle de las próximas carreras</b> <small class="muted">(cláusula 8: con una semana de antelación)</small></p>
     <div class="years">${[7, 14, 30].map((n) => `<button class="chip${n === days ? ' on' : ''}" data-act="week-days" data-n="${n}">${n} días</button>`).join('')}</div>
     ${list.length ? `<p class="hint">Próximos ${days} días: <b>${list.length}</b> carrera${list.length === 1 ? '' : 's'} con inscritos, ${todo.length} sin publicar. La casilla «Aviso» de cada carrera de arriba es la misma.</p>
@@ -3296,9 +3297,8 @@ const NET_GLYPH = { ok: '✓', curso: '⏳', pend: '❗', late: '⚠️', na: ''
 
 /** Panel de Redes › bloque plegado de limpieza: marcas sin carrera, resultados antiguos y «marcar todos» (solo sale si hay algo). */
 function cleanFold(a) {
-  const n = a.orphans.length + a.resOld.length + (a.resPending.length > 1 ? 1 : 0);
-  if (!n) return '';
-  return `<details class="card enc-det" data-open-key="net-clean"${S.open?.['net-clean'] ? ' open' : ''}><summary>🧹 Limpieza de marcas <small class="muted">· ${a.orphans.length + a.resOld.length ? `${a.orphans.length + a.resOld.length} por revisar` : 'opcional'}</small></summary>
+  if (!a.orphans.length) return '';   // lo antiguo (resultados de hace más de 45 días) no cuenta como pendiente: solo se ofrece aquí dentro, sin avisar
+  return `<details class="card enc-det" data-open-key="net-clean"${S.open?.['net-clean'] ? ' open' : ''}><summary>🧹 Limpieza de marcas <small class="muted">· ${a.orphans.length} por revisar</small></summary>
     ${a.orphans.length ? `<p>🔗 <b>${a.orphans.length}</b> marca${a.orphans.length === 1 ? '' : 's'} de «publicada» sin carrera (se cambió el nombre o la fecha después de marcarla, o se borró).</p>
       <button class="btn small danger ghost" data-act="pub-orphans-del">Quitar esas marcas</button>` : ''}
     ${a.resOld.length ? `<p>📦 <b>${a.resOld.length}</b> carrera${a.resOld.length === 1 ? '' : 's'} de hace más de 45 días sin marca de «resultados publicados». No se vigilan: son de antes de este control.</p>
@@ -3318,10 +3318,10 @@ function viewNetworks(openKey) {
     if (x.k === 'cro') {   // crónicas: desplegable con una casilla por corredor (la dirección marca si lo pasó y no lo marcó él)
       const ok = `net-cro:${x.key}`, missing = x.people.filter((q) => !q.done).map((q) => q.id);
       return `<li class="net-piece ${x.st}"><details class="net-cro" data-open-key="${esc(ok)}"${S.open?.[ok] ? ' open' : ''}><summary><span class="net-k" title="${NET_LABEL.cro}">${NET_ICON.cro}</span><span class="net-tx">${esc(x.text)}</span><span class="net-glyph" aria-hidden="true">${NET_GLYPH[x.st]}</span></summary>
-        ${(S.chroPosts?.rows || []).filter((p) => p.race_key === x.key && (p.status === 'enviada' || p.status === 'lista')).map((p) => `<button type="button" class="btn small primary net-cro-open" data-act="cro-open" data-id="${esc(p.id)}">${ico('pen')} ${p.status === 'enviada' ? 'Revisar' : 'Ver'} la crónica de ${esc(runnerById(p.runner_id)?.name || 'un corredor')}</button>`).join('')}
         <ul class="net-people">${x.people.map((q) => `<li><label class="check"><input type="checkbox" data-act-change="chro-admin" data-runner="${esc(q.id)}" data-key="${esc(x.key)}" ${q.done ? 'checked' : ''}> ${esc(q.name)}</label></li>`).join('')}</ul>
         ${missing.length ? `<button class="btn small" data-act="chro-admin-all" data-ids="${esc(missing.join(','))}" data-key="${esc(x.key)}">✓ Todos la pasaron</button>` : ''}
-        <p class="hint">Basta con que la pase uno: en cuanto alguien la marca, la crónica queda hecha para todos. Marca a quien ya la pasó aunque no lo haya marcado en su perfil.</p></details></li>`;
+        <p class="hint">Basta con que la pase uno: en cuanto alguien la marca, la crónica queda hecha para todos. Marca a quien ya la pasó aunque no lo haya marcado en su perfil.</p></details>
+        ${(x.review || []).map((r) => `<button type="button" class="btn small primary net-cro-open" data-act="cro-open" data-id="${esc(r.id)}">${ico('pen')} ${r.status === 'enviada' ? 'Revisar' : 'Ver'} la crónica de ${esc(r.name)}</button>`).join('')}</li>`;
     }
     const isRes = x.k === 'res', canMark = x.key && (x.k === 'aviso' || isRes);
     if (isRes && x.people?.length) {   // resultados: desplegable para que la dirección ponga o corrija el puesto y el tiempo de cada uno
@@ -3565,7 +3565,9 @@ const chronOpts = () => {
   const done = new Map();
   for (const x of S.data.chronicles) (done.get(x.race_key) || done.set(x.race_key, new Set()).get(x.race_key)).add(x.runner_id);
   const published = new Set((S.chroPosts?.rows || []).filter((p) => p.status === 'publicada').map((p) => p.race_key));   // crónicas ya publicadas en Instagram
-  return { done, published, nameOf: (id) => runnerById(id)?.name };
+  const review = new Map();   // carrera → crónicas enviadas o aprobadas que aún no han salido
+  for (const p of S.chroPosts?.rows || []) if (p.status === 'enviada' || p.status === 'lista') (review.get(p.race_key) || review.set(p.race_key, []).get(p.race_key)).push({ id: p.id, name: runnerById(p.runner_id)?.name || 'un corredor', status: p.status });
+  return { done, published, review, nameOf: (id) => runnerById(id)?.name };
 };
 const netBoard = (opts) => socialBoard(S.data.races, S.data.registrations, postedSet(), todayISO(), S.stories?.byKey ? S.stories : null, { chron: chronOpts(), ...(opts || {}) });
 const socialPending = () => { try { return netBoard().counts.pend; } catch { return 0; } };
@@ -6674,18 +6676,18 @@ const actions = {
   },
   async 'pub-copy'(el) { const r = S.data.races.find((x) => x.id === el.dataset.id); if (r) await copyText(raceResultText(r), 'Texto copiado'); },
   async 'pub-all-res'() {
-    const a = pubAudit(S.year);
+    const a = pubAudit();
     if (!await confirmAction('Marcar como publicadas', `Se marcarán <b>${a.resPending.length}</b> publicaciones de resultados como hechas. Úsalo si ya las habías publicado antes de tener esta pantalla.`, 'Marcar todas', 'primary')) return;
     await setPostedKeys(a.resPending.map((x) => x.key), true);
   },
   async 'pub-old-done'() {
-    const a = pubAudit(S.year);
+    const a = pubAudit();
     if (!await confirmAction('Marcar como publicadas', `Se marcarán <b>${a.resOld.length}</b> carreras antiguas como «resultados publicados». Así dejan de aparecer.`, 'Marcar', 'primary')) return;
     await setPostedKeys(a.resOld.map((x) => x.key), true);
   },
   async 'pub-refresh'() { await Promise.all([refreshPosts(true), loadStories()]); toast('Actualizado'); },
   async 'pub-story-manual'(el) { await setPostedKeys([el.dataset.key], true); toast('Marcada como publicada'); },
-  async 'pub-orphans-del'() { await setPostedKeys(pubAudit(S.year).orphans.map((o) => o.key), false); toast('Marcas quitadas'); },
+  async 'pub-orphans-del'() { await setPostedKeys(pubAudit().orphans.map((o) => o.key), false); toast('Marcas quitadas'); },
   'print-report'() { window.print(); },
   'ig-period'(el) { S.igPeriod = el.dataset.p; render(); },
   'net-filter'(el) { S.netFilter = el.dataset.f; S.netMore = false; render(); },

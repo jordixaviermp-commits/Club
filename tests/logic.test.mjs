@@ -897,3 +897,17 @@ test('parseCronLog: registro de crónicas publicadas solas (solo .jpg seguros y 
   assert.deepEqual(m.get('2026-12-12|otra'), { fotos: [], publicada: null, url: null });
   assert.equal(parseCronLog(null).size, 0);
 });
+
+test('panel de Redes: una crónica enviada o aprobada no sale ✓ en verde; queda «por revisar» (en curso, sin sumar a pendientes)', async () => {
+  const { socialBoard, postKeyOf } = await import('../js/logic.js');
+  const today = '2026-12-02';
+  const race = { id: 'r1', name: 'PROVA5', date: '2026-12-01', results: [{ runner_id: 'a', runner_name: 'Jordi', position: 5 }] };
+  const pk = postKeyOf(race);
+  const base = { done: new Map([[pk, new Set(['a'])]]), published: new Set(), nameOf: () => 'Jordi' };   // al enviarla, el corredor ya la marca como pasada
+  const cro = (review) => socialBoard([race], [], new Set([pk, 'res|' + pk]), today, null, { chron: { ...base, review } }).items[0].pieces.find((p) => p.k === 'cro');
+  assert.equal(cro(undefined).st, 'ok');   // sin crónica en revisión: como antes
+  const enviada = cro(new Map([[pk, [{ id: 'cp1', name: 'Jordi', status: 'enviada' }]]]));
+  assert.equal(enviada.st, 'curso'); assert.match(enviada.text, /por revisar: Jordi/); assert.equal(enviada.review[0].id, 'cp1');
+  const lista = cro(new Map([[pk, [{ id: 'cp2', name: 'Jordi', status: 'lista' }]]]));
+  assert.equal(lista.st, 'curso'); assert.match(lista.text, /aprobada/);
+});
