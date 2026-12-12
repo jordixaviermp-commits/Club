@@ -967,3 +967,30 @@ test('nota de prensa: los datos que se mandan a Claude son solo los compartibles
   const vacio = pressFacts({ year: 2026, s: { totals: { races: 0, runners: 0, participations: 0, podiums: 0, wins: 0, km: 0 }, provinces: [], podiumList: [] } });
   assert.doesNotMatch(vacio, /Podios|Redes|Patrocinadores/);
 });
+
+test('galería de la temporada: historias y fotos de crónicas, agrupadas por carrera y del año pedido', async () => {
+  const { seasonGallery, parseStoryLog, parseCronLog, postKeyOf } = await import('../js/logic.js');
+  const stories = parseStoryLog({ desde: '2026-11-01', historias: [
+    { carrera: 'PROVA 9', fecha: '2026-12-06', pagina: 1, publicada: '2026-12-05' }, { carrera: 'PROVA 9', fecha: '2026-12-06', pagina: 2, publicada: '2026-12-05' },
+    { carrera: 'Vuelta', fecha: '2026-11-10', pagina: 1, etapa: 2, publicada: '2026-11-10' }, { carrera: 'Vieja', fecha: '2025-12-01', pagina: 1 } ] });
+  const cron = parseCronLog({ cronicas: [{ key: postKeyOf({ date: '2026-12-06', name: 'PROVA 9' }), fotos: ['a.jpg', 'b.jpg'], publicada: '2026-12-07' }, { key: '2025-01-01|otra', fotos: ['c.jpg'] }] });
+  const g = seasonGallery(2026, stories, cron, (k) => (k === postKeyOf({ date: '2026-12-06', name: 'PROVA 9' }) ? 'PROVA 9' : null));
+  assert.equal(g.length, 2); assert.equal(g[0].name, 'PROVA 9'); assert.equal(g[0].date, '2026-12-06');   // la más reciente primero, con el nombre conocido
+  assert.deepEqual(g[0].items.map((i) => i.kind), ['historia', 'historia', 'cronica', 'cronica']);
+  assert.equal(g[0].items[0].label, 'Historia · 1'); assert.equal(g[0].items[2].label, 'Crónica · foto 1');
+  assert.match(g[1].items[0].label, /etapa 2/);                      // una etapa se agrupa con su carrera
+  assert.equal(seasonGallery(2025, stories, cron).length, 2);        // el año pedido: la de 2025 y la crónica de 2025
+  assert.equal(seasonGallery(2024, stories, cron).length, 0);
+  assert.equal(seasonGallery(2026, null, null).length, 0);
+});
+
+test('zip con fotos: acepta bytes además de texto', async () => {
+  const { zip } = await import('../js/xlsx.js');
+  const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0x00, 0x10, 0x80]);
+  const out = zip([['a.jpg', bytes], ['nota.txt', 'hola']]);
+  const dv = new DataView(out.buffer);
+  assert.equal(dv.getUint32(0, true), 0x04034b50);                   // cabecera de fichero local
+  assert.equal(dv.getUint16(out.length - 22 + 10, true), 2);          // dos ficheros en el directorio central
+  const at = out.indexOf(0xff);                                       // los bytes van tal cual, sin pasar por UTF-8
+  assert.deepEqual([...out.slice(at, at + 6)], [...bytes]);
+});
