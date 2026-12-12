@@ -266,7 +266,7 @@ function ropaReadOnly(items, order, line) {
 // ---------- Dirección: hoja de pedidos ----------
 export async function loadClothingAdmin() {
   try { S.cloAdmin = await api.adminClothing(); } catch { S.cloAdmin = null; }
-  if (parseRoute().view === 'ropa') render();
+  if (['ropa', '', 'hoy'].includes(parseRoute().view)) render();   // Hoy también enseña lo que queda por cobrar
 }
 function adminRopaSheet(line, camp) {
   const c = S.cloAdmin;
