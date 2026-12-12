@@ -22,7 +22,7 @@ import { board, namesOf, bonusCfg, rosterRows } from './consultas.js';
 import { msgBtn, agoText, avatar, bar, byName, catSelect, dateEs, dayMon, daysSince, discClass, discLabel, euros, fsec, fsecD, kmShort, medal, MES3, MOD_ICON, modClass, modText, nameFit, nextDayISO, opt, pctOf, perDayText, place, postKey, raceCd, raceDays, raceFold, raceMeta, raceSub, raceTile, ratioX, resKey, runnerById, scopeLabel, slug, speedText, typeTag, when } from './piezas.js';
 import * as medios from './pantallas/medios.js';
 import * as ropa from './pantallas/ropa.js';
-import { ROPA_LINES, ROPA_GROUPS, ROPA_ICON, groupOf, CONTRACT_LABEL, DEFAULT_SIZES, draftFromOrder, linesFromDraft, draftProblem, orderTotals, clothingSheet, sheetWorkbook, parseSizes, round2 } from './ropa.js';
+import { ROPA_LINES, ROPA_GROUPS, ROPA_ICON, groupOf, CONTRACT_LABEL, CONTRACT_FEE, DEFAULT_SIZES, draftFromOrder, linesFromDraft, draftProblem, orderTotals, clothingSheet, sheetWorkbook, parseSizes, round2 } from './ropa.js';
 import { makeXlsx } from './xlsx.js';
 const FED_CALENDARS = [
   { label: 'Calendario Federació Catalana', url: 'https://www.ciclisme.cat/calendari/tot' },
@@ -322,7 +322,7 @@ async function loadStories() {
   S.stories = log || { desde: null, byKey: new Map(), none: true };
   if (prefetching) return;
   if (S.runnerData && !S.session?.isAdmin && ['', 'mi'].includes(parseRoute().view) && !S.draft && !searchActive()) render();
-  if ((['inscripciones', 'carreras', 'publicaciones', 'avisos', 'redes', ''].includes(parseRoute().view) && S.session?.isAdmin && !S.draft) || (S.runnerData && S.eqTab === 'imp' && !S.draft)) render();
+  if ((['inscripciones', 'carreras', 'publicaciones', 'avisos', 'redes', '', 'hoy'].includes(parseRoute().view) && S.session?.isAdmin && !S.draft) || (S.runnerData && S.eqTab === 'imp' && !S.draft)) render();
 }
 
 async function reload() {
@@ -3671,7 +3671,7 @@ function viewAlerts() {
 // ======================================================================
 
 /** Lo urgente que marca la pestaña Hoy. */
-const todayCount = () => { try { return alertCount() + board().pendingResults.length; } catch { return 0; } };
+const todayCount = () => { try { return alertCount() + board().pendingResults.length + chroPending() + storiesMissing(); } catch { return 0; } };   // lo mismo que cuenta la cabecera de «Hoy»
 const avatars = (ids, max = 5) => { const names = ids.map((id) => runnerById(id)?.name).filter(Boolean).sort((a, b) => a.localeCompare(b, 'es'));
   return `<span class="avs">${names.slice(0, max).map((n) => avatar(n)).join('')}${names.length > max ? `<span class="av more">+${names.length - max}</span>` : ''}</span>`; };
 const MON3 = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
@@ -3697,64 +3697,127 @@ function reportsAndDataHtml() {
       <div class="row-btns"><button class="btn" data-act="csv-year">📊 Resultados ${S.year} (Excel)</button><button class="btn" data-act="tp-csv-runners">📊 Corredores</button><button class="btn" data-act="tp-csv-disc">📊 Disciplinas</button></div></section>
     <details class="card data-det" data-open-key="datos"${S.open?.datos ? ' open' : ''}><summary>${ico('settings')} Datos y copias <small class="muted">· restaurar, importar, borrar datos antiguos, aspecto y cerrar sesión</small></summary>${dataBody()}</details>`;
 }
+/** Historias de la semana: cuántas faltan (debían salir y no constan), cuántas salen hoy y cuántas constan. null mientras no ha cargado el registro. */
+function storiesWeek() {
+  if (S.stories === undefined) return null;
+  const list = weekRaces(7).map((g) => ({ g, st: pubStory(g) })).filter((x) => x.st);
+  const n = (k) => list.filter((x) => x.st.state === k).length;
+  return { none: !!S.stories.none, falta: n('falta'), hoy: n('hoy'), ok: n('ok') + n('manual'), list };
+}
+const storiesMissing = () => { try { return storiesWeek()?.falta || 0; } catch { return 0; } };
+/** Pedidos de ropa sin marcar como pagados y su importe (aportación del contrato + extras). null mientras no ha cargado o si no está activado. */
+function ropaDue() {
+  const c = S.cloAdmin; if (!c) return null;
+  const cur = (o) => c.lines.some((l) => l.line === o.line && l.campaign === o.campaign);
+  const rows = (c.orders || []).filter((o) => !o.paid && cur(o));
+  let eur = 0;
+  for (const o of rows) {
+    const ls = (c.orderLines || []).filter((l) => l.order_id === o.id);
+    eur += ls.filter((l) => !l.included).reduce((n, l) => n + l.qty * l.unit_price, 0);
+    if (o.line === 'equipo' && ls.some((l) => l.included)) eur += CONTRACT_FEE[runnerById(o.runner_id)?.contract] || 0;
+  }
+  return { n: rows.length, eur: Math.round(eur * 100) / 100 };
+}
+/** Tablero de «Hoy»: una ficha por área con su número real («…» mientras algo no ha cargado: nunca un 0 falso) y «lo siguiente» más urgente. */
+function hoyAreas() {
+  const b = board(), a = adminAlerts(), year = new Date().getFullYear(), pl = (n, s, p) => (n === 1 ? s : p);
+  const rows = S.chroPosts?.rows, cOk = Array.isArray(rows);
+  const cRev = cOk ? rows.filter((p) => p.status === 'enviada').length : null, cReady = cOk ? rows.filter((p) => p.status === 'lista').length : null;
+  const cErr = cOk ? rows.filter((p) => p.status !== 'publicada' && (p.ig_state === 'error' || p.ai_state === 'error')).length : null;
+  const sw = storiesWeek(), ropa = ropaDue();
+  const med = S.data.runners.filter((r) => r.contract !== 'renovacion_sin_licencia' && ['expired', 'last', 'none'].includes(medicalStatus(r.medical_year, year).state)).length;
+  const old = b.pendingResults.filter((x) => x.days > 7).length, first = b.pendingResults[0];
+  const areas = [
+    { k: 'cro', ic: 'pen', t: 'Crónicas', n: cOk ? cRev : null, href: '#/cronicas', tone: !cOk ? 'none' : cErr ? 'red' : cRev ? 'amber' : 'ok',
+      sub: !cOk ? (S.chroPosts?.missing || S.chroPosts?.failed ? 'Sin datos' : 'Cargando…') : [cRev ? `en revisión` : 'nada por revisar', cReady ? `${cReady} aprobada${cReady === 1 ? '' : 's'} esperando salir` : '', cErr ? `${cErr} con error` : ''].filter(Boolean).join(' · ') },
+    { k: 'his', ic: 'camera', t: 'Historias', n: sw && !sw.none ? sw.falta : null, href: '#/redes', tone: !sw || sw.none ? 'none' : sw.falta ? 'red' : sw.hoy ? 'blue' : 'ok',
+      sub: !sw ? 'Cargando…' : sw.none ? 'Aún no hay registro de historias' : [sw.falta ? `no ${sw.falta === 1 ? 'consta' : 'constan'}` : 'todas al día', sw.hoy ? `${sw.hoy} sale${sw.hoy === 1 ? '' : 'n'} hoy` : '', sw.ok ? `${sw.ok} publicada${sw.ok === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') },
+    { k: 'res', ic: 'flag', t: 'Resultados', n: b.pendingResults.length, href: first ? `#/inscripciones/${first.reg.id}` : '#/inscripciones', tone: old ? 'red' : b.pendingResults.length ? 'amber' : 'ok',
+      sub: b.pendingResults.length ? `${pl(b.pendingResults.length, 'carrera', 'carreras')} sin todos los puestos${old ? ` · ${old} de hace más de una semana` : ''}` : 'todos puestos' },
+    { k: 'avi', ic: 'alert', t: 'Avisos', n: a.corrections.length + a.circuits.length, href: '#/avisos', tone: a.corrections.length ? 'red' : a.circuits.length ? 'amber' : 'ok',
+      sub: a.corrections.length + a.circuits.length ? [a.corrections.length ? `${a.corrections.length} corrección${a.corrections.length === 1 ? '' : 'es'} de puesto` : '', a.circuits.length ? `${a.circuits.length} plus de circuito` : ''].filter(Boolean).join(' · ') : 'sin avisos' },
+    { k: 'red', ic: 'share', t: 'Redes', n: socialPending(), href: '#/redes', tone: socialPending() ? 'amber' : 'ok', sub: socialPending() ? 'Resultados, avisos y crónicas por publicar' : 'nada por publicar' },
+  ];
+  if (S.cloAdmin !== null) areas.push({ k: 'rop', ic: 'shirt', t: 'Ropa', n: ropa ? ropa.n : null, href: '#/ropa', tone: !ropa ? 'none' : ropa.n ? 'amber' : 'ok', sub: !ropa ? 'Cargando…' : ropa.n ? `${ropa.eur.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € por cobrar` : 'todo cobrado' });
+  const noC = a.noContract.length;
+  areas.push({ k: 'cor', ic: 'users', t: 'Corredores', n: noC + med, href: '#/corredores', tone: noC + med ? 'amber' : 'ok',
+    sub: noC + med ? [noC ? `${noC} sin contrato` : '', med ? `${med} con la revisión médica por renovar o sin fecha` : ''].filter(Boolean).join(' · ') : 'todo en orden' });
+  // lo más urgente, con su botón
+  const next = cErr ? { tone: 'red', title: `${cErr} crónica${cErr === 1 ? '' : 's'} con error`, sub: 'No se pudo corregir o publicar sola', href: '#/cronicas', cta: 'Abrir crónicas' }
+    : cRev ? { tone: 'amber', title: `${cRev} crónica${cRev === 1 ? '' : 's'} por revisar`, sub: 'Cuando la apruebes, sale sola en Instagram', href: '#/cronicas', cta: 'Revisar crónicas' }
+    : sw?.falta ? { tone: 'red', title: `No ${sw.falta === 1 ? 'consta' : 'constan'} ${sw.falta} historia${sw.falta === 1 ? '' : 's'}`, sub: esc(sw.list.filter((x) => x.st.state === 'falta').map((x) => x.g.name).slice(0, 3).join(', ')), href: '#/redes', cta: 'Ver en Redes' }
+    : old ? { tone: 'red', title: `Faltan resultados de ${first.reg.name}`, sub: `Terminó ${agoDays(first.days)}`, href: `#/inscripciones/${first.reg.id}`, cta: 'Ver la carrera' }
+    : a.corrections.length ? { tone: 'red', title: `${a.corrections.length} corrección${a.corrections.length === 1 ? '' : 'es'} de puesto`, sub: 'Un corredor pide cambiar su puesto', href: '#/avisos', cta: 'Revisar' }
+    : b.pendingResults.length ? { tone: 'amber', title: `Faltan resultados de ${first.reg.name}`, sub: `Terminó ${agoDays(first.days)}`, href: `#/inscripciones/${first.reg.id}`, cta: 'Ver la carrera' }
+    : a.circuits.length ? { tone: 'amber', title: `${a.circuits.length} plus de circuito por confirmar`, sub: 'Cuentan carreras extra para el bono', href: '#/avisos', cta: 'Confirmar' }
+    : socialPending() ? { tone: 'amber', title: `${socialPending()} publicación${socialPending() === 1 ? '' : 'es'} de redes pendiente${socialPending() === 1 ? '' : 's'}`, sub: 'Resultados, avisos y crónicas', href: '#/redes', cta: 'Abrir Redes' } : null;
+  return { areas, next, b, a };
+}
+const STORY_CHIP = { ok: ['ok', 'Historia ✓'], manual: ['ok', 'Historia ✓'], hoy: ['blue', 'Historia: sale hoy'], programada: ['none', 'Historia programada'], falta: ['red', 'Historia: no consta'] };
 function viewToday() {
-  const b = board(), a = adminAlerts(), year = new Date().getFullYear();
-  const per = bonusCfg(year).circuitExtra ?? 4;
+  if (S.cloAdmin === undefined) ropa.loadClothingAdmin();
+  if (!S.chroPosts) loadChroPosts();
+  const { areas, next, b, a } = hoyAreas(), year = new Date().getFullYear();
   const rows = rosterRows(), low = rows.filter((x) => x.low);
-  const social = socialPending();
   const tasks = [];
-  if (a.corrections.length) tasks.push(task({ tone: 'red', icon: 'pen', title: `${a.corrections.length} corrección${a.corrections.length === 1 ? '' : 'es'} de puesto por revisar`, sub: esc(a.corrections.map((c) => runnerById(c.runner_id)?.name).filter(Boolean).join(', ')), href: '#/avisos' }));
-  if (a.circuits.length) tasks.push(task({ tone: 'red', icon: 'trophy', title: `${a.circuits.length} plus de circuito por confirmar`, sub: `+${per} carreras para el bono si lo confirmas`, href: '#/avisos' }));
   for (const x of b.pendingResults.slice(0, 4)) {
     const miss = namesOf(x.missing);
     tasks.push(task({ tone: x.days > 7 ? 'red' : 'amber', icon: 'flag', title: `Faltan ${miss.length} resultado${miss.length === 1 ? '' : 's'} · ${esc(x.reg.name)}`,
       sub: `Terminó ${agoDays(x.days)} · ${esc(miss.join(', '))}`, href: `#/inscripciones/${x.reg.id}`, acts: msgBtn('results', x.reg.id) }));
   }
   if (b.pendingResults.length > 4) tasks.push(task({ tone: 'amber', icon: 'flag', title: `Y ${b.pendingResults.length - 4} carreras más sin todos los resultados`, href: '#/mensajes/results' }));
-  if (social) tasks.push(task({ tone: 'pink', icon: 'share', title: `${social} ${social === 1 ? 'publicación' : 'publicaciones'} de redes pendiente${social === 1 ? '' : 's'}`, sub: 'Historias, avisos, resultados y crónicas', href: '#/redes' }));
   for (const x of a.backup) tasks.push(task({ tone: 'amber', icon: 'db', title: `Copia de seguridad de ${x.kind === 'data' ? 'datos' : 'documentos'}`, sub: `Última: ${agoText(x.days)}`,
     acts: `<button class="btn small primary" data-act="${x.kind === 'data' ? 'backup' : 'backup-docs'}">Descargar</button><button class="btn small ghost" data-act="backup-snooze">En 7 días</button>` }));
   if (b.activity && b.counts.never + b.counts.cold) tasks.push(task({ tone: 'violet', icon: 'act', title: `${b.counts.never + b.counts.cold} corredor${b.counts.never + b.counts.cold === 1 ? ' no usa' : 'es no usan'} la app`,
     sub: `${b.counts.never ? `${b.counts.never} no la ha${b.counts.never === 1 ? '' : 'n'} abierto nunca` : ''}${b.counts.never && b.counts.cold ? ' · ' : ''}${b.counts.cold ? `${b.counts.cold} hace más de un mes` : ''}`, href: '#/actividad', acts: msgBtn('inactive') }));
-  if (low.length) tasks.push(task({ tone: 'amber', icon: 'alert', title: `${low.length} por debajo del mínimo de carreras`, sub: esc(low.map((x) => x.r.name).sort((p, q) => p.localeCompare(q, 'es')).slice(0, 6).join(', ') + (low.length > 6 ? '…' : '')), href: '#/corredores/bajo', acts: msgBtn('low') }));
-  if (a.noContract.length) tasks.push(task({ tone: 'blue', icon: 'file', title: `${a.noContract.length} sin tipo de contrato`, sub: 'Sin él no se calcula bien el bono', href: '#/bonos' }));
+  if (low.length) tasks.push(task({ tone: 'amber', icon: 'alert', title: `${low.length} por debajo del mínimo de carreras`, sub: esc(low.map((x) => x.r.name).sort((p, q) => p.localeCompare(q, 'es')).slice(0, 6).join(', ') + (low.length > 6 ? '…' : '')), href: '#/bonos' }));
   if (b.quality.length) tasks.push(task({ tone: 'blue', icon: 'list', title: `${b.quality.length} carrera${b.quality.length === 1 ? '' : 's'} con datos incompletos`, sub: 'Provincia, disciplina, km o puestos: para la memoria', href: '#/calidad' }));
   const urgent = todayCount();
   const active = b.activity ? b.activity.filter((x) => x.level === 'hot').length : null;
   const weekN = b.upcoming.filter((x) => x.days <= 7).length;
   const dt = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
-  const races = S.data.races.filter((r) => yearOf(r.date) === year).length;
+  const nRaces = S.data.races.filter((r) => yearOf(r.date) === year).length;
+  const stOf = (reg) => { const st = pubStory(reg); const c = st && STORY_CHIP[st.state]; return c ? `<span class="up-st ${c[0]}">${c[1]}</span>` : ''; };
   const up = b.upcoming.map((x) => `<a class="up-row" href="#/inscripciones/${x.reg.id}">${raceTile(x.reg)}
-      <span class="up-main"><b>${esc(x.reg.name)}</b><span class="rh-sub">${esc(raceSub(x.reg))}</span><span class="rc-meta">${raceMeta(x.reg)}</span>${avatars(x.ids)}</span>
+      <span class="up-main"><b>${esc(x.reg.name)}</b><span class="rh-sub">${esc(raceSub(x.reg))}</span><span class="rc-meta">${raceMeta(x.reg)}</span>${stOf(x.reg)}${avatars(x.ids)}</span>
       <span class="rc-side">${raceCd(x.reg)}<span class="rc-n" title="Inscritos del club">${ico('users')}${x.ids.length}</span></span></a>`).join('');
+  const area = (x, i) => `<a class="hb-row tone-${x.tone}" href="${esc(x.href)}"><span class="hb-i">${String(i + 1).padStart(2, '0')}</span>
+      <span class="hb-body"><b>${ico(x.ic)}${x.t}</b><small>${esc(x.sub)}</small></span><span class="hb-n${x.n === null ? ' load' : ''}">${x.n === null ? '…' : x.n}</span>${ico('go', 'hb-go')}</a>`;
+  const top = tasks.slice(0, 5), more = tasks.slice(5);
   return frame('Hoy', `
     <section class="hero-today">
       <p class="ht-date">${esc(dt)}</p>
-      <h2>${tasks.length ? `Tienes <b>${tasks.length}</b> cosa${tasks.length === 1 ? '' : 's'} por mirar` : 'Todo al día ✅'}</h2>
-      <p class="ht-sub">${urgent ? `${urgent} urgente${urgent === 1 ? '' : 's'} · ` : ''}${weekN ? `${weekN} carrera${weekN === 1 ? '' : 's'} esta semana` : 'Ninguna carrera esta semana'}</p>
+      <h2>${urgent ? `<b>${urgent}</b> cosa${urgent === 1 ? '' : 's'} urgente${urgent === 1 ? '' : 's'}` : 'Todo al día ✅'}</h2>
+      <p class="ht-sub">${weekN ? `${weekN} carrera${weekN === 1 ? '' : 's'} esta semana` : 'Ninguna carrera esta semana'}${tasks.length ? ` · ${tasks.length} por hacer` : ''}</p>
+    </section>
+    ${next ? `<a class="hoy-next tone-${next.tone}" href="${esc(next.href)}"><small>Lo siguiente</small><b>${esc(next.title)}</b><span>${next.sub}</span><em>${esc(next.cta)} ${ico('go')}</em></a>` : ''}
+    <h2 class="sec-h">${ico('list')} Tablero</h2>
+    <div class="hb">${areas.map(area).join('')}</div>
+    <h2 class="sec-h">${ico('cal')} Esta semana y la siguiente</h2>
+    ${up ? `<div class="up-list">${up}</div>` : '<p class="empty small">No hay carreras con gente del club en los próximos 10 días.</p>'}
+    ${b.upcoming.length ? `<p class="center">${msgBtn('next', b.upcoming[0].reg.id, `Animar a apuntarse a ${esc(b.upcoming[0].reg.name)}`)}</p>` : ''}
+    <h2 class="sec-h">${ico('check')} Por hacer</h2>
+    ${tasks.length ? `<div class="tasks">${top.join('')}</div>${more.length ? `<details class="hoy-more" data-open-key="hoymas"${S.open?.hoymas ? ' open' : ''}><summary>Ver ${more.length} más</summary><div class="tasks">${more.join('')}</div></details>` : ''}` : '<p class="card ok-card">✅ Nada más por hacer. Buen trabajo.</p>'}
+    <h2 class="sec-h">${ico('layers')} Atajos</h2>
+    <div class="qgrid">
+      <a class="qtile q-pink" href="#/cronicas">${ico('pen')}<b>Crónicas</b><small>revisar y aprobar</small></a>
+      <a class="qtile q-violet" href="#/redes">${ico('camera')}<b>Redes</b><small>historias y posts</small></a>
+      <a class="qtile q-orange" href="#/inscripciones/nueva">${ico('calplus')}<b>Inscripción</b><small>nueva carrera</small></a>
+      <a class="qtile q-blue" href="#/carreras">${ico('trophy')}<b>Carreras</b><small>resultados</small></a>
+      <a class="qtile q-green" href="#/corredores">${ico('users')}<b>Corredores</b><small>fichas y contratos</small></a>
+      <a class="qtile q-cyan" href="#/ropa">${ico('shirt')}<b>Ropa</b><small>pedidos y cobros</small></a>
+      <a class="qtile q-cyan" href="#/noticias">${ico('msg')}<b>Noticia</b><small>a todo el equipo</small></a>
+      <a class="qtile q-green" href="#/mensajes/all">${ico('send')}<b>WhatsApp</b><small>mensaje por grupos</small></a>
+    </div>
+    ${movementsCard()}
+    <details class="card hoy-fold" data-open-key="hoyinf"${S.open?.hoyinf ? ' open' : ''}><summary>${ico('db')}<b>Informes, copias y cifras del club</b>${ico('chevd', 'tag-chev')}</summary>
       <div class="ht-kpis">
         <a href="#/corredores"><b>${S.data.runners.length}</b><span>corredores</span></a>
         <a href="#/actividad"><b>${active == null ? '—' : `${active}`}</b><span>activos 7 días</span></a>
-        <a href="#/carreras"><b>${races}</b><span>carreras ${year}</span></a>
+        <a href="#/carreras"><b>${nRaces}</b><span>carreras ${year}</span></a>
         <a href="#/inscripciones"><b>${b.upcoming.reduce((n, x) => n + x.ids.length, 0)}</b><span>inscritos 10 días</span></a>
       </div>
-    </section>
-    <h2 class="sec-h">${ico('check')} Por hacer</h2>
-    ${tasks.length ? `<div class="tasks">${tasks.join('')}</div>` : '<p class="card ok-card">✅ No tienes nada pendiente. Buen trabajo.</p>'}
-    <h2 class="sec-h">${ico('cal')} Próximos 10 días</h2>
-    ${up ? `<div class="up-list">${up}</div>` : '<p class="empty small">No hay carreras con gente del club en los próximos 10 días.</p>'}
-    ${b.upcoming.length ? `<p class="center">${msgBtn('next', b.upcoming[0].reg.id, `Animar a apuntarse a ${esc(b.upcoming[0].reg.name)}`)}</p>` : ''}
-    ${movementsCard()}
-    <h2 class="sec-h">${ico('layers')} Atajos</h2>
-    <div class="qgrid">
-      <a class="qtile q-cyan" href="#/noticias">${ico('msg')}<b>Noticia</b><small>a todo el equipo</small></a>
-      <a class="qtile q-green" href="#/mensajes/all">${ico('send')}<b>WhatsApp</b><small>mensaje por grupos</small></a>
-      <a class="qtile q-orange" href="#/inscripciones/nueva">${ico('calplus')}<b>Inscripción</b><small>nueva carrera</small></a>
-      <a class="qtile q-violet" href="#/actividad">${ico('act')}<b>Actividad</b><small>quién usa la app</small></a>
-      <a class="qtile q-blue" href="#/calidad">${ico('list')}<b>Datos</b><small>carreras incompletas</small></a>
-      <a class="qtile q-pink" href="#/memoria">${ico('book')}<b>Memoria</b><small>para sponsors</small></a>
-    </div>
-    ${reportsAndDataHtml()}`, { actions: '' });
+      ${reportsAndDataHtml()}</details>`, { actions: '' });
 }
 
 

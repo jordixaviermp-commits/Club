@@ -4135,6 +4135,33 @@ a.rc-pub.l.no.tappable { color: var(--warn, #b45309); border-color: color-mix(in
 .rl-share { display: flex; gap: .45rem; align-items: flex-start; margin: .2rem 0; }
 .rl-share .ico { width: 18px; height: 18px; flex: none; margin-top: 2px; color: var(--sec); }
 
+/* «Hoy» de dirección: tablero por áreas (hoja de ruta numerada, cifra grande, color solo para el estado) */
+.hoy-next { display: grid; gap: .15rem; margin: .2rem 0 1rem; padding: .8rem .95rem; border-radius: 16px; border: 1px solid var(--line); border-left-width: 6px; background: var(--card); text-decoration: none; color: inherit; }
+.hoy-next small { font-size: var(--fs-1); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.hoy-next b { font-size: var(--fs-5, 1.1rem); line-height: 1.2; letter-spacing: -.01em; }
+.hoy-next span { font-size: var(--fs-3); color: var(--muted); }
+.hoy-next em { margin-top: .3rem; font-style: normal; font-weight: 800; color: var(--accent); display: inline-flex; align-items: center; gap: .3rem; }
+.hoy-next em .ico { width: 16px; height: 16px; }
+.hoy-next.tone-red { border-left-color: var(--bad); } .hoy-next.tone-amber { border-left-color: var(--warn); }
+.hb { display: grid; gap: .45rem; margin-bottom: 1rem; }
+.hb-row { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: .65rem; min-height: 60px; padding: .45rem .7rem .45rem .6rem; border: 1px solid var(--line); border-left: 5px solid var(--line); border-radius: 14px; background: var(--card); color: inherit; text-decoration: none; }
+.hb-row.tone-red { border-left-color: var(--bad); } .hb-row.tone-amber { border-left-color: var(--warn); } .hb-row.tone-blue { border-left-color: var(--accent); } .hb-row.tone-ok { border-left-color: var(--ok); }
+.hb-i { font-variant-numeric: tabular-nums; font-size: var(--fs-1); font-weight: 800; letter-spacing: .06em; color: var(--muted); }
+.hb-body { min-width: 0; display: grid; gap: .1rem; }
+.hb-body b { display: flex; align-items: center; gap: .4rem; font-size: var(--fs-4, 1rem); font-weight: 800; letter-spacing: -.01em; }
+.hb-body b .ico { width: 17px; height: 17px; color: var(--muted); flex: none; }
+.hb-body small { font-size: var(--fs-2); color: var(--muted); overflow-wrap: anywhere; line-height: 1.3; }
+.hb-n { font-variant-numeric: tabular-nums; font-size: 1.7rem; font-weight: 800; line-height: 1; min-width: 1.6ch; text-align: right; }
+.hb-n.load { color: var(--muted); font-weight: 600; }
+.hb-row.tone-red .hb-n { color: var(--bad); } .hb-row.tone-ok .hb-n { color: var(--ok); } .hb-row.tone-amber .hb-n { color: var(--warn-t, var(--warn)); }
+.hb-go { width: 16px; height: 16px; color: var(--muted); }
+.up-st { display: inline-block; margin: .15rem 0; padding: .05rem .5rem; border-radius: 999px; font-size: var(--fs-1); font-weight: 700; border: 1px solid var(--line); color: var(--muted); }
+.up-st.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); } .up-st.red { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); } .up-st.blue { color: var(--accent); }
+.hoy-more { margin: .5rem 0; } .hoy-more > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 700; color: var(--accent); }
+.hoy-fold { margin: .8rem 0; padding: 0; } .hoy-fold > summary { list-style: none; display: flex; align-items: center; gap: .5rem; min-height: 48px; padding: 0 .85rem; cursor: pointer; }
+.hoy-fold > summary::-webkit-details-marker { display: none; } .hoy-fold > summary .ico { width: 18px; height: 18px; color: var(--muted); }
+.hoy-fold > summary .tag-chev { margin-left: auto; transition: transform .15s; } .hoy-fold[open] > summary .tag-chev { transform: rotate(180deg); }
+.hoy-fold > :not(summary) { margin-inline: .85rem; } .hoy-fold > :last-child { margin-bottom: .85rem; }
 /* Crónicas: ventana de revisión en el orden en que se revisa (01 lo que escribió · 02 el post · 03 las fotos) */
 .cr-dlg h2 { margin-bottom: .1rem; }
 .cr-meta { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: 0 0 .5rem; color: var(--muted); font-size: var(--fs-3); }
