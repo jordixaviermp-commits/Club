@@ -203,18 +203,19 @@ export function ropaDueTotals(c, runners) {
  * siguiente y la ropa: la de equipo de la campaña «2027» se paga en el cierre 2026 (va con el contrato 2027); la de club,
  * en el cierre del año en que se usa («2026-27» o «2027» → 2027). null si la campaña no tiene año.
  */
-export function closingOfOrder(o) {
+export function closingOfOrder(o, contract) {
   const c = String(o?.campaign ?? '');
   const four = c.match(/\b(\d{4})\b/), pair = c.match(/\b\d{2,4}\s*[-/]\s*(\d{2,4})\b/);
-  if (o?.line === 'equipo') return four ? Number(four[1]) - 1 : null;
+  // equipo: el de una renovación va al cierre del año anterior (se paga al renovar); el de un alta, a su primer año
+  if (o?.line === 'equipo') return four ? Number(four[1]) - (contract === 'nuevo' ? 0 : 1) : null;
   if (pair) { const y = Number(pair[1]); return y < 100 ? 2000 + y : y; }
   return four ? Number(four[1]) : null;
 }
 /** Pedidos de ropa (del corredor) que van a un cierre, con su importe (extras + aportación del contrato en el de equipo) y si está pagado. */
 export function closingClothes(year, orders, contract) {
-  return (orders || []).filter((o) => closingOfOrder(o) === year).map((o) => {
+  return (orders || []).filter((o) => closingOfOrder(o, contract) === year).map((o) => {
     const t = orderTotals(o.lines || []), fee = feeFor(contract, o.line, o.lines);
-    return { line: o.line, campaign: o.campaign, group: groupOf(o.line), extras: t.amount, fee, amount: round2(t.amount + fee), paid: !!o.paid };
+    return { line: o.line, campaign: o.campaign, group: groupOf(o.line), extras: t.amount, fee, amount: round2(t.amount + fee), paid: !!o.paid, alta: contract === 'nuevo' && o.line === 'equipo' };
   });
 }
 /**
@@ -223,7 +224,7 @@ export function closingClothes(year, orders, contract) {
  * (+ paga el corredor, − devuelve el club). `rows` son las de `yearBonuses`; `clo` = { orders, orderLines } de la dirección.
  * Las altas (contrato «nuevo») no entran: pagan al firmar, no en el cierre.
  */
-export function buildClosing(year, rows, clo) {
+export function buildClosing(year, rows, clo, prev = null) {
   const out = {};
   for (const r of rows || []) {
     const rn = r.runner, contract = rn?.contract || null;
@@ -234,8 +235,16 @@ export function buildClosing(year, rows, clo) {
     const eq = clothes.filter((x) => x.line === 'equipo'), club = clothes.filter((x) => x.line !== 'equipo');
     const ropa = round2(eq.reduce((t, x) => t + x.extras, 0)), ropaClub = round2(club.reduce((t, x) => t + x.amount, 0));
     const pagado = round2(eq.filter((x) => x.paid).reduce((t, x) => t + x.extras, 0) + (eq.some((x) => x.paid) ? contrato : 0) + club.filter((x) => x.paid).reduce((t, x) => t + x.amount, 0));
-    if (!contract && !r.count && !saldo && !ropa && !ropaClub) continue;   // ya no está en el equipo y no tiene nada pendiente
-    out[rn.id] = { carreras: r.count || 0, saldo, contrato, ropa, club: ropaClub, pagado, total: round2(contrato + ropa + ropaClub - saldo) };
+    // alta de ese año (ya renovado, sin cierre del año anterior): su pedido de equipo de la campaña del año, con la aportación de alta.
+    // Si ya lo pagó al firmar no entra en el total; si no, se suma.
+    let alta = null;
+    if (prev && !prev[rn.id]) {
+      const o = orders.find((x) => x.line === 'equipo' && closingOfOrder(x, 'nuevo') === year && x.lines.some((l) => l.included));
+      if (o) alta = { contrato: CONTRACT_FEE.nuevo, ropa: orderTotals(o.lines).amount, pagado: !!o.paid };
+    }
+    const altaDue = alta && !alta.pagado ? alta.contrato + alta.ropa : 0;
+    if (!contract && !r.count && !saldo && !ropa && !ropaClub && !altaDue) continue;   // ya no está en el equipo y no tiene nada pendiente
+    out[rn.id] = { carreras: r.count || 0, saldo, contrato, ropa, club: ropaClub, pagado, ...(alta ? { alta } : {}), total: round2(contrato + ropa + ropaClub + altaDue - saldo) };
   }
   return out;
 }
