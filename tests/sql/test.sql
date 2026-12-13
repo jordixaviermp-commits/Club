@@ -1671,4 +1671,33 @@ set role anon;
 select pg_temp.expect_fail($q$select promote_registration_internal('d9000000-0000-0000-0000-000000000002')$q$, 'promoción interna: el anónimo no puede llamarla');
 select pg_temp.expect_fail($q$select promote_registration('d9000000-0000-0000-0000-000000000002')$q$, 'promoción: sigue exigiendo ser dirección');
 reset role;
+
+-- ===== La crónica espera a que estén los resultados de todos los inscritos =====
+select set_config('request.jwt.claim.sub', '', false);
+insert into registrations (id, name, date) values ('d9000000-0000-0000-0000-000000000011', 'Cronica Espera', current_date - 1), ('d9000000-0000-0000-0000-000000000012', 'Cronica Abandono', current_date - 1);
+insert into registration_entries (registration_id, runner_id, self_position, self_general_position, self_time_seconds) values
+  ('d9000000-0000-0000-0000-000000000011', '10000000-0000-0000-0000-000000000004', 5, 9, 3100),
+  ('d9000000-0000-0000-0000-000000000012', '10000000-0000-0000-0000-000000000004', 5, 9, 3100);
+insert into registration_entries (registration_id, runner_id) values
+  ('d9000000-0000-0000-0000-000000000011', '10000000-0000-0000-0000-000000000003'),
+  ('d9000000-0000-0000-0000-000000000012', '10000000-0000-0000-0000-000000000003');
+select pg_temp.check(chronicle_missing(to_char(current_date - 1, 'YYYY-MM-DD') || '|cronica espera') = array['Carla Test'], 'espera: la ayuda dice quién falta');
+select pg_temp.check(cardinality(chronicle_missing('2020-01-01|no existe')) = 0, 'espera: una carrera sin inscripción (ya en resultados) no bloquea');
+update registration_entries set self_dnf = true where registration_id = 'd9000000-0000-0000-0000-000000000012' and runner_id = '10000000-0000-0000-0000-000000000003';
+select pg_temp.check(cardinality(chronicle_missing(to_char(current_date - 1, 'YYYY-MM-DD') || '|cronica abandono')) = 0, 'espera: quien no terminó cuenta como resultado');
+select count(*) as llamadas0 from net.calls \gset
+insert into chronicle_posts (id, runner_id, race_key, race_name, race_date, body, status) values
+  ('d9100000-0000-0000-0000-000000000011', '10000000-0000-0000-0000-000000000004', to_char(current_date - 1, 'YYYY-MM-DD') || '|cronica espera', 'Cronica Espera', current_date - 1, 'Salida rapida y buen final', 'enviada');
+select pg_temp.check((select ai_state is null and ai_tries = 0 and ai_error = 'espera_resultados' from chronicle_posts where id = 'd9100000-0000-0000-0000-000000000011') and (select count(*) from net.calls) = :llamadas0, 'espera: al enviarla faltando un resultado, Claude no la redacta y queda esperando');
+select pg_temp.check((select count(*) from chronicle_posts where id = 'd9100000-0000-0000-0000-000000000011') = 1, 'espera: el texto del corredor se guarda');
+select pg_temp.expect_fail($q$update chronicle_posts set status = 'lista' where id = 'd9100000-0000-0000-0000-000000000011'$q$, 'espera: no se puede aprobar mientras falte un resultado');
+select chronicle_ai_collect_all();
+select pg_temp.check((select ai_state is null from chronicle_posts where id = 'd9100000-0000-0000-0000-000000000011'), 'espera: la recogida no la pone en marcha mientras falte alguien');
+update registration_entries set self_position = 7, self_general_position = 20, self_time_seconds = 3300 where registration_id = 'd9000000-0000-0000-0000-000000000011' and runner_id = '10000000-0000-0000-0000-000000000003';
+select chronicle_ai_collect_all();
+select pg_temp.check((select ai_state = 'pendiente' and ai_tries = 1 from chronicle_posts where id = 'd9100000-0000-0000-0000-000000000011') and (select count(*) from net.calls) = :llamadas0 + 1, 'espera: al entrar el último resultado, la recogida la manda a Claude');
+update chronicle_posts set status = 'lista' where id = 'd9100000-0000-0000-0000-000000000011';
+select pg_temp.check((select status = 'lista' from chronicle_posts where id = 'd9100000-0000-0000-0000-000000000011'), 'espera: con todos los resultados ya se puede aprobar');
+update chronicle_posts set status = 'publicada', post_url = 'https://www.instagram.com/p/prueba/' where id = 'd9100000-0000-0000-0000-000000000011';   -- lo que hace la tarea automática al publicar
+select pg_temp.check((select status = 'publicada' from chronicle_posts where id = 'd9100000-0000-0000-0000-000000000011'), 'espera: el paso de la tarea automática (lista a publicada) sigue igual');
 \echo TODAS LAS PRUEBAS SQL OK

@@ -994,3 +994,14 @@ test('zip con fotos: acepta bytes además de texto', async () => {
   const at = out.indexOf(0xff);                                       // los bytes van tal cual, sin pasar por UTF-8
   assert.deepEqual([...out.slice(at, at + 6)], [...bytes]);
 });
+
+test('panel de Redes: una crónica enviada a la que le faltan resultados de otros inscritos sale «en espera», no «por revisar»', async () => {
+  const { socialBoard, postKeyOf } = await import('../js/logic.js');
+  const race = { id: 'r1', name: 'PROVA5', date: '2026-12-01', results: [{ runner_id: 'a', runner_name: 'Jordi', position: 5 }] };
+  const pk = postKeyOf(race);
+  const chron = { done: new Map([[pk, new Set(['a'])]]), published: new Set(), nameOf: () => 'Jordi',
+    review: new Map([[pk, [{ id: 'cp1', name: 'Jordi', status: 'enviada', missing: ['Ana Puig', 'Pere Soler'] }]]]) };
+  const cro = (c) => socialBoard([race], [], new Set([pk, 'res|' + pk]), '2026-12-02', null, { chron: c }).items[0].pieces.find((p) => p.k === 'cro');
+  assert.match(cro(chron).text, /en espera: faltan los resultados de Ana Puig, Pere Soler/);
+  assert.match(cro({ ...chron, review: new Map([[pk, [{ id: 'cp1', name: 'Jordi', status: 'enviada', missing: [] }]]]) }).text, /por revisar: Jordi/);
+});
