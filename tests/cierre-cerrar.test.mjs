@@ -22,3 +22,15 @@ test('cierre: bono, contrato del año siguiente, ropa de equipo y de club, pagad
   assert.equal(c.c, undefined);   // las altas no entran
   assert.deepEqual(c.d, { carreras: 0, saldo: 0, contrato: 0, ropa: 0, club: 0, pagado: 0, total: 0 });
 });
+
+test('cierre: un alta del año ya renovado lleva su alta; si no la pagó, suma al total', () => {
+  const rows = [{ runner: runner('n', 'renovacion'), count: 12, amount: 50, penalty: 0 }, { runner: runner('p', 'renovacion'), count: 12, amount: 50, penalty: 0 }];
+  const clo = { orders: [{ id: 'e1', runner_id: 'n', line: 'equipo', campaign: '2027', paid: false }, { id: 'e2', runner_id: 'p', line: 'equipo', campaign: '2027', paid: true }],
+    orderLines: [{ order_id: 'e1', qty: 1, unit_price: 0, included: true }, { order_id: 'e1', qty: 1, unit_price: 15, included: false }, { order_id: 'e2', qty: 1, unit_price: 0, included: true }] };
+  const c = buildClosing(2027, rows, clo, { x: {} });
+  assert.deepEqual(c.n.alta, { contrato: 175, ropa: 15, pagado: false });
+  assert.equal(c.n.total, 65 + 190 - 50);
+  assert.deepEqual(c.p.alta, { contrato: 175, ropa: 0, pagado: true });
+  assert.equal(c.p.total, 15);
+  assert.equal(buildClosing(2027, rows, clo, { n: {}, p: {} }).n.alta, undefined);   // ya tenía cierre el año anterior: no es alta
+});

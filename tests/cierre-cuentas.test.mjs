@@ -18,3 +18,11 @@ test('ropa de un cierre: importes y pagado', () => {
   assert.deepEqual(closingClothes(2026, orders, 'renovacion').map((x) => [x.line, x.fee, x.extras, x.amount, x.paid]), [['equipo', 65, 40, 105, true]]);
   assert.deepEqual(closingClothes(2027, orders, 'renovacion').map((x) => [x.line, x.amount, x.paid, x.group]), [['calle', 25, false, 'club']]);
 });
+
+test('cierre: el pedido de equipo de un alta va a su primer año, con la aportación de alta', () => {
+  assert.equal(closingOfOrder({ line: 'equipo', campaign: '2027' }, 'nuevo'), 2027);
+  assert.equal(closingOfOrder({ line: 'equipo', campaign: '2027' }, 'renovacion'), 2026);
+  const orders = [{ line: 'equipo', campaign: '2027', paid: false, lines: [{ qty: 1, unit_price: 0, included: true }, { qty: 1, unit_price: 15, included: false }] }];
+  assert.deepEqual(closingClothes(2027, orders, 'nuevo').map((x) => [x.fee, x.extras, x.amount, x.alta]), [[175, 15, 190, true]]);
+  assert.deepEqual(closingClothes(2026, orders, 'nuevo'), []);
+});

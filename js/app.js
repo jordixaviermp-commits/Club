@@ -22,7 +22,7 @@ import { board, namesOf, bonusCfg, rosterRows } from './consultas.js';
 import { msgBtn, agoText, avatar, bar, byName, catSelect, dateEs, dayMon, daysSince, discClass, discLabel, euros, fsec, fsecD, kmShort, medal, MES3, MOD_ICON, modClass, modText, nameFit, nextDayISO, opt, pctOf, perDayText, place, postKey, raceCd, raceDays, raceFold, raceMeta, raceSub, raceTile, ratioX, resKey, runnerById, scopeLabel, slug, speedText, typeTag, when } from './piezas.js';
 import * as medios from './pantallas/medios.js';
 import * as ropa from './pantallas/ropa.js';
-import { ropaStatus, ropaDueTotals, closingClothes, buildClosing, ROPA_LINES, ROPA_GROUPS, ROPA_ICON, groupOf, CONTRACT_LABEL, CONTRACT_FEE, DEFAULT_SIZES, draftFromOrder, linesFromDraft, draftProblem, orderTotals, clothingSheet, sheetWorkbook, parseSizes, round2 } from './ropa.js';
+import { ropaStatus, ropaDueTotals, closingOfOrder, closingClothes, buildClosing, ROPA_LINES, ROPA_GROUPS, ROPA_ICON, groupOf, CONTRACT_LABEL, CONTRACT_FEE, DEFAULT_SIZES, draftFromOrder, linesFromDraft, draftProblem, orderTotals, clothingSheet, sheetWorkbook, parseSizes, round2 } from './ropa.js';
 import { makeXlsx, zip } from './xlsx.js';
 const FED_CALENDARS = [
   { label: 'Calendario Federació Catalana', url: 'https://www.ciclisme.cat/calendari/tot' },
@@ -1869,8 +1869,10 @@ function bonusTodo(d, year) {
  */
 function accountsCard(d) {
   const closed = d?.closings || {}, closedYears = Object.keys(closed).map(Number).sort((a, b) => a - b);
-  const curYear = new Date().getFullYear(), live = closedYears.length ? Math.max(closedYears.at(-1) + 1, curYear) : curYear;
   const clo = S.clo && S.clo.orders ? S.clo : null, contract = clo?.contract || d?.bonus?.contract || null;
+  // año en curso: el siguiente al último cierre; un alta, el de su primera temporada (su pedido de equipo)
+  const altaYear = contract === 'nuevo' ? Math.max(0, ...(clo?.orders || []).filter((o) => o.line === 'equipo').map((o) => closingOfOrder(o, 'nuevo') || 0)) : 0;
+  const curYear = new Date().getFullYear(), live = Math.max(closedYears.length ? closedYears.at(-1) + 1 : 0, curYear, altaYear);
   const liveClothes = clo ? closingClothes(live, clo.orders, contract) : [];
   const b = d?.bonus, liveBonus = b && b.year === live && !d.bonus_closed ? bonusStatus(b.done, bonusConfigFor(b.config ? { [b.year]: b.config } : {}, b.year), b.contract || (b.nuevo ? 'nuevo' : null), b.extra || 0, b.suspended || 0) : null;
   if (!closedYears.length && !liveClothes.length && !liveBonus) return '';
@@ -1891,6 +1893,7 @@ function accountsCard(d) {
       ${bonusRow(n(c.saldo), y)}
       ${row(`Aportación del contrato ${y + 1}`, n(c.contrato) ? 'licencia y equipaciones' : 'tu contrato no lleva aportación', eur2(c.contrato))}
       ${row(`Ropa extra de equipo ${y + 1}`, n(c.ropa) ? 'lo que pediste de más' : 'no pediste de más', eur2(c.ropa))}
+      ${c.alta ? row(`Alta ${y}: aportación del contrato y ropa extra`, c.alta.pagado ? 'pagada al firmar: no entra en el total' : 'aún sin pagar: se suma al total', eur2(n(c.alta.contrato) + n(c.alta.ropa)), c.alta.pagado ? 'paid' : '') : ''}
       ${c.club != null ? row('Ropa de club', n(c.club) ? 'calle, verano o invierno' : 'no pediste ropa de club', eur2(c.club)) : ''}
     </ul>${totalBox(n(c.total), 'Total a pagar')}
     ${n(c.pagado) && n(c.total) > 0 ? `<p class="hint">Ya pagado: ${eur2(c.pagado)} · queda por pagar: <b>${eur2(Math.max(round2(n(c.total) - n(c.pagado)), 0))}</b>.</p>` : ''}
@@ -1905,9 +1908,12 @@ function accountsCard(d) {
     <ul class="cierre-rows">
       ${liveBonus ? `${row('Carreras', `llevas en ${y}`, liveBonus.count)}${bonusRow(saldo, y, saldo ? 'si la temporada acabara hoy' : `aún sin bono: el primer tramo es a las ${liveBonus.tiers?.[0]?.races ?? liveBonus.minimum} carreras`)}`
         : row(`Bonificación ${y}`, `se calcula con tus carreras de ${y}`, '—')}
-      ${liveClothes.map((x) => row(`${esc(lineTitle(x))} <small class="cierre-camp">${esc(x.campaign)}</small>`, x.paid ? 'pagado' : x.fee ? `aportación ${eur2(x.fee)} + extras ${eur2(x.extras)}` : 'pendiente de pagar', eur2(x.amount), x.paid ? 'paid' : '')).join('')
+      ${liveClothes.map((x) => { const st = x.paid ? 'pagado' : 'pendiente de pagar', cls = x.paid ? 'paid' : '';
+          if (x.line !== 'equipo' || !x.fee) return row(`${esc(lineTitle(x))} <small class="cierre-camp">${esc(x.campaign)}</small>`, st, eur2(x.amount), cls);
+          return row(`Aportación del contrato ${esc(x.campaign)}${x.alta ? ' · alta' : ''}`, `licencia y equipaciones · ${st}`, eur2(x.fee), cls)
+            + row(`Ropa extra de equipo ${esc(x.campaign)}`, x.extras ? `lo que pediste de más · ${st}` : 'no pediste de más', eur2(x.extras), x.extras ? cls : ''); }).join('')
         || row('Ropa', `aún no has pedido ropa para ${y}`, eur2(0))}
-      ${row(`Aportación del contrato ${y + 1}`, 'se suma al renovar, en el cierre', '—')}
+      ${liveClothes.some((x) => x.line === 'equipo' && x.fee && !x.alta) ? '' : row(`Aportación del contrato ${y + 1}`, 'se suma al renovar, en el cierre', '—')}
     </ul>${totalBox(round2(total), 'De momento, a pagar')}
     ${paid.length ? `<p class="hint">Ya pagado: ${eur2(paid.reduce((t, x) => t + x.amount, 0))} (no se vuelve a cobrar).</p>` : ''}`;
   }
@@ -6834,7 +6840,7 @@ const actions = {
     let clo;
     try { clo = await api.adminClothing(); } catch { return toast('No se han podido leer los pedidos de ropa. Prueba otra vez.', true); }
     const rows = yearBonuses(y, S.data.races, S.data.registrations, S.data.runners, cfg, S.data.circuitPodiums || []);
-    const out = buildClosing(y, rows, clo), list = Object.values(out);
+    const out = buildClosing(y, rows, clo, S.data.settings?.bonus_cierre?.[y - 1] || null), list = Object.values(out);
     const cobrar = round2(list.reduce((t, c) => t + Math.max(c.total, 0), 0)), devolver = round2(list.reduce((t, c) => t + Math.max(-c.total, 0), 0));
     const sinRenovar = rows.filter((r) => !r.runner.contract).length;
     if (!confirm(`Cerrar cuentas ${y}: ${list.length} corredores.\nA cobrar: ${euros(cobrar)} · a devolver: ${euros(devolver)}.${sinRenovar ? `\n\nOjo: ${sinRenovar} corredor${sinRenovar === 1 ? '' : 'es'} sin tipo de contrato: entran sin aportación.` : ''}\n\nLos números quedan fijados y cada corredor los verá en «Mis cuentas». ¿Cerrar?`)) return;
