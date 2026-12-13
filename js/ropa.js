@@ -196,3 +196,24 @@ export function ropaDueTotals(c, runners) {
   for (const r of runners || []) { const s = ropaStatus(c, r); if (s.dueN) n++; orders += s.dueN; eur += s.due; }
   return { n, orders, eur: round2(eur) };
 }
+
+// ---------- Cierre de cuentas de temporada (Mis cuentas) ----------
+/**
+ * Cierre de cuentas al que va un pedido. En el cierre de una temporada se juntan los bonos de esa temporada, el contrato de la
+ * siguiente y la ropa: la de equipo de la campaña «2027» se paga en el cierre 2026 (va con el contrato 2027); la de club,
+ * en el cierre del año en que se usa («2026-27» o «2027» → 2027). null si la campaña no tiene año.
+ */
+export function closingOfOrder(o) {
+  const c = String(o?.campaign ?? '');
+  const four = c.match(/\b(\d{4})\b/), pair = c.match(/\b\d{2,4}\s*[-/]\s*(\d{2,4})\b/);
+  if (o?.line === 'equipo') return four ? Number(four[1]) - 1 : null;
+  if (pair) { const y = Number(pair[1]); return y < 100 ? 2000 + y : y; }
+  return four ? Number(four[1]) : null;
+}
+/** Pedidos de ropa (del corredor) que van a un cierre, con su importe (extras + aportación del contrato en el de equipo) y si está pagado. */
+export function closingClothes(year, orders, contract) {
+  return (orders || []).filter((o) => closingOfOrder(o) === year).map((o) => {
+    const t = orderTotals(o.lines || []), fee = feeFor(contract, o.line, o.lines);
+    return { line: o.line, campaign: o.campaign, group: groupOf(o.line), extras: t.amount, fee, amount: round2(t.amount + fee), paid: !!o.paid };
+  });
+}

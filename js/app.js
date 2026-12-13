@@ -22,7 +22,7 @@ import { board, namesOf, bonusCfg, rosterRows } from './consultas.js';
 import { msgBtn, agoText, avatar, bar, byName, catSelect, dateEs, dayMon, daysSince, discClass, discLabel, euros, fsec, fsecD, kmShort, medal, MES3, MOD_ICON, modClass, modText, nameFit, nextDayISO, opt, pctOf, perDayText, place, postKey, raceCd, raceDays, raceFold, raceMeta, raceSub, raceTile, ratioX, resKey, runnerById, scopeLabel, slug, speedText, typeTag, when } from './piezas.js';
 import * as medios from './pantallas/medios.js';
 import * as ropa from './pantallas/ropa.js';
-import { ropaStatus, ropaDueTotals, ROPA_LINES, ROPA_GROUPS, ROPA_ICON, groupOf, CONTRACT_LABEL, CONTRACT_FEE, DEFAULT_SIZES, draftFromOrder, linesFromDraft, draftProblem, orderTotals, clothingSheet, sheetWorkbook, parseSizes, round2 } from './ropa.js';
+import { ropaStatus, ropaDueTotals, closingClothes, ROPA_LINES, ROPA_GROUPS, ROPA_ICON, groupOf, CONTRACT_LABEL, CONTRACT_FEE, DEFAULT_SIZES, draftFromOrder, linesFromDraft, draftProblem, orderTotals, clothingSheet, sheetWorkbook, parseSizes, round2 } from './ropa.js';
 import { makeXlsx, zip } from './xlsx.js';
 const FED_CALENDARS = [
   { label: 'Calendario Federació Catalana', url: 'https://www.ciclisme.cat/calendari/tot' },
@@ -1525,7 +1525,7 @@ function myRacesCard(d) {
   const sent = pastReg.filter((g) => g.my_result);        // ya puso su puesto: cuenta para el bono aunque la dirección aún no la haya pasado a resultados
   const upcoming = mineReg.filter((g) => g.date >= today && !g.suspended).sort((a, b) => a.date.localeCompare(b.date));
   const cancelled = mineReg.filter((g) => g.suspended).sort((a, b) => a.date.localeCompare(b.date));
-  const years = [...new Set([new Date().getFullYear(), ...results.map((r) => yearOf(r.date)), ...Object.keys(d.closings || {}).map(Number)])].sort((a, b) => b - a);   // también los años con cierre de cuentas (aunque no corriera)
+  const years = [...new Set([new Date().getFullYear(), ...results.map((r) => yearOf(r.date))])].sort((a, b) => b - a);
   if (!years.includes(S.myYear)) S.myYear = years[0];
   const upcomingYear = upcoming.filter((g) => yearOf(g.date) === S.myYear);
   // «Próximas» es de una temporada, salvo el solape de fin de año: las carreras de la temporada siguiente que caen en los próximos 60 días
@@ -1598,7 +1598,7 @@ function myRacesCard(d) {
 
   </section>
 
-  ${closingCard(d, S.myYear)}
+  ${accountsCard(d)}
 
   ${afterRaceCard({ ...ar, peek: todoTxt, heroId: upcoming[0]?.id, hechas })}
 
@@ -1862,25 +1862,55 @@ function bonusTodo(d, year) {
   return { rows };
 }
 
-/** «Mi temporada»: cierre de cuentas de una temporada cerrada a mano (hoja de la dirección): carreras, bono o penalización, contrato y ropa del año siguiente, y el total. */
-function closingCard(d, year) {
-  const c = d?.closings?.[year];
-  if (!c) return '';
+/**
+ * «Mi temporada» › Mis cuentas: una pestaña por cierre de temporada. En el cierre se junta todo: bonos o penalización de esa
+ * temporada, contrato de la siguiente y la ropa, y sale un total a pagar o a devolver.
+ * - Cierres hechos a mano (hoja de la dirección, p. ej. 2026): los números de la hoja, tal cual (d.closings).
+ * - El siguiente, en curso: lo que la app ya sabe (bono de esa temporada y pedidos de ropa que van a ese cierre); el contrato se suma al renovar.
+ */
+function accountsCard(d) {
+  const closed = d?.closings || {}, closedYears = Object.keys(closed).map(Number).sort((a, b) => a - b);
+  const curYear = new Date().getFullYear(), live = closedYears.length ? Math.max(closedYears.at(-1) + 1, curYear) : curYear;
+  const clo = S.clo && S.clo.orders ? S.clo : null, contract = clo?.contract || d?.bonus?.contract || null;
+  const liveClothes = clo ? closingClothes(live, clo.orders, contract) : [];
+  const b = d?.bonus, liveBonus = b && b.year === live && !d.bonus_closed ? bonusStatus(b.done, bonusConfigFor(b.config ? { [b.year]: b.config } : {}, b.year), b.contract || (b.nuevo ? 'nuevo' : null), b.extra || 0, b.suspended || 0) : null;
+  if (!closedYears.length && !liveClothes.length && !liveBonus) return '';
+  const years = [...closedYears, live];
+  const y = years.includes(S.cuentasY) ? S.cuentasY : closedYears.length ? closedYears.at(-1) : live;
   const n = (v) => Number(v) || 0, eur2 = (v) => `${n(v).toLocaleString('es-ES', { minimumFractionDigits: n(v) % 1 ? 2 : 0, maximumFractionDigits: 2 })}\u00a0€`;
-  const saldo = n(c.saldo), total = n(c.total), next = year + 1;
   const row = (label, sub, val, cls = '') => `<li class="${cls}"><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><b>${val}</b></li>`;
-  return `<section class="card cierre-card" id="sec-cierre">
-    <h2 class="sec-h">${ico('money')} Cierre de tu temporada ${year}</h2>
+  const bonusRow = (saldo, yr, sub) => saldo > 0 ? row(`Bonificación ${yr}`, sub || 'te la descuenta el club', `−${eur2(saldo)}`, 'good')
+    : saldo < 0 ? row(`Penalización ${yr}`, sub || 'no llegaste al mínimo de carreras', `+${eur2(-saldo)}`, 'bad') : row(`Bonificación ${yr}`, sub || 'sin bono ni penalización', eur2(0));
+  const totalBox = (total, label) => `<p class="cierre-total ${total < 0 ? 'good' : ''}"><span>${total < 0 ? 'El club te devuelve' : label}</span><b>${eur2(Math.abs(total))}</b></p>`;
+  let body;
+  if (closed[y]) {
+    const c = closed[y];
+    body = `<ul class="cierre-rows">
+      ${row('Carreras', `las que contó el club en ${y}`, n(c.carreras))}
+      ${bonusRow(n(c.saldo), y)}
+      ${row(`Aportación del contrato ${y + 1}`, n(c.contrato) ? 'licencia y equipaciones' : 'tu contrato no lleva aportación', eur2(c.contrato))}
+      ${row(`Ropa extra de equipo ${y + 1}`, n(c.ropa) ? 'lo que pediste de más' : 'no pediste de más', eur2(c.ropa))}
+    </ul>${totalBox(n(c.total), 'Total a pagar')}
+    <p class="hint">Cierre hecho por la dirección. Si ya lo tienes saldado, no tienes que hacer nada.</p>`;
+  } else {
+    const lineTitle = (x) => clo?.lines?.find((l) => l.line === x.line)?.title || ROPA_LINES.find(([k]) => k === x.line)?.[1] || 'Ropa';
+    const pend = liveClothes.filter((x) => !x.paid), paid = liveClothes.filter((x) => x.paid);
+    const saldo = liveBonus ? liveBonus.amount - liveBonus.penalty : 0;
+    const total = pend.reduce((t, x) => t + x.amount, 0) - saldo;
+    body = `<p class="hint">Se cierra a final de ${y}: entonces se suman tus bonos, el contrato de ${y + 1} y la ropa, y sale el total. Esto es lo que va de momento.</p>
     <ul class="cierre-rows">
-      ${row('Carreras', `las que contó el club en ${year}`, n(c.carreras))}
-      ${saldo > 0 ? row(`Bonificación ${year}`, 'te la descuenta el club', `−${eur2(saldo)}`, 'good')
-        : saldo < 0 ? row(`Penalización ${year}`, 'no llegaste al mínimo de carreras', `+${eur2(-saldo)}`, 'bad')
-        : row(`Bonificación ${year}`, 'sin bono ni penalización', eur2(0))}
-      ${row(`Aportación del contrato ${next}`, n(c.contrato) ? 'licencia y equipaciones' : 'tu contrato no lleva aportación', eur2(c.contrato))}
-      ${row(`Ropa extra de equipo ${next}`, n(c.ropa) ? 'lo que pediste de más' : 'no pediste de más', eur2(c.ropa))}
-    </ul>
-    <p class="cierre-total ${total < 0 ? 'good' : ''}"><span>${total < 0 ? 'El club te devuelve' : 'Total a pagar'}</span><b>${eur2(Math.abs(total))}</b></p>
-    <p class="hint">Cuentas de la hoja de cierre de la dirección. Si ya lo tienes saldado, no tienes que hacer nada.</p>
+      ${liveBonus ? `${row('Carreras', `llevas en ${y}`, liveBonus.count)}${bonusRow(saldo, y, saldo ? 'si la temporada acabara hoy' : `aún sin bono: el primer tramo es a las ${liveBonus.tiers?.[0]?.races ?? liveBonus.minimum} carreras`)}`
+        : row(`Bonificación ${y}`, `se calcula con tus carreras de ${y}`, '—')}
+      ${liveClothes.map((x) => row(`${esc(lineTitle(x))} <small class="cierre-camp">${esc(x.campaign)}</small>`, x.paid ? 'pagado' : x.fee ? `aportación ${eur2(x.fee)} + extras ${eur2(x.extras)}` : 'pendiente de pagar', eur2(x.amount), x.paid ? 'paid' : '')).join('')
+        || row('Ropa', `aún no has pedido ropa para ${y}`, eur2(0))}
+      ${row(`Aportación del contrato ${y + 1}`, 'se suma al renovar, en el cierre', '—')}
+    </ul>${totalBox(round2(total), 'De momento, a pagar')}
+    ${paid.length ? `<p class="hint">Ya pagado: ${eur2(paid.reduce((t, x) => t + x.amount, 0))} (no se vuelve a cobrar).</p>` : ''}`;
+  }
+  return `<section class="card cierre-card" id="sec-cuentas">
+    <div class="sum-head"><h2 class="sec-h">${ico('money')} Mis cuentas</h2>
+      <div class="mt-seg sm years" role="tablist">${years.map((x) => `<button type="button" role="tab" aria-selected="${x === y}" class="${x === y ? 'on' : ''}" data-act="cuentas-y" data-y="${x}">Cierre ${x}${closed[x] ? '' : ' · en curso'}</button>`).join('')}</div></div>
+    ${body}
   </section>`;
 }
 
@@ -6770,6 +6800,7 @@ const actions = {
   'del-person'(el) { S.draft.people.splice(Number(el.dataset.i), 1); render(); },
   year(el) { S.year = Number(el.dataset.y); render(); },
   'my-year'(el) { S.myYear = Number(el.dataset.y); S.myOpen = true; render(); },
+  'cuentas-y'(el) { S.cuentasY = Number(el.dataset.y); render(); },
   'fed-source'(el) { fedFilter.source = el.dataset.v; render(); },
   'fed-leisure'() { fedFilter.leisure = !fedFilter.leisure; render(); },
   'fed-create'(el) {

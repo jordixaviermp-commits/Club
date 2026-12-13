@@ -4258,3 +4258,6 @@ a.rc-pub.l.no.tappable { color: var(--warn, #b45309); border-color: color-mix(in
 .cierre-card .cierre-total { display: flex; justify-content: space-between; align-items: baseline; margin: .7rem 0 .3rem; padding: .6rem .7rem; border-radius: var(--r-md, 10px); background: color-mix(in srgb, var(--warn, #e0a030) 14%, var(--card)); font-weight: 700; }
 .cierre-card .cierre-total.good { background: color-mix(in srgb, var(--ok, #2e8b57) 14%, var(--card)); }
 .cierre-card .cierre-total b { font-size: var(--fs-7); white-space: nowrap; }
+.cierre-card .sum-head { flex-wrap: wrap; gap: .4rem; }
+.cierre-card .cierre-rows li.paid b { color: var(--muted); }
+.cierre-card .cierre-camp { display: inline; color: var(--muted); font-size: var(--fs-2); }
