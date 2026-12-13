@@ -193,7 +193,8 @@ test('altitud del terreno: muestras, peticiones de 100 en 100 e interpolación',
 test('fuentes: consulta de Overpass y solo las que quedan a menos de 500 m', () => {
   const t = perfil(10, () => 300);
   const q = R.fountainsQuery(t.points);
-  assert.match(q, /around:500,41\.90000,0\.19000/);
+  assert.match(q, /node\["amenity"="drinking_water"\]\["access"!="private"\]\(41\.89\d+,0\.18\d+,41\.90\d+,0\.31\d+\);/);
+  assert.ok(!q.includes('around:'), 'sin «around»: es la parte cara para el servidor');
   assert.match(q, /"amenity"="drinking_water"/);
   const lon = (km) => 0.19 + (km * 1000) / 82900;
   const json = { elements: [
@@ -248,7 +249,7 @@ test('superficie: cada tramo de ruta toma el camino por el que va, no el que lo 
   const share = R.surfaceShare(segs, t.distance);
   assert.ok(Math.abs(share.carretera - 0.5) < 0.05 && Math.abs(share.pista - 0.5) < 0.05, JSON.stringify(share));
   assert.equal(R.matchSurface(t.points, [], 0, 1000)[0].cls, '');
-  assert.match(R.surfaceQuery(t.points, 0, 1000), /way\(around:20,41\.90000,0\.19000/);
+  assert.match(R.surfaceQuery(t.points, 0, 1000), /way\["highway"\]\(around:30,41\.90000,0\.19000/);
   assert.equal(R.surfaceChunks(perfil(70, () => 0).points).length, 2);
 });
 
@@ -287,4 +288,21 @@ test('GPX con horas de paso: nunca fechas futuras (Garmin las rechaza), misma ho
   assert.ok(Math.abs((times[times.length - 1] - times[0]) - tl.total) < 1000);
   // sin horas de paso, el .gpx no lleva <time>
   assert.ok(!R.toGPX('Ruta', t.points).includes('<time>'));
+});
+
+test('Overpass: respuestas que no son datos se explican y se dice si reintentar', () => {
+  assert.deepEqual(R.readOverpass(200, '{"elements":[]}'), { json: { elements: [] } });
+  assert.equal(R.readOverpass(429, '').retry, true);
+  assert.equal(R.readOverpass(504, '<html>Gateway Timeout</html>').retry, true);
+  const html = R.readOverpass(200, '<?xml version="1.0"?><osm><remark>runtime error</remark></osm>');
+  assert.equal(html.retry, false); assert.match(html.error, /no son datos/);
+  const remark = R.readOverpass(200, '{"elements":[],"remark":"runtime error: Query timed out in \\"query\\" at line 1 after 61 seconds."}');
+  assert.equal(remark.retry, true); assert.match(remark.error, /tardado/);
+  assert.equal(R.readOverpass(200, 'rate_limited').retry, true);
+});
+
+test('fuentes: una ruta larga se consulta por varios rectángulos, no por uno enorme', () => {
+  const t = R.buildTrack(perfil(100, () => 300).points);
+  const q = R.fountainsQuery(t.points);
+  assert.equal((q.match(/node\["amenity"="drinking_water"\]/g) || []).length, 3); // 100 km en trozos de 40 km
 });

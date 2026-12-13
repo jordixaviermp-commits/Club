@@ -164,6 +164,39 @@ async function fetchDem() {
   build(); update(); fetchWeather();
 }
 
+// ---------- Consultas a OpenStreetMap (Overpass) ----------
+// Servidores públicos de Overpass, por orden. Si uno falla o está ocupado se prueba el siguiente.
+const OVERPASS = [
+  ['principal', 'https://overpass-api.de/api/interpreter'],
+  ['private.coffee', 'https://overpass.private.coffee/api/interpreter'],
+  ['mail.ru', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'],
+];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/**
+ * Hace la consulta probando los servidores por orden (con un reintento tras unos segundos si dicen que
+ * están ocupados). Devuelve { json } o { error } con lo que ha dicho cada servidor, para enseñarlo tal cual.
+ */
+async function overpass(query, timeoutMs = 75000) {
+  const body = `data=${encodeURIComponent(query)}`, why = [];
+  for (const [name, url] of OVERPASS) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), timeoutMs);
+      let r;
+      try {
+        const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body, signal: ctl.signal });
+        r = R.readOverpass(res.status, await res.text());
+      } catch (e) {
+        r = { error: e.name === 'AbortError' ? 'no ha contestado a tiempo' : 'no se ha podido conectar (sin cobertura o bloqueado)', retry: false };
+      } finally { clearTimeout(timer); }
+      if (r.json) return { json: r.json };
+      if (attempt === 0 && r.retry) { await sleep(4000); continue; }
+      why.push(`${name}: ${r.error}`);
+      break;
+    }
+  }
+  return { error: why.join('; ') };
+}
+
 /** Fuentes de agua de OpenStreetMap a menos de 500 m (se guardan por ruta; «Buscar las más recientes» las vuelve a pedir). */
 const K_FONT = 'ruta-fuentes';
 async function fetchFountains(force = false) {
@@ -171,17 +204,9 @@ async function fetchFountains(force = false) {
   const cache = store.get(K_FONT, {});
   if (!force && cache[S.id]) { S.fountains = cache[S.id]; return; }
   S.fLoading = true; S.fErr = ''; renderFountains();
-  const body = `data=${encodeURIComponent(R.fountainsQuery(S.full.points))}`;
-  let json = null, err = '';
-  for (const url of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
-    try {
-      const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body });
-      if (!res.ok) throw new Error(`Error ${res.status}`);
-      json = await res.json(); break;
-    } catch (e) { err = e.message; }
-  }
+  const { json, error } = await overpass(R.fountainsQuery(S.full.points));
   S.fLoading = false;
-  if (!json) { S.fErr = `No se han podido buscar las fuentes (${err}). OpenStreetMap a veces va saturado: prueba en un rato.`; return renderFountains(); }
+  if (!json) { S.fErr = `No se han podido buscar las fuentes en OpenStreetMap. ${error}.`; return renderFountains(); }
   const elements = (json.elements || []).map((e) => ({ type: 'node', id: e.id, lat: e.lat, lon: e.lon, tags: e.tags }));
   S.fountains = { at: Date.now(), elements };
   const all = { ...cache, [S.id]: S.fountains };
@@ -199,24 +224,26 @@ async function fetchSurface(force = false) {
   if (!force && cache[surfKey()]) { S.surf = cache[surfKey()]; return update(); }
   const key = surfKey(), P = S.full.points, chunks = R.surfaceChunks(P);
   S.sLoading = true; S.sErr = ''; S.surf = { at: Date.now(), segs: [] };
+  const failed = []; let lastErr = '';
   for (let k = 0; k < chunks.length; k++) {
     if (key !== surfKey()) { S.sLoading = false; return; } // se ha cambiado de ruta o de sentido
     S.sProg = `Buscando en OpenStreetMap qué es carretera, pista o sendero (unos 30 a 45 segundos por cada 30 km). Van ${k + 1} de ${chunks.length} trozo${chunks.length > 1 ? 's' : ''} de unos ${Math.round((chunks[0][1] - chunks[0][0]) / 1000)} km.`;
     surfStatus();
-    const [d0, d1] = chunks[k], body = `data=${encodeURIComponent(R.surfaceQuery(P, d0, d1))}`;
-    let json = null, err = '';
-    for (const url of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
-      try {
-        const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body });
-        if (!res.ok) throw new Error(`Error ${res.status}`);
-        json = await res.json(); break;
-      } catch (e) { err = e.message; }
-    }
-    if (!json) { S.sLoading = false; S.sProg = ''; S.sErr = `No se ha podido saber la superficie (${err}). OpenStreetMap a veces va saturado: prueba en un rato.`; return update(); }
-    S.surf.segs.push(...R.matchSurface(P, json.elements || [], d0, d1));
+    const [d0, d1] = chunks[k];
+    if (k) await sleep(1500); // sin prisa entre trozos: los servidores públicos limitan las consultas seguidas
+    const { json, error } = await overpass(R.surfaceQuery(P, d0, d1));
+    if (!json) {
+      // ese trozo queda «sin datos», pero se sigue con los demás
+      S.surf.segs.push({ d0, d1, cls: '' });
+      failed.push(`km ${Math.round(d0 / 1000)}-${Math.round(d1 / 1000)}`); lastErr = error;
+    } else S.surf.segs.push(...R.matchSurface(P, json.elements || [], d0, d1));
     if (S.mode === 'superficie' || k === chunks.length - 1) update();
   }
   S.sLoading = false; S.sProg = '';
+  if (failed.length) {
+    S.sErr = `No se ha podido saber la superficie ${failed.length === chunks.length ? 'de ninguna parte de la ruta' : `de ${failed.join(', ')}`}. ${lastErr}.`;
+    return update(); // no se guarda: al reintentar se vuelve a pedir
+  }
   const all = { ...cache, [key]: S.surf }, keys = Object.keys(all);
   while (keys.length > 10) delete all[keys.shift()];
   store.set(K_SURF, all);
