@@ -108,6 +108,41 @@ test('aportación del contrato: nuevo 175, renovación 65, sin licencia 0', asyn
   assert.deepEqual(CONTRACT_FEE, { nuevo: 175, renovacion: 65, renovacion_sin_licencia: 0 });
 });
 
+test('estado de la ropa por corredor: Equipo y Hoy cuentan lo mismo, y solo cuenta la campaña abierta', async () => {
+  const { ropaStatus, ropaDueTotals, orderAmount } = await import('../js/ropa.js');
+  const c = {
+    lines: [{ line: 'equipo', campaign: '2027' }, { line: 'calle', campaign: '2026-27' }],
+    orders: [
+      { id: 'o1', runner_id: 'a', line: 'equipo', campaign: '2027', paid: false },   // renovación: 65 de aportación + 25 de extras
+      { id: 'o2', runner_id: 'b', line: 'equipo', campaign: '2027', paid: true },    // nuevo, ya pagado
+      { id: 'o3', runner_id: 'c', line: 'equipo', campaign: '2024', paid: false },   // campaña antigua: no cuenta
+      { id: 'o4', runner_id: 'd', line: 'equipo', campaign: '2027', paid: false },   // sin licencia y sin extras: nada que pagar
+      { id: 'o5', runner_id: 'a', line: 'calle', campaign: '2026-27', paid: false },  // ropa de club con extras
+    ],
+    orderLines: [
+      { order_id: 'o1', included: true, qty: 1, unit_price: 25 }, { order_id: 'o1', included: false, qty: 1, unit_price: 25 },
+      { order_id: 'o2', included: true, qty: 2, unit_price: 25 },
+      { order_id: 'o3', included: true, qty: 1, unit_price: 25 },
+      { order_id: 'o4', included: true, qty: 1, unit_price: 25 },
+      { order_id: 'o5', included: false, qty: 1, unit_price: 40 },
+    ],
+  };
+  const runners = [{ id: 'a', contract: 'renovacion' }, { id: 'b', contract: 'nuevo' }, { id: 'c', contract: 'renovacion' }, { id: 'd', contract: 'renovacion_sin_licencia' }, { id: 'e', contract: 'nuevo' }];
+  const st = Object.fromEntries(runners.map((r) => [r.id, ropaStatus(c, r)]));
+  assert.equal(orderAmount(c.orders[0], c.orderLines, 'renovacion'), 90);
+  assert.equal(st.a.due, 130); assert.equal(st.a.dueN, 2);          // 65 + 25 del equipo, y 40 de la de club
+  assert.ok(st.a.equipo);
+  assert.equal(st.b.due, 0); assert.equal(st.b.equipo.paid, true);   // pagado
+  assert.equal(st.c.equipo, null);                                   // la de 2024 no es de la campaña actual: «sin pedido»
+  assert.equal(st.d.dueN, 0); assert.ok(st.d.equipo);                // pedido, pero sin nada que pagar
+  assert.equal(st.e.equipo, null); assert.equal(st.e.orders.length, 0);
+  // el total de Hoy es la suma de los de cada corredor
+  const tot = ropaDueTotals(c, runners);
+  assert.equal(tot.eur, runners.reduce((n, r) => n + st[r.id].due, 0));
+  assert.equal(tot.orders, runners.reduce((n, r) => n + st[r.id].dueN, 0));
+  assert.deepEqual(tot, { n: 1, orders: 2, eur: 130 });   // un solo corredor debe, con dos pedidos
+});
+
 test('hoja de equipo: cada corredor paga la aportación del contrato más sus extras (igual que lo ve él), también sin extras', () => {
   const mk = (id, contract, extra) => ({ r: { id, name: id, contract }, o: { id: 'o' + id, runner_id: id, line: 'equipo', campaign: '2027', paid: false },
     l: [{ order_id: 'o' + id, item_id: 'mai', size: 'M', qty: 1, included: true, unit_price: 0 }, ...(extra ? [{ order_id: 'o' + id, item_id: 'mai', size: 'M', qty: 1, included: false, unit_price: 25 }] : [])] });
