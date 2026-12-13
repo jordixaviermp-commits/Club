@@ -4235,3 +4235,15 @@ a.rc-pub.l.no.tappable { color: var(--warn, #b45309); border-color: color-mix(in
 .pc-h { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
 .press-body { width: 100%; min-height: 16rem; font: inherit; line-height: 1.5; resize: vertical; }
 .press-card .row { flex-wrap: wrap; gap: .5rem; }
+
+/* Galería de la temporada */
+.gal-card { display: flex; flex-direction: column; gap: .6rem; }
+.gal-h { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.gal-h > div { display: flex; flex-direction: column; min-width: 0; }
+.gal-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
+.gal-fig { margin: 0; display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
+.gal-fig img { display: block; width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: var(--r-md); background: var(--line); }
+.gal-fig figcaption { font-size: var(--fs-1); color: var(--muted); line-height: 1.2; }
+.gal-fail { display: none; font-size: var(--fs-1); color: var(--muted); }
+.gal-fig.fail img { display: none; } .gal-fig.fail .gal-fail { display: block; }
+.gal-fig.k-cronica img { aspect-ratio: 4 / 5; }

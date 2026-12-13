@@ -5,7 +5,7 @@ import {
   CATEGORIES, MODALITIES, PODIUM_TYPES, RACE_TYPES, CIRCUIT_SCOPES, SUBTYPES, disciplineKey, parseKm, kmText, socialAudit, resKeyOf, parseStoryLog, parseCronLog, storyState, storyDateOf, daysTo, daysToText, icsEvent, parseTime, formatTime, seasonByRunner, seasonStats, seasonDetail, SEASON_COLUMNS, SEASON_BONUS_COLUMNS, SEASON_DETAIL_COLUMNS, guessSubtype, missingFields, PROVINCES, DEFAULT_COUNTRY, podiumLabel, normalize, cleanName, stageName, podiumsOf,
   teamMoves, parseBulkRunners, planRosterRenewal, isPodium, yearOf, availableYears, yearSummary, csvRows, toCsv, importResultsCsv,
   isLapRace, circuitTotals, preLight, postLight, lightRank, directorBoard, defaultStages, cleanStages, stageTotals, seasonRaces, mediaStats, MEDIA_KINDS, raceImpact, alDia, tierRanges, nextTeamRace, igLastUpdate, avgSpeed, postKeyOf, groupMessage, watchInfo, sortWatch, watchTbc, nextYearWatch, projectLeagueRaces, WATCH_TBC, watchMatch, parseElev, parsePrice, elevText, SOFT_GAPS, modalityTree, subLabel, fullLabel, yearInsights, WEEKDAYS, seenDays, seenText, seenLevel, extractCode, newCode, todayISO, pastLimit, formatDate, searchRaces, matchPeople, cleanGoogleLink, CONTRACTS, contractLabel, bonusConfigFor, bonusStatus, tiersFor, yearBonuses, MONTH_NAMES, igSummary, igPrevTotals, igPeriods, igHeadline, importantOf, IMPORTANT_KINDS, generalOf, uspacShift, USPAC_GROUPS, USPAC_NAMES, socialBoard, chronicleStatus, monthGrid, monthGridFull, addMonths, formatRange, daysOf, numDays,
-  medicalStatus, medicalDue, resultDay, sponsorMentions, sponsorName, sponsorKey, pressFacts,
+  medicalStatus, medicalDue, resultDay, sponsorMentions, sponsorName, sponsorKey, pressFacts, seasonGallery,
   aiErrorHint,
 } from './logic.js';
 
@@ -23,7 +23,7 @@ import { msgBtn, agoText, avatar, bar, byName, catSelect, dateEs, dayMon, daysSi
 import * as medios from './pantallas/medios.js';
 import * as ropa from './pantallas/ropa.js';
 import { ropaStatus, ropaDueTotals, ROPA_LINES, ROPA_GROUPS, ROPA_ICON, groupOf, CONTRACT_LABEL, CONTRACT_FEE, DEFAULT_SIZES, draftFromOrder, linesFromDraft, draftProblem, orderTotals, clothingSheet, sheetWorkbook, parseSizes, round2 } from './ropa.js';
-import { makeXlsx } from './xlsx.js';
+import { makeXlsx, zip } from './xlsx.js';
 const FED_CALENDARS = [
   { label: 'Calendario Federació Catalana', url: 'https://www.ciclisme.cat/calendari/tot' },
   { label: 'Calendario Federación Aragonesa', url: 'https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL' },
@@ -536,7 +536,7 @@ const ADMIN_TABS = [
 /** Pestaña de la dirección a la que pertenece cada pantalla (y su color). */
 const ADMIN_GROUP = { '': 'hoy', hoy: 'hoy', movimientos: 'hoy', avisos: 'hoy', mensajes: 'hoy', calidad: 'hoy', actividad: 'hoy', noticias: 'hoy', historial: 'hoy',
   inscripciones: 'inscripciones', carreras: 'inscripciones', federaciones: 'inscripciones',
-  corredores: 'corredores', contratos: 'corredores', computo: 'resumen', informe: 'resumen', bonos: 'resumen', memoria: 'resumen', sponsor: 'resumen', prensa: 'resumen', corredor: 'corredores', docs: 'corredores', ropa: 'corredores',
+  corredores: 'corredores', contratos: 'corredores', computo: 'resumen', informe: 'resumen', bonos: 'resumen', memoria: 'resumen', sponsor: 'resumen', prensa: 'resumen', galeria: 'resumen', corredor: 'corredores', docs: 'corredores', ropa: 'corredores',
   resumen: 'resumen', instagram: 'redes', dossier: 'redes', datos: 'hoy', temporada: 'resumen', vista: 'corredores', equipo: 'resumen',
   redes: 'redes', semana: 'redes', publicaciones: 'redes', cronicas: 'redes', medios: 'redes' };
 const SEC_OF = { hoy: 'hoy', inscripciones: 'car', corredores: 'eq', resumen: 'res', redes: 'red', '': 'car', federaciones: 'fed', mi: 'hoy', contrato: 'eq', ropa: 'eq', equipo: 'res', noticias: 'hoy', carrera: 'car', nueva: 'car' };
@@ -564,6 +564,7 @@ const adminScreens = () => [
   ['📈', 'Resumen: panorama, podios, equipo y alcance', '#/resumen', 'temporada fin de ano disciplinas podios records corredores comparar anterior exportar excel panorama alcance bonos'],
   ['🤝', 'Memoria por sponsor (una por patrocinador)', '#/sponsor', 'memoria sponsor patrocinador agradecimiento informe imprimir pdf marca alcance'],
   ['📰', 'Nota de prensa de la temporada (la redacta Claude)', '#/prensa', 'nota prensa comunicado medios periodico redactar claude balance temporada'],
+  ['🖼️', 'Galería de fotos de la temporada (historias y crónicas)', '#/galeria', 'galeria fotos imagenes historias cronicas descargar zip memoria prensa'],
   ['📘', 'Memoria para sponsors', '#/memoria', 'memoria sponsors patrocinadores informe imprimir pdf temporada resumen'],
   ['📸', 'Dossier de Instagram', '#/dossier', 'dossier instagram sponsors patrocinadores colaboradores redes pdf estadisticas'],
   ['📊', 'Cómputo de la temporada', '#/computo', 'computo fin temporada descargar csv excel control cerrar'],
@@ -727,7 +728,7 @@ function render() {
       '': viewToday, hoy: viewToday, movimientos: viewMovements,
       inscripciones: S.draft ? viewRegistrationEdit : viewRegistrations,
       carreras: S.draft ? viewRaceEdit : viewRaces,
-      resumen: viewSummary, temporada: viewSummary, memoria: viewMemoria, dossier: viewIgDossier, instagram: viewInstagram, sponsor: viewSponsors, prensa: viewPress, redes: viewNetworks,
+      resumen: viewSummary, temporada: viewSummary, memoria: viewMemoria, dossier: viewIgDossier, instagram: viewInstagram, sponsor: viewSponsors, prensa: viewPress, galeria: viewGallery, redes: viewNetworks,
       semana: () => viewNetworks('encargado'), publicaciones: () => viewNetworks('net-clean'),   // antiguas pestañas Calendario y Publicar: ahora son bloques del Panel
       cronicas: viewChronicles, corredores: viewRunners, contratos: viewContracts, computo: viewSeasonCount, informe: viewSeasonReport, datos: viewData, federaciones: viewFed, bonos: viewBonus, avisos: viewAlerts, noticias: viewAdminNews, historial: viewHistory, corredor: () => viewRunnerCard(parseRoute().id), docs: () => viewDocs(parseRoute().id), ropa: ropa.viewClothingAdmin,
       vista: () => (S.preview && S.runnerData ? runnerScreen(parseRoute().id || '') : viewRunners()),
@@ -4788,6 +4789,42 @@ function viewPress() {
     ${rows.length ? rows.map(card).join('') : '<p class="empty">Todavía no hay ninguna nota de este año.</p>'}`);
 }
 
+
+// ======================================================================
+//  Galería de la temporada (dirección): las imágenes publicadas del año, por carrera, para memorias y notas de prensa
+// ======================================================================
+
+/** Imágenes del año por carrera: historias publicadas y fotos de las crónicas (lo que la tarea automática guarda en dos ramas públicas). */
+function galleryNow() {
+  const names = new Map(); for (const g of [...S.data.races, ...S.data.registrations]) names.set(postKey(g), g.name);
+  return seasonGallery(S.year, S.stories, S.gal?.cron, (k) => names.get(k) || null);
+}
+const galUrl = (it) => (it.kind === 'historia' ? STORY_IMG_BASE : CRON_BASE) + it.file;
+async function loadGallery() {
+  if (S.gal) return;
+  S.gal = { loading: true };
+  const cron = await loadCronLog().catch(() => new Map());
+  if (S.stories === undefined) await loadStories();
+  S.gal = { cron };
+  if (parseRoute().view === 'galeria') render();
+}
+function viewGallery() {
+  const years = availableYears(S.data.races);
+  if (!years.includes(S.year)) S.year = years[0];
+  if (!S.gal) loadGallery();
+  const back = '#/resumen', head = (inner) => frame('Galería de la temporada', inner, { back });
+  if (!S.gal || S.gal.loading || S.stories === undefined) return head('<p class="empty">Cargando…</p>');
+  const groups = galleryNow(), total = groups.reduce((n, g) => n + g.items.length, 0);
+  const fig = (g, it) => `<figure class="gal-fig k-${it.kind}"><a href="${esc(galUrl(it))}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${esc(it.label)} de ${esc(g.name)} en grande"><img src="${esc(galUrl(it))}" alt="${esc(it.label)} de ${esc(g.name)}" loading="lazy" onerror="this.closest('figure').classList.add('fail')"></a><figcaption>${esc(it.label)}</figcaption><p class="gal-fail">No se puede cargar.</p></figure>`;
+  return head(`
+    ${yearPicker(years)}
+    <p class="hint">Las imágenes que el club ha publicado en ${S.year}: <b>historias</b> y <b>fotos de las crónicas</b>, por carrera, listas para memorias, notas de prensa o enviar a un patrocinador. Tocar una la abre en grande.</p>
+    ${total ? `<button type="button" class="btn primary block" data-act="gal-zip" data-k="all">⬇️ Todo ${S.year} en un ZIP (${total})</button>` : ''}
+    ${groups.map((g) => `<section class="card gal-card"><div class="gal-h"><div><b>${esc(g.name)}</b><small class="muted">${esc(formatDate(g.date, false))} · ${g.items.length} imagen${g.items.length === 1 ? '' : 'es'}</small></div><button type="button" class="btn small ghost" data-act="gal-zip" data-k="${esc(g.key)}" aria-label="Descargar las imágenes de ${esc(g.name)}">⬇️ ZIP</button></div>
+      <div class="gal-grid">${g.items.map((it) => fig(g, it)).join('')}</div></section>`).join('') || `<p class="empty">Todavía no hay imágenes guardadas de ${S.year}.</p>`}
+    <p class="hint">Solo salen las imágenes que la tarea automática ha guardado al publicar (historias y crónicas). Las fotos del banco y las de «Medios» no están aquí.</p>`);
+}
+
 // ======================================================================
 //  Ubicación de las carreras (desplazamientos): la dirección busca sola las poblaciones que no están en el listado de la app
 // ======================================================================
@@ -4873,6 +4910,7 @@ function resCierre() {
       ${link('#/memoria', 'book', 'Memoria de la temporada', 'Informe completo para imprimir o PDF: sponsors, resultados, alcance')}
       ${link('#/sponsor', 'star', 'Memoria por sponsor', 'Una por patrocinador: la temporada del club y lo que ha tenido su marca', `<em class="cz-st ok">${sponsorHandles().length}</em>`)}
       ${link('#/prensa', 'pen', 'Nota de prensa', 'La redacta Claude con los datos del club; la revisas y la copias')}
+      ${link('#/galeria', 'camera', 'Galería de fotos', 'Historias y fotos de crónicas del año, por carrera, para descargar')}
       ${link('#/dossier', 'bars', 'Dossier de Instagram', 'A4 con el alcance, el contenido y la audiencia del club')}
       <div class="row-btns"><button class="btn" data-act="csv-year">📊 Resultados ${y} (Excel)</button><button class="btn" data-act="tp-csv-runners">📊 Corredores</button><button class="btn" data-act="tp-csv-disc">📊 Disciplinas</button></div>
     </section>
@@ -6851,6 +6889,24 @@ const actions = {
   'season-detail-csv'() { download(`monzon-participaciones-${S.year}.csv`, toCsv(seasonDetail(S.year, S.data.races), SEASON_DETAIL_COLUMNS), 'text/csv;charset=utf-8'); },
   'r-filter'(el) { S.rfilter = S.rfilter === el.dataset.f ? 'todos' : el.dataset.f; render(); },
   'r-sort'(el) { S.rsort = el.dataset.s; render(); },
+  async 'gal-zip'(el) {
+    const all = galleryNow(), list = el.dataset.k === 'all' ? all : all.filter((g) => g.key === el.dataset.k);
+    const items = list.flatMap((g) => g.items.map((it, i) => ({ g, it, n: i + 1 })));
+    if (!items.length) return;
+    toast(`Descargando ${items.length} imagen${items.length === 1 ? '' : 'es'}…`);
+    const files = [], used = new Set();
+    for (const x of items) {
+      try {
+        const r = await fetch(galUrl(x.it)); if (!r.ok) continue;
+        let name = `${x.g.date} ${slug(x.g.name) || 'carrera'}/${String(x.n).padStart(2, '0')} ${slug(x.it.label) || 'foto'}.jpg`;
+        while (used.has(name)) name = name.replace(/\.jpg$/, '-2.jpg');
+        used.add(name); files.push([name, new Uint8Array(await r.arrayBuffer())]);
+      } catch { /* una imagen que no se puede bajar no impide el resto */ }
+    }
+    if (!files.length) { toast('No se han podido descargar las imágenes. Prueba otra vez.', true); return; }
+    download(el.dataset.k === 'all' ? `fotos-${S.year}.zip` : `fotos-${slug(list[0].name) || 'carrera'}.zip`, zip(files), 'application/zip');
+    toast(files.length < items.length ? `Descargadas ${files.length} de ${items.length}` : `${files.length} imágenes descargadas`);
+  },
   async 'press-new'() {
     const angle = ($app.querySelector('#press-angle')?.value || '').trim();
     const ok = await run(async () => { await api.requestPressNote(S.year, pressFactsNow(), angle); return true; }, 'Pedida: Claude la está redactando');
