@@ -1816,3 +1816,32 @@ export function aiErrorHint(err) {
   if (/^sin conexión/.test(e)) return 'la base no pudo conectar con Claude: pulsa «Corregir otra vez con Claude»';
   return e;
 }
+
+// ---------- Memoria por sponsor ----------
+/** Nombre de cada patrocinador (la cuenta de Instagram no siempre lo dice). Se puede cambiar en la lista de sponsors (settings.sponsors.names). */
+export const SPONSOR_NAMES = {
+  hinacoinmobiliaria: 'Hinaco Inmobiliaria', huescalamagia: 'Huesca la Magia', pratsadvocats: 'Prats Advocats', logicinca: 'Logicinca', pedal_store_: 'Pedal Store',
+  clinicafuentesyrossellomonzon: 'Clínica Fuentes y Rosselló', renaultmonzon: 'Renault Monzón', superaltoaragon: 'Super Alto Aragón', alumbraenergia: 'Alumbra Energía',
+};
+/** «@Pedal_Store_» → «pedal_store_» (clave para comparar). */
+export const sponsorKey = (handle) => String(handle || '').trim().replace(/^@+/, '').toLowerCase();
+export const sponsorName = (handle, names = {}) => names?.[sponsorKey(handle)] || names?.[handle] || SPONSOR_NAMES[sponsorKey(handle)] || sponsorKey(handle);
+/** ¿Cita el texto a esta cuenta? (la cuenta completa: «@hinaco» no cuenta como «@hinacoinmobiliaria»). */
+const citesHandle = (text, key) => !!key && new RegExp(`(^|[^a-z0-9._])@${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9_])`, 'i').test(String(text || ''));
+/**
+ * Lo que ha tenido un patrocinador en el año. Publicaciones de Instagram (kind «media» de ig_snapshots) que lo citan, en su texto completo
+ * (`tags`, guardado por la captura desde su última versión) o en la primera línea (`title`, de siempre); sin contar dos veces la misma.
+ * Crónicas publicadas con su etiqueta, y cuántas crónicas ha publicado el club (todas llevan al final la imagen de agradecimiento a los patrocinadores).
+ * El alcance se suma publicación a publicación, así que una misma persona puede contar más de una vez.
+ */
+export function sponsorMentions(igRows, chroPosts, handle, from = '', to = '') {
+  const key = sponsorKey(handle), inRange = (d) => d && (!from || d >= from) && (!to || d <= to);
+  const posts = (igRows || []).filter((r) => r.kind === 'media').map((r) => ({ id: r.key, ...(r.data || {}), date: String(r.data?.ts || '').slice(0, 10) }))
+    .filter((p) => inRange(p.date) && ((p.tags || []).map(sponsorKey).includes(key) || citesHandle(p.title, key)))
+    .sort((a, b) => (b.views || 0) - (a.views || 0));
+  const sum = (k) => posts.reduce((n, p) => n + (Number(p[k]) || 0), 0);
+  const pub = (chroPosts || []).filter((p) => p.status === 'publicada' && inRange(String(p.published_at || p.race_date || '').slice(0, 10)));
+  const tagged = pub.filter((p) => citesHandle(p.final_text, key));
+  return { posts, n: posts.length, views: sum('views'), reach: sum('reach'), likes: sum('likes'), comments: sum('comments'), shares: sum('shares'), saves: sum('saves'),
+    chronicles: tagged.length, chroRaces: tagged.map((p) => p.race_name).filter(Boolean), chroPublished: pub.length };
+}

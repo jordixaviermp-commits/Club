@@ -4201,6 +4201,11 @@ a.rc-pub.l.no.tappable { color: var(--warn, #b45309); border-color: color-mix(in
 .cz-st { flex: none; font-style: normal; font-size: var(--fs-1); font-weight: 700; padding: .12rem .5rem; border-radius: 999px; background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); white-space: nowrap; }
 .cz-st.warn { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn-t); }
 
+/* Memoria por sponsor: una por página al imprimir todas */
+.sp-card { display: flex; flex-direction: column; gap: .4rem; }
+.sp-h { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.sp-h > div { display: flex; flex-direction: column; min-width: 0; }
+@media print { .report.sponsor-memo { break-after: page; } .report.sponsor-memo:last-of-type { break-after: auto; } }
 /* Equipo › Plantilla: fichas de filtro en dos filas y franja de estados de cada corredor */
 .rr-kpis8 { grid-template-columns: repeat(4, 1fr); }
 .rr-kpis8 .rr-kpi { min-width: 0; padding-inline: .2rem; }

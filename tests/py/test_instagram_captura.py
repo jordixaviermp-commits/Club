@@ -113,6 +113,13 @@ class Rows(unittest.TestCase):
         self.assertNotIn('visits', r)                                       # los reels no devuelven visitas
         self.assertFalse(any(x['key'] == 'old' for x in rows))               # fuera de los 30 días
 
+    def test_etiquetas_del_texto_completo(self):
+        # los patrocinadores se etiquetan al final del texto: el título (primera línea) no los lleva, las etiquetas sí
+        c = '🏁 Crónica de la carrera\nResultados...\nCon el apoyo de @HinacoInmobiliaria, @pedal_store_ y @clinicafuentesyrossellomonzon.\n@hinacoinmobiliaria'
+        self.assertEqual(ic.tags_of(c), ['clinicafuentesyrossellomonzon', 'hinacoinmobiliaria', 'pedal_store_'])
+        self.assertEqual(ic.tags_of(None), []); self.assertEqual(ic.tags_of('sin etiquetas'), [])
+        self.assertEqual(ic.tags_of('escríbenos a info@club.es'), ['club.es'])   # un correo no es una cuenta, pero el cruce con la lista de sponsors lo descarta
+
     def test_titulo_largo(self):
         t = ic.title_of('a' * 200)
         self.assertEqual(len(t), 90); self.assertTrue(t.endswith('…'))
