@@ -3,7 +3,7 @@
 import { S, esc, icon, ico, runnerHref, parseRoute, go, toast, confirmAction, download, run, api, render, frame, previewBanner, ui } from '../core.js';
 import { todayISO, formatDate } from '../logic.js';
 import { ENLACES_CONTRATO } from '../enlaces.js';
-import { ROPA_LINES, ROPA_GROUPS, ROPA_ICON, CONTRACT_LABEL, CONTRACT_FEE, DEFAULT_SIZES, draftFromOrder, linesFromDraft, draftProblem, orderTotals, clothingSheet, sheetWorkbook, parseSizes, round2 } from '../ropa.js';
+import { feeFor, ROPA_LINES, ROPA_GROUPS, ROPA_ICON, CONTRACT_LABEL, CONTRACT_FEE, DEFAULT_SIZES, draftFromOrder, linesFromDraft, draftProblem, orderTotals, clothingSheet, sheetWorkbook, parseSizes, round2 } from '../ropa.js';
 import { makeXlsx } from '../xlsx.js';
 
 // Lo que sigue en app.js (se enchufa al arrancar):
@@ -11,7 +11,6 @@ const loadKit = () => ui.loadKit();
 
 /** «Mi ropa» dentro de Mi temporada: lo que he pedido (prendas, tallas, lo que queda por pagar), para tenerlo a mano al recoger la ropa. */
 /** Aportación del contrato que va con un pedido de equipo (solo si tiene prendas incluidas). */
-const feeFor = (contract, line, lines) => (line === 'equipo' && lines.some((l) => l.included) ? CONTRACT_FEE[contract] || 0 : 0);
 /** Importes de un pedido: sin aportación, una línea «Total»; con ella, aportación + extras = total (igual en Mi ropa y en Vestuario). */
 function ropaAmountsHtml(fee, amount) {
   if (!fee) return `<p class="mr-big"><span>Total</span><b>${eur2(amount)}</b></p>`;
@@ -294,6 +293,7 @@ export function viewClothingAdmin() {
     <div><b>${eur2(T.amount)}</b><span>importe</span></div><div class="ok"><b>${eur2(T.paid)}</b><span>cobrado</span></div><div class="${T.pending ? 'bad' : ''}"><b>${eur2(T.pending)}</b><span>pendiente</span></div></div>`;
   const tools = `<div class="mr-tools no-print"><button class="btn primary" data-act="ra-pdf">${ico('printer')}PDF</button><button class="btn" data-act="ra-xlsx" data-line="${line}">${ico('download')}Excel</button></div>`;
   const rowsHtml = sh.people.map((p) => `${p.rows.map((x, i) => `<tr${i === 0 ? ' class="mr-first"' : ''}><td>${i === 0 ? `<b>${esc(p.name)}</b>` : ''}</td><td>${esc(x.name)}</td><td class="mr-ref">${esc(x.ref)}</td><td class="c">${esc(x.size)}</td><td class="n">${x.qty}</td><td class="n">${x.included ? '<small>Incluida</small>' : eur2(x.unit_price)}</td><td class="n">${eur2(x.amount)}</td></tr>`).join('')}
+    ${p.fee ? `<tr class="mr-fee"><td></td><td colspan="5">Aportación del contrato <small class="muted">(licencia y equipaciones)</small></td><td class="n">${eur2(p.fee)}</td></tr>` : ''}
     <tr class="mr-subrow"><td colspan="4">Total ${esc(p.name)}${eq && p.contract ? ` <small>· ${esc(CONTRACT_LABEL[p.contract] || '')}</small>` : ''}${p.note ? `<br><small class="mr-note">Nota: ${esc(p.note)}</small>` : ''}</td><td class="n">${p.units}</td><td class="c">${p.amount ? `<button class="mr-pay${p.paid ? ' on' : ''}" data-act="ra-paid" data-id="${esc(p.order_id)}" aria-pressed="${p.paid}" title="${p.paid ? `Pagado${p.paid_on ? ' el ' + esc(formatDate(p.paid_on, false)) : ''}. Toca para desmarcar` : 'Marcar como pagado'}">${p.paid ? '✓ Pagado' : 'Pendiente'}</button>` : '<small>Nada que pagar</small>'}</td><td class="n"><b>${eur2(p.amount)}</b></td></tr>`).join('');
   const detail = sh.people.length ? `<div class="rp-scroll"><table class="rp-table mr-table"><thead><tr><th>Corredor</th><th>Prenda</th><th>Ref.</th><th class="c">Talla</th><th class="n">Uds</th><th class="n">Precio</th><th class="n">Importe</th></tr></thead>
       <tbody>${rowsHtml}</tbody>
