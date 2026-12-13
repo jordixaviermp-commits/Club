@@ -1652,4 +1652,23 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a
 select admin_press_note_collect();
 reset role;
 select pg_temp.check((select ai_state = 'error' and ai_error like 'HTTP 400%credit balance%' and body like 'Titular de la nota%' from press_notes where year = 2031), 'prensa: si falla al volver a redactar, queda el motivo y se conserva el texto anterior');
+
+-- ===== Al publicarse la crónica, la carrera pasa sola a resultados aunque la publique la tarea automática (sin sesión de dirección) =====
+insert into registrations (id, name, date) values ('d9000000-0000-0000-0000-000000000001', 'Cronica Promo', current_date - 1), ('d9000000-0000-0000-0000-000000000002', 'Cronica Incompleta', current_date - 1);
+insert into registration_entries (registration_id, runner_id, self_position, self_general_position, self_time_seconds) values
+  ('d9000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000004', 20, 50, 14880),
+  ('d9000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000004', 3, 7, 3000);
+insert into registration_entries (registration_id, runner_id) values ('d9000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000003');   -- a este todavía le falta el puesto
+insert into chronicle_posts (id, runner_id, race_key, race_name, race_date, body, status) values
+  ('d9100000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000004', to_char(current_date - 1, 'YYYY-MM-DD') || '|cronica promo', 'Cronica Promo', current_date - 1, 'x', 'lista'),
+  ('d9100000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000004', to_char(current_date - 1, 'YYYY-MM-DD') || '|cronica incompleta', 'Cronica Incompleta', current_date - 1, 'x', 'lista');
+select set_config('request.jwt.claim.sub', '', false);   -- sin identificar: así entra la tarea automática
+update chronicle_posts set status = 'publicada' where id in ('d9100000-0000-0000-0000-000000000001', 'd9100000-0000-0000-0000-000000000002');   -- sin sesión de dirección, como la tarea automática
+select pg_temp.check(not exists (select 1 from registrations where name = 'Cronica Promo') and exists (select 1 from races where name = 'Cronica Promo'), 'crónica publicada: la carrera con todos los puestos pasa sola a resultados, sin sesión de dirección');
+select pg_temp.check((select x.position = 20 and x.general_position = 50 and x.time_seconds = 14880 from results x join races r on r.id = x.race_id where r.name = 'Cronica Promo'), 'crónica publicada: conserva puesto, general y tiempo');
+select pg_temp.check(exists (select 1 from registrations where name = 'Cronica Incompleta') and not exists (select 1 from races where name = 'Cronica Incompleta'), 'crónica publicada: si a alguien le falta el puesto, la carrera NO pasa todavía');
+set role anon;
+select pg_temp.expect_fail($q$select promote_registration_internal('d9000000-0000-0000-0000-000000000002')$q$, 'promoción interna: el anónimo no puede llamarla');
+select pg_temp.expect_fail($q$select promote_registration('d9000000-0000-0000-0000-000000000002')$q$, 'promoción: sigue exigiendo ser dirección');
+reset role;
 \echo TODAS LAS PRUEBAS SQL OK
