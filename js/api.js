@@ -840,6 +840,8 @@ export function demoApi(storage = globalThis.localStorage) {
         }).filter(Boolean).sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name)),
         bonus_closed: (() => { const c = (d.settings || []).find((x) => x.key === 'bonus_cierre')?.value?.[new Date().getFullYear()]; // igual que runner_view
           return c ? (c[me.id] || { saldo: 0 }) : null; })(),
+        closings: (() => { const all = (d.settings || []).find((x) => x.key === 'bonus_cierre')?.value || {}; // igual que runner_view
+          const mine = Object.fromEntries(Object.entries(all).filter(([, v]) => v?.[me.id]).map(([y, v]) => [y, v[me.id]])); return Object.keys(mine).length ? mine : null; })(),
         circuits: (d.circuit_podiums || []).filter((c) => c.runner_id === me.id).map(({ runner_id, created_at, ...c }) => c),
         bonus: (() => { // igual que runner_view en la base de datos
           const year = new Date().getFullYear();

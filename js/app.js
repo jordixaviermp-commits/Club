@@ -1525,7 +1525,7 @@ function myRacesCard(d) {
   const sent = pastReg.filter((g) => g.my_result);        // ya puso su puesto: cuenta para el bono aunque la dirección aún no la haya pasado a resultados
   const upcoming = mineReg.filter((g) => g.date >= today && !g.suspended).sort((a, b) => a.date.localeCompare(b.date));
   const cancelled = mineReg.filter((g) => g.suspended).sort((a, b) => a.date.localeCompare(b.date));
-  const years = [...new Set([new Date().getFullYear(), ...results.map((r) => yearOf(r.date))])].sort((a, b) => b - a);
+  const years = [...new Set([new Date().getFullYear(), ...results.map((r) => yearOf(r.date)), ...Object.keys(d.closings || {}).map(Number)])].sort((a, b) => b - a);   // también los años con cierre de cuentas (aunque no corriera)
   if (!years.includes(S.myYear)) S.myYear = years[0];
   const upcomingYear = upcoming.filter((g) => yearOf(g.date) === S.myYear);
   // «Próximas» es de una temporada, salvo el solape de fin de año: las carreras de la temporada siguiente que caen en los próximos 60 días
@@ -1597,6 +1597,8 @@ function myRacesCard(d) {
     ${cancelled.length ? `<a href="#" class="canc-line" data-act="goto-sec" data-to="sec-canc">${ico('ban')}<span><b>${cancelled.length}</b> ${cancelled.length === 1 ? 'carrera suspendida' : 'carreras suspendidas'}</span>${ico('go')}</a>` : ''}
 
   </section>
+
+  ${closingCard(d, S.myYear)}
 
   ${afterRaceCard({ ...ar, peek: todoTxt, heroId: upcoming[0]?.id, hechas })}
 
@@ -1858,6 +1860,28 @@ function bonusTodo(d, year) {
     rows = [...c.pending, ...c.done].map((x) => ({ ...x, res: mineKeys.has(x.key), cro: doneKeys.has(x.key) })).filter((r) => !r.res || !r.cro).sort((a, b) => b.date.localeCompare(a.date));
   }
   return { rows };
+}
+
+/** «Mi temporada»: cierre de cuentas de una temporada cerrada a mano (hoja de la dirección): carreras, bono o penalización, contrato y ropa del año siguiente, y el total. */
+function closingCard(d, year) {
+  const c = d?.closings?.[year];
+  if (!c) return '';
+  const n = (v) => Number(v) || 0, eur2 = (v) => `${n(v).toLocaleString('es-ES', { minimumFractionDigits: n(v) % 1 ? 2 : 0, maximumFractionDigits: 2 })}\u00a0€`;
+  const saldo = n(c.saldo), total = n(c.total), next = year + 1;
+  const row = (label, sub, val, cls = '') => `<li class="${cls}"><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><b>${val}</b></li>`;
+  return `<section class="card cierre-card" id="sec-cierre">
+    <h2 class="sec-h">${ico('money')} Cierre de tu temporada ${year}</h2>
+    <ul class="cierre-rows">
+      ${row('Carreras', `las que contó el club en ${year}`, n(c.carreras))}
+      ${saldo > 0 ? row(`Bonificación ${year}`, 'te la descuenta el club', `−${eur2(saldo)}`, 'good')
+        : saldo < 0 ? row(`Penalización ${year}`, 'no llegaste al mínimo de carreras', `+${eur2(-saldo)}`, 'bad')
+        : row(`Bonificación ${year}`, 'sin bono ni penalización', eur2(0))}
+      ${row(`Aportación del contrato ${next}`, n(c.contrato) ? 'licencia y equipaciones' : 'tu contrato no lleva aportación', eur2(c.contrato))}
+      ${row(`Ropa extra de equipo ${next}`, n(c.ropa) ? 'lo que pediste de más' : 'no pediste de más', eur2(c.ropa))}
+    </ul>
+    <p class="cierre-total ${total < 0 ? 'good' : ''}"><span>${total < 0 ? 'El club te devuelve' : 'Total a pagar'}</span><b>${eur2(Math.abs(total))}</b></p>
+    <p class="hint">Cuentas de la hoja de cierre de la dirección. Si ya lo tienes saldado, no tienes que hacer nada.</p>
+  </section>`;
 }
 
 function runnerBonusCard(d) {
