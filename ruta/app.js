@@ -64,15 +64,15 @@ const S = {
   carry: { bid: { n: 2, g: 0 }, gel: { n: 0, g: 25 }, bar: { n: 0, g: 30 } },
   exp: { wps: true, climbs: false, tomas: false, times: false, fuentes: true }, cursorD: null,
   charts: ['viento', 'temp', 'lluvia', 'humedad', 'uv'], bgProfile: true, tCursor: null,
-  profAxis: 'km', showFont: true, windAnim: false, open: {}, cb: (() => { try { return localStorage.getItem('ruta-daltonismo') === '1'; } catch { return false; } })(),
+  profAxis: 'km', showFont: true, showKm: false, windAnim: false, open: {}, cb: (() => { try { return localStorage.getItem('ruta-daltonismo') === '1'; } catch { return false; } })(),
 };
 let meMarker = null;
-let map = null, mapLayer = null, arrowLayer = null, cursorMarker = null, fitted = false;
+let map = null, mapLayer = null, arrowLayer = null, kmLayer = null, cursorMarker = null, fitted = false;
 
 function saveLast() {
   if (!S.id) return;
   store.set(K_LAST, { id: S.id, start: S.start, pace: S.pace, eleSrc: S.eleSrc, stage: S.stage, range: S.range, climbView: S.climbView, profColor: S.profColor, reversed: S.reversed, wps: S.wps,
-    gph: S.gph, every: S.every, feeding: S.feeding, view: S.view, mode: S.mode, charts: S.charts, bgProfile: S.bgProfile, profAxis: S.profAxis, showFont: S.showFont, windAnim: S.windAnim, open: S.open, feedMode: S.feedMode, custom: S.custom, carry: S.carry });
+    gph: S.gph, every: S.every, feeding: S.feeding, view: S.view, mode: S.mode, charts: S.charts, bgProfile: S.bgProfile, profAxis: S.profAxis, showFont: S.showFont, showKm: S.showKm, windAnim: S.windAnim, open: S.open, feedMode: S.feedMode, custom: S.custom, carry: S.carry });
 }
 function saveRecent(id, name, pts, dem = null) {
   let list = store.get(K_REC, []).filter((r) => r.id !== id);
@@ -164,6 +164,39 @@ async function fetchDem() {
   build(); update(); fetchWeather();
 }
 
+// ---------- Consultas a OpenStreetMap (Overpass) ----------
+// Servidores públicos de Overpass, por orden. Si uno falla o está ocupado se prueba el siguiente.
+const OVERPASS = [
+  ['principal', 'https://overpass-api.de/api/interpreter'],
+  ['private.coffee', 'https://overpass.private.coffee/api/interpreter'],
+  ['mail.ru', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'],
+];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/**
+ * Hace la consulta probando los servidores por orden (con un reintento tras unos segundos si dicen que
+ * están ocupados). Devuelve { json } o { error } con lo que ha dicho cada servidor, para enseñarlo tal cual.
+ */
+async function overpass(query, timeoutMs = 75000) {
+  const body = `data=${encodeURIComponent(query)}`, why = [];
+  for (const [name, url] of OVERPASS) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), timeoutMs);
+      let r;
+      try {
+        const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body, signal: ctl.signal });
+        r = R.readOverpass(res.status, await res.text());
+      } catch (e) {
+        r = { error: e.name === 'AbortError' ? 'no ha contestado a tiempo' : 'no se ha podido conectar (sin cobertura o bloqueado)', retry: false };
+      } finally { clearTimeout(timer); }
+      if (r.json) return { json: r.json };
+      if (attempt === 0 && r.retry) { await sleep(4000); continue; }
+      why.push(`${name}: ${r.error}`);
+      break;
+    }
+  }
+  return { error: why.join('; ') };
+}
+
 /** Fuentes de agua de OpenStreetMap a menos de 500 m (se guardan por ruta; «Buscar las más recientes» las vuelve a pedir). */
 const K_FONT = 'ruta-fuentes';
 async function fetchFountains(force = false) {
@@ -171,17 +204,9 @@ async function fetchFountains(force = false) {
   const cache = store.get(K_FONT, {});
   if (!force && cache[S.id]) { S.fountains = cache[S.id]; return; }
   S.fLoading = true; S.fErr = ''; renderFountains();
-  const body = `data=${encodeURIComponent(R.fountainsQuery(S.full.points))}`;
-  let json = null, err = '';
-  for (const url of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
-    try {
-      const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body });
-      if (!res.ok) throw new Error(`Error ${res.status}`);
-      json = await res.json(); break;
-    } catch (e) { err = e.message; }
-  }
+  const { json, error } = await overpass(R.fountainsQuery(S.full.points));
   S.fLoading = false;
-  if (!json) { S.fErr = `No se han podido buscar las fuentes (${err}). OpenStreetMap a veces va saturado: prueba en un rato.`; return renderFountains(); }
+  if (!json) { S.fErr = `No se han podido buscar las fuentes en OpenStreetMap. ${error}.`; return renderFountains(); }
   const elements = (json.elements || []).map((e) => ({ type: 'node', id: e.id, lat: e.lat, lon: e.lon, tags: e.tags }));
   S.fountains = { at: Date.now(), elements };
   const all = { ...cache, [S.id]: S.fountains };
@@ -199,24 +224,26 @@ async function fetchSurface(force = false) {
   if (!force && cache[surfKey()]) { S.surf = cache[surfKey()]; return update(); }
   const key = surfKey(), P = S.full.points, chunks = R.surfaceChunks(P);
   S.sLoading = true; S.sErr = ''; S.surf = { at: Date.now(), segs: [] };
+  const failed = []; let lastErr = '';
   for (let k = 0; k < chunks.length; k++) {
     if (key !== surfKey()) { S.sLoading = false; return; } // se ha cambiado de ruta o de sentido
     S.sProg = `Buscando en OpenStreetMap qué es carretera, pista o sendero (unos 30 a 45 segundos por cada 30 km). Van ${k + 1} de ${chunks.length} trozo${chunks.length > 1 ? 's' : ''} de unos ${Math.round((chunks[0][1] - chunks[0][0]) / 1000)} km.`;
     surfStatus();
-    const [d0, d1] = chunks[k], body = `data=${encodeURIComponent(R.surfaceQuery(P, d0, d1))}`;
-    let json = null, err = '';
-    for (const url of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
-      try {
-        const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body });
-        if (!res.ok) throw new Error(`Error ${res.status}`);
-        json = await res.json(); break;
-      } catch (e) { err = e.message; }
-    }
-    if (!json) { S.sLoading = false; S.sProg = ''; S.sErr = `No se ha podido saber la superficie (${err}). OpenStreetMap a veces va saturado: prueba en un rato.`; return update(); }
-    S.surf.segs.push(...R.matchSurface(P, json.elements || [], d0, d1));
+    const [d0, d1] = chunks[k];
+    if (k) await sleep(1500); // sin prisa entre trozos: los servidores públicos limitan las consultas seguidas
+    const { json, error } = await overpass(R.surfaceQuery(P, d0, d1));
+    if (!json) {
+      // ese trozo queda «sin datos», pero se sigue con los demás
+      S.surf.segs.push({ d0, d1, cls: '' });
+      failed.push(`km ${Math.round(d0 / 1000)}-${Math.round(d1 / 1000)}`); lastErr = error;
+    } else S.surf.segs.push(...R.matchSurface(P, json.elements || [], d0, d1));
     if (S.mode === 'superficie' || k === chunks.length - 1) update();
   }
   S.sLoading = false; S.sProg = '';
+  if (failed.length) {
+    S.sErr = `No se ha podido saber la superficie ${failed.length === chunks.length ? 'de ninguna parte de la ruta' : `de ${failed.join(', ')}`}. ${lastErr}.`;
+    return update(); // no se guarda: al reintentar se vuelve a pedir
+  }
   const all = { ...cache, [key]: S.surf }, keys = Object.keys(all);
   while (keys.length > 10) delete all[keys.shift()];
   store.set(K_SURF, all);
@@ -350,7 +377,7 @@ function openRoute(name, points, settings = null) {
   const id = settings?.id || `r${Date.now().toString(36)}`;
   Object.assign(S, { id, name, raw: pts, dem: settings?.dem || null, eleSrc: 'file', demErr: '', fountains: null, fErr: '', surf: null, sErr: '', sProg: '', reversed: false, range: null, stage: 'setup', wps: [], feeding: false, custom: null, wx: null, wxKey: '', wxErr: '', cursorD: null, tCursor: null });
   if (settings) {
-    for (const k of ['start', 'pace', 'eleSrc', 'stage', 'range', 'climbView', 'profColor', 'reversed', 'wps', 'gph', 'every', 'feeding', 'view', 'mode', 'charts', 'bgProfile', 'profAxis', 'showFont', 'windAnim', 'open', 'feedMode', 'custom', 'carry']) if (settings[k] !== undefined) S[k] = settings[k];
+    for (const k of ['start', 'pace', 'eleSrc', 'stage', 'range', 'climbView', 'profColor', 'reversed', 'wps', 'gph', 'every', 'feeding', 'view', 'mode', 'charts', 'bgProfile', 'profAxis', 'showFont', 'showKm', 'windAnim', 'open', 'feedMode', 'custom', 'carry']) if (settings[k] !== undefined) S[k] = settings[k];
     if (settings.flat && !settings.pace) S.pace = { ...S.pace, kmh: settings.flat }; // ajustes guardados por la versión anterior
     if (S.start < Date.now() - 3600000) { const d = new Date(S.start); const n = new Date(defaultStart()); n.setHours(d.getHours(), d.getMinutes()); S.start = n.getTime(); }
   }
@@ -554,13 +581,15 @@ function initMap() {
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(map);
   mapLayer = L.layerGroup().addTo(map);
   arrowLayer = L.layerGroup().addTo(map);
-  map.on('zoomend', drawArrows);
+  kmLayer = L.layerGroup().addTo(map);
+  map.on('zoomend', () => { drawArrows(); drawKm(); });
   // botones del mapa: pantalla completa, fuentes y dónde estoy
   const Tools = L.Control.extend({ options: { position: 'topleft' }, onAdd() {
     const box = L.DomUtil.create('div', 'leaflet-bar maptools');
     box.innerHTML = `<a href="#" role="button" data-act="map-full" title="Pantalla completa" aria-label="Mapa a pantalla completa">⛶</a>
       <a href="#" role="button" data-act="map-font" title="Fuentes" aria-label="Mostrar u ocultar las fuentes" class="${S.showFont ? 'on' : ''}">💧</a>
-      <a href="#" role="button" data-act="map-me" title="Dónde estoy" aria-label="Dónde estoy">⌖</a>`;
+      <a href="#" role="button" data-act="map-me" title="Dónde estoy" aria-label="Dónde estoy">⌖</a>
+      <a href="#" role="button" data-act="map-km" title="Kilómetros y sentido" aria-label="Mostrar u ocultar los kilómetros y el sentido de la ruta" class="kmbtn ${S.showKm ? 'on' : ''}">km</a>`;
     L.DomEvent.disableClickPropagation(box);
     return box;
   } });
@@ -666,6 +695,7 @@ function drawMap() {
     for (let k = 0; k < cuts.length - 1; k++) piece(cuts[k], cuts[k + 1], S.mode === 'superficie' ? '#c7cdd3' : segColor(S.along?.[k]));
   }
   drawArrows();
+  drawKm();
   shown().forEach((c) => {
     const p = R.pointAt(P, c.start), k = catOf(c);
     L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', iconSize: [24, 24], html: `<div class="cnum" style="background:${catColor(c)};color:${catInk(c)}">${climbNo(c)}</div>` }) })
@@ -862,6 +892,43 @@ function profilePick(ev) {
  * pantalla (al alejar el mapa se omiten; al acercarlo salen más). Tocar una abre su viento y marca
  * ese punto en el perfil y en las gráficas.
  */
+/**
+ * Kilómetros sobre el recorrido (y una flechita con el sentido de la marcha entre cada dos). La
+ * separación se adapta al zoom (1, 2, 5, 10, 20 o 50 km) para que no se pisen. Tocar uno marca ese
+ * punto en el perfil y deja añadir un waypoint justo ahí.
+ */
+function drawKm() {
+  if (!kmLayer) return;
+  kmLayer.clearLayers();
+  if (!S.showKm || !S.track || !map?._loaded) return;
+  const P = S.track.points, total = S.track.distance, off = S.range ? S.range[0] : 0;
+  const a = map.latLngToLayerPoint([P[0].lat, P[0].lon]);
+  // píxeles por km aproximados en este zoom
+  const pk = R.pointAt(P, Math.min(total, 1000)), b = map.latLngToLayerPoint([pk.lat, pk.lon]);
+  const pxPerKm = Math.max(1e-3, a.distanceTo(b) / (Math.min(total, 1000) / 1000));
+  const step = [1, 2, 5, 10, 20, 50].find((k) => k * pxPerKm >= 46) || 50;
+  const first = Math.ceil(off / 1000 / step) * step * 1000 - off;
+  const placed = [];
+  for (let d = first; d <= total + 1; d += step * 1000) {
+    const p = R.pointAt(P, Math.min(d, total)), kmLabel = Math.round((d + off) / 1000);
+    // la etiqueta va a la derecha del sentido de la marcha: en una ida y vuelta, la ida queda a un lado y la vuelta al otro
+    const hd = (R.headingAt(P, Math.min(d, total), 200) * Math.PI) / 180, dx = Math.cos(hd) * 17, dy = Math.sin(hd) * 17;
+    const c = map.latLngToLayerPoint([p.lat, p.lon]).add([dx, dy]);
+    if (placed.some((q) => q.distanceTo(c) < 24)) continue;
+    placed.push(c);
+    L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', iconSize: [30, 20], iconAnchor: [15 - dx, 10 - dy], html: `<div class="kmmark">${kmLabel}</div>` }), zIndexOffset: 300, keyboard: false })
+      .on('click', () => focusAt(Math.min(d, total)))
+      .bindPopup(() => `<div class="wpop"><b>km ${km(d + off)} · ${hm(at(Math.min(d, total)))}</b><br>Elevación ${int(p.es)} m<br><button class="linkbtn" data-act="wp-here" data-d="${Math.min(d, total)}">+ Añadir waypoint aquí</button></div>`)
+      .addTo(kmLayer);
+    // flechita del sentido, a mitad de camino hasta el siguiente km marcado
+    const dm = d + (step * 1000) / 2;
+    if (dm < total) {
+      const q = R.pointAt(P, dm), h = R.headingAt(P, dm, Math.min(300, step * 250));
+      L.marker([q.lat, q.lon], { interactive: false, keyboard: false, icon: L.divIcon({ className: '', iconSize: [16, 16], iconAnchor: [8, 8], html: `<div class="kmdir" style="transform:rotate(${h}deg)">▲</div>` }) }).addTo(kmLayer);
+    }
+  }
+}
+
 function drawArrows() {
   if (!arrowLayer) return;
   arrowLayer.clearLayers();
@@ -1352,6 +1419,8 @@ document.addEventListener('click', async (e) => {
   else if (act === 'prof-axis') { S.profAxis = S.profAxis === 'km' ? 'horas' : 'km'; b.textContent = S.profAxis === 'km' ? 'Ver por horas' : 'Ver por km'; saveLast(); renderProfile(); }
   else if (act === 'prof-full') toggleProfFull();
   else if (act === 'map-full') { e.preventDefault(); document.getElementById('mapwrap').classList.toggle('full'); document.body.classList.toggle('noscroll'); setTimeout(() => map.invalidateSize(), 50); }
+  else if (act === 'map-km') { e.preventDefault(); S.showKm = !S.showKm; b.classList.toggle('on', S.showKm); saveLast(); drawKm(); if (S.showKm) toast('Toca un kilómetro para verlo en el perfil o poner un waypoint'); }
+  else if (act === 'wp-here') { map?.closePopup(); wpDialog(+b.dataset.d); }
   else if (act === 'map-font') { e.preventDefault(); S.showFont = !S.showFont; b.classList.toggle('on', S.showFont); const c = document.getElementById('showfont'); if (c) c.checked = S.showFont; saveLast(); drawMap(); renderProfile(); }
   else if (act === 'map-me') { e.preventDefault(); map.locate({ enableHighAccuracy: true, timeout: 10000 }); }
   else if (act === 'climb-go') { S.climbSel = +b.dataset.i; renderClimbs(); focusAt(+b.dataset.d); document.querySelector('.climbcard')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }

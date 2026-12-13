@@ -270,22 +270,25 @@ export function applyDem(points, samples, elevs) {
 
 // ---------- Fuentes de agua (OpenStreetMap, Overpass) ----------
 /**
- * Consulta de Overpass: fuentes de agua potable a menos de `radius` m de la ruta (la ruta va como
- * una línea de hasta `max` puntos). Incluye fuentes, grifos y manantiales marcados como potables.
+ * Consulta de Overpass para las fuentes de agua potable cerca de la ruta: por rectángulos que cubren la
+ * ruta en trozos de unos 40 km (más un margen de ~600 m), buscando por etiqueta, que es lo más rápido para
+ * el servidor. Las que quedan a más de `radius` m las quita después parseFountains. Incluye fuentes,
+ * grifos y manantiales marcados como potables.
  */
-export function fountainsQuery(points, { radius = 500, max = 300 } = {}) {
-  const total = points[points.length - 1].d;
-  const n = Math.min(max, Math.max(2, Math.ceil(total / 200)));
-  const line = [];
-  for (let k = 0; k < n; k++) { const p = pointAt(points, (k / (n - 1)) * total); line.push(`${p.lat.toFixed(5)},${p.lon.toFixed(5)}`); }
-  const a = `around:${radius},${line.join(',')}`;
-  return `[out:json][timeout:90];(
-node(${a})["amenity"="drinking_water"]["access"!="private"];
-node(${a})["amenity"="fountain"]["drinking_water"="yes"];
-node(${a})["man_made"="water_tap"]["drinking_water"!="no"];
-node(${a})["natural"="spring"]["drinking_water"="yes"];
-node(${a})["amenity"="water_point"];
-);out body;`;
+export function fountainsQuery(points, { chunk = 40000 } = {}) {
+  const total = points[points.length - 1].d, boxes = [];
+  for (let d0 = 0; d0 < total; d0 += chunk) {
+    let s = 90, w = 180, n = -90, e = -180;
+    for (let d = d0; d <= Math.min(total, d0 + chunk); d += 200) {
+      const p = pointAt(points, d);
+      s = Math.min(s, p.lat); n = Math.max(n, p.lat); w = Math.min(w, p.lon); e = Math.max(e, p.lon);
+    }
+    const mLat = 0.006, mLon = 0.006 / Math.max(0.2, Math.cos(rad((s + n) / 2)));
+    boxes.push(`${(s - mLat).toFixed(4)},${(w - mLon).toFixed(4)},${(n + mLat).toFixed(4)},${(e + mLon).toFixed(4)}`);
+  }
+  const tags = ['["amenity"="drinking_water"]["access"!="private"]', '["amenity"="fountain"]["drinking_water"="yes"]',
+    '["man_made"="water_tap"]["drinking_water"!="no"]', '["natural"="spring"]["drinking_water"="yes"]', '["amenity"="water_point"]'];
+  return `[out:json][timeout:60];(\n${boxes.flatMap((b) => tags.map((t) => `node${t}(${b});`)).join('\n')}\n);out body;`;
 }
 /** Fuentes de la respuesta de Overpass que quedan a menos de `radius` m: con su km de ruta y lo que hay que desviarse. */
 export function parseFountains(json, points, { radius = 500 } = {}) {
@@ -340,9 +343,32 @@ export function surfaceChunks(points, size = 30000) {
 }
 /** Consulta de Overpass: los caminos a menos de 20 m de la ruta entre d0 y d1, con su forma. */
 export function surfaceQuery(points, d0, d1) {
-  const n = Math.min(400, Math.max(2, Math.ceil((d1 - d0) / 100) + 1)), line = [];
+  // un punto cada ~120 m (como mucho 300): la consulta es más ligera y el margen de 30 m cubre las curvas
+  const n = Math.min(300, Math.max(2, Math.ceil((d1 - d0) / 120) + 1)), line = [];
   for (let k = 0; k < n; k++) { const p = pointAt(points, d0 + ((d1 - d0) * k) / (n - 1)); line.push(`${p.lat.toFixed(5)},${p.lon.toFixed(5)}`); }
-  return `[out:json][timeout:120];way(around:20,${line.join(',')})["highway"];out tags geom;`;
+  return `[out:json][timeout:90];way["highway"](around:30,${line.join(',')});out tags geom;`;
+}
+
+/**
+ * Lee la respuesta de Overpass: devuelve { json } si son datos válidos, o { error, retry } con la causa en
+ * palabras (servidor ocupado, consulta demasiado larga o respuesta que no son datos) y si vale la pena
+ * volver a intentarlo en unos segundos.
+ */
+export function readOverpass(status, text) {
+  if (status === 429) return { error: 'el servidor está ocupado (demasiadas consultas)', retry: true };
+  if (status === 504 || status === 502 || status === 503) return { error: `el servidor no ha podido atender la consulta (${status})`, retry: true };
+  if (status >= 400) return { error: `el servidor ha respondido con un error (${status})`, retry: false };
+  let json;
+  try { json = JSON.parse(text); } catch {
+    const t = String(text || '').trim();
+    if (/rate_limited|too many requests/i.test(t)) return { error: 'el servidor está ocupado (demasiadas consultas)', retry: true };
+    if (/timeout|timed out/i.test(t)) return { error: 'la consulta ha tardado demasiado', retry: true };
+    return { error: `la respuesta no son datos (empieza por «${t.slice(0, 40).replace(/\s+/g, ' ')}»)`, retry: false };
+  }
+  if (json && typeof json.remark === 'string' && /runtime error|timed out|out of memory/i.test(json.remark)) {
+    return { error: /timed out/i.test(json.remark) ? 'la consulta ha tardado demasiado' : 'el servidor no ha podido terminar la consulta', retry: true };
+  }
+  return { json };
 }
 /**
  * Firme a lo largo de la ruta entre d0 y d1: cada `step` m se busca el camino más cercano (a menos de
