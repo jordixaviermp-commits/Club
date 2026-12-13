@@ -476,6 +476,8 @@ alter table public.change_log enable row level security;  -- permisos: ver «Seg
 -- Ajustes del club (p. ej. los bonos por temporada). Solo los ve y cambia la dirección.
 --   key 'bonus' → {"2026": {"tiers":[{"races":12,"amount":150},…], "minimum":12,
 --                           "penalty":{"renovado":100,"nuevo":175}, "nuevos":[<runner_id>,…]}}
+--   key 'bonus_cierre' → {"2026": {<runner_id>: {"carreras": 12, "saldo": 50}, …}}: temporada cerrada a mano
+--                           (saldo + = el club paga la bonificación, − = el corredor paga la penalización; no se recalcula).
 create table if not exists public.settings (
   key   text primary key,
   value jsonb not null
@@ -1059,6 +1061,9 @@ begin
   return jsonb_build_object(
     'me', jsonb_build_object('id', me.id, 'name', me.name, 'category', me.category, 'medical_year', me.medical_year),
     'today', current_date,
+    -- Temporada cerrada a mano (ajuste «bonus_cierre», p. ej. 2026): solo SU saldo fijado; null si el año no está cerrado.
+    'bonus_closed', (select case when value ? v_year::text then coalesce(value -> v_year::text -> me.id::text, '{"saldo": 0}'::jsonb) end
+                       from settings where key = 'bonus_cierre'),
     -- Su bono de la temporada: solo lo suyo (sin la lista de quién es nuevo).
     -- Cada día de competición cuenta como una carrera (una de 3 días = 3).
     'bonus', jsonb_build_object(

@@ -838,6 +838,8 @@ export function demoApi(storage = globalThis.localStorage) {
             category: x.category, position: x.position,
             podium_type: x.podium_type, stage_positions: x.stage_positions || null, time_seconds: x.time_seconds || null, general_position: x.general_position || null, self_reported: !!x.self_reported, dnf: !!x.dnf };
         }).filter(Boolean).sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name)),
+        bonus_closed: (() => { const c = (d.settings || []).find((x) => x.key === 'bonus_cierre')?.value?.[new Date().getFullYear()]; // igual que runner_view
+          return c ? (c[me.id] || { saldo: 0 }) : null; })(),
         circuits: (d.circuit_podiums || []).filter((c) => c.runner_id === me.id).map(({ runner_id, created_at, ...c }) => c),
         bonus: (() => { // igual que runner_view en la base de datos
           const year = new Date().getFullYear();
