@@ -3100,6 +3100,13 @@ async function loadChroPosts(force = false) {
   if (S.session?.isAdmin && S.data && !searchActive()) render();   // Redes, Hoy y Crónicas dependen de qué crónicas están publicadas
 }
 const chroPending = () => (S.chroPosts?.rows || []).filter((p) => p.status === 'enviada').length;
+/** Inscritos de la carrera de una crónica que aún no han puesto su resultado (puesto o «no terminó»). Vacío = completa, o la carrera ya está en «Carreras hechas».
+ *  Hasta que estén todos, la crónica no se redacta ni se aprueba: saldría incompleta y desfasada. La base de datos aplica la misma regla. */
+const chroMissing = (p) => {
+  const g = (S.data?.registrations || []).find((x) => !x.suspended && postKey(x) === p.race_key);
+  if (!g) return [];
+  return (g.entries || []).filter((e) => !e.self_position && !e.self_dnf).map((e) => runnerById(e.runner_id)?.name).filter(Boolean).sort((x, y) => x.localeCompare(y, 'es'));
+};
 const sponsorHandles = () => (S.data?.settings?.sponsors?.handles || []).filter(Boolean);
 const normHandle = (h) => { const t = String(h || '').trim().replace(/^@+/, '').replace(/[^\w.]/g, ''); return t ? '@' + t : ''; };
 
@@ -3156,8 +3163,10 @@ async function openChroPost(id) {
   const canShareFiles = !!(navigator.share && navigator.canShare?.({ files: [new File([new Blob(['x'])], 'a.jpg', { type: 'image/jpeg' })] }));
   // la ventana va en el orden en que se revisa una crónica: 01 lo que escribió → 02 el post que saldrá → 03 las fotos → aprobar. Lo que se usa poco va plegado.
   const author = runnerById(p.runner_id)?.name || 'Corredor', first = author.split(' ')[0];
+  const miss = p.status === 'publicada' ? [] : chroMissing(p);
   const st = (() => {   // un solo aviso de estado (antes eran tres sueltos)
     if (done) return ['ok', 'Publicada en redes.'];
+    if (miss.length) return ['bad', `<b>Faltan los resultados de ${esc(miss.join(', '))}.</b> Hasta que estén todos, Claude no la redacta y no se puede aprobar: saldría incompleta. Puedes ponerlos tú en Redes › Panel (desplegable «Resultados») o quitar de la carrera a quien no ha corrido.`];
     if (p.ig_state === 'publicando') return ['wait', 'Se está publicando en Instagram ahora mismo…'];
     if (p.ig_state === 'error') return ['bad', `No se pudo publicar sola en Instagram: ${esc(p.ig_error || 'error desconocido')}. Corrígelo y pulsa otra vez «Aprobar y publicar».`];
     if (p.status === 'lista') return ['ok', '<b>Aprobada.</b> Sale sola en Instagram en menos de 2 horas (entre las 9 y las 23). Si cambias algo, pulsa otra vez «Aprobar y publicar».'];
@@ -3188,7 +3197,7 @@ async function openChroPost(id) {
     <section class="cr-step"><h3><span class="cr-n">03</span>${done ? 'Fotos publicadas' : `Fotos del carrusel <small class="muted">(${photos.length} + cierre de patrocinadores)</small>`}</h3>
       ${done ? (pubPics || '<p class="muted small">Fotos ya borradas del servidor.</p>') : `<div class="chro-photos chro-car">${photos.map((x, i) => `<figure><span class="chro-n">${i + 1}</span><img src="${esc(x.data)}" alt="Foto ${i + 1}"></figure>`).join('')}
         <figure class="chro-close"><span class="chro-n">${photos.length + 1}</span><img src="${SPONSOR_CLOSE}" alt="Cierre de patrocinadores" loading="lazy"></figure></div>`}</section>
-    ${done ? '' : `<div class="cr-actions"><button type="button" class="btn primary block" data-cro="save">Aprobar y publicar</button>
+    ${done ? '' : `<div class="cr-actions"><button type="button" class="btn primary block" data-cro="save"${miss.length ? ' disabled title="Faltan resultados: no se puede aprobar todavía"' : ''}>Aprobar y publicar</button>
       <button type="button" class="btn block" data-cro="draft">${p.status === 'lista' ? 'Retirar y guardar sin publicar' : 'Guardar sin publicar'}</button>
       <p class="muted small">${p.status === 'lista' ? 'Si la retiras, no sale nada.' : '«Aprobar» la deja programada: sale sola en Instagram con las fotos, el cierre de patrocinadores y las etiquetas. «Guardar» solo guarda el texto.'}</p></div>`}
     <details class="cr-det"><summary>Más opciones${ico('chevd', 'tag-chev')}</summary>
@@ -3261,6 +3270,7 @@ async function openChroPost(id) {
     }
     else if (b.dataset.cro === 'save') {
       const t = withTags(), nf = photos.length;
+      if (miss.length) { toast(`Faltan los resultados de ${miss.join(', ')}: no se puede aprobar todavía`, true); return; }
       if (!final()) { toast('Falta el texto final'); return; }
       if (!nf) { toast('Necesita al menos una foto para Instagram. Si la publicas a mano, usa «Ya la publiqué a mano».'); return; }
       if (t.length > 2200) { toast(`El texto con las etiquetas tiene ${t.length} caracteres e Instagram admite 2200: acórtalo`); return; }
@@ -3634,7 +3644,7 @@ const chronOpts = () => {
   for (const x of S.data.chronicles) (done.get(x.race_key) || done.set(x.race_key, new Set()).get(x.race_key)).add(x.runner_id);
   const published = new Set((S.chroPosts?.rows || []).filter((p) => p.status === 'publicada').map((p) => p.race_key));   // crónicas ya publicadas en Instagram
   const review = new Map();   // carrera → crónicas enviadas o aprobadas que aún no han salido
-  for (const p of S.chroPosts?.rows || []) if (p.status === 'enviada' || p.status === 'lista') (review.get(p.race_key) || review.set(p.race_key, []).get(p.race_key)).push({ id: p.id, name: runnerById(p.runner_id)?.name || 'un corredor', status: p.status });
+  for (const p of S.chroPosts?.rows || []) if (p.status === 'enviada' || p.status === 'lista') (review.get(p.race_key) || review.set(p.race_key, []).get(p.race_key)).push({ id: p.id, name: runnerById(p.runner_id)?.name || 'un corredor', status: p.status, missing: p.status === 'enviada' ? chroMissing(p) : [] });
   return { done, published, review, nameOf: (id) => runnerById(id)?.name };
 };
 const netBoard = (opts) => socialBoard(S.data.races, S.data.registrations, postedSet(), todayISO(), S.stories?.byKey ? S.stories : null, { chron: chronOpts(), ...(opts || {}) });

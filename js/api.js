@@ -20,6 +20,7 @@ export function friendlyError(e) {
   if (/puesto_no_valido/.test(msg)) return 'Pon un puesto válido (1, 2, 3…).';
   if (/tiempo_no_valido/.test(msg)) return 'Pon un tiempo válido, por ejemplo 2:05:30 (horas:minutos:segundos).';
   if (/PGRST202|runner_report_result/.test(msg) && /tiempo|schema cache|Could not find/i.test(msg)) return 'Para guardar el tiempo falta activarlo en la base de datos. Avisa a la dirección (o guarda el resultado sin tiempo).';
+  if (/faltan_resultados/.test(msg)) return `Aún faltan los resultados de ${(/faltan_resultados: ?([^\n"]*)/.exec(msg)?.[1] || 'algún inscrito').trim()}. Hasta que estén todos no se puede aprobar la crónica.`;
   if (/carrera_suspendida/.test(msg)) return 'Esta carrera se ha suspendido: no se puede poner resultado ni pasarla a resultados.';
   if (/con_resultados/.test(msg)) return 'No puedes borrarla: ya hay un resultado puesto. Si hay un error, díselo a la dirección del club.';
   if (/otros_apuntados/.test(msg)) return 'No puedes borrarla: hay más compañeros apuntados. Pídeselo a la dirección del club.';
