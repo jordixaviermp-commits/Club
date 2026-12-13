@@ -4206,3 +4206,26 @@ a.rc-pub.l.no.tappable { color: var(--warn, #b45309); border-color: color-mix(in
 .sp-h { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
 .sp-h > div { display: flex; flex-direction: column; min-width: 0; }
 @media print { .report.sponsor-memo { break-after: page; } .report.sponsor-memo:last-of-type { break-after: auto; } }
+/* Equipo › Plantilla: fichas de filtro en dos filas y franja de estados de cada corredor */
+.rr-kpis8 { grid-template-columns: repeat(4, 1fr); }
+.rr-kpis8 .rr-kpi { min-width: 0; padding-inline: .2rem; }
+.rr-kpis8 .rr-kpi span { font-size: var(--fs-1); line-height: 1.15; overflow-wrap: anywhere; }
+.rr-st { display: flex; flex-wrap: wrap; gap: .3rem; margin: .3rem 0 0; }
+.rr-chip { font: inherit; font-size: var(--fs-1); font-weight: 600; line-height: 1.1; padding: .25rem .5rem; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--muted); cursor: pointer; min-height: 28px; }
+.rr-chip.static { cursor: default; }
+.rr-chip.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, var(--line)); background: color-mix(in srgb, var(--ok) 9%, var(--card)); }
+.rr-chip.warn { color: var(--warn-t); border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); background: color-mix(in srgb, var(--warn) 12%, var(--card)); }
+.rr-chip.bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, var(--line)); background: color-mix(in srgb, var(--bad) 9%, var(--card)); }
+.rr-chip.on { box-shadow: 0 0 0 2px color-mix(in srgb, var(--sec, var(--bad)) 40%, transparent); }
+.rr-det { display: flex; flex-direction: column; gap: .5rem; padding: .6rem .7rem; margin: .35rem 0; border-radius: var(--r-md); background: color-mix(in srgb, var(--line) 35%, var(--card)); }
+.rr-ord { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
+.rr-det label { display: flex; flex-direction: column; gap: .25rem; font-size: var(--fs-2); }
+.roster li > .rr-st { flex: 1 1 100%; flex-direction: row; flex-wrap: wrap; align-items: center; }
+.roster li > .rr-det { flex: 1 1 100%; }
+.roster li > .rr-st .rr-chip { flex: 0 0 auto; }
+
+/* una sola línea: barra de carreras con su texto al lado (así la franja de estados no hace más alto cada corredor) */
+.roster li.rr2 > div.rr-bono { flex-direction: row; align-items: center; gap: .6rem; }
+.roster li.rr2 > div.rr-bono .rp-bar { flex: 1; min-width: 0; }
+.roster li.rr2 > div.rr-bono small { flex: none; white-space: nowrap; }
+.roster li.rr2 > .rr-st { margin-left: 3.05rem; }

@@ -940,3 +940,12 @@ test('memoria por sponsor: publicaciones y crónicas que citan a cada patrocinad
   assert.equal(sponsorName('@pedal_store_', { pedal_store_: 'Pedal Store Monzón' }), 'Pedal Store Monzón');
   assert.equal(sponsorName('@otra.cuenta'), 'otra.cuenta');
 });
+
+test('revisión médica por mirar: la comparten Hoy y Plantilla; «renovación sin licencia» no la necesita', async () => {
+  const { medicalDue } = await import('../js/logic.js');
+  assert.equal(medicalDue({ contract: 'renovacion', medical_year: 2026 }, 2026), false);   // al día
+  assert.equal(medicalDue({ contract: 'renovacion', medical_year: 2025 }, 2026), true);    // último año
+  assert.equal(medicalDue({ contract: 'nuevo', medical_year: 2023 }, 2026), true);         // caducada
+  assert.equal(medicalDue({ contract: 'nuevo', medical_year: null }, 2026), true);         // sin fecha
+  assert.equal(medicalDue({ contract: 'renovacion_sin_licencia', medical_year: null }, 2026), false);
+});

@@ -1798,6 +1798,11 @@ export function medicalStatus(year, now) {
   return { state: now < until ? 'ok' : now === until ? 'last' : 'expired', done: y, until, renew: until + 1 };
 }
 
+/** ¿Hay que mirar la revisión médica de este corredor (caducada, en su último año o sin fecha)? Los de «renovación sin licencia» no la necesitan. La usan Hoy y Plantilla. */
+export function medicalDue(runner, year) {
+  return runner.contract !== 'renovacion_sin_licencia' && ['expired', 'last', 'none'].includes(medicalStatus(runner.medical_year, year).state);
+}
+
 /** Motivo por el que Claude no pudo corregir una crónica (columna ai_error), en palabras de la dirección y con qué hacer. */
 export function aiErrorHint(err) {
   const e = String(err || '').trim();

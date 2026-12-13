@@ -10,6 +10,8 @@ export const ROPA_ICON = { club: '🧥', verano: '☀️', invierno: '❄️', c
 export const groupOf = (line) => (ROPA_GROUPS.find(([, , ls]) => ls.includes(line)) || ROPA_GROUPS[0])[0];
 /** Aportación al firmar el contrato (licencia y equipaciones): es el mínimo que se paga por lo que el contrato incluye. Ver contratos/resumen.html. */
 export const CONTRACT_FEE = { nuevo: 175, renovacion: 65, renovacion_sin_licencia: 0 };
+/** Aportación del contrato que va con un pedido: solo en el de equipo y solo si lleva prendas incluidas. Una sola regla para Mi ropa, Vestuario, la hoja de dirección y Hoy. */
+export const feeFor = (contract, line, lines) => (line === 'equipo' && (lines || []).some((l) => l.included) ? CONTRACT_FEE[contract] || 0 : 0);
 export const CONTRACT_LABEL = { nuevo: 'Nuevo', renovacion: 'Renovación', renovacion_sin_licencia: 'Renovación sin licencia' };
 export const DEFAULT_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'];
 const SIZE_ORDER = ['2 años', '4 años', '6 años', '8 años', '10 años', '12 años', '14 años', '16 años', '4XS', '3XS', '2XS', 'XXS', 'XS', 'S', 'S-M', 'M', 'L', 'L-XL', 'XL', 'XXL', '2XL', '3XL', 'XXXL', '4XL', '5XL', '6XL', 'Única'];
@@ -103,8 +105,9 @@ export function clothingSheet(data, line, campaign) {
       const unit = l.included ? 0 : Number(l.unit_price);
       return { item_id: l.item_id, name: it.name, ref: it.ref || '', size: l.size, qty: l.qty, included: !!l.included, unit_price: unit, amount: round2(unit * l.qty) };
     }).sort((a, b) => itemPos(a.item_id) - itemPos(b.item_id) || Number(b.included) - Number(a.included) || sizeIdx(a.size) - sizeIdx(b.size));
+    const extras = round2(rows.reduce((s, x) => s + x.amount, 0)), fee = feeFor(r.contract, line, rows);   // lo que paga: extras + la aportación del contrato (como ve el corredor)
     return { order_id: o.id, runner_id: o.runner_id, name: r.name, contract: r.contract || null, paid: !!o.paid, paid_on: o.paid_on || null, note: o.note || '', updated_at: o.updated_at,
-      rows, units: rows.reduce((s, x) => s + x.qty, 0), amount: round2(rows.reduce((s, x) => s + x.amount, 0)) };
+      rows, units: rows.reduce((s, x) => s + x.qty, 0), extras, fee, amount: round2(extras + fee) };
   }).filter((p) => p.rows.length).sort((a, b) => a.name.localeCompare(b.name, 'es'));
 
   const agg = new Map();
@@ -136,6 +139,7 @@ export function sheetWorkbook(sheet, title) {
       const r = det.length + 1;
       det.push([p.name, x.name, x.ref, x.size, x.qty, x.included ? { v: 'Incluida', s: 'muted' } : M(x.unit_price), M(x.amount, x.included ? undefined : `E${r}*F${r}`), '']);
     }
+    if (p.fee) det.push([p.name, { v: 'Aportación del contrato', s: 'muted' }, '', '', '', '', M(p.fee), '']);
     const last = det.length, r = det.length + 1;
     det.push([B(`Total ${p.name}`), '', '', '', B(p.units, `SUM(E${first}:E${last})`), '', MB(p.amount, `SUM(G${first}:G${last})`),
       B([eq && p.contract ? CONTRACT_LABEL[p.contract] : '', p.amount ? (p.paid ? 'Pagado' : 'Pendiente') : 'Nada que pagar'].filter(Boolean).join(' · '))]);
@@ -166,4 +170,29 @@ export function sheetWorkbook(sheet, title) {
     { name: 'Por corredor', cols: [24, 30, 13, 8, 7, 10, 11, 26], rows: det },
     { name: 'Por prenda', cols: [36, ...S.map(() => 7), 10, ...(eq ? [10, 8] : []), 12], rows: pr },
   ];
+}
+
+// ---------- Dirección: estado de la ropa de cada corredor (lo usan Hoy y Plantilla, para que nunca salgan cifras distintas) ----------
+/** Lo que se paga por un pedido: sus extras (lo que no incluye el contrato) y, en el de equipo con prendas incluidas, la aportación del contrato. */
+export function orderAmount(order, orderLines, contract) {
+  const ls = (orderLines || []).filter((l) => l.order_id === order.id);
+  return round2(ls.filter((l) => !l.included).reduce((n, l) => n + l.qty * l.unit_price, 0) + feeFor(contract, order.line, ls));   // extras + aportación del contrato (la misma regla que la hoja)
+}
+/** Pedidos de la campaña abierta de cada línea (los de campañas antiguas no cuentan). */
+export const currentOrders = (c) => (c?.orders || []).filter((o) => (c.lines || []).some((l) => l.line === o.line && l.campaign === o.campaign));
+/**
+ * Estado de la ropa de un corredor. `equipo`: su pedido de la campaña de equipo (null = aún no lo ha hecho; es el que todos deben hacer).
+ * `orders`: todos sus pedidos actuales con su importe. `due`/`dueN`: lo que queda por cobrar (pedidos sin pagar con algo que pagar).
+ */
+export function ropaStatus(c, runner) {
+  const orders = currentOrders(c).filter((o) => o.runner_id === runner.id)
+    .map((o) => ({ order: o, line: o.line, eur: orderAmount(o, c.orderLines, runner.contract), paid: !!o.paid }));
+  const owing = orders.filter((x) => !x.paid && x.eur > 0);
+  return { equipo: orders.find((x) => x.line === 'equipo') || null, orders, due: round2(owing.reduce((n, x) => n + x.eur, 0)), dueN: owing.length };
+}
+/** Lo que queda por cobrar en total: `n` = corredores que deben algo (el mismo número que la ficha «Debe pago» de Equipo), `orders` = pedidos sin pagar y `eur` = el importe. */
+export function ropaDueTotals(c, runners) {
+  let n = 0, orders = 0, eur = 0;
+  for (const r of runners || []) { const s = ropaStatus(c, r); if (s.dueN) n++; orders += s.dueN; eur += s.due; }
+  return { n, orders, eur: round2(eur) };
 }
