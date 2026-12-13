@@ -192,3 +192,8 @@ body.has-bar { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .climbsvg { width: 100%; height: auto; display: block; }
 .climbsvg text { fill: var(--muted); font-size: 11px; }
 .climbsvg text.pc { fill: var(--text); font-size: 12px; font-weight: 700; }
+/* Kilómetros y sentido sobre el recorrido */
+.maptools a.kmbtn { font-size: 12px; font-weight: 800; letter-spacing: -.02em; }
+.kmmark { min-width: 26px; height: 20px; padding: 0 4px; border-radius: 10px; background: #fff; color: #111; border: 2px solid #1d3a4c;
+  font: 800 11px/16px system-ui, sans-serif; text-align: center; box-shadow: 0 1px 3px rgb(0 0 0 / .35); cursor: pointer; }
+.kmdir { width: 16px; height: 16px; font-size: 11px; line-height: 16px; text-align: center; color: #1d3a4c; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; }

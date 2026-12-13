@@ -64,15 +64,15 @@ const S = {
   carry: { bid: { n: 2, g: 0 }, gel: { n: 0, g: 25 }, bar: { n: 0, g: 30 } },
   exp: { wps: true, climbs: false, tomas: false, times: false, fuentes: true }, cursorD: null,
   charts: ['viento', 'temp', 'lluvia', 'humedad', 'uv'], bgProfile: true, tCursor: null,
-  profAxis: 'km', showFont: true, windAnim: false, open: {}, cb: (() => { try { return localStorage.getItem('ruta-daltonismo') === '1'; } catch { return false; } })(),
+  profAxis: 'km', showFont: true, showKm: false, windAnim: false, open: {}, cb: (() => { try { return localStorage.getItem('ruta-daltonismo') === '1'; } catch { return false; } })(),
 };
 let meMarker = null;
-let map = null, mapLayer = null, arrowLayer = null, cursorMarker = null, fitted = false;
+let map = null, mapLayer = null, arrowLayer = null, kmLayer = null, cursorMarker = null, fitted = false;
 
 function saveLast() {
   if (!S.id) return;
   store.set(K_LAST, { id: S.id, start: S.start, pace: S.pace, eleSrc: S.eleSrc, stage: S.stage, range: S.range, climbView: S.climbView, profColor: S.profColor, reversed: S.reversed, wps: S.wps,
-    gph: S.gph, every: S.every, feeding: S.feeding, view: S.view, mode: S.mode, charts: S.charts, bgProfile: S.bgProfile, profAxis: S.profAxis, showFont: S.showFont, windAnim: S.windAnim, open: S.open, feedMode: S.feedMode, custom: S.custom, carry: S.carry });
+    gph: S.gph, every: S.every, feeding: S.feeding, view: S.view, mode: S.mode, charts: S.charts, bgProfile: S.bgProfile, profAxis: S.profAxis, showFont: S.showFont, showKm: S.showKm, windAnim: S.windAnim, open: S.open, feedMode: S.feedMode, custom: S.custom, carry: S.carry });
 }
 function saveRecent(id, name, pts, dem = null) {
   let list = store.get(K_REC, []).filter((r) => r.id !== id);
@@ -350,7 +350,7 @@ function openRoute(name, points, settings = null) {
   const id = settings?.id || `r${Date.now().toString(36)}`;
   Object.assign(S, { id, name, raw: pts, dem: settings?.dem || null, eleSrc: 'file', demErr: '', fountains: null, fErr: '', surf: null, sErr: '', sProg: '', reversed: false, range: null, stage: 'setup', wps: [], feeding: false, custom: null, wx: null, wxKey: '', wxErr: '', cursorD: null, tCursor: null });
   if (settings) {
-    for (const k of ['start', 'pace', 'eleSrc', 'stage', 'range', 'climbView', 'profColor', 'reversed', 'wps', 'gph', 'every', 'feeding', 'view', 'mode', 'charts', 'bgProfile', 'profAxis', 'showFont', 'windAnim', 'open', 'feedMode', 'custom', 'carry']) if (settings[k] !== undefined) S[k] = settings[k];
+    for (const k of ['start', 'pace', 'eleSrc', 'stage', 'range', 'climbView', 'profColor', 'reversed', 'wps', 'gph', 'every', 'feeding', 'view', 'mode', 'charts', 'bgProfile', 'profAxis', 'showFont', 'showKm', 'windAnim', 'open', 'feedMode', 'custom', 'carry']) if (settings[k] !== undefined) S[k] = settings[k];
     if (settings.flat && !settings.pace) S.pace = { ...S.pace, kmh: settings.flat }; // ajustes guardados por la versión anterior
     if (S.start < Date.now() - 3600000) { const d = new Date(S.start); const n = new Date(defaultStart()); n.setHours(d.getHours(), d.getMinutes()); S.start = n.getTime(); }
   }
@@ -554,13 +554,15 @@ function initMap() {
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(map);
   mapLayer = L.layerGroup().addTo(map);
   arrowLayer = L.layerGroup().addTo(map);
-  map.on('zoomend', drawArrows);
+  kmLayer = L.layerGroup().addTo(map);
+  map.on('zoomend', () => { drawArrows(); drawKm(); });
   // botones del mapa: pantalla completa, fuentes y dónde estoy
   const Tools = L.Control.extend({ options: { position: 'topleft' }, onAdd() {
     const box = L.DomUtil.create('div', 'leaflet-bar maptools');
     box.innerHTML = `<a href="#" role="button" data-act="map-full" title="Pantalla completa" aria-label="Mapa a pantalla completa">⛶</a>
       <a href="#" role="button" data-act="map-font" title="Fuentes" aria-label="Mostrar u ocultar las fuentes" class="${S.showFont ? 'on' : ''}">💧</a>
-      <a href="#" role="button" data-act="map-me" title="Dónde estoy" aria-label="Dónde estoy">⌖</a>`;
+      <a href="#" role="button" data-act="map-me" title="Dónde estoy" aria-label="Dónde estoy">⌖</a>
+      <a href="#" role="button" data-act="map-km" title="Kilómetros y sentido" aria-label="Mostrar u ocultar los kilómetros y el sentido de la ruta" class="kmbtn ${S.showKm ? 'on' : ''}">km</a>`;
     L.DomEvent.disableClickPropagation(box);
     return box;
   } });
@@ -666,6 +668,7 @@ function drawMap() {
     for (let k = 0; k < cuts.length - 1; k++) piece(cuts[k], cuts[k + 1], S.mode === 'superficie' ? '#c7cdd3' : segColor(S.along?.[k]));
   }
   drawArrows();
+  drawKm();
   shown().forEach((c) => {
     const p = R.pointAt(P, c.start), k = catOf(c);
     L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', iconSize: [24, 24], html: `<div class="cnum" style="background:${catColor(c)};color:${catInk(c)}">${climbNo(c)}</div>` }) })
@@ -862,6 +865,43 @@ function profilePick(ev) {
  * pantalla (al alejar el mapa se omiten; al acercarlo salen más). Tocar una abre su viento y marca
  * ese punto en el perfil y en las gráficas.
  */
+/**
+ * Kilómetros sobre el recorrido (y una flechita con el sentido de la marcha entre cada dos). La
+ * separación se adapta al zoom (1, 2, 5, 10, 20 o 50 km) para que no se pisen. Tocar uno marca ese
+ * punto en el perfil y deja añadir un waypoint justo ahí.
+ */
+function drawKm() {
+  if (!kmLayer) return;
+  kmLayer.clearLayers();
+  if (!S.showKm || !S.track || !map?._loaded) return;
+  const P = S.track.points, total = S.track.distance, off = S.range ? S.range[0] : 0;
+  const a = map.latLngToLayerPoint([P[0].lat, P[0].lon]);
+  // píxeles por km aproximados en este zoom
+  const pk = R.pointAt(P, Math.min(total, 1000)), b = map.latLngToLayerPoint([pk.lat, pk.lon]);
+  const pxPerKm = Math.max(1e-3, a.distanceTo(b) / (Math.min(total, 1000) / 1000));
+  const step = [1, 2, 5, 10, 20, 50].find((k) => k * pxPerKm >= 46) || 50;
+  const first = Math.ceil(off / 1000 / step) * step * 1000 - off;
+  const placed = [];
+  for (let d = first; d <= total + 1; d += step * 1000) {
+    const p = R.pointAt(P, Math.min(d, total)), kmLabel = Math.round((d + off) / 1000);
+    // la etiqueta va a la derecha del sentido de la marcha: en una ida y vuelta, la ida queda a un lado y la vuelta al otro
+    const hd = (R.headingAt(P, Math.min(d, total), 200) * Math.PI) / 180, dx = Math.cos(hd) * 17, dy = Math.sin(hd) * 17;
+    const c = map.latLngToLayerPoint([p.lat, p.lon]).add([dx, dy]);
+    if (placed.some((q) => q.distanceTo(c) < 24)) continue;
+    placed.push(c);
+    L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', iconSize: [30, 20], iconAnchor: [15 - dx, 10 - dy], html: `<div class="kmmark">${kmLabel}</div>` }), zIndexOffset: 300, keyboard: false })
+      .on('click', () => focusAt(Math.min(d, total)))
+      .bindPopup(() => `<div class="wpop"><b>km ${km(d + off)} · ${hm(at(Math.min(d, total)))}</b><br>Elevación ${int(p.es)} m<br><button class="linkbtn" data-act="wp-here" data-d="${Math.min(d, total)}">+ Añadir waypoint aquí</button></div>`)
+      .addTo(kmLayer);
+    // flechita del sentido, a mitad de camino hasta el siguiente km marcado
+    const dm = d + (step * 1000) / 2;
+    if (dm < total) {
+      const q = R.pointAt(P, dm), h = R.headingAt(P, dm, Math.min(300, step * 250));
+      L.marker([q.lat, q.lon], { interactive: false, keyboard: false, icon: L.divIcon({ className: '', iconSize: [16, 16], iconAnchor: [8, 8], html: `<div class="kmdir" style="transform:rotate(${h}deg)">▲</div>` }) }).addTo(kmLayer);
+    }
+  }
+}
+
 function drawArrows() {
   if (!arrowLayer) return;
   arrowLayer.clearLayers();
@@ -1352,6 +1392,8 @@ document.addEventListener('click', async (e) => {
   else if (act === 'prof-axis') { S.profAxis = S.profAxis === 'km' ? 'horas' : 'km'; b.textContent = S.profAxis === 'km' ? 'Ver por horas' : 'Ver por km'; saveLast(); renderProfile(); }
   else if (act === 'prof-full') toggleProfFull();
   else if (act === 'map-full') { e.preventDefault(); document.getElementById('mapwrap').classList.toggle('full'); document.body.classList.toggle('noscroll'); setTimeout(() => map.invalidateSize(), 50); }
+  else if (act === 'map-km') { e.preventDefault(); S.showKm = !S.showKm; b.classList.toggle('on', S.showKm); saveLast(); drawKm(); if (S.showKm) toast('Toca un kilómetro para verlo en el perfil o poner un waypoint'); }
+  else if (act === 'wp-here') { map?.closePopup(); wpDialog(+b.dataset.d); }
   else if (act === 'map-font') { e.preventDefault(); S.showFont = !S.showFont; b.classList.toggle('on', S.showFont); const c = document.getElementById('showfont'); if (c) c.checked = S.showFont; saveLast(); drawMap(); renderProfile(); }
   else if (act === 'map-me') { e.preventDefault(); map.locate({ enableHighAccuracy: true, timeout: 10000 }); }
   else if (act === 'climb-go') { S.climbSel = +b.dataset.i; renderClimbs(); focusAt(+b.dataset.d); document.querySelector('.climbcard')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
