@@ -3345,3 +3345,118 @@ begin
 end $$;
 grant execute on function public.admin_press_note_collect() to authenticated;
 revoke execute on function public.admin_press_note_collect() from anon, public;
+-- Al publicarse la crónica de una carrera cuyos inscritos ya han puesto su puesto, la carrera debe pasar sola a «Carreras hechas».
+-- No pasaba cuando la crónica la publica la tarea automática: promote_registration() exige sesión de dirección (require_admin) y la
+-- tarea no la tiene, así que fallaba y el disparador se tragaba el error sin avisar. Se separa en una versión interna, sin esa
+-- comprobación (nadie puede llamarla desde fuera), que usa el disparador; la pública sigue exigiendo ser dirección.
+
+create or replace function public.promote_registration_internal(p_id uuid, p_actor text default 'Dirección')
+returns uuid language plpgsql security definer set search_path = public as $$
+declare v_race uuid;
+begin
+  if exists (select 1 from registrations where id = p_id and suspended) then raise exception 'carrera_suspendida'; end if;
+  perform set_config('app.skip_log', 'on', true);
+  insert into races (name, date, end_date, place, province, country, modality, notes, race_type, circuit, subtype, km, created_by, url, elevation, price, lat, lon, geo_key, stage_info, stages)
+  select name, date, end_date, place, province, country, modality, notes, race_type, circuit, subtype, km, created_by, url, elevation, price, lat, lon, geo_key, stage_info,
+         (select jsonb_agg(x->>'name') from jsonb_array_elements(stage_info) x) from registrations where id = p_id
+  returning id into v_race;
+  if v_race is null then raise exception 'no_existe'; end if;
+  insert into results (race_id, runner_id, runner_name, category, position, podium_type, self_reported, time_seconds, dnf)
+  select v_race, e.runner_id, r.name, e.category, e.self_position,
+         case when e.self_position between 1 and 3 then coalesce(e.self_podium_type, 'suelta') else 'suelta' end,
+         (e.self_position is not null or e.self_dnf),
+         e.self_time_seconds, e.self_dnf
+    from registration_entries e join runners r on r.id = e.runner_id
+   where e.registration_id = p_id;
+  perform public.log_change(p_actor, 'race', v_race, 'a_resultados', format('pasó a resultados: %s', (select name from races where id = v_race)));
+  delete from registrations where id = p_id;
+  perform set_config('app.skip_log', 'off', true);
+  return v_race;
+end $$;
+revoke all on function public.promote_registration_internal(uuid, text) from public, anon, authenticated;
+
+create or replace function public.promote_registration(p_id uuid)
+returns uuid language plpgsql security definer set search_path = public as $$
+begin
+  perform public.require_admin();
+  return public.promote_registration_internal(p_id, 'Dirección');
+end $$;
+
+create or replace function public.trg_chronicle_published() returns trigger language plpgsql security definer set search_path = public as $$
+declare g registrations;
+begin
+  if new.status = 'publicada' and old.status is distinct from 'publicada' then
+    select * into g from registrations
+     where not suspended and to_char(date, 'YYYY-MM-DD') || '|' || public.cron_name_key(name) = new.race_key limit 1;
+    if found and coalesce(g.end_date, g.date) < current_date
+       and exists (select 1 from registration_entries e where e.registration_id = g.id)
+       and not exists (select 1 from registration_entries e where e.registration_id = g.id and e.self_position is null and not e.self_dnf) then
+      begin perform public.promote_registration_internal(g.id, 'Sistema');
+      exception when others then raise warning 'no se pudo pasar a resultados %: %', g.name, sqlerrm;   -- que quede en el registro de la base, no en silencio
+      end;
+    end if;
+  end if;
+  return null;
+end $$;
+revoke all on function public.trg_chronicle_published() from public, anon, authenticated;
+-- Una crónica no se redacta ni se aprueba hasta que todos los inscritos de la carrera han puesto su resultado
+-- (puesto o «no terminó»); si no, el post sale incompleto y desfasado. El corredor SÍ puede enviar su texto en cualquier momento:
+-- se guarda y se queda esperando. Cuenta como resultado el puesto o el abandono. Una carrera que ya pasó a «Carreras hechas»
+-- (o sin inscripción) no bloquea. Quien se da de baja desaparece de la inscripción, así que tampoco bloquea.
+
+-- 1) Nombres de los inscritos que aún no tienen resultado (vacío = completa). Una sola regla para todo lo de abajo.
+create or replace function public.chronicle_missing(p_key text)
+returns text[] language sql stable security definer set search_path = public as $$
+  select coalesce(array_agg(u.name order by u.name), '{}')
+    from registrations g
+    join registration_entries e on e.registration_id = g.id
+    join runners u on u.id = e.runner_id
+   where not g.suspended
+     and to_char(g.date, 'YYYY-MM-DD') || '|' || public.cron_name_key(g.name) = p_key
+     and e.self_position is null and not coalesce(e.self_dnf, false)
+$$;
+revoke all on function public.chronicle_missing(text) from public, anon, authenticated;
+
+-- 2) Claude no redacta mientras falte algún resultado (no cuenta intento ni cambia el estado: la deja marcada «espera_resultados» y espera).
+do $$
+declare d text;
+begin
+  d := pg_get_functiondef('public.chronicle_ai_queue(uuid)'::regprocedure);
+  if d not like '%chronicle_missing%' then
+    d := replace(d, 'if p.id is null or p.status not in (''enviada'', ''lista'') or p.ai_tries >= 3 then return; end if;',
+                    'if p.id is null or p.status not in (''enviada'', ''lista'') or p.ai_tries >= 3 then return; end if;
+  if cardinality(public.chronicle_missing(p.race_key)) > 0 then update chronicle_posts set ai_error = ''espera_resultados'' where id = p_id; return; end if;   -- faltan resultados de algún inscrito: espera (queda marcada para reactivarla después)');
+    execute d;
+  end if;
+end $$;
+
+-- 3) La recogida (que ya corre cada pocos minutos) pone en marcha SOLO las crónicas que esperaban (marcadas) cuando ya están todos los resultados.
+do $$
+declare d text;
+begin
+  d := pg_get_functiondef('public.chronicle_ai_collect_all()'::regprocedure);
+  if d not like '%chronicle_missing%' then
+    d := replace(d, 'begin
+  for r in select id, ai_req, ai_at from chronicle_posts where ai_state = ''pendiente''',
+                    'begin
+  for r in select id, race_key from chronicle_posts where status = ''enviada'' and ai_state is null and ai_error = ''espera_resultados'' loop
+    if cardinality(public.chronicle_missing(r.race_key)) = 0 then perform public.chronicle_ai_queue(r.id); end if;   -- ya están todos los resultados
+  end loop;
+  for r in select id, ai_req, ai_at from chronicle_posts where ai_state = ''pendiente''');
+    execute d;
+  end if;
+end $$;
+
+-- 4) La dirección no puede aprobarla («lista») mientras falte algún resultado. Solo se vigila ese paso: lista → publicando → publicada sigue igual.
+create or replace function public.trg_chronicle_ready() returns trigger language plpgsql security definer set search_path = public as $$
+declare m text[];
+begin
+  if new.status = 'lista' and old.status is distinct from 'lista' then
+    m := public.chronicle_missing(new.race_key);
+    if cardinality(m) > 0 then raise exception 'faltan_resultados: %', array_to_string(m, ', ') using errcode = 'P0001'; end if;
+  end if;
+  return new;
+end $$;
+revoke all on function public.trg_chronicle_ready() from public, anon, authenticated;
+drop trigger if exists chronicle_ready on public.chronicle_posts;
+create trigger chronicle_ready before update of status on public.chronicle_posts for each row execute function public.trg_chronicle_ready();
