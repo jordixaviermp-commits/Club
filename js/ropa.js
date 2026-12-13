@@ -217,3 +217,25 @@ export function closingClothes(year, orders, contract) {
     return { line: o.line, campaign: o.campaign, group: groupOf(o.line), extras: t.amount, fee, amount: round2(t.amount + fee), paid: !!o.paid };
   });
 }
+/**
+ * Cierre de cuentas de un año, para congelarlo (ajuste «bonus_cierre»): por corredor, carreras y bono o penalización
+ * del año, aportación del contrato del siguiente, ropa extra de equipo, ropa de club, lo ya pagado y el total
+ * (+ paga el corredor, − devuelve el club). `rows` son las de `yearBonuses`; `clo` = { orders, orderLines } de la dirección.
+ * Las altas (contrato «nuevo») no entran: pagan al firmar, no en el cierre.
+ */
+export function buildClosing(year, rows, clo) {
+  const out = {};
+  for (const r of rows || []) {
+    const rn = r.runner, contract = rn?.contract || null;
+    if (!rn || contract === 'nuevo') continue;
+    const orders = (clo?.orders || []).filter((o) => o.runner_id === rn.id).map((o) => ({ ...o, lines: (clo.orderLines || []).filter((l) => l.order_id === o.id) }));
+    const clothes = closingClothes(year, orders, contract);
+    const saldo = round2((r.amount || 0) - (r.penalty || 0)), contrato = CONTRACT_FEE[contract] || 0;
+    const eq = clothes.filter((x) => x.line === 'equipo'), club = clothes.filter((x) => x.line !== 'equipo');
+    const ropa = round2(eq.reduce((t, x) => t + x.extras, 0)), ropaClub = round2(club.reduce((t, x) => t + x.amount, 0));
+    const pagado = round2(eq.filter((x) => x.paid).reduce((t, x) => t + x.extras, 0) + (eq.some((x) => x.paid) ? contrato : 0) + club.filter((x) => x.paid).reduce((t, x) => t + x.amount, 0));
+    if (!contract && !r.count && !saldo && !ropa && !ropaClub) continue;   // ya no está en el equipo y no tiene nada pendiente
+    out[rn.id] = { carreras: r.count || 0, saldo, contrato, ropa, club: ropaClub, pagado, total: round2(contrato + ropa + ropaClub - saldo) };
+  }
+  return out;
+}

@@ -479,6 +479,8 @@ alter table public.change_log enable row level security;  -- permisos: ver «Seg
 --   key 'bonus_cierre' → {"2026": {<runner_id>: {"carreras": 12, "saldo": 50, "contrato": 65, "ropa": 40, "total": 55}, …}}:
 --                           temporada cerrada a mano (saldo + = el club paga la bonificación, − = el corredor paga la penalización;
 --                           contrato y ropa = lo que paga de aportación y de ropa extra; total + = paga el corredor, − = se le devuelve).
+--                           Desde 2027 lo escribe el botón «Cerrar cuentas» de Bonos y añade "club" (ropa de club) y "pagado".
+--   key 'bonus_cierre_meta' → {"2027": {"at": "2027-12-31"}}: años cerrados con la app (solo esos se pueden reabrir).
 create table if not exists public.settings (
   key   text primary key,
   value jsonb not null

@@ -22,7 +22,7 @@ import { board, namesOf, bonusCfg, rosterRows } from './consultas.js';
 import { msgBtn, agoText, avatar, bar, byName, catSelect, dateEs, dayMon, daysSince, discClass, discLabel, euros, fsec, fsecD, kmShort, medal, MES3, MOD_ICON, modClass, modText, nameFit, nextDayISO, opt, pctOf, perDayText, place, postKey, raceCd, raceDays, raceFold, raceMeta, raceSub, raceTile, ratioX, resKey, runnerById, scopeLabel, slug, speedText, typeTag, when } from './piezas.js';
 import * as medios from './pantallas/medios.js';
 import * as ropa from './pantallas/ropa.js';
-import { ropaStatus, ropaDueTotals, closingClothes, ROPA_LINES, ROPA_GROUPS, ROPA_ICON, groupOf, CONTRACT_LABEL, CONTRACT_FEE, DEFAULT_SIZES, draftFromOrder, linesFromDraft, draftProblem, orderTotals, clothingSheet, sheetWorkbook, parseSizes, round2 } from './ropa.js';
+import { ropaStatus, ropaDueTotals, closingClothes, buildClosing, ROPA_LINES, ROPA_GROUPS, ROPA_ICON, groupOf, CONTRACT_LABEL, CONTRACT_FEE, DEFAULT_SIZES, draftFromOrder, linesFromDraft, draftProblem, orderTotals, clothingSheet, sheetWorkbook, parseSizes, round2 } from './ropa.js';
 import { makeXlsx, zip } from './xlsx.js';
 const FED_CALENDARS = [
   { label: 'Calendario Federació Catalana', url: 'https://www.ciclisme.cat/calendari/tot' },
@@ -1890,7 +1890,9 @@ function accountsCard(d) {
       ${bonusRow(n(c.saldo), y)}
       ${row(`Aportación del contrato ${y + 1}`, n(c.contrato) ? 'licencia y equipaciones' : 'tu contrato no lleva aportación', eur2(c.contrato))}
       ${row(`Ropa extra de equipo ${y + 1}`, n(c.ropa) ? 'lo que pediste de más' : 'no pediste de más', eur2(c.ropa))}
+      ${c.club != null ? row('Ropa de club', n(c.club) ? 'calle, verano o invierno' : 'no pediste ropa de club', eur2(c.club)) : ''}
     </ul>${totalBox(n(c.total), 'Total a pagar')}
+    ${n(c.pagado) && n(c.total) > 0 ? `<p class="hint">Ya pagado: ${eur2(c.pagado)} · queda por pagar: <b>${eur2(Math.max(round2(n(c.total) - n(c.pagado)), 0))}</b>.</p>` : ''}
     <p class="hint">Cierre hecho por la dirección. Si ya lo tienes saldado, no tienes que hacer nada.</p>`;
   } else {
     const lineTitle = (x) => clo?.lines?.find((l) => l.line === x.line)?.title || ROPA_LINES.find(([k]) => k === x.line)?.[1] || 'Ropa';
@@ -5529,6 +5531,18 @@ function bonusText(st, who = 'Llevas') {
   return parts.join(' · ');
 }
 
+/** Bonos: cerrar las cuentas del año (congela el total de cada corredor en «bonus_cierre») o reabrirlas si se cerraron con la app. */
+function closingAdminCard(cfg) {
+  const y = S.year, meta = S.data.settings?.bonus_cierre_meta?.[y];
+  if (cfg.closed) return meta ? `<section class="card"><h3>🔒 Cuentas ${y} cerradas</h3>
+    <p class="hint">Cerradas el ${esc(formatDate(meta.at))}. Cada corredor ve su total en «Mis cuentas». Si hay que corregir algo (una carrera, un pedido de ropa o un contrato), reábrelas, corrígelo y vuelve a cerrarlas.</p>
+    <button class="btn ghost" data-act="cierre-reabrir">Reabrir cuentas ${y}</button></section>` : '';
+  if (y < 2027) return '';
+  return `<section class="card"><h3>🔒 Cerrar cuentas ${y}</h3>
+    <p class="hint">Hazlo a final de temporada, con las renovaciones de ${y + 1} ya hechas en «Corredores» y los pedidos de ropa cerrados. Para cada corredor de renovación o renovación sin licencia se congela: carreras y bono o penalización de ${y}, aportación del contrato ${y + 1}, ropa extra de equipo ${y + 1}, ropa de club y el total a pagar o a devolver. Lo verá en «Mis cuentas». Las altas no entran.</p>
+    <button class="btn" data-act="cierre-cerrar">Cerrar cuentas ${y}</button></section>`;
+}
+
 function viewBonus() {
   const years = availableYears(S.data.races);
   if (!years.includes(S.year)) S.year = years[0];
@@ -5562,6 +5576,7 @@ function viewBonus() {
       ${r.circuits.length ? `<p class="hint">${r.circuits.map((c) => `${medal(c.position)} ${esc(c.circuit)}`).join(' · ')}</p>` : ''}
     </li>`).join('')}</ul>
     ${rows.length ? '' : '<p class="empty">No hay corredores.</p>'}
+    ${closingAdminCard(cfg)}
     ${adminCircuits(cfg)}
     <details class="card"${saved ? '' : ' open'}>
       <summary><b>Condiciones del bono ${S.year}</b>${saved ? '' : ' <span class="muted">(sin guardar: se usan las de la temporada anterior o las del contrato 2026)</span>'}</summary>
@@ -6800,6 +6815,27 @@ const actions = {
   'del-person'(el) { S.draft.people.splice(Number(el.dataset.i), 1); render(); },
   year(el) { S.year = Number(el.dataset.y); render(); },
   'my-year'(el) { S.myYear = Number(el.dataset.y); S.myOpen = true; render(); },
+  async 'cierre-cerrar'() {
+    const y = S.year, cfg = bonusCfg(y);
+    if (cfg.closed) return;
+    let clo;
+    try { clo = await api.adminClothing(); } catch { return toast('No se han podido leer los pedidos de ropa. Prueba otra vez.', true); }
+    const rows = yearBonuses(y, S.data.races, S.data.registrations, S.data.runners, cfg, S.data.circuitPodiums || []);
+    const out = buildClosing(y, rows, clo), list = Object.values(out);
+    const cobrar = round2(list.reduce((t, c) => t + Math.max(c.total, 0), 0)), devolver = round2(list.reduce((t, c) => t + Math.max(-c.total, 0), 0));
+    const sinRenovar = rows.filter((r) => !r.runner.contract).length;
+    if (!confirm(`Cerrar cuentas ${y}: ${list.length} corredores.\nA cobrar: ${euros(cobrar)} · a devolver: ${euros(devolver)}.${sinRenovar ? `\n\nOjo: ${sinRenovar} corredor${sinRenovar === 1 ? '' : 'es'} sin tipo de contrato: entran sin aportación.` : ''}\n\nLos números quedan fijados y cada corredor los verá en «Mis cuentas». ¿Cerrar?`)) return;
+    const all = { ...(S.data.settings?.bonus_cierre || {}), [y]: out }, meta = { ...(S.data.settings?.bonus_cierre_meta || {}), [y]: { at: todayISO() } };
+    await run(async () => { await api.saveSetting('bonus_cierre', all); await api.saveSetting('bonus_cierre_meta', meta); await reload(); }, `Cuentas ${y} cerradas`);
+    render();
+  },
+  async 'cierre-reabrir'() {
+    const y = S.year;
+    if (!S.data.settings?.bonus_cierre_meta?.[y] || !confirm(`¿Reabrir las cuentas ${y}? Los corredores volverán a ver «Cierre ${y} · en curso», calculado en directo, hasta que las cierres otra vez.`)) return;
+    const { [y]: _a, ...all } = S.data.settings?.bonus_cierre || {}, { [y]: _b, ...meta } = S.data.settings?.bonus_cierre_meta || {};
+    await run(async () => { await api.saveSetting('bonus_cierre', all); await api.saveSetting('bonus_cierre_meta', meta); await reload(); }, `Cuentas ${y} reabiertas`);
+    render();
+  },
   'cuentas-y'(el) { S.cuentasY = Number(el.dataset.y); render(); },
   'fed-source'(el) { fedFilter.source = el.dataset.v; render(); },
   'fed-leisure'() { fedFilter.leisure = !fedFilter.leisure; render(); },
