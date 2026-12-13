@@ -1598,8 +1598,6 @@ function myRacesCard(d) {
 
   </section>
 
-  ${accountsCard(d)}
-
   ${afterRaceCard({ ...ar, peek: todoTxt, heroId: upcoming[0]?.id, hechas })}
 
 
@@ -1633,7 +1631,8 @@ function myRacesCard(d) {
       return numbersGrid({ d, year: S.myYear, list, sent, ad, upN: upcomingYear.length, upcoming: upcomingYear, top: podTop }); })()}
   </details>
 
-  ${ropa.miRopaSection()}`;
+  ${ropa.miRopaSection()}
+  ${accountsCard(d)}`;
 }
 
 
@@ -1882,9 +1881,11 @@ function accountsCard(d) {
   const bonusRow = (saldo, yr, sub) => saldo > 0 ? row(`Bonificación ${yr}`, sub || 'te la descuenta el club', `−${eur2(saldo)}`, 'good')
     : saldo < 0 ? row(`Penalización ${yr}`, sub || 'no llegaste al mínimo de carreras', `+${eur2(-saldo)}`, 'bad') : row(`Bonificación ${yr}`, sub || 'sin bono ni penalización', eur2(0));
   const totalBox = (total, label) => `<p class="cierre-total ${total < 0 ? 'good' : ''}"><span>${total < 0 ? 'El club te devuelve' : label}</span><b>${eur2(Math.abs(total))}</b></p>`;
-  let body;
+  let body, peek;
+  const peekOf = (total, pre) => `${pre} · ${total < 0 ? `te devuelven ${eur2(-total)}` : `${pre.includes('curso') ? 'de momento ' : ''}a pagar ${eur2(total)}`}`;
   if (closed[y]) {
     const c = closed[y];
+    peek = peekOf(n(c.total), `Cierre ${y}`);
     body = `<ul class="cierre-rows">
       ${row('Carreras', `las que contó el club en ${y}`, n(c.carreras))}
       ${bonusRow(n(c.saldo), y)}
@@ -1899,6 +1900,7 @@ function accountsCard(d) {
     const pend = liveClothes.filter((x) => !x.paid), paid = liveClothes.filter((x) => x.paid);
     const saldo = liveBonus ? liveBonus.amount - liveBonus.penalty : 0;
     const total = pend.reduce((t, x) => t + x.amount, 0) - saldo;
+    peek = peekOf(round2(total), `Cierre ${y} en curso`);
     body = `<p class="hint">Se cierra a final de ${y}: entonces se suman tus bonos, el contrato de ${y + 1} y la ropa, y sale el total. Esto es lo que va de momento.</p>
     <ul class="cierre-rows">
       ${liveBonus ? `${row('Carreras', `llevas en ${y}`, liveBonus.count)}${bonusRow(saldo, y, saldo ? 'si la temporada acabara hoy' : `aún sin bono: el primer tramo es a las ${liveBonus.tiers?.[0]?.races ?? liveBonus.minimum} carreras`)}`
@@ -1909,11 +1911,12 @@ function accountsCard(d) {
     </ul>${totalBox(round2(total), 'De momento, a pagar')}
     ${paid.length ? `<p class="hint">Ya pagado: ${eur2(paid.reduce((t, x) => t + x.amount, 0))} (no se vuelve a cobrar).</p>` : ''}`;
   }
-  return `<section class="card cierre-card" id="sec-cuentas">
-    <div class="sum-head"><h2 class="sec-h">${ico('money')} Mis cuentas</h2>
+  return `<section class="card cal-card cierre-card" id="sec-cuentas"><details class="chro-det" data-open-key="cuentas"${S.open?.cuentas ? ' open' : ''}>
+    <summary class="mt-h">${ico('money')}<h2>Mis cuentas</h2><small class="mt-hs peek">${esc(peek)}</small>${ico('chevd', 'mt-chev')}</summary>
+    <div class="sum-head">
       <div class="mt-seg sm years" role="tablist">${years.map((x) => `<button type="button" role="tab" aria-selected="${x === y}" class="${x === y ? 'on' : ''}" data-act="cuentas-y" data-y="${x}">Cierre ${x}${closed[x] ? '' : ' · en curso'}</button>`).join('')}</div></div>
     ${body}
-  </section>`;
+  </details></section>`;
 }
 
 function runnerBonusCard(d) {
