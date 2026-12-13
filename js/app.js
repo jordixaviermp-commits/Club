@@ -4,7 +4,7 @@ import { supabaseApi, demoApi, friendlyError, cleanWeb } from './api.js';
 import {
   CATEGORIES, MODALITIES, PODIUM_TYPES, RACE_TYPES, CIRCUIT_SCOPES, SUBTYPES, disciplineKey, parseKm, kmText, socialAudit, resKeyOf, parseStoryLog, parseCronLog, storyState, storyDateOf, daysTo, daysToText, icsEvent, parseTime, formatTime, seasonByRunner, seasonStats, seasonDetail, SEASON_COLUMNS, SEASON_BONUS_COLUMNS, SEASON_DETAIL_COLUMNS, guessSubtype, missingFields, PROVINCES, DEFAULT_COUNTRY, podiumLabel, normalize, cleanName, stageName, podiumsOf,
   teamMoves, parseBulkRunners, planRosterRenewal, isPodium, yearOf, availableYears, yearSummary, csvRows, toCsv, importResultsCsv,
-  isLapRace, circuitTotals, preLight, postLight, lightRank, directorBoard, defaultStages, cleanStages, stageTotals, seasonRaces, mediaStats, MEDIA_KINDS, raceImpact, alDia, tierRanges, nextTeamRace, igLastUpdate, avgSpeed, postKeyOf, groupMessage, watchInfo, sortWatch, watchTbc, nextYearWatch, projectLeagueRaces, WATCH_TBC, watchMatch, parseElev, parsePrice, elevText, SOFT_GAPS, modalityTree, subLabel, fullLabel, yearInsights, WEEKDAYS, seenDays, seenText, seenLevel, extractCode, newCode, todayISO, pastLimit, formatDate, searchRaces, matchPeople, cleanGoogleLink, CONTRACTS, contractLabel, bonusConfigFor, bonusStatus, tiersFor, yearBonuses, MONTH_NAMES, igSummary, igPrevTotals, igPeriods, igHeadline, importantOf, IMPORTANT_KINDS, generalOf, uspacShift, USPAC_GROUPS, USPAC_NAMES, socialBoard, chronicleStatus, monthGrid, monthGridFull, addMonths, formatRange, daysOf, numDays,
+  isLapRace, circuitTotals, preLight, postLight, lightRank, directorBoard, defaultStages, cleanStages, stageTotals, seasonRaces, mediaStats, MEDIA_KINDS, raceImpact, alDia, tierRanges, nextTeamRace, igLastUpdate, avgSpeed, postKeyOf, groupMessage, watchInfo, sortWatch, watchTbc, nextYearWatch, projectLeagueRaces, WATCH_TBC, watchMatch, parseElev, parsePrice, elevText, SOFT_GAPS, modalityTree, subLabel, fullLabel, yearInsights, WEEKDAYS, seenDays, seenText, seenLevel, extractCode, newCode, todayISO, pastLimit, formatDate, searchRaces, matchPeople, cleanGoogleLink, CONTRACTS, contractLabel, bonusConfigFor, bonusStatus, closedStatus, tiersFor, yearBonuses, MONTH_NAMES, igSummary, igPrevTotals, igPeriods, igHeadline, importantOf, IMPORTANT_KINDS, generalOf, uspacShift, USPAC_GROUPS, USPAC_NAMES, socialBoard, chronicleStatus, monthGrid, monthGridFull, addMonths, formatRange, daysOf, numDays,
   medicalStatus, medicalDue, resultDay, sponsorMentions, sponsorName, sponsorKey, pressFacts, seasonGallery,
   aiErrorHint,
 } from './logic.js';
@@ -22,7 +22,7 @@ import { board, namesOf, bonusCfg, rosterRows } from './consultas.js';
 import { msgBtn, agoText, avatar, bar, byName, catSelect, dateEs, dayMon, daysSince, discClass, discLabel, euros, fsec, fsecD, kmShort, medal, MES3, MOD_ICON, modClass, modText, nameFit, nextDayISO, opt, pctOf, perDayText, place, postKey, raceCd, raceDays, raceFold, raceMeta, raceSub, raceTile, ratioX, resKey, runnerById, scopeLabel, slug, speedText, typeTag, when } from './piezas.js';
 import * as medios from './pantallas/medios.js';
 import * as ropa from './pantallas/ropa.js';
-import { ropaStatus, ropaDueTotals, ROPA_LINES, ROPA_GROUPS, ROPA_ICON, groupOf, CONTRACT_LABEL, CONTRACT_FEE, DEFAULT_SIZES, draftFromOrder, linesFromDraft, draftProblem, orderTotals, clothingSheet, sheetWorkbook, parseSizes, round2 } from './ropa.js';
+import { ropaStatus, ropaDueTotals, closingClothes, buildClosing, ROPA_LINES, ROPA_GROUPS, ROPA_ICON, groupOf, CONTRACT_LABEL, CONTRACT_FEE, DEFAULT_SIZES, draftFromOrder, linesFromDraft, draftProblem, orderTotals, clothingSheet, sheetWorkbook, parseSizes, round2 } from './ropa.js';
 import { makeXlsx, zip } from './xlsx.js';
 const FED_CALENDARS = [
   { label: 'Calendario Federació Catalana', url: 'https://www.ciclisme.cat/calendari/tot' },
@@ -1598,6 +1598,8 @@ function myRacesCard(d) {
 
   </section>
 
+  ${accountsCard(d)}
+
   ${afterRaceCard({ ...ar, peek: todoTxt, heroId: upcoming[0]?.id, hechas })}
 
 
@@ -1860,11 +1862,74 @@ function bonusTodo(d, year) {
   return { rows };
 }
 
+/**
+ * «Mi temporada» › Mis cuentas: una pestaña por cierre de temporada. En el cierre se junta todo: bonos o penalización de esa
+ * temporada, contrato de la siguiente y la ropa, y sale un total a pagar o a devolver.
+ * - Cierres hechos a mano (hoja de la dirección, p. ej. 2026): los números de la hoja, tal cual (d.closings).
+ * - El siguiente, en curso: lo que la app ya sabe (bono de esa temporada y pedidos de ropa que van a ese cierre); el contrato se suma al renovar.
+ */
+function accountsCard(d) {
+  const closed = d?.closings || {}, closedYears = Object.keys(closed).map(Number).sort((a, b) => a - b);
+  const curYear = new Date().getFullYear(), live = closedYears.length ? Math.max(closedYears.at(-1) + 1, curYear) : curYear;
+  const clo = S.clo && S.clo.orders ? S.clo : null, contract = clo?.contract || d?.bonus?.contract || null;
+  const liveClothes = clo ? closingClothes(live, clo.orders, contract) : [];
+  const b = d?.bonus, liveBonus = b && b.year === live && !d.bonus_closed ? bonusStatus(b.done, bonusConfigFor(b.config ? { [b.year]: b.config } : {}, b.year), b.contract || (b.nuevo ? 'nuevo' : null), b.extra || 0, b.suspended || 0) : null;
+  if (!closedYears.length && !liveClothes.length && !liveBonus) return '';
+  const years = [...closedYears, live];
+  const y = years.includes(S.cuentasY) ? S.cuentasY : closedYears.length ? closedYears.at(-1) : live;
+  const n = (v) => Number(v) || 0, eur2 = (v) => `${n(v).toLocaleString('es-ES', { minimumFractionDigits: n(v) % 1 ? 2 : 0, maximumFractionDigits: 2 })}\u00a0€`;
+  const row = (label, sub, val, cls = '') => `<li class="${cls}"><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><b>${val}</b></li>`;
+  const bonusRow = (saldo, yr, sub) => saldo > 0 ? row(`Bonificación ${yr}`, sub || 'te la descuenta el club', `−${eur2(saldo)}`, 'good')
+    : saldo < 0 ? row(`Penalización ${yr}`, sub || 'no llegaste al mínimo de carreras', `+${eur2(-saldo)}`, 'bad') : row(`Bonificación ${yr}`, sub || 'sin bono ni penalización', eur2(0));
+  const totalBox = (total, label) => `<p class="cierre-total ${total < 0 ? 'good' : ''}"><span>${total < 0 ? 'El club te devuelve' : label}</span><b>${eur2(Math.abs(total))}</b></p>`;
+  let body;
+  if (closed[y]) {
+    const c = closed[y];
+    body = `<ul class="cierre-rows">
+      ${row('Carreras', `las que contó el club en ${y}`, n(c.carreras))}
+      ${bonusRow(n(c.saldo), y)}
+      ${row(`Aportación del contrato ${y + 1}`, n(c.contrato) ? 'licencia y equipaciones' : 'tu contrato no lleva aportación', eur2(c.contrato))}
+      ${row(`Ropa extra de equipo ${y + 1}`, n(c.ropa) ? 'lo que pediste de más' : 'no pediste de más', eur2(c.ropa))}
+      ${c.club != null ? row('Ropa de club', n(c.club) ? 'calle, verano o invierno' : 'no pediste ropa de club', eur2(c.club)) : ''}
+    </ul>${totalBox(n(c.total), 'Total a pagar')}
+    ${n(c.pagado) && n(c.total) > 0 ? `<p class="hint">Ya pagado: ${eur2(c.pagado)} · queda por pagar: <b>${eur2(Math.max(round2(n(c.total) - n(c.pagado)), 0))}</b>.</p>` : ''}
+    <p class="hint">Cierre hecho por la dirección. Si ya lo tienes saldado, no tienes que hacer nada.</p>`;
+  } else {
+    const lineTitle = (x) => clo?.lines?.find((l) => l.line === x.line)?.title || ROPA_LINES.find(([k]) => k === x.line)?.[1] || 'Ropa';
+    const pend = liveClothes.filter((x) => !x.paid), paid = liveClothes.filter((x) => x.paid);
+    const saldo = liveBonus ? liveBonus.amount - liveBonus.penalty : 0;
+    const total = pend.reduce((t, x) => t + x.amount, 0) - saldo;
+    body = `<p class="hint">Se cierra a final de ${y}: entonces se suman tus bonos, el contrato de ${y + 1} y la ropa, y sale el total. Esto es lo que va de momento.</p>
+    <ul class="cierre-rows">
+      ${liveBonus ? `${row('Carreras', `llevas en ${y}`, liveBonus.count)}${bonusRow(saldo, y, saldo ? 'si la temporada acabara hoy' : `aún sin bono: el primer tramo es a las ${liveBonus.tiers?.[0]?.races ?? liveBonus.minimum} carreras`)}`
+        : row(`Bonificación ${y}`, `se calcula con tus carreras de ${y}`, '—')}
+      ${liveClothes.map((x) => row(`${esc(lineTitle(x))} <small class="cierre-camp">${esc(x.campaign)}</small>`, x.paid ? 'pagado' : x.fee ? `aportación ${eur2(x.fee)} + extras ${eur2(x.extras)}` : 'pendiente de pagar', eur2(x.amount), x.paid ? 'paid' : '')).join('')
+        || row('Ropa', `aún no has pedido ropa para ${y}`, eur2(0))}
+      ${row(`Aportación del contrato ${y + 1}`, 'se suma al renovar, en el cierre', '—')}
+    </ul>${totalBox(round2(total), 'De momento, a pagar')}
+    ${paid.length ? `<p class="hint">Ya pagado: ${eur2(paid.reduce((t, x) => t + x.amount, 0))} (no se vuelve a cobrar).</p>` : ''}`;
+  }
+  return `<section class="card cierre-card" id="sec-cuentas">
+    <div class="sum-head"><h2 class="sec-h">${ico('money')} Mis cuentas</h2>
+      <div class="mt-seg sm years" role="tablist">${years.map((x) => `<button type="button" role="tab" aria-selected="${x === y}" class="${x === y ? 'on' : ''}" data-act="cuentas-y" data-y="${x}">Cierre ${x}${closed[x] ? '' : ' · en curso'}</button>`).join('')}</div></div>
+    ${body}
+  </section>`;
+}
+
 function runnerBonusCard(d) {
   const b = d.bonus;
   if (!b) return '';
   const cfg = bonusConfigFor(b.config ? { [b.year]: b.config } : {}, b.year);
   const c = b.contract || (b.nuevo ? 'nuevo' : null);
+  if (d.bonus_closed) { // temporada cerrada a mano: su saldo fijado, sin tramos ni avisos del mínimo
+    const st = closedStatus(bonusStatus(b.done, cfg, c), d.bonus_closed);
+    return `<h2 class="blk-title">Tu bonificación ${b.year} ${ico('money')}</h2>
+    <section class="card bonus-card">
+      <p class="bn-main"><b>${st.count}</b> ${st.count === 1 ? 'carrera realizada' : 'carreras realizadas'}${st.amount ? ` · <span class="bn-amt">${euros(st.amount)}</span>` : ''}</p>
+      <p class="bz-msg${st.penalty ? ' bad' : ' ok'}">${ico(st.penalty ? 'alert' : 'check')}<span>🔒 <b>Temporada ${b.year} cerrada</b> con la hoja de cierre del club: ${st.penalty ? `penalización de <b>${euros(st.penalty)}</b>` : st.amount ? `bonificación de <b>${euros(st.amount)}</b>` : 'sin bonificación ni penalización'}.</span></p>
+      <p class="hint">Esta temporada se llevó fuera de la app. Desde la siguiente, el bono se calcula aquí con tus carreras.</p>
+    </section>`;
+  }
   const st = bonusStatus(b.done, cfg, c, b.extra || 0, b.suspended || 0);
   const proj = bonusStatus(b.done + (b.planned || 0), cfg, c, b.extra || 0, b.suspended || 0);
   const per = cfg.circuitExtra ?? 4;
@@ -5444,6 +5509,7 @@ function penaltyAlert(st, cfg, year, { who = 'Te' } = {}) {
   const end = `${year}-12-31`, today = todayISO();
   const daysLeft = Math.max(0, Math.round((new Date(end + 'T12:00:00Z') - new Date(today + 'T12:00:00Z')) / 864e5));
   const closed = today > end;
+  if (st.closed) return `<div class="pen neutral">🔒 <b>Temporada ${year} cerrada</b> con la hoja de cierre: ${st.penalty ? `penalización de <b>${euros(st.penalty)}</b>` : st.amount ? `bonificación de <b>${euros(st.amount)}</b>` : 'sin bonificación ni penalización'}.</div>`;
   if (st.reachesMinimum) {
     return `<div class="pen ok">✅ <b>Mínimo del contrato cumplido</b> (${st.minimum} carreras): sin penalización.</div>`;
   }
@@ -5463,6 +5529,7 @@ const balanceLine = (r) => { const n = r.amount - r.penalty;
   return `<p class="saldo ${n > 0 ? 'pos' : n < 0 ? 'neg' : ''}">💶 Saldo: <b>${n > 0 ? `+${euros(n)}` : n < 0 ? `−${euros(-n)}` : euros(0)}</b> <span class="muted">(${balanceText(n)})</span></p>`; };
 
 function bonusText(st, who = 'Llevas') {
+  if (st.closed) return `${who === 'Llevas' ? 'Hiciste' : 'Hizo'} <b>${st.count}</b> carrera${st.count === 1 ? '' : 's'} · 🔒 cierre de temporada: ${st.penalty ? `<span class="bad">penalización ${euros(st.penalty)}</span>` : st.amount ? `bonificación <b>${euros(st.amount)}</b>` : 'sin bonificación'}`;
   const parts = [`${who} <b>${st.count}</b> carrera${st.count === 1 ? '' : 's'}`];
   if (st.extra) parts.push(`<span class="extra-chip">🏆 plus +${st.extra} por podio en una general = <b>${st.bonusCount}</b> para el bono</span>`);
   if (st.suspended) parts.push(`<span class="extra-chip">⛔ +${st.suspended} suspendida${st.suspended === 1 ? '' : 's'}</span>`);
@@ -5472,6 +5539,18 @@ function bonusText(st, who = 'Llevas') {
   else if (st.next) parts.push(`faltan ${st.missingToNext} para ${euros(st.next.amount)}`);
   else parts.push('tramo máximo');
   return parts.join(' · ');
+}
+
+/** Bonos: cerrar las cuentas del año (congela el total de cada corredor en «bonus_cierre») o reabrirlas si se cerraron con la app. */
+function closingAdminCard(cfg) {
+  const y = S.year, meta = S.data.settings?.bonus_cierre_meta?.[y];
+  if (cfg.closed) return meta ? `<section class="card"><h3>🔒 Cuentas ${y} cerradas</h3>
+    <p class="hint">Cerradas el ${esc(formatDate(meta.at))}. Cada corredor ve su total en «Mis cuentas». Si hay que corregir algo (una carrera, un pedido de ropa o un contrato), reábrelas, corrígelo y vuelve a cerrarlas.</p>
+    <button class="btn ghost" data-act="cierre-reabrir">Reabrir cuentas ${y}</button></section>` : '';
+  if (y < 2027) return '';
+  return `<section class="card"><h3>🔒 Cerrar cuentas ${y}</h3>
+    <p class="hint">Hazlo a final de temporada, con las renovaciones de ${y + 1} ya hechas en «Corredores» y los pedidos de ropa cerrados. Para cada corredor de renovación o renovación sin licencia se congela: carreras y bono o penalización de ${y}, aportación del contrato ${y + 1}, ropa extra de equipo ${y + 1}, ropa de club y el total a pagar o a devolver. Lo verá en «Mis cuentas». Las altas no entran.</p>
+    <button class="btn" data-act="cierre-cerrar">Cerrar cuentas ${y}</button></section>`;
 }
 
 function viewBonus() {
@@ -5490,8 +5569,9 @@ function viewBonus() {
       <div class="kpi"><b>${rows.filter((r) => !r.reachesMinimum).length}</b><span>bajo el mínimo</span></div>
       <div class="kpi"><b>${euros(totalPen)}</b><span>penalizaciones si acabara hoy</span></div>
     </div>
-    <div class="pen bad-box">⚠️ <b>Mínimo del contrato: ${cfg.minimum} carreras</b> antes del 31 de diciembre.
-      Penalización si no se llega: ${penaltiesLine(cfg)}.</div>
+    ${cfg.closed ? `<div class="pen neutral">🔒 <b>Temporada ${S.year} cerrada a mano.</b> Se llevó fuera de la app: los saldos son los de la hoja de cierre y no se recalculan con las carreras. Las reglas de la app cuentan a partir de la temporada siguiente.</div>`
+      : `<div class="pen bad-box">⚠️ <b>Mínimo del contrato: ${cfg.minimum} carreras</b> antes del 31 de diciembre.
+      Penalización si no se llega: ${penaltiesLine(cfg)}.</div>`}
     <p class="hint">Bonos a partir del mínimo — ${tiersByContractLine(cfg)}</p>
     <p class="hint">🏆 Plus de bonificación: un podio en la general final de una liga suma +${cfg.circuitExtra ?? 4} carreras para la bonificación, pero no cuenta para el mínimo de ${cfg.minimum}. Una carrera suspendida cuenta para el mínimo, no para el bono.</p>
     <p class="hint">💶 <b>Saldo</b> = bono − penalización (si la temporada acabara hoy). El contrato permite descontar la penalización de lo que el club deba al corredor. Saldo total: <b>${balanceText(totalPay - totalPen)}</b>.</p>
@@ -5499,13 +5579,14 @@ function viewBonus() {
     <ul class="bonus-list">${rows.map((r) => `<li>
       <div class="bonus-head"><span class="name"><a class="name-link" href="#/corredor/${r.runner.id}">${esc(r.runner.name)} ›</a></span>
         ${contractSelect(`data-runner-contract="${r.runner.id}" aria-label="Tipo de contrato de ${esc(r.runner.name)}"`, r.runner.contract || (r.isNew ? 'nuevo' : ''))}</div>
-      ${bonusBar(r, cfg, r.planned)}
-      ${!r.reachesMinimum && r.penalty ? `<p class="pen-chip">⚠️ Penalización ${euros(r.penalty)} si no llega a ${r.minimum}</p>` : r.reachesMinimum ? '<p class="pen-chip ok">✅ Mínimo cumplido</p>' : ''}
+      ${r.closed ? '' : bonusBar(r, cfg, r.planned)}
+      ${r.closed ? '' : !r.reachesMinimum && r.penalty ? `<p class="pen-chip">⚠️ Penalización ${euros(r.penalty)} si no llega a ${r.minimum}</p>` : r.reachesMinimum ? '<p class="pen-chip ok">✅ Mínimo cumplido</p>' : ''}
       <p class="bonus-text">${bonusText(r, 'Lleva')}${r.planned ? ` · <span class="muted">con sus ${r.planned} inscrita${r.planned === 1 ? '' : 's'}: ${r.projected.bonusCount}</span>` : ''}</p>
       ${balanceLine(r)}
       ${r.circuits.length ? `<p class="hint">${r.circuits.map((c) => `${medal(c.position)} ${esc(c.circuit)}`).join(' · ')}</p>` : ''}
     </li>`).join('')}</ul>
     ${rows.length ? '' : '<p class="empty">No hay corredores.</p>'}
+    ${closingAdminCard(cfg)}
     ${adminCircuits(cfg)}
     <details class="card"${saved ? '' : ' open'}>
       <summary><b>Condiciones del bono ${S.year}</b>${saved ? '' : ' <span class="muted">(sin guardar: se usan las de la temporada anterior o las del contrato 2026)</span>'}</summary>
@@ -5703,7 +5784,7 @@ function viewRunnerCard(id) {
     <section class="rc-hero">${avatar(r.name, 'big')}<div><h2>${esc(r.name)}</h2><p>${[r.category, contractLabel(r.contract)].filter(Boolean).map(esc).join(' · ')}</p></div></section>
     <div class="rc-stats">
       <div class="${tracked ? 's-' + seenLevel(sd) : ''}"><i class="seen s-${tracked ? seenLevel(sd) : 'none'}"></i><b>${tracked ? (sd == null ? 'Nunca' : sd === 0 ? 'Hoy' : `${sd} d`) : '—'}</b><span>${tracked ? 'última vez en la app' : 'actividad (falta SQL)'}</span></div>
-      <div class="${yb && !yb.reachesMinimum ? 'bad' : yb?.tier ? 'good' : ''}"><b>${yb ? yb.bonusCount : 0}</b><span>${yb ? (yb.reachesMinimum ? (yb.tier ? `bono ${euros(yb.amount)}` : 'mínimo hecho') : `faltan ${yb.missingToMinimum}`) : 'carreras'}</span></div>
+      <div class="${yb && !yb.reachesMinimum ? 'bad' : yb?.tier ? 'good' : ''}"><b>${yb ? yb.bonusCount : 0}</b><span>${yb ? yb.closed ? (yb.penalty ? `penalización ${euros(yb.penalty)}` : yb.amount ? `bono ${euros(yb.amount)}` : 'temporada cerrada') : (yb.reachesMinimum ? (yb.tier ? `bono ${euros(yb.amount)}` : 'mínimo hecho') : `faltan ${yb.missingToMinimum}`) : 'carreras'}</span></div>
       <a class="${pendRes.length ? 'warn' : ''}" href="${pendRes.length ? `#/inscripciones/${pendRes[0].reg.id}` : '#/corredor/' + r.id}"><b>${pendRes.length}</b><span>sin resultado</span></a>
       <div><b>${next.length}</b><span>próximas${next[0] ? `: ${formatDate(next[0].date, false)}` : ''}</span></div>
     </div>
@@ -6003,7 +6084,7 @@ function seasonModel(year) {
   const bOf = new Map(bonus.map((b) => [b.runner.id, b]));
   const rows = seasonStats(year, S.data.races, S.data.runners, contractLabel).map((r) => { const b = bOf.get(r.id);
     return { id: r.id, name: r.name, cat: r.cat, contract: r.contract, races: r.races, days: r.days, p: r.p, podiums: r.podiums, km: r.km, time: r.time, timed: r.timed, provinces: r.provinces,
-      b: b ? { count: b.bonusCount, extra: b.extra, reach: b.reachesMinimum, missing: b.missingToMinimum, tier: b.tier ? b.tier.races : null, top: b.tiers.at(-1)?.races || 1,
+      b: b ? { count: b.bonusCount, extra: b.extra, reach: b.reachesMinimum, missing: b.missingToMinimum, closed: !!b.closed, tier: b.tier ? b.tier.races : null, top: b.tiers.at(-1)?.races || 1,
         amount: b.amount, penalty: b.penalty, planned: b.planned } : null }; });
   return { year, date: todayISO(), minimum: cfg.minimum, rows, tot: seasonTotals(rows, year) };
 }
@@ -6047,7 +6128,7 @@ function sinceClosing(live, frozen) {
 const signEuros = (n) => (n > 0 ? `+${euros(n)}` : n < 0 ? `−${euros(-n)}` : euros(0));
 const podText = (r) => (r.podiums ? `${r.p[0] ? '🥇' + r.p[0] + ' ' : ''}${r.p[1] ? '🥈' + r.p[1] + ' ' : ''}${r.p[2] ? '🥉' + r.p[2] : ''}` : '—');
 const barOf = (b) => `<div class="rp-bar ${b.reach ? (b.tier ? 'ok' : 'mid') : 'low'}"><i style="width:${Math.min(100, Math.round((b.count / b.top) * 100))}%"></i></div>`;
-const barText = (b) => `${b.count}${b.extra ? ` (+${b.extra} plus)` : ''} · ${b.reach ? '✅ mínimo' : `⚠️ faltan ${b.missing}`}${b.tier ? ` · tramo ${b.tier}` : ''}${b.planned ? ` · ${b.planned} inscrita${b.planned === 1 ? '' : 's'}` : ''}`;
+const barText = (b) => `${b.count}${b.extra ? ` (+${b.extra} plus)` : ''} · ${b.closed ? `🔒 cierre: ${b.penalty ? `penalización ${euros(b.penalty)}` : b.amount ? `bono ${euros(b.amount)}` : 'sin bono'}` : b.reach ? '✅ mínimo' : `⚠️ faltan ${b.missing}`}${b.tier ? ` · tramo ${b.tier}` : ''}${b.planned ? ` · ${b.planned} inscrita${b.planned === 1 ? '' : 's'}` : ''}`;
 
 /** Hoja de un corredor: su bono y todas sus carreras de la temporada. */
 function runnerSheet(r, year, minimum) {
@@ -6253,7 +6334,7 @@ function runnersListHtml() {
         <small class="muted">${total} carrera${total === 1 ? '' : 's'} en total${tracked ? ` · ${esc(seenText(sd))}` : ''}</small></span>${ico('go', 'rr-go')}</a>
         <button class="icon-btn link-btn" data-act="runner-menu" data-id="${r.id}" aria-label="Enviar o copiar el enlace de ${esc(r.name)}" title="Enlace personal">${ico('share')}</button></div>
       ${b ? `<div class="rr-bono"><div class="rp-bar ${b.reachesMinimum ? (b.tier ? 'ok' : 'mid') : 'low'}"><i style="width:${pct}%"></i></div>
-        <small><b>${b.bonusCount}</b> en ${year} · ${b.reachesMinimum ? (b.tier ? `✅ bono ${euros(b.amount)}` : '✅ mínimo') : `<span class="bad-txt">⚠️ faltan ${b.missingToMinimum}</span>`}</small></div>` : ''}
+        <small><b>${b.bonusCount}</b> en ${year} · ${b.closed ? `🔒 ${b.penalty ? `<span class="bad-txt">penalización ${euros(b.penalty)}</span>` : b.amount ? `bono ${euros(b.amount)}` : 'cerrada'}` : b.reachesMinimum ? (b.tier ? `✅ bono ${euros(b.amount)}` : '✅ mínimo') : `<span class="bad-txt">⚠️ faltan ${b.missingToMinimum}</span>`}</small></div>` : ''}
       ${rosterStrip(x, year)}
       ${noContract || !r.category ? sels : `<details class="rr-edit"><summary>Cambiar categoría o contrato</summary>${sels}</details>`}
       ${adminRunnerRaces(r, year, false, true)}</li>`;
@@ -6744,6 +6825,28 @@ const actions = {
   'del-person'(el) { S.draft.people.splice(Number(el.dataset.i), 1); render(); },
   year(el) { S.year = Number(el.dataset.y); render(); },
   'my-year'(el) { S.myYear = Number(el.dataset.y); S.myOpen = true; render(); },
+  async 'cierre-cerrar'() {
+    const y = S.year, cfg = bonusCfg(y);
+    if (cfg.closed) return;
+    let clo;
+    try { clo = await api.adminClothing(); } catch { return toast('No se han podido leer los pedidos de ropa. Prueba otra vez.', true); }
+    const rows = yearBonuses(y, S.data.races, S.data.registrations, S.data.runners, cfg, S.data.circuitPodiums || []);
+    const out = buildClosing(y, rows, clo), list = Object.values(out);
+    const cobrar = round2(list.reduce((t, c) => t + Math.max(c.total, 0), 0)), devolver = round2(list.reduce((t, c) => t + Math.max(-c.total, 0), 0));
+    const sinRenovar = rows.filter((r) => !r.runner.contract).length;
+    if (!confirm(`Cerrar cuentas ${y}: ${list.length} corredores.\nA cobrar: ${euros(cobrar)} · a devolver: ${euros(devolver)}.${sinRenovar ? `\n\nOjo: ${sinRenovar} corredor${sinRenovar === 1 ? '' : 'es'} sin tipo de contrato: entran sin aportación.` : ''}\n\nLos números quedan fijados y cada corredor los verá en «Mis cuentas». ¿Cerrar?`)) return;
+    const all = { ...(S.data.settings?.bonus_cierre || {}), [y]: out }, meta = { ...(S.data.settings?.bonus_cierre_meta || {}), [y]: { at: todayISO() } };
+    await run(async () => { await api.saveSetting('bonus_cierre', all); await api.saveSetting('bonus_cierre_meta', meta); await reload(); }, `Cuentas ${y} cerradas`);
+    render();
+  },
+  async 'cierre-reabrir'() {
+    const y = S.year;
+    if (!S.data.settings?.bonus_cierre_meta?.[y] || !confirm(`¿Reabrir las cuentas ${y}? Los corredores volverán a ver «Cierre ${y} · en curso», calculado en directo, hasta que las cierres otra vez.`)) return;
+    const { [y]: _a, ...all } = S.data.settings?.bonus_cierre || {}, { [y]: _b, ...meta } = S.data.settings?.bonus_cierre_meta || {};
+    await run(async () => { await api.saveSetting('bonus_cierre', all); await api.saveSetting('bonus_cierre_meta', meta); await reload(); }, `Cuentas ${y} reabiertas`);
+    render();
+  },
+  'cuentas-y'(el) { S.cuentasY = Number(el.dataset.y); render(); },
   'fed-source'(el) { fedFilter.source = el.dataset.v; render(); },
   'fed-leisure'() { fedFilter.leisure = !fedFilter.leisure; render(); },
   'fed-create'(el) {
@@ -7451,7 +7554,8 @@ const forms = {
     if (main.error) return toast(main.error, true);
     const sl = readTiers(f, 'sl_', 'renovación sin licencia');
     if (sl.error) return toast(sl.error, true);
-    const cfg = { ...bonusCfg(S.year), tiers: main.tiers, tiersByContract: { renovacion_sin_licencia: sl.tiers }, minimum: Number(f.minimum.value), circuitExtra: Number(f.circuit_extra.value),
+    const { closed: _closed, ...base } = bonusCfg(S.year);   // el cierre a mano se guarda aparte («bonus_cierre»)
+    const cfg = { ...base, tiers: main.tiers, tiersByContract: { renovacion_sin_licencia: sl.tiers }, minimum: Number(f.minimum.value), circuitExtra: Number(f.circuit_extra.value),
       penalty: { renovado: Number(f.pen_ren.value), nuevo: Number(f.pen_new.value), sin_licencia: Number(f.pen_sl.value) } };
     await run(() => saveBonus(S.year, cfg), `Condiciones de ${S.year} guardadas`);
     render();

@@ -4247,3 +4247,17 @@ a.rc-pub.l.no.tappable { color: var(--warn, #b45309); border-color: color-mix(in
 .gal-fail { display: none; font-size: var(--fs-1); color: var(--muted); }
 .gal-fig.fail img { display: none; } .gal-fig.fail .gal-fail { display: block; }
 .gal-fig.k-cronica img { aspect-ratio: 4 / 5; }
+
+/* «Mi temporada»: cierre de cuentas de una temporada cerrada a mano */
+.cierre-card .cierre-rows { list-style: none; margin: .4rem 0 0; padding: 0; }
+.cierre-card .cierre-rows li { display: flex; justify-content: space-between; align-items: baseline; gap: .8rem; padding: .5rem 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); }
+.cierre-card .cierre-rows li small { display: block; color: var(--muted); font-size: var(--fs-2); }
+.cierre-card .cierre-rows li b { white-space: nowrap; font-size: var(--fs-5); }
+.cierre-card .cierre-rows li.good b { color: var(--ok, #2e8b57); }
+.cierre-card .cierre-rows li.bad b { color: var(--bad, #c0392b); }
+.cierre-card .cierre-total { display: flex; justify-content: space-between; align-items: baseline; margin: .7rem 0 .3rem; padding: .6rem .7rem; border-radius: var(--r-md, 10px); background: color-mix(in srgb, var(--warn, #e0a030) 14%, var(--card)); font-weight: 700; }
+.cierre-card .cierre-total.good { background: color-mix(in srgb, var(--ok, #2e8b57) 14%, var(--card)); }
+.cierre-card .cierre-total b { font-size: var(--fs-7); white-space: nowrap; }
+.cierre-card .sum-head { flex-wrap: wrap; gap: .4rem; }
+.cierre-card .cierre-rows li.paid b { color: var(--muted); }
+.cierre-card .cierre-camp { display: inline; color: var(--muted); font-size: var(--fs-2); }

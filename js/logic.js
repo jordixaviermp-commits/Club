@@ -1073,6 +1073,19 @@ export function bonusStatus(count, cfg, contract, extra = 0, suspended = 0) {
   };
 }
 
+/**
+ * Temporada cerrada a mano (p. ej. 2026, que se llevó fuera de la app): el saldo de cada corredor es el que se fijó
+ * en la hoja de cierre y no se recalcula. `entry` = { carreras?, saldo } con saldo en euros, + = el club debe al corredor
+ * (bonificación), − = el corredor paga (penalización). Un corredor sin fila en un año cerrado queda a 0.
+ */
+export function closedStatus(st, entry) {
+  const saldo = Number(entry?.saldo) || 0;
+  const count = Number.isFinite(Number(entry?.carreras)) && entry?.carreras !== null && entry?.carreras !== '' ? Number(entry.carreras) : st.count;
+  const amount = Math.max(saldo, 0), penalty = Math.max(-saldo, 0);
+  return { ...st, count, bonusCount: count, extra: 0, amount, penalty, reachesMinimum: penalty === 0,
+    tier: amount ? { races: count, amount } : null, next: null, missingToNext: 0, missingToMinimum: 0, closed: true };
+}
+
 /** Bonos de toda la plantilla en un año, a partir de las carreras (con resultados) y las inscripciones. */
 export function yearBonuses(year, races, registrations, runners, cfg, circuitPodiums = []) {
   const per = Number(cfg.circuitExtra ?? DEFAULT_BONUS.circuitExtra) || 0;
@@ -1095,6 +1108,7 @@ export function yearBonuses(year, races, registrations, runners, cfg, circuitPod
     const mine = circuits.get(rn.id) || [];
     const extra = mine.length * per;
     const sp = susp.get(rn.id) || 0;
+    if (cfg.closed) { const st = closedStatus(bonusStatus(count, cfg, c, 0, sp), cfg.closed[rn.id]); return { runner: rn, planned: 0, circuits: mine, ...st, projected: st }; }
     return { runner: rn, planned: plan, circuits: mine, ...bonusStatus(count, cfg, c, extra, sp), projected: bonusStatus(count + plan, cfg, c, extra, sp) };
   }).sort((a, b) => b.count - a.count || a.runner.name.localeCompare(b.runner.name, 'es'));
 }

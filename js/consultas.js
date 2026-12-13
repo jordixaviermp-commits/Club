@@ -8,7 +8,8 @@ export const board = () => directorBoard({ races: S.data.races, registrations: S
 
 export const namesOf = (ids) => ids.map((id) => runnerById(id)?.name).filter(Boolean).sort((a, b) => a.localeCompare(b, 'es'));
 
-export const bonusCfg = (year) => bonusConfigFor(S.data?.settings?.bonus, year);
+// Si el año está cerrado a mano (ajuste «bonus_cierre»), lleva los saldos fijados: `yearBonuses` los usa en vez de calcular.
+export const bonusCfg = (year) => ({ ...bonusConfigFor(S.data?.settings?.bonus, year), closed: S.data?.settings?.bonus_cierre?.[year] || null });
 
 /** Datos de cada corredor para la lista de la plantilla (bono de este año, carreras, estado). */
 export function rosterRows() {
