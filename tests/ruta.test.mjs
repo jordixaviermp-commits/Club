@@ -105,7 +105,7 @@ test('tomas de avituallamiento y GPX exportado con waypoints y horas', async () 
   const gpx = R.toGPX('Ruta <1>', t.points.slice(0, 3), [{ lat: 1, lon: 2, name: 'Agua & más' }], { startMs: 0, t: tl.t });
   assert.match(gpx, /<name>Ruta &lt;1&gt;<\/name>/);
   assert.match(gpx, /<wpt lat="1.000000" lon="2.000000"><name>Agua &amp; más<\/name>/);
-  assert.match(gpx, /<time>1970-01-01T00:00:00.000Z<\/time>/);
+  assert.match(gpx, /<time>2020-01-01T\d{2}:\d{2}:\d{2}Z<\/time>/);
   assert.equal(R.parseGPX(gpx).points.length, 3);
 });
 
@@ -270,4 +270,21 @@ test('detalle de un puerto: pendiente por kilómetro y el kilómetro más duro',
   assert.ok(det.splits.length >= 4);
   assert.ok(Math.abs(det.hardest1k.grade - 0.1) < 0.012, `${det.hardest1k.grade}`);
   assert.ok(det.hardest1k.d0 > 3700 && det.hardest1k.d0 < 4300, `${det.hardest1k.d0}`);
+});
+
+test('GPX con horas de paso: nunca fechas futuras (Garmin las rechaza), misma hora del día y mismo ritmo', () => {
+  const t = R.buildTrack(perfil(30, (k) => 100 + k * 10).points);
+  const tl = R.timeline(t.points, { flatKmh: 27 });
+  const salida = new Date(); salida.setDate(salida.getDate() + 3); salida.setHours(9, 30, 0, 0); // dentro de 3 días a las 9:30
+  const gpx = R.toGPX('Ruta', t.points, [], { startMs: salida.getTime(), t: tl.t });
+  const times = [...gpx.matchAll(/<time>([^<]+)<\/time>/g)].map((m) => Date.parse(m[1]));
+  assert.equal(times.length, t.points.length);
+  assert.ok(times.every((x) => x < Date.now()), 'hay horas en el futuro');
+  const first = new Date(times[0]);
+  assert.equal(first.getHours(), 9); assert.equal(first.getMinutes(), 30);
+  // el ritmo (tiempo entre puntos) es el mismo, al segundo
+  for (let i = 1; i < times.length; i += 97) assert.ok(Math.abs((times[i] - times[0]) - tl.t[i]) < 1000);
+  assert.ok(Math.abs((times[times.length - 1] - times[0]) - tl.total) < 1000);
+  // sin horas de paso, el .gpx no lleva <time>
+  assert.ok(!R.toGPX('Ruta', t.points).includes('<time>'));
 });

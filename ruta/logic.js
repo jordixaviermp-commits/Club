@@ -201,9 +201,21 @@ export function feedingPlan(points, t, { gph = 90, everyMin = 30, firstMin = 25,
 
 const xmlEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/** GPX con el track y los waypoints [{lat, lon, name, desc, sym}]. Las horas de paso van en <time> si se dan. */
+/** Fecha fija y pasada para las horas de paso del .gpx: Garmin Connect rechaza las fechas futuras. */
+export const GPX_TIME_BASE_DAY = [2020, 0, 1];
+/** La misma hora del día de la salida, pero el 1 de enero de 2020 (hora local). */
+export function pastStart(startMs) {
+  const d = new Date(startMs), [y, m, day] = GPX_TIME_BASE_DAY;
+  return new Date(y, m, day, d.getHours(), d.getMinutes(), d.getSeconds()).getTime();
+}
+/**
+ * GPX con el track y los waypoints [{lat, lon, name, desc, sym}]. Si se dan `startMs` y `t`, cada punto lleva
+ * su hora de paso en <time> (para el «compañero virtual»), pero con fecha pasada: se conserva la hora del
+ * día y el tiempo entre puntos (el ritmo), y Garmin Connect no da error por fecha futura.
+ */
 export function toGPX(name, points, waypoints = [], { startMs = null, t = null } = {}) {
-  const time = (i) => (startMs !== null && t ? `<time>${new Date(startMs + t[i]).toISOString()}</time>` : '');
+  const base = startMs !== null && t ? pastStart(startMs) : null;
+  const time = (i) => (base !== null ? `<time>${new Date(base + t[i]).toISOString().replace(/\.\d{3}Z$/, 'Z')}</time>` : '');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="CC Monzón · Planificar ruta" xmlns="http://www.topografix.com/GPX/1/1">
 <metadata><name>${xmlEsc(name)}</name></metadata>
