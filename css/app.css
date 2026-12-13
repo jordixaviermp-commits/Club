@@ -4229,3 +4229,9 @@ a.rc-pub.l.no.tappable { color: var(--warn, #b45309); border-color: color-mix(in
 .roster li.rr2 > div.rr-bono .rp-bar { flex: 1; min-width: 0; }
 .roster li.rr2 > div.rr-bono small { flex: none; white-space: nowrap; }
 .roster li.rr2 > .rr-st { margin-left: 3.05rem; }
+
+/* Nota de prensa */
+.press-card { display: flex; flex-direction: column; gap: .6rem; }
+.pc-h { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
+.press-body { width: 100%; min-height: 16rem; font: inherit; line-height: 1.5; resize: vertical; }
+.press-card .row { flex-wrap: wrap; gap: .5rem; }
