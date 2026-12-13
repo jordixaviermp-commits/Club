@@ -4,7 +4,12 @@
       "mcp__claude-code-remote__add_repo",
       "mcp__claude-code-remote__register_repo_root",
       "Bash(python3 -I /tmp/ig/scripts/instagram_cronicas.py --dry-run)",
-      "Bash(python3 -I /tmp/ig/scripts/instagram_cronicas.py --repo /home/user/Club)"
+      "Bash(python3 -I /tmp/ig/scripts/instagram_cronicas.py --repo /home/user/Club)",
+      "Bash(git -C /home/user/Club rev-parse --is-inside-work-tree)",
+      "Bash(mkdir -p /tmp/ig/scripts /tmp/ig/js)",
+      "Bash(curl -fsSL https://raw.githubusercontent.com/jordixaviermp-commits/Club/main/* -o /tmp/ig/*)",
+      "Bash(pip install -q pillow)",
+      "PushNotification"
     ]
   }
 }
