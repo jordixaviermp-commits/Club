@@ -16,8 +16,8 @@ export const RACE_TYPES = [
 ];
 /** Formato de la carrera según la modalidad (el resto de modalidades no lo piden). */
 export const SUBTYPES = {
-  Carretera: ['Critérium', 'Ciclodeportiva', 'Máster', 'Contrarreloj', 'Ultradistancia', 'Otra'],
-  BTT: ['XCO', 'XCM', 'UXCM', 'Rally', 'Descenso', 'Otra'],
+  Carretera: ['Critérium', 'Ciclodeportiva', 'Máster', 'Contrarreloj', 'Ultradistancia', 'Relevos', 'Otra'],
+  BTT: ['XCO', 'XCM', 'UXCM', 'Rally', 'Descenso', 'Relevos', 'Otra'],
 };
 /** Formatos que se corren dando vueltas a un circuito cerrado: se piden los km y el desnivel de UNA vuelta y el número de vueltas. */
 export const LAP_SUBTYPES = ['XCO', 'Critérium'];
@@ -44,12 +44,14 @@ export function guessSubtype(name, modality) {
     if (/\bxco\b/.test(n)) return 'XCO';
     if (/\brally\b|\brallye\b/.test(n)) return 'Rally';
     if (/\bdescenso\b|\bdownhill\b|\bdescens\b|\bdhi?\b/.test(n)) return 'Descenso';
+    if (/\brelevos?\b|\brelay\b|\brevezo\b|\brelleus\b/.test(n)) return 'Relevos';
   } else if (modality === 'Carretera') {
     if (/criterium/.test(n)) return 'Critérium';
     if (/contrarreloj|contrarellotge|\bcri\b|cronoescalada/.test(n)) return 'Contrarreloj';
     if (/ciclodeportiva|cicloturista|cicloturisme|gran ?fondo|\bmarxa\b/.test(n)) return 'Ciclodeportiva';
     if (/\bmaster\b/.test(n)) return 'Máster';
     if (/ultra ?distancia|ultra ?cycling|\bultra\b/.test(n)) return 'Ultradistancia';
+    if (/\brelevos?\b|\brelay\b|\brelleus\b/.test(n)) return 'Relevos';
   }
   return '';
 }
@@ -838,6 +840,16 @@ export function extractCode(s) {
 export function todayISO(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
+/**
+ * «Hoy» a efectos de resultados y crónicas: las carreras son casi siempre por la mañana, así que a partir de las 13:00
+ * la carrera de hoy ya cuenta como disputada (el corredor puede poner su resultado, lo tiene fresco). Antes de esa hora, hoy es hoy.
+ * `today`: 'AAAA-MM-DD' de hoy; `now`: la hora del dispositivo; `from`: hora a partir de la cual cuenta (13).
+ */
+export function resultDay(today, now = new Date(), from = 13) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(today || '')) || now.getHours() < from) return today;
+  const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
 /** Primer día en que un corredor puede apuntar una carrera ya pasada que se olvidó: 1 de enero del año anterior. */
 export function pastLimit(d = new Date()) { return `${d.getFullYear() - 1}-01-01`; }
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -1108,7 +1120,7 @@ function oneEditAway(a, b) {
 const MOD_ALIASES = {
   BTT: 'btt mtb mountain bike bicicleta montana', Carretera: 'carretera ruta road', Gravel: 'gravel grava', Ciclocross: 'ciclocross cx cyclocross', Pista: 'pista velodromo',
   XCO: 'xco cross country olimpico', XCM: 'xcm maraton marathon', UXCM: 'uxcm ultra maraton', Descenso: 'descenso dh downhill', Rally: 'rally', Critérium: 'criterium', Contrarreloj: 'contrarreloj cri',
-  Ciclodeportiva: 'ciclodeportiva cicloturista marxa', Máster: 'master', Ultradistancia: 'ultradistancia ultra',
+  Ciclodeportiva: 'ciclodeportiva cicloturista marxa', Máster: 'master', Ultradistancia: 'ultradistancia ultra', Relevos: 'relevos relevo relay equipos',
 };
 /**
  * Puntuación de parecido entre lo buscado y una carrera (nombre y lugar). 0 = nada que ver.
@@ -1414,7 +1426,11 @@ export function socialBoard(races, registrations, posted, today, log = null, { b
         const ok = chron.done.get(pk) || new Set();
         const people = [...part].map(([id, name]) => ({ id, name, done: ok.has(id) })).sort((a, b) => a.name.localeCompare(b.name, 'es'));
         const by = people.filter((x) => x.done).map((x) => x.name);
-        pieces.push(ok.size ? { k: 'cro', st: 'ok', text: `Crónica ${chron.published?.has(pk) ? '✓ publicada' : '✓'} (la pasó ${by.slice(0, 2).join(' y ') || chron.nameOf?.([...ok][0]) || 'un corredor'}${by.length > 2 ? ` y ${by.length - 2} más` : ''})`, key: pk, people }
+        const rv = chron.review?.get(pk);   // crónicas enviadas (por revisar) o aprobadas (a la espera de salir en Instagram): la dirección aún tiene algo que hacer
+        if (rv?.length) {
+          const names = rv.map((x) => x.name).slice(0, 2).join(' y ') + (rv.length > 2 ? ` y ${rv.length - 2} más` : '');
+          pieces.push({ k: 'cro', st: 'curso', text: rv.some((x) => x.status === 'enviada') ? `Crónica por revisar: ${names}` : `Crónica aprobada: sale en Instagram (${names})`, key: pk, people, review: rv });
+        } else pieces.push(ok.size ? { k: 'cro', st: 'ok', text: `Crónica ${chron.published?.has(pk) ? '✓ publicada' : '✓'} (la pasó ${by.slice(0, 2).join(' y ') || chron.nameOf?.([...ok][0]) || 'un corredor'}${by.length > 2 ? ` y ${by.length - 2} más` : ''})`, key: pk, people }
           : { k: 'cro', st: lastDays > 7 ? 'late' : 'curso', text: `Crónica: nadie la ha pasado todavía (${part.size} ${part.size === 1 ? 'corredor' : 'corredores'})`, key: pk, people });
       }
     }
@@ -1782,6 +1798,11 @@ export function medicalStatus(year, now) {
   return { state: now < until ? 'ok' : now === until ? 'last' : 'expired', done: y, until, renew: until + 1 };
 }
 
+/** ¿Hay que mirar la revisión médica de este corredor (caducada, en su último año o sin fecha)? Los de «renovación sin licencia» no la necesitan. La usan Hoy y Plantilla. */
+export function medicalDue(runner, year) {
+  return runner.contract !== 'renovacion_sin_licencia' && ['expired', 'last', 'none'].includes(medicalStatus(runner.medical_year, year).state);
+}
+
 /** Motivo por el que Claude no pudo corregir una crónica (columna ai_error), en palabras de la dirección y con qué hacer. */
 export function aiErrorHint(err) {
   const e = String(err || '').trim();
@@ -1794,4 +1815,80 @@ export function aiErrorHint(err) {
   if (/^sin respuesta/.test(e)) return 'la respuesta no llegó a tiempo: pulsa «Corregir otra vez con Claude»';
   if (/^sin conexión/.test(e)) return 'la base no pudo conectar con Claude: pulsa «Corregir otra vez con Claude»';
   return e;
+}
+
+// ---------- Memoria por sponsor ----------
+/** Nombre de cada patrocinador (la cuenta de Instagram no siempre lo dice). Se puede cambiar en la lista de sponsors (settings.sponsors.names). */
+export const SPONSOR_NAMES = {
+  hinacoinmobiliaria: 'Hinaco Inmobiliaria', huescalamagia: 'Huesca la Magia', pratsadvocats: 'Prats Advocats', logicinca: 'Logicinca', pedal_store_: 'Pedal Store',
+  clinicafuentesyrossellomonzon: 'Clínica Fuentes y Rosselló', renaultmonzon: 'Renault Monzón', superaltoaragon: 'Super Alto Aragón', alumbraenergia: 'Alumbra Energía',
+};
+/** «@Pedal_Store_» → «pedal_store_» (clave para comparar). */
+export const sponsorKey = (handle) => String(handle || '').trim().replace(/^@+/, '').toLowerCase();
+export const sponsorName = (handle, names = {}) => names?.[sponsorKey(handle)] || names?.[handle] || SPONSOR_NAMES[sponsorKey(handle)] || sponsorKey(handle);
+/** ¿Cita el texto a esta cuenta? (la cuenta completa: «@hinaco» no cuenta como «@hinacoinmobiliaria»). */
+const citesHandle = (text, key) => !!key && new RegExp(`(^|[^a-z0-9._])@${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9_])`, 'i').test(String(text || ''));
+/**
+ * Lo que ha tenido un patrocinador en el año. Publicaciones de Instagram (kind «media» de ig_snapshots) que lo citan, en su texto completo
+ * (`tags`, guardado por la captura desde su última versión) o en la primera línea (`title`, de siempre); sin contar dos veces la misma.
+ * Crónicas publicadas con su etiqueta, y cuántas crónicas ha publicado el club (todas llevan al final la imagen de agradecimiento a los patrocinadores).
+ * El alcance se suma publicación a publicación, así que una misma persona puede contar más de una vez.
+ */
+export function sponsorMentions(igRows, chroPosts, handle, from = '', to = '') {
+  const key = sponsorKey(handle), inRange = (d) => d && (!from || d >= from) && (!to || d <= to);
+  const posts = (igRows || []).filter((r) => r.kind === 'media').map((r) => ({ id: r.key, ...(r.data || {}), date: String(r.data?.ts || '').slice(0, 10) }))
+    .filter((p) => inRange(p.date) && ((p.tags || []).map(sponsorKey).includes(key) || citesHandle(p.title, key)))
+    .sort((a, b) => (b.views || 0) - (a.views || 0));
+  const sum = (k) => posts.reduce((n, p) => n + (Number(p[k]) || 0), 0);
+  const pub = (chroPosts || []).filter((p) => p.status === 'publicada' && inRange(String(p.published_at || p.race_date || '').slice(0, 10)));
+  const tagged = pub.filter((p) => citesHandle(p.final_text, key));
+  return { posts, n: posts.length, views: sum('views'), reach: sum('reach'), likes: sum('likes'), comments: sum('comments'), shares: sum('shares'), saves: sum('saves'),
+    chronicles: tagged.length, chroRaces: tagged.map((p) => p.race_name).filter(Boolean), chroPublished: pub.length };
+}
+
+// ---------- Nota de prensa ----------
+/**
+ * Los datos de la temporada que se mandan a Claude para redactar la nota de prensa. Solo lo que ya es público o se comparte en la memoria:
+ * cifras del club, podios y carreras destacadas, alcance en Instagram y patrocinadores. Nunca bonos, contratos, pedidos ni datos personales.
+ * `s` = yearSummary del año, `prev` = el del año anterior (o null), `ig` = { views, followers, from, to } (o null), `sponsors` = nombres.
+ */
+export function pressFacts({ year, s, prev = null, ig = null, sponsors = [] }) {
+  const t = s.totals, o = prev?.totals, L = [];
+  const plus = (a, b) => (o && b != null ? ` (${a >= b ? '+' : ''}${a - b} frente a ${year - 1})` : '');
+  L.push(`Carreras disputadas por el club: ${t.races}${plus(t.races, o?.races)}`);
+  L.push(`Corredores del club que han competido: ${t.runners}`);
+  L.push(`Participaciones: ${t.participations}`);
+  if (t.podiums) L.push(`Podios: ${t.podiums}${plus(t.podiums, o?.podiums)}${t.wins ? `, de ellos ${t.wins} victorias` : ''}`);
+  if (t.km) L.push(`Kilómetros recorridos en competición: ${Math.round(t.km).toLocaleString('es-ES')}`);
+  if (s.provinces?.length) L.push(`Provincias en las que se ha competido: ${s.provinces.length}${s.countries?.length > 1 ? ` y ${s.countries.length} países` : ''}`);
+  const pods = [...(s.podiumList || [])].sort((a, b) => a.position - b.position || a.date.localeCompare(b.date)).slice(0, 12);
+  if (pods.length) L.push(`Podios más destacados:\n${pods.map((p) => `- ${p.position}.º ${p.runner}${p.category ? ` (${p.category})` : ''} en ${p.race} (${p.date})`).join('\n')}`);
+  if (s.longest) L.push(`Carrera más larga: ${s.longest.race} (${Math.round(s.longest.km)} km)`);
+  if (s.hardest) L.push(`Carrera más dura: ${s.hardest.race}${s.hardest.elevation ? ` (${Math.round(s.hardest.elevation).toLocaleString('es-ES')} m de desnivel)` : ''}`);
+  if (s.farthest) L.push(`Carrera más lejana: ${s.farthest.race} (${Math.round(s.farthest.value)} km desde Monzón)`);
+  if (ig?.views || ig?.followers) L.push(`Redes (Instagram${ig.from ? `, del ${ig.from} al ${ig.to}` : ''}): ${ig.views ? `${Math.round(ig.views).toLocaleString('es-ES')} visualizaciones` : ''}${ig.views && ig.followers ? ' y ' : ''}${ig.followers ? `${Math.round(ig.followers).toLocaleString('es-ES')} seguidores` : ''}`);
+  if (sponsors.length) L.push(`Patrocinadores: ${sponsors.join(', ')}`);
+  return L.join('\n');
+}
+
+// ---------- Galería de la temporada ----------
+/**
+ * Las imágenes de un año agrupadas por carrera: las historias publicadas (`stories` = parseStoryLog) y las fotos de las crónicas (`cron` = parseCronLog).
+ * `nameOf(key)` da el nombre de la carrera si se conoce (si no, sale del final de la clave). Las carreras más recientes primero.
+ */
+export function seasonGallery(year, stories, cron, nameOf = () => null) {
+  const groups = new Map();
+  const add = (key, item) => {
+    const base = String(key).split('|e')[0], date = base.slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number(date.slice(0, 4)) !== year) return;
+    const g = groups.get(base) || { key: base, date, name: nameOf(base) || base.split('|')[1] || base, items: [] };
+    g.items.push(item); groups.set(base, g);
+  };
+  for (const [key, e] of stories?.byKey || []) {
+    for (const p of [...e.pics].sort((a, b) => (a.etapa || 0) - (b.etapa || 0) || a.pagina - b.pagina)) {
+      add(key, { kind: 'historia', file: p.file, label: p.etapa ? `Historia · etapa ${p.etapa}` : `Historia${e.pics.filter((q) => !q.etapa).length > 1 ? ` · ${p.pagina}` : ''}`, date: e.publicada });
+    }
+  }
+  for (const [key, e] of cron || []) e.fotos.forEach((f, i) => add(key, { kind: 'cronica', file: f, label: `Crónica · foto ${i + 1}`, date: e.publicada }));
+  return [...groups.values()].sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name, 'es'));
 }

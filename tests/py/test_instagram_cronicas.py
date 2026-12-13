@@ -73,8 +73,9 @@ class Cronicas(unittest.TestCase):
         code, rpcs, meta, out = self.run_main([self.cron()])
         self.assertEqual(code, 0, out)
         hijos = [c for c in meta.calls if c[2].get('is_carousel_item')]
-        self.assertEqual([('video_url' in c[2]) for c in hijos], [False, False, True])
-        self.assertEqual(hijos[2][2]['video_url'], ic.VIDEO_CIERRE)
+        self.assertEqual([('video_url' in c[2]) for c in hijos], [False, False, False])   # el cierre es una imagen, no un vídeo
+        self.assertEqual(hijos[2][2]['image_url'], ic.IMAGEN_CIERRE)
+        self.assertTrue(ic.IMAGEN_CIERRE.endswith('/img/cierre-patrocinadores.jpg'))
         car = next(c for c in meta.calls if c[2].get('media_type') == 'CAROUSEL')
         self.assertEqual(car[2]['caption'], 'Gran carrera @patro1')   # tal cual: las etiquetas las pone la app al aprobar
         estados = [a['p_estado'] for f, a in rpcs if f == 'ig_cronica_estado']

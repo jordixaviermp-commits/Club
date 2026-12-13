@@ -306,7 +306,7 @@ test('formato y km: parseKm, kmText y resumen', () => {
   assert.equal(parseKm('85,46'), 85.5); assert.equal(parseKm('42'), 42);
   assert.equal(parseKm(''), null); assert.equal(parseKm('-3'), null); assert.equal(parseKm('5000'), null); assert.equal(parseKm('abc'), null);
   assert.ok(kmText(85.5).endsWith('km'));
-  assert.deepEqual(SUBTYPES.BTT, ['XCO', 'XCM', 'UXCM', 'Rally', 'Descenso', 'Otra']); assert.ok(SUBTYPES.Carretera.includes('Critérium'));
+  assert.deepEqual(SUBTYPES.BTT, ['XCO', 'XCM', 'UXCM', 'Rally', 'Descenso', 'Relevos', 'Otra']); assert.ok(SUBTYPES.Carretera.includes('Critérium'));
   const runners = [{ id: 'a', name: 'Ana' }, { id: 'b', name: 'Bea' }];
   const races = [
     { id: 'r1', name: 'A', date: '2026-03-01', modality: 'BTT', subtype: 'XCM', km: 80, results: [{ runner_id: 'a', runner_name: 'Ana', position: 1 }, { runner_id: 'b', runner_name: 'Bea', position: 5 }] },
@@ -896,4 +896,101 @@ test('parseCronLog: registro de crónicas publicadas solas (solo .jpg seguros y 
   assert.deepEqual(m.get('2026-12-10|prueba 7'), { fotos: ['a-1.jpg'], publicada: '2026-12-11', url: 'https://www.instagram.com/p/x/' });
   assert.deepEqual(m.get('2026-12-12|otra'), { fotos: [], publicada: null, url: null });
   assert.equal(parseCronLog(null).size, 0);
+});
+
+test('panel de Redes: una crónica enviada o aprobada no sale ✓ en verde; queda «por revisar» (en curso, sin sumar a pendientes)', async () => {
+  const { socialBoard, postKeyOf } = await import('../js/logic.js');
+  const today = '2026-12-02';
+  const race = { id: 'r1', name: 'PROVA5', date: '2026-12-01', results: [{ runner_id: 'a', runner_name: 'Jordi', position: 5 }] };
+  const pk = postKeyOf(race);
+  const base = { done: new Map([[pk, new Set(['a'])]]), published: new Set(), nameOf: () => 'Jordi' };   // al enviarla, el corredor ya la marca como pasada
+  const cro = (review) => socialBoard([race], [], new Set([pk, 'res|' + pk]), today, null, { chron: { ...base, review } }).items[0].pieces.find((p) => p.k === 'cro');
+  assert.equal(cro(undefined).st, 'ok');   // sin crónica en revisión: como antes
+  const enviada = cro(new Map([[pk, [{ id: 'cp1', name: 'Jordi', status: 'enviada' }]]]));
+  assert.equal(enviada.st, 'curso'); assert.match(enviada.text, /por revisar: Jordi/); assert.equal(enviada.review[0].id, 'cp1');
+  const lista = cro(new Map([[pk, [{ id: 'cp2', name: 'Jordi', status: 'lista' }]]]));
+  assert.equal(lista.st, 'curso'); assert.match(lista.text, /aprobada/);
+});
+
+test('memoria por sponsor: publicaciones y crónicas que citan a cada patrocinador, sin contar dos veces', async () => {
+  const { sponsorMentions, sponsorName, sponsorKey } = await import('../js/logic.js');
+  const media = (key, ts, data) => ({ kind: 'media', key, data: { ts, views: 100, reach: 80, likes: 5, ...data } });
+  const rows = [
+    media('a', '2026-12-08T08:00:00+0000', { title: '🏠 @hinacoinmobiliaria sigue con nosotros en 2027.' }),                       // por el titular
+    media('b', '2026-12-09T08:00:00+0000', { title: '🏁 Crónica', tags: ['hinacoinmobiliaria', 'pedal_store_'], views: 300 }),   // por las etiquetas del final del texto
+    media('c', '2026-12-10T08:00:00+0000', { title: '@Hinacoinmobiliaria otra vez', tags: ['hinacoinmobiliaria'] }),              // en las dos: cuenta una vez
+    media('d', '2026-12-10T09:00:00+0000', { title: 'Con @hinaco y @pedal_store' }),                                               // cuentas distintas: no es ninguna de las dos
+    media('e', '2025-12-31T08:00:00+0000', { title: '@hinacoinmobiliaria del año pasado' }),                                      // fuera del año
+    { kind: 'story', key: 's', data: { ts: '2026-12-09T08:00:00+0000', title: '@hinacoinmobiliaria' } },                           // una historia no es una publicación
+  ];
+  const chro = [
+    { status: 'publicada', published_at: '2026-12-09T10:00:00Z', race_name: 'PROVA 9', final_text: 'Gracias a @hinacoinmobiliaria, @pedal_store_.' },
+    { status: 'publicada', published_at: '2026-12-02T10:00:00Z', race_name: 'PROVA 8', final_text: 'Sin etiquetas' },
+    { status: 'lista', published_at: null, race_date: '2026-12-11', race_name: 'PROVA 10', final_text: '@hinacoinmobiliaria' },                 // aún sin publicar
+  ];
+  const h = sponsorMentions(rows, chro, '@HinacoInmobiliaria', '2026-01-01', '2026-12-31');
+  assert.equal(h.n, 3); assert.deepEqual(h.posts.map((p) => p.id), ['b', 'a', 'c']);   // por visualizaciones
+  assert.equal(h.views, 500); assert.equal(h.reach, 240); assert.equal(h.likes, 15);
+  assert.equal(h.chronicles, 1); assert.deepEqual(h.chroRaces, ['PROVA 9']); assert.equal(h.chroPublished, 2);
+  const p = sponsorMentions(rows, chro, 'pedal_store_', '2026-01-01', '2026-12-31');
+  assert.equal(p.n, 1); assert.equal(p.chronicles, 1);   // «@pedal_store» (sin la barra baja final) es otra cuenta
+  assert.equal(sponsorMentions(rows, chro, '@nadie', '2026-01-01', '2026-12-31').n, 0);
+  assert.equal(sponsorKey(' @Pedal_Store_ '), 'pedal_store_');
+  assert.equal(sponsorName('@clinicafuentesyrossellomonzon'), 'Clínica Fuentes y Rosselló');
+  assert.equal(sponsorName('@pedal_store_', { pedal_store_: 'Pedal Store Monzón' }), 'Pedal Store Monzón');
+  assert.equal(sponsorName('@otra.cuenta'), 'otra.cuenta');
+});
+
+test('revisión médica por mirar: la comparten Hoy y Plantilla; «renovación sin licencia» no la necesita', async () => {
+  const { medicalDue } = await import('../js/logic.js');
+  assert.equal(medicalDue({ contract: 'renovacion', medical_year: 2026 }, 2026), false);   // al día
+  assert.equal(medicalDue({ contract: 'renovacion', medical_year: 2025 }, 2026), true);    // último año
+  assert.equal(medicalDue({ contract: 'nuevo', medical_year: 2023 }, 2026), true);         // caducada
+  assert.equal(medicalDue({ contract: 'nuevo', medical_year: null }, 2026), true);         // sin fecha
+  assert.equal(medicalDue({ contract: 'renovacion_sin_licencia', medical_year: null }, 2026), false);
+});
+
+test('nota de prensa: los datos que se mandan a Claude son solo los compartibles', async () => {
+  const { pressFacts } = await import('../js/logic.js');
+  const s = { totals: { races: 65, runners: 27, participations: 140, podiums: 28, wins: 9, km: 4321.4 }, provinces: ['Huesca', 'Lleida'], countries: ['España', 'Andorra'],
+    podiumList: [{ position: 2, runner: 'Ana Puig', category: 'M40', race: 'Prova B', date: '2026-05-02' }, { position: 1, runner: 'Pere Soler', category: '', race: 'Prova A', date: '2026-04-01' }],
+    longest: { race: 'Gran Fondo', km: 160.4 }, hardest: { race: 'Montsec', elevation: 3200 }, farthest: { race: 'Cerdanya', value: 210 } };
+  const txt = pressFacts({ year: 2026, s, prev: { totals: { races: 50, podiums: 30 } }, ig: { views: 12345, followers: 946, from: '14 nov', to: '11 dic' }, sponsors: ['Hinaco Inmobiliaria', 'Pedal Store'] });
+  assert.match(txt, /Carreras disputadas por el club: 65 \(\+15 frente a 2025\)/);
+  assert.match(txt, /Podios: 28 \(-2 frente a 2025\), de ellos 9 victorias/);
+  assert.match(txt, /- 1\.º Pere Soler en Prova A/); assert.ok(txt.indexOf('Pere Soler') < txt.indexOf('Ana Puig'));   // primero el oro
+  assert.match(txt, /Provincias en las que se ha competido: 2 y 2 países/);
+  assert.match(txt, /Carrera más dura: Montsec \(3[.\s]?200 m/);
+  assert.match(txt, /12[.\s]?345 visualizaciones y 946 seguidores/);
+  assert.match(txt, /Patrocinadores: Hinaco Inmobiliaria, Pedal Store/);
+  assert.doesNotMatch(txt, /bono|contrato|pedido|DNI|correo/i);
+  const vacio = pressFacts({ year: 2026, s: { totals: { races: 0, runners: 0, participations: 0, podiums: 0, wins: 0, km: 0 }, provinces: [], podiumList: [] } });
+  assert.doesNotMatch(vacio, /Podios|Redes|Patrocinadores/);
+});
+
+test('galería de la temporada: historias y fotos de crónicas, agrupadas por carrera y del año pedido', async () => {
+  const { seasonGallery, parseStoryLog, parseCronLog, postKeyOf } = await import('../js/logic.js');
+  const stories = parseStoryLog({ desde: '2026-11-01', historias: [
+    { carrera: 'PROVA 9', fecha: '2026-12-06', pagina: 1, publicada: '2026-12-05' }, { carrera: 'PROVA 9', fecha: '2026-12-06', pagina: 2, publicada: '2026-12-05' },
+    { carrera: 'Vuelta', fecha: '2026-11-10', pagina: 1, etapa: 2, publicada: '2026-11-10' }, { carrera: 'Vieja', fecha: '2025-12-01', pagina: 1 } ] });
+  const cron = parseCronLog({ cronicas: [{ key: postKeyOf({ date: '2026-12-06', name: 'PROVA 9' }), fotos: ['a.jpg', 'b.jpg'], publicada: '2026-12-07' }, { key: '2025-01-01|otra', fotos: ['c.jpg'] }] });
+  const g = seasonGallery(2026, stories, cron, (k) => (k === postKeyOf({ date: '2026-12-06', name: 'PROVA 9' }) ? 'PROVA 9' : null));
+  assert.equal(g.length, 2); assert.equal(g[0].name, 'PROVA 9'); assert.equal(g[0].date, '2026-12-06');   // la más reciente primero, con el nombre conocido
+  assert.deepEqual(g[0].items.map((i) => i.kind), ['historia', 'historia', 'cronica', 'cronica']);
+  assert.equal(g[0].items[0].label, 'Historia · 1'); assert.equal(g[0].items[2].label, 'Crónica · foto 1');
+  assert.match(g[1].items[0].label, /etapa 2/);                      // una etapa se agrupa con su carrera
+  assert.equal(seasonGallery(2025, stories, cron).length, 2);        // el año pedido: la de 2025 y la crónica de 2025
+  assert.equal(seasonGallery(2024, stories, cron).length, 0);
+  assert.equal(seasonGallery(2026, null, null).length, 0);
+});
+
+test('zip con fotos: acepta bytes además de texto', async () => {
+  const { zip } = await import('../js/xlsx.js');
+  const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0x00, 0x10, 0x80]);
+  const out = zip([['a.jpg', bytes], ['nota.txt', 'hola']]);
+  const dv = new DataView(out.buffer);
+  assert.equal(dv.getUint32(0, true), 0x04034b50);                   // cabecera de fichero local
+  assert.equal(dv.getUint16(out.length - 22 + 10, true), 2);          // dos ficheros en el directorio central
+  const at = out.indexOf(0xff);                                       // los bytes van tal cual, sin pasar por UTF-8
+  assert.deepEqual([...out.slice(at, at + 6)], [...bytes]);
 });

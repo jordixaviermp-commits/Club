@@ -5,7 +5,7 @@ import {
   CATEGORIES, MODALITIES, PODIUM_TYPES, RACE_TYPES, CIRCUIT_SCOPES, SUBTYPES, disciplineKey, parseKm, kmText, socialAudit, resKeyOf, parseStoryLog, parseCronLog, storyState, storyDateOf, daysTo, daysToText, icsEvent, parseTime, formatTime, seasonByRunner, seasonStats, seasonDetail, SEASON_COLUMNS, SEASON_BONUS_COLUMNS, SEASON_DETAIL_COLUMNS, guessSubtype, missingFields, PROVINCES, DEFAULT_COUNTRY, podiumLabel, normalize, cleanName, stageName, podiumsOf,
   teamMoves, parseBulkRunners, planRosterRenewal, isPodium, yearOf, availableYears, yearSummary, csvRows, toCsv, importResultsCsv,
   isLapRace, circuitTotals, preLight, postLight, lightRank, directorBoard, defaultStages, cleanStages, stageTotals, seasonRaces, mediaStats, MEDIA_KINDS, raceImpact, alDia, tierRanges, nextTeamRace, igLastUpdate, avgSpeed, postKeyOf, groupMessage, watchInfo, sortWatch, watchTbc, nextYearWatch, projectLeagueRaces, WATCH_TBC, watchMatch, parseElev, parsePrice, elevText, SOFT_GAPS, modalityTree, subLabel, fullLabel, yearInsights, WEEKDAYS, seenDays, seenText, seenLevel, extractCode, newCode, todayISO, pastLimit, formatDate, searchRaces, matchPeople, cleanGoogleLink, CONTRACTS, contractLabel, bonusConfigFor, bonusStatus, tiersFor, yearBonuses, MONTH_NAMES, igSummary, igPrevTotals, igPeriods, igHeadline, importantOf, IMPORTANT_KINDS, generalOf, uspacShift, USPAC_GROUPS, USPAC_NAMES, socialBoard, chronicleStatus, monthGrid, monthGridFull, addMonths, formatRange, daysOf, numDays,
-  medicalStatus,
+  medicalStatus, medicalDue, resultDay, sponsorMentions, sponsorName, sponsorKey, pressFacts, seasonGallery,
   aiErrorHint,
 } from './logic.js';
 
@@ -22,8 +22,8 @@ import { board, namesOf, bonusCfg, rosterRows } from './consultas.js';
 import { msgBtn, agoText, avatar, bar, byName, catSelect, dateEs, dayMon, daysSince, discClass, discLabel, euros, fsec, fsecD, kmShort, medal, MES3, MOD_ICON, modClass, modText, nameFit, nextDayISO, opt, pctOf, perDayText, place, postKey, raceCd, raceDays, raceFold, raceMeta, raceSub, raceTile, ratioX, resKey, runnerById, scopeLabel, slug, speedText, typeTag, when } from './piezas.js';
 import * as medios from './pantallas/medios.js';
 import * as ropa from './pantallas/ropa.js';
-import { ROPA_LINES, ROPA_GROUPS, ROPA_ICON, groupOf, CONTRACT_LABEL, DEFAULT_SIZES, draftFromOrder, linesFromDraft, draftProblem, orderTotals, clothingSheet, sheetWorkbook, parseSizes, round2 } from './ropa.js';
-import { makeXlsx } from './xlsx.js';
+import { ropaStatus, ropaDueTotals, ROPA_LINES, ROPA_GROUPS, ROPA_ICON, groupOf, CONTRACT_LABEL, CONTRACT_FEE, DEFAULT_SIZES, draftFromOrder, linesFromDraft, draftProblem, orderTotals, clothingSheet, sheetWorkbook, parseSizes, round2 } from './ropa.js';
+import { makeXlsx, zip } from './xlsx.js';
 const FED_CALENDARS = [
   { label: 'Calendario Federació Catalana', url: 'https://www.ciclisme.cat/calendari/tot' },
   { label: 'Calendario Federación Aragonesa', url: 'https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL' },
@@ -322,7 +322,7 @@ async function loadStories() {
   S.stories = log || { desde: null, byKey: new Map(), none: true };
   if (prefetching) return;
   if (S.runnerData && !S.session?.isAdmin && ['', 'mi'].includes(parseRoute().view) && !S.draft && !searchActive()) render();
-  if ((['inscripciones', 'carreras', 'publicaciones', 'avisos', 'redes', ''].includes(parseRoute().view) && S.session?.isAdmin && !S.draft) || (S.runnerData && S.eqTab === 'imp' && !S.draft)) render();
+  if ((['inscripciones', 'carreras', 'publicaciones', 'avisos', 'redes', '', 'hoy'].includes(parseRoute().view) && S.session?.isAdmin && !S.draft) || (S.runnerData && S.eqTab === 'imp' && !S.draft)) render();
 }
 
 async function reload() {
@@ -394,7 +394,7 @@ async function onRoute() {
     }
   }
   if (S.session?.isAdmin && view === 'historial') loadChanges();
-  if (S.session?.isAdmin && view === 'ropa' && S.cloAdmin === undefined) ropa.loadClothingAdmin();
+  if (S.session?.isAdmin && ['ropa', 'corredores'].includes(view) && S.cloAdmin === undefined) ropa.loadClothingAdmin();
   if (S.session?.isAdmin && ['', 'hoy', 'movimientos'].includes(view)) loadMovements();
   if (S.session?.isAdmin && ['resumen', 'temporada', 'calidad', 'memoria'].includes(view)) geocodeMissing();
   if (S.session?.isAdmin && view === 'corredores' && id && RFILTERS.some(([f]) => f === id)) S.rfilter = id;
@@ -498,10 +498,11 @@ async function loadShift() {
 }
 /** Mis resultados por etapa: clave «carrera|n» → {position, time}. Sin el SQL de etapas queda vacío. */
 async function loadStageResults() {
-  S.myStages = new Map(); S.myPairs = new Map(); S.myPairInfo = new Map(); S.pairInvites = [];
+  S.myStages = new Map(); S.myPairs = new Map(); S.myPairInfo = new Map(); S.pairInvites = []; S.myRelays = new Map();
   try { const l = await api.runnerStageResults(S.code || S.previewCode); for (const x of Array.isArray(l) ? l : []) S.myStages.set(`${x.key}|${x.stage}`, { position: x.position, general: x.general ?? null, time: x.time }); } catch { /* sin el SQL de resultados por etapa */ }
   try { const l = await api.runnerPairs(S.code || S.previewCode); for (const x of Array.isArray(l) ? l : []) { S.myPairs.set(x.key, x.partner); S.myPairInfo.set(x.key, { id: x.partner_id || null, status: x.status || null }); } } catch { /* sin el SQL de parejas */ }
   try { const l = await api.runnerPairInvites(S.code || S.previewCode); S.pairInvites = Array.isArray(l) ? l : []; } catch { S.pairInvites = []; }   // sin el SQL de parejas del club
+  try { const l = await api.runnerRelays(S.code || S.previewCode); for (const x of Array.isArray(l) ? l : []) if (x.mine || !S.myRelays.get(x.key)?.mine) S.myRelays.set(x.key, x); } catch { /* sin el SQL de relevos */ }
 }
 async function loadRunner() {
   if (!S.session?.isAdmin) api.runnerPing?.(S.code).catch(() => {});   // actividad: última vez que abrió la app
@@ -529,14 +530,14 @@ const ADMIN_TABS = [
   ['hoy', 'Hoy', 'M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z'],
   ['inscripciones', 'Carreras', 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3'],
   ['corredores', 'Equipo', 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8'],
-  ['resumen', 'Resumen', 'M4 20V10M10 20V4M16 20v-7M22 20H2'],
+  ['resumen', 'Temporada', 'M4 20V10M10 20V4M16 20v-7M22 20H2'],
   ['redes', 'Redes', 'M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4'],
 ];
 /** Pestaña de la dirección a la que pertenece cada pantalla (y su color). */
 const ADMIN_GROUP = { '': 'hoy', hoy: 'hoy', movimientos: 'hoy', avisos: 'hoy', mensajes: 'hoy', calidad: 'hoy', actividad: 'hoy', noticias: 'hoy', historial: 'hoy',
   inscripciones: 'inscripciones', carreras: 'inscripciones', federaciones: 'inscripciones',
-  corredores: 'corredores', contratos: 'corredores', computo: 'corredores', informe: 'corredores', bonos: 'corredores', corredor: 'corredores', docs: 'corredores', ropa: 'corredores',
-  resumen: 'resumen', instagram: 'redes', dossier: 'redes', datos: 'hoy', temporada: 'resumen', memoria: 'hoy', vista: 'corredores', equipo: 'resumen',
+  corredores: 'corredores', contratos: 'corredores', computo: 'resumen', informe: 'resumen', bonos: 'resumen', memoria: 'resumen', sponsor: 'resumen', prensa: 'resumen', galeria: 'resumen', corredor: 'corredores', docs: 'corredores', ropa: 'corredores',
+  resumen: 'resumen', instagram: 'redes', dossier: 'redes', datos: 'hoy', temporada: 'resumen', vista: 'corredores', equipo: 'resumen',
   redes: 'redes', semana: 'redes', publicaciones: 'redes', cronicas: 'redes', medios: 'redes' };
 const SEC_OF = { hoy: 'hoy', inscripciones: 'car', corredores: 'eq', resumen: 'res', redes: 'red', '': 'car', federaciones: 'fed', mi: 'hoy', contrato: 'eq', ropa: 'eq', equipo: 'res', noticias: 'hoy', carrera: 'car', nueva: 'car' };
 // Menú de pie de página de los corredores (y de la vista previa de la dirección).
@@ -561,6 +562,9 @@ const adminScreens = () => [
   ['👕', 'Pedidos de ropa (club y equipo)', '#/ropa', 'ropa pedido pedidos maillot culotte anorak chaqueta pantalon tallas pagado cobrar excel pdf'],
   ['📄', 'Contratos por tipo', '#/contratos', 'contratos contrato nuevo renovacion licencia pdf subir antiguos'],
   ['📈', 'Resumen: panorama, podios, equipo y alcance', '#/resumen', 'temporada fin de ano disciplinas podios records corredores comparar anterior exportar excel panorama alcance bonos'],
+  ['🤝', 'Memoria por sponsor (una por patrocinador)', '#/sponsor', 'memoria sponsor patrocinador agradecimiento informe imprimir pdf marca alcance'],
+  ['📰', 'Nota de prensa de la temporada (la redacta Claude)', '#/prensa', 'nota prensa comunicado medios periodico redactar claude balance temporada'],
+  ['🖼️', 'Galería de fotos de la temporada (historias y crónicas)', '#/galeria', 'galeria fotos imagenes historias cronicas descargar zip memoria prensa'],
   ['📘', 'Memoria para sponsors', '#/memoria', 'memoria sponsors patrocinadores informe imprimir pdf temporada resumen'],
   ['📸', 'Dossier de Instagram', '#/dossier', 'dossier instagram sponsors patrocinadores colaboradores redes pdf estadisticas'],
   ['📊', 'Cómputo de la temporada', '#/computo', 'computo fin temporada descargar csv excel control cerrar'],
@@ -568,8 +572,8 @@ const adminScreens = () => [
   ['💶', 'Bonos', '#/bonos', 'bonos bonificacion minimo penalizacion tramos plus circuito condiciones'],
   ['📈', 'Estadísticas de Instagram (en Redes)', '#/instagram', 'instagram estadisticas seguidores alcance interacciones visualizaciones publicaciones redes'],
   ['📱', 'Redes: panel de historias, avisos y resultados', '#/redes', 'redes instagram historia post resultados avisos publicar pendiente encargado panel'],
-  ['📸', 'Publicaciones en redes (control detallado)', '#/publicaciones', 'redes instagram historia post resultados publicar anomalias encargado'],
-  ['📅', 'Próximas carreras (para redes)', '#/semana', 'semana redes avisar encargado proximas'],
+  ['📅', 'Avisar al encargado de redes (próximas carreras)', '#/semana', 'semana redes avisar encargado proximas calendario whatsapp'],
+  ['🧹', 'Marcas de publicadas sin carrera, resultados antiguos', '#/publicaciones', 'redes limpiar marcas huerfanas antiguas publicaciones control anomalias'],
   ['🔔', 'Avisos', '#/avisos', 'avisos pendientes campanita correcciones puestos'],
   ['📣', 'Noticias para los corredores', '#/noticias', 'noticias anuncios quedada comunicado'],
   ['🗂️', 'Datos: copias, versión y aspecto (en Hoy)', '#/hoy', 'datos copia seguridad backup restaurar importar csv version aspecto oscuro claro sesion cerrar'],
@@ -724,7 +728,9 @@ function render() {
       '': viewToday, hoy: viewToday, movimientos: viewMovements,
       inscripciones: S.draft ? viewRegistrationEdit : viewRegistrations,
       carreras: S.draft ? viewRaceEdit : viewRaces,
-      resumen: viewSummary, temporada: viewSummary, memoria: viewMemoria, dossier: viewIgDossier, instagram: viewInstagram, redes: viewNetworks, cronicas: viewChronicles, corredores: viewRunners, contratos: viewContracts, computo: viewSeasonCount, informe: viewSeasonReport, publicaciones: viewPublications, datos: viewData, federaciones: viewFed, bonos: viewBonus, avisos: viewAlerts, noticias: viewAdminNews, semana: viewWeek, historial: viewHistory, corredor: () => viewRunnerCard(parseRoute().id), docs: () => viewDocs(parseRoute().id), ropa: ropa.viewClothingAdmin,
+      resumen: viewSummary, temporada: viewSummary, memoria: viewMemoria, dossier: viewIgDossier, instagram: viewInstagram, sponsor: viewSponsors, prensa: viewPress, galeria: viewGallery, redes: viewNetworks,
+      semana: () => viewNetworks('encargado'), publicaciones: () => viewNetworks('net-clean'),   // antiguas pestañas Calendario y Publicar: ahora son bloques del Panel
+      cronicas: viewChronicles, corredores: viewRunners, contratos: viewContracts, computo: viewSeasonCount, informe: viewSeasonReport, datos: viewData, federaciones: viewFed, bonos: viewBonus, avisos: viewAlerts, noticias: viewAdminNews, historial: viewHistory, corredor: () => viewRunnerCard(parseRoute().id), docs: () => viewDocs(parseRoute().id), ropa: ropa.viewClothingAdmin,
       vista: () => (S.preview && S.runnerData ? runnerScreen(parseRoute().id || '') : viewRunners()),
       equipo: () => (S.preview ? viewTeam() : viewSummary()),
       ...screenViews.admin,
@@ -1128,11 +1134,11 @@ function dupSuggestions(name, regs, forRunner) {
 }
 
 /** Inscripción ya disputada (para llevar al corredor a poner su resultado al apuntarse). */
-const isPastReg = (id) => { const g = S.runnerData?.registrations.find((x) => x.id === id); return !!g && g.date < (S.runnerData.today || todayISO()); };
+const isPastReg = (id) => { const g = S.runnerData?.registrations.find((x) => x.id === id); return !!g && g.date < resultDay(S.runnerData.today || todayISO()); };
 /** Pantalla para poner el resultado: de una inscripción (reg_) o de una carrera ya en resultados (race_). */
 const resultHref = (id) => (S.runnerData?.registrations.some((g) => g.id === id) ? `#/resultado/reg_${id}` : `#/resultado/race_${id}`);
 const emptyRunnerDraft = (pre = {}) => ({ name: '', date: '', multi: false, end_date: '', place: '', province: '', country: DEFAULT_COUNTRY,
-  modality: 'Carretera', race_type: 'suelta', circuit: '', subtype: '', km: '', category: '', url: '', elevation: '', price: '', paid: false, paid_on: '', paid_amount: '', lap_km: '', lap_elev: '', laps: '', stages: [], pair: false, partner: '', partner_id: '', ...pre });
+  modality: 'Carretera', race_type: 'suelta', circuit: '', subtype: '', km: '', category: '', url: '', elevation: '', price: '', paid: false, paid_on: '', paid_amount: '', lap_km: '', lap_elev: '', laps: '', stages: [], pair: false, partner: '', partner_id: '', relay: false, relay_ids: [], relay_names: '', ...pre });
 
 /** «Gral. 12º»: el puesto en la clasificación general (todas las categorías), si se conoce. */
 const genTag = (g) => (g ? `<small class="gen-tag" title="Puesto en la general (todas las categorías)">Gral. ${g}º</small>` : '');
@@ -1152,6 +1158,8 @@ function viewRunnerReport(key) {
   return frame(cur ? 'Cambiar mi resultado' : 'Mi resultado', `${previewBanner()}
     <form class="card stack" data-form="r-report" data-kind="${kind}" data-id="${id}">
       <div><h3 class="rname">${esc(race.name)}</h3><p class="muted">${when(race)}${place(race) ? ' · ' + esc(place(race)) : ''} · ${esc(modText(race))}</p></div>
+      ${(() => { const rl = S.myRelays?.get(postKeyOf(race)); if (!rl?.members?.length) return ''; const meId = d.me?.id, ids = new Set(rl.members.map((m) => m.id).filter(Boolean)), others = [...(rl.mine ? [] : [{ name: rl.owner }]), ...rl.members.filter((m) => m.id !== meId)].filter((m) => m.name);
+        return others.length ? `<p class="hint rl-share">${ico('users')}<span>Relevos: tus compañeros <b>${others.map((m) => esc(m.name)).join(', ')}</b> tendrán este mismo resultado (el equipo corre junto).</span></p>` : ''; })()}
       <label class="check dnf-check"><input type="checkbox" name="dnf"${cur?.dnf ? ' checked' : ''}><span>🚫 No terminé la carrera (abandoné)<small class="muted">Cuenta como carrera hecha, sin puesto ni tiempo</small></span></label>
       <div class="rr-fields stack"${cur?.dnf ? ' hidden' : ''}>
       <div class="grid2">
@@ -1203,7 +1211,8 @@ function viewRunnerNew() {
         ${S.plans ? `<div class="rf-prio"><span class="flabel">Tu prioridad en esta carrera <small class="muted">(solo la ves tú)</small></span><div class="rf-prio-b" role="group" aria-label="Prioridad">${[[0, 'Sin'], [1, '1 Máxima'], [2, '2 Importante'], [3, '3 Tranquila']].map(([n, l]) => `<button type="button" class="rf-pb p${n}${(d.priority || 0) === n ? ' on' : ''}" data-act="rf-prio" data-v="${n}" aria-pressed="${(d.priority || 0) === n}">${l}</button>`).join('')}</div></div>` : ''}
         ${`<label class="check"><input type="checkbox" data-rf-pair ${d.pair ? 'checked' : ''}> La hago por parejas</label>
           ${d.pair ? `${(S.team?.runners || []).filter((r) => r.id !== S.runnerData?.me?.id).length ? `<label class="flabel-l">Tu compañero o compañera<select data-rf="partner_id"><option value="">Otra persona (no es del club)</option>${(S.team.runners || []).filter((r) => r.id !== S.runnerData?.me?.id).sort((a, b) => String(a.name).localeCompare(String(b.name), 'es')).map((r) => `<option value="${esc(r.id)}"${r.id === d.partner_id ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>` : ''}
-            ${d.partner_id ? '' : `<label class="flabel-l">Nombre del compañero<input data-rf="partner" value="${esc(d.partner || '')}" maxlength="60" placeholder="Nombre (aunque no sea del club)" autocomplete="off"></label>`}` : ''}`}`, '#e07800', false, mk[2])}
+            ${d.partner_id ? '' : `<label class="flabel-l">Nombre del compañero<input data-rf="partner" value="${esc(d.partner || '')}" maxlength="60" placeholder="Nombre (aunque no sea del club)" autocomplete="off"></label>`}` : ''}`}
+        ${relayForm(d)}`, '#e07800', false, mk[2])}
       ${fsecD('rf4', 4, 'mountain', 'Más datos', pv[3], `<label class="flabel-l">Precio de la inscripción (€)<input type="text" inputmode="decimal" data-rf="price" value="${esc(d.price ?? '')}" maxlength="8" placeholder="25" autocomplete="off"></label>
         ${isRace ? '' : `<label class="flabel-l">Web de la carrera<input type="text" inputmode="url" data-rf="url" value="${esc(d.url || '')}" maxlength="500" placeholder="https://…" autocomplete="off"></label>`}
         <p class="hint">Los ven todos los corredores: así saben lo que cuesta apuntarse y si hay web. El precio de la inscripción es una orientación (suele subir con el tiempo). Si no sabes alguno, déjalo vacío y cualquier compañero podrá completarlo. 0 = gratis.</p>`, '#2f6fd6')}
@@ -1348,13 +1357,13 @@ function pairInviteCount(d) {
 /** ¿Hay algo en rojo? Una tarea urgente (pago a punto, resultado o crónica a punto de pasarse el plazo) o una carrera mía dentro de 2 días o menos. */
 function myUrgent() {
   const d = S.runnerData; if (!d?.me || !d.registrations || S.preview) return false;
-  const today = d.today || todayISO();
+  const today = resultDay(d.today || todayISO());
   const ad = alDia(d, S.chron instanceof Set ? S.chron : null, today, S.myYear || new Date().getFullYear());
   return ad.items.some((x) => x.light === 'red') || d.registrations.some((g) => !g.suspended && g.date >= today && myEntry(g) && raceLightOf(g) === 'red');
 }
 function myTaskCount() {
   const d = S.runnerData; if (!d?.my_results || !d.me || !d.registrations || S.preview) return 0;
-  const ad = alDia(d, S.chron instanceof Set ? S.chron : null, d.today || todayISO(), S.myYear || new Date().getFullYear());
+  const ad = alDia(d, S.chron instanceof Set ? S.chron : null, resultDay(d.today || todayISO()), S.myYear || new Date().getFullYear());
   return ad.total + d.my_results.filter((x) => missingFields(x).length).length + pairInviteCount(d);
 }
 /** Tarjeta grande de la próxima carrera en «Mi temporada»: fecha, nombre, lugar, cuánto falta, con cuántos compañeros vas y, si toca, el botón de marcar el pago. */
@@ -1500,7 +1509,7 @@ function numbersGrid({ d, year, list, sent, ad, upN, upcoming = [], top = '' }) 
 function myRacesCard(d) {
   const results = d.my_results;
   if (!results) return ''; // base de datos aún sin actualizar
-  const today = d.today || todayISO();
+  const today = resultDay(d.today || todayISO());   // a partir de las 13:00 la carrera de hoy ya cuenta como disputada
   const mineReg = d.registrations.filter((g) => g.entries.some((e) => e.runner_id === d.me.id));
   const pastReg = mineReg.filter((g) => g.date < today && !g.suspended);
   const pending = pastReg.filter((g) => !g.my_result);   // les falta poner el puesto
@@ -1658,7 +1667,7 @@ function chroActs(x, isDone) {
 function impactBody(d) {
   const year = S.myYear || new Date().getFullYear();
   if (!(S.chron instanceof Set)) return '<p class="empty small">Cargando…</p>';
-  const c = chronicleStatus(d, S.chron, d.today || todayISO(), year);
+  const c = chronicleStatus(d, S.chron, resultDay(d.today || todayISO()), year);
     if (S.impact === undefined || S.impact === 'loading') return '<p class="empty small">Cargando…</p>';
   if (S.impact === null) return '<p class="hint">Todavía no está activado: la dirección tiene que ejecutar un SQL en Supabase (<code>2026-11-20-impacto-redes.sql</code>).</p>';
   const mineKeys = new Set([...(d.my_results || []).filter((r) => r.position || r.dnf).map(postKeyOf), ...(d.registrations || []).filter((g) => g.my_result).map(postKeyOf)]);   // carreras donde ya puso su puesto
@@ -1698,7 +1707,7 @@ function raceDetail(key) {
   const d = S.runnerData; if (!d) return null;
   const reg = (d.registrations || []).find((g) => postKeyOf(g) === key), mine = (d.my_results || []).find((x) => postKeyOf(x) === key), res = mine || reg?.my_result || null;
   let race = mine || reg;
-  if (!race && S.chron instanceof Set) { const c = chronicleStatus(d, S.chron, d.today || todayISO(), Number(key.slice(0, 4))); race = [...c.pending, ...c.done].find((x) => x.key === key) || null; }
+  if (!race && S.chron instanceof Set) { const c = chronicleStatus(d, S.chron, resultDay(d.today || todayISO()), Number(key.slice(0, 4))); race = [...c.pending, ...c.done].find((x) => x.key === key) || null; }
   const post = S.myPosts && S.myPosts.get(key), by = S.chronBy?.get?.(key);
   return { race, res, cat: res?.category || (reg?.entries || []).find((e) => e.runner_id === d.me?.id)?.category || '', post, by, pub: !!by?.pub, pubAt: by?.pub_at || post?.pub_at || null, url: (by?.pub && by?.url) || null,
     text: String((post && (post.final || post.body)) || by?.text || '').trim(), mineText: !!post, closed: reg ? resultClosed(reg) : false, regId: reg?.id || null, raceId: mine?.race_id || null };
@@ -1713,7 +1722,7 @@ function afterRaceModel(d, { pending, noPos, sent, today, ad, results, upcoming,
   for (const g of sent) mk(postKeyOf(g), { kind: 'reg', id: g.id, name: g.name, date: g.date, end_date: g.end_date || null, place: g.place || '', res: g.my_result.dnf ? 'dnf' : 'sent', resHref: `#/resultado/reg_${g.id}`, g, txt: g.my_result.dnf ? 'Abandonó' : `${g.my_result.position}º${g.my_result.general_position ? ` · Gral. ${g.my_result.general_position}º` : ''}${g.my_result.time_seconds ? ' · ' + formatTime(g.my_result.time_seconds) : ''}` });
   for (const it of (ad?.items || []).filter((x) => x.type === 'pay')) { const g = (upcoming || []).find((u) => u.id === it.id); if (g) mk(`${postKeyOf(g)}|pay`, { kind: 'reg', id: g.id, name: g.name, date: g.date, end_date: g.end_date || null, place: g.place || '', res: 'none', pay: true, payIn: it.in, g }); }
   for (const x of (results || [])) { const k = postKeyOf(x); if (!rows.has(k) && (x.position || x.dnf)) mk(k, { kind: 'race', id: x.race_id, name: x.name, date: x.date, end_date: x.end_date || null, place: x.place || '', res: 'done', resHref: `#/resultado/race_${x.race_id}` }); }
-  if (hasChron) { const c = chronicleStatus(d, S.chron, d.today || today, year);
+  if (hasChron) { const c = chronicleStatus(d, S.chron, today, year);
     for (const x of [...c.pending, ...c.done]) if (!rows.has(x.key)) mk(x.key, { ...x, res: 'done', resHref: `#/resultado/race_${x.id}` }); }
   if (!S.preview) for (const x of (results || []).filter((r) => missingFields(r).length)) { const k = postKeyOf(x), cur = rows.get(k);
     mk(k, { ...(cur ? {} : { kind: 'race', id: x.race_id, name: x.name, date: x.date, end_date: x.end_date || null, place: x.place || '', res: 'done', resHref: `#/resultado/race_${x.race_id}` }), miss: missingFields(x).map((f) => FIELD_LABELS[f]), missHref: `${runnerHref('carrera')}/race_${x.race_id}` }); }
@@ -1841,7 +1850,7 @@ function bonusZones(st, cfg, planned = 0, sent = 0) {
 
 /** Lo que le falta rellenar al corredor en la temporada: carreras sin su resultado o sin crónica. */
 function bonusTodo(d, year) {
-  const today = d.today || todayISO();
+  const today = resultDay(d.today || todayISO());
   let rows = [];
   if (S.chron instanceof Set) {
     const c = chronicleStatus(d, S.chron, today, year), doneKeys = new Set(c.done.map((x) => x.key));
@@ -1972,6 +1981,12 @@ function pairBlock(g, kind, { admin = false, mine = false } = {}) {
 }
 /** En las carreras de un solo día el botón de parejas va suelto (en las de varios días va dentro del bloque de etapas). */
 const soloPairs = (g, kind, o) => (g?.end_date && g.end_date > g.date ? '' : pairBlock(g, kind, o));
+/** Equipo de relevos: el mío («Relevos · con A, B, C») o aquel en el que me han etiquetado («Equipo de relevos de X: X, A, B»). Solo lectura: se cambia al editar la carrera. */
+function relayLine(g) {
+  const rl = !S.preview && S.myRelays?.get(postKeyOf(g)); if (!rl?.members?.length) return '';
+  const names = rl.members.map((m) => `<b>${esc(m.name)}</b>`).join(', ');
+  return `<p class="stg-pair set rl-line">${ico('users')}<span>${rl.mine ? `Relevos · con ${names}` : `Equipo de relevos de <b>${esc(rl.owner)}</b>: ${names}`}</span></p>`;
+}
 function stagesBlock(g, kind = 'reg', { admin = false, mine = false } = {}) {
   if (!g?.end_date || g.end_date <= g.date) return '';
   const st = Array.isArray(g.stage_info) ? g.stage_info : [], tot = stageTotals(st), canEdit = admin;   // las etapas se ponen al crear/editar la carrera, no desde la tarjeta
@@ -2079,6 +2094,7 @@ function doneRaceBody(r, { admin = false, meId = null } = {}) {
     ${pods.length ? `<p class="pods">${pods.map((x) => `${medal(x.position)} ${esc(x.runner_name)}`).join(' · ')}</p>` : ''}
     ${mine || admin ? stagesBlock(r, 'race', { admin, mine: !!mine }) : ''}
     ${mine || admin ? soloPairs(r, 'race', { admin, mine: !!mine }) : ''}
+    ${relayLine(r)}
     ${mine ? `<p class="joined-done">✓ Participaste${mine.position ? ` · ${mine.position}º` : ''}${mine.general_position ? ` · Gral. ${mine.general_position}º` : ''}</p>` : ''}
     ${!admin && meId && !mine && r.date >= pastLimit() && !S.preview ? `<p><button class="btn small" data-act="r-join-race" data-id="${r.id}">La hice y no salgo: añadirme</button></p>` : ''}${admin ? `<a class="btn small ghost" href="#/carreras/${r.id}">${ico('pen')}Editar${ico('go')}</a>` : ''}`;
 }
@@ -2159,6 +2175,7 @@ function runnerRegCard(g, opts = {}) {
       ${g.notes ? `<p class="notes">${esc(g.notes)}</p>` : ''}
       ${mine || open ? stagesBlock(g, 'reg', { mine: !!mine }) : ''}
       ${mine ? soloPairs(g, 'reg', { mine: true }) : ''}
+      ${relayLine(g)}
       ${myPubLine(g)}
       ${opts.notes && mine && !S.preview && !notesInRow ? noteBlock(g) : ''}
       ${open && !g.suspended ? lodgeBlock(g) : ''}
@@ -2429,10 +2446,29 @@ async function loadNotes() {
 const noteOf = (g) => (S.notes && S.notes[g.id]) || '';
 // ---------- plan de carrera: prioridad y hotel ----------
 const PRIO = { 1: 'Máxima', 2: 'Importante', 3: 'Tranquila' };
+/** Relevos: casilla y, al marcarla, un desplegable para ir añadiendo compañeros del club (sin límite; salen debajo y se quitan con ✕) y otros nombres. */
+function relayForm(d) {
+  const mates = (S.team?.runners || []).filter((r) => r.id !== S.runnerData?.me?.id).sort((a, b) => String(a.name).localeCompare(String(b.name), 'es'));
+  const ids = d.relay_ids || [], chosen = ids.map((id) => mates.find((r) => r.id === id)).filter(Boolean), free = mates.filter((r) => !ids.includes(r.id));
+  return `<label class="check"><input type="checkbox" data-rf-relay ${d.relay ? 'checked' : ''}> La hago en relevos (equipo)</label>
+    ${d.relay ? `${mates.length ? `<label class="flabel-l">${chosen.length ? 'Añadir otro compañero del equipo' : 'Tus compañeros del equipo'}<select data-rf-relay-add><option value="">${free.length ? 'Elige un compañero del club…' : 'Ya están todos'}</option>${free.map((r) => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select></label>
+      ${chosen.length ? `<div class="rl-chips">${chosen.map((r) => `<span class="rl-chip">${esc(r.name)}<button type="button" data-act="rl-del" data-id="${esc(r.id)}" aria-label="Quitar a ${esc(r.name)}">✕</button></span>`).join('')}</div>` : ''}` : ''}
+      <label class="flabel-l">Otras personas del equipo <small class="muted">(no son del club; separa los nombres con comas)</small><input data-rf="relay_names" value="${esc(d.relay_names || '')}" maxlength="400" placeholder="Nombre, Nombre…" autocomplete="off"></label>` : ''}`;
+}
+/** Equipo de relevos del borrador: compañeros del club (por id) y nombres libres (separados por comas o saltos de línea), sin repetir. */
+function relayMembers(d) {
+  if (!d?.relay) return [];
+  const ids = [...new Set(d.relay_ids || [])].map((id) => ({ id })), seen = new Set();
+  const names = String(d.relay_names || '').split(/[,;\n]/).map((x) => x.trim().slice(0, 60)).filter((x) => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase())).map((name) => ({ name }));
+  return [...ids, ...names];
+}
+const relayKey = (d) => JSON.stringify(relayMembers(d).map((m) => m.id || m.name.toLowerCase()).sort());
 /** Lo personal de una carrera que ya existe, para el formulario de editar: mi prioridad y con quién la hago por parejas. */
 function draftPlan(g, id) {
   const k = postKeyOf(g), partner = S.myPairs?.get(k) || '', team = (S.team?.runners || []).find((r) => r.name === partner);
-  return { priority: (S.plans && S.plans.get(k)?.priority) || 0, priority0: (S.plans && S.plans.get(k)?.priority) || 0, pair: !!partner, pair0: partner, partner: team ? '' : partner, partner_id: team ? team.id : '' };
+  const rl = S.myRelays?.get(k)?.mine ? S.myRelays.get(k) : null, rm = rl ? rl.members : [];
+  const rd = { relay: !!rl, relay_ids: rm.filter((m) => m.id).map((m) => m.id), relay_names: rm.filter((m) => !m.id).map((m) => m.name).join(', ') };
+  return { priority: (S.plans && S.plans.get(k)?.priority) || 0, priority0: (S.plans && S.plans.get(k)?.priority) || 0, pair: !!partner, pair0: partner, partner: team ? '' : partner, partner_id: team ? team.id : '', ...rd, relay0: relayKey(rd) };
 }
 /** Guarda lo personal del formulario (prioridad y pareja) si ha cambiado. kind: 'reg' | 'race'. */
 async function saveDraftPlan(d, kind, id, name) {
@@ -2445,6 +2481,10 @@ async function saveDraftPlan(d, kind, id, name) {
   const pname = d.pair ? (d.partner_id ? ((S.team?.runners || []).find((r) => r.id === d.partner_id)?.name || '') : String(d.partner || '').trim()) : '';
   if (pname !== (d.pair0 || '') && (pname || d.pair0)) {
     await api.runnerSetPair(S.code, kind, id, d.partner_id ? '' : pname, d.partner_id || null);
+    await loadStageResults().catch(() => {});
+  }
+  if (relayKey(d) !== (d.relay0 ?? relayKey({}))) {   // equipo de relevos: solo si ha cambiado
+    await api.runnerSetRelay(S.code, kind, id, relayMembers(d));
     await loadStageResults().catch(() => {});
   }
 }
@@ -2963,13 +3003,16 @@ function viewSocial() {
 /** Dirección: todo lo del encargado de redes en un solo desplegable pequeño (avisarle de las próximas carreras y su enlace). */
 function socialAdminCard() {
   const code = S.data.settings?.social?.code;
-  const a = adminAlerts();
+  const days = S.weekDays || 7, list = weekRaces(days), posted = postedSet(), todo = list.filter((g) => !posted.has(postKey(g)));
+  const due7 = weekRaces(7).filter((g) => !posted.has(postKey(g))).length;
   return `<details class="card enc-det" data-open-key="encargado"${S.open?.encargado ? ' open' : ''}>
-    <summary>👤 Encargado de redes <small class="muted">· avisarle y su enlace${a.weekTodo.length ? ` · ${a.weekTodo.length} por avisar` : ''}</small></summary>
+    <summary>👤 Encargado de redes <small class="muted">· avisarle y su enlace${due7 ? ` · ${due7} por avisar` : ''}</small></summary>
     <p class="net-sub"><b>Avisarle de las próximas carreras</b> <small class="muted">(cláusula 8: con una semana de antelación)</small></p>
-    ${a.week.length ? `<p class="hint">Próximos 7 días: <b>${a.week.length}</b> carrera${a.week.length === 1 ? '' : 's'} con inscritos, ${a.weekTodo.length} sin publicar.</p>
-      ${a.weekTodo.length ? `<div class="row"><button class="btn primary small" data-act="alert-week-copy">📋 Copiar texto</button><button class="btn small" data-act="alert-week-wa">WhatsApp</button><button class="btn small ghost" data-act="post-all">✓ Marcar todas</button></div>` : '<p class="pen ok">✅ Todas avisadas.</p>'}`
-      : '<p class="hint">No hay carreras con inscritos en los próximos 7 días.</p>'}
+    <div class="years">${[7, 14, 30].map((n) => `<button class="chip${n === days ? ' on' : ''}" data-act="week-days" data-n="${n}">${n} días</button>`).join('')}</div>
+    ${list.length ? `<p class="hint">Próximos ${days} días: <b>${list.length}</b> carrera${list.length === 1 ? '' : 's'} con inscritos, ${todo.length} sin publicar. La casilla «Aviso» de cada carrera de arriba es la misma.</p>
+      <div class="row">${todo.length ? `<button class="btn primary small" data-act="week-copy">📋 Copiar texto</button><button class="btn small" data-act="week-wa">WhatsApp</button>` : ''}<button class="btn small ghost" data-act="week-all">${todo.length ? '✓ Marcar todas' : '↺ Desmarcar todas'}</button></div>
+      ${todo.length ? '' : '<p class="pen ok">✅ Todas avisadas.</p>'}`
+      : `<p class="hint">No hay carreras con inscritos en los próximos ${days} días.</p>`}
     <p class="net-sub"><b>Su enlace</b> <small class="muted">(verá solo las próximas carreras con quién va y los resultados recientes; lo que marque lo ves tú)</small></p>
     ${S.data.socialPosts === null ? '<p class="warn card">Falta ejecutar en Supabase <code>supabase/cambios/2026-11-12-redes.sql</code>.</p>'
       : code ? `<p><code class="break">${esc(socialLink(code))}</code></p>
@@ -3017,7 +3060,7 @@ function viewChronicles() {
 }
 
 function chroPrompt(p, handles) {
-  const tags = handles.length ? handles.join(' ') : '@hinacoinmobiliaria @huescalamagia @pratsadvocats @logicinca @pedal_strore_ @fuentesyrossellomonzon @renaultmonzon @superaltoaragon @alumbraenergia';
+  const tags = handles.length ? handles.join(' ') : '@hinacoinmobiliaria @huescalamagia @pratsadvocats @logicinca @pedal_store_ @clinicafuentesyrossellomonzon @renaultmonzon @superaltoaragon @alumbraenergia';
   return `Eres el responsable de comunicación del CC Hinaco Prats. Redacta el post de Instagram de esta carrera siguiendo SIEMPRE este guion, con estas partes en este orden y separadas por una línea en blanco:
 1) TITULAR: una línea «[emoji] [titular con gancho: el hito del día o el carácter de la prueba] — [Nombre de la prueba] ([Localidad])».
 2) PÁRRAFO 1, contexto y dureza (máximo 2-3 líneas): «El pasado [día de la semana], [número] corredores del CC Hinaco Prats nos enfrentamos a [prueba]: [distancia] km y [desnivel]+ m de [modalidad: MTB / carretera / gravel / ciclocross]. Un trazado marcado por [1 detalle concreto del recorrido: el barro, el ritmo altísimo de salida, las rampas técnicas, el calor…].»
@@ -3036,8 +3079,8 @@ ${p.body}
 """`;
 }
 
-/** Vídeo de cierre con los patrocinadores: va siempre al final del carrusel, después de las fotos de los corredores. */
-const SPONSOR_CLOSE = 'img/cierre-patrocinadores.mp4';
+/** Imagen de cierre con los patrocinadores: va siempre al final del carrusel, después de las fotos de los corredores. */
+const SPONSOR_CLOSE = 'img/cierre-patrocinadores.jpg';   // imagen de cierre (1080×1350) que va siempre al final del carrusel
 async function openChroPost(id) {
   const p = S.chroPosts?.rows?.find((x) => x.id === id); if (!p) return;
   const dlg = document.getElementById('dialog'), sp = sponsorHandles();
@@ -3046,37 +3089,58 @@ async function openChroPost(id) {
   const done = p.status === 'publicada';
   const pubPics = done ? cronPicsHtml((await loadCronLog(true)).get(p.race_key), p.race_name) : '';
   const canShareFiles = !!(navigator.share && navigator.canShare?.({ files: [new File([new Blob(['x'])], 'a.jpg', { type: 'image/jpeg' })] }));
-  dlg.innerHTML = `<form method="dialog" class="dlg chro-dlg"><h2>${esc(p.race_name)}</h2>
-    <p class="muted small">${esc(runnerById(p.runner_id)?.name || 'Corredor')}${p.race_date ? ' · ' + esc(formatDate(p.race_date, false)) : ''} · <span class="chro-st ${CHRO_ST[p.status][1]}">${esc(CHRO_ST[p.status][0])}</span></p>
-    ${done ? (pubPics || '<p class="muted small">Fotos ya borradas del servidor.</p>') : `<p class="muted small chro-order">${ico('layers')}<span>Orden del carrusel: <b>primero las fotos de los corredores</b> y <b>al final el cierre de patrocinadores</b>.</span></p>
-    <div class="chro-photos chro-car">${photos.map((x, i) => `<figure><span class="chro-n">${i + 1}</span><img src="${esc(x.data)}" alt="Foto ${i + 1}"></figure>`).join('')}
-      <figure class="chro-close"><span class="chro-n">${photos.length + 1}</span><video src="${SPONSOR_CLOSE}#t=0.4" preload="metadata" muted playsinline controls aria-label="Cierre de patrocinadores"></video></figure></div>
-    <div class="chro-acts2"><button type="button" class="btn primary" data-cro="dlall">${ico('down')} Descargar todo</button><button type="button" class="btn" data-cro="copytxt">${ico('clip')} Copiar texto</button></div>
-    ${canShareFiles ? `<button type="button" class="btn block" data-cro="share">${ico('share')} Compartir en Instagram <small>(copia el texto antes)</small></button>` : ''}`}
-    ${p.edits ? `<p class="chro-edited">${ico('pen')}<span><b>El corredor ha editado esta crónica</b>${p.edited_at ? ` el ${esc(formatDate(String(p.edited_at).slice(0, 10), false))}` : ''}. Es su versión final (no puede cambiarla más): revísala.</span></p>` : ''}
-    <details class="chro-orig"><summary>Texto original</summary><p>${esc(p.body).replace(/\n/g, '<br>')}</p></details>
-    ${done ? '' : p.ai_state === 'pendiente' ? '<p class="muted small">⏳ Claude está corrigiendo la crónica… ábrela otra vez en unos segundos.</p>'
-      : p.ai_state === 'hecho' ? '<p class="muted small">✅ Corregida por Claude: revísala antes de publicar.</p>'
-      : p.ai_state === 'error' ? `<p class="muted small">⚠️ No se pudo corregir sola${p.ai_error ? `: <b>${esc(aiErrorHint(p.ai_error))}</b> <span class="muted">(${esc(p.ai_error)})</span>` : ''}. Puedes reintentarlo o copiar la petición y pasársela a Claude.</p>` : ''}
-    ${p.ig_state === 'publicando' ? '<p class="muted small">⏳ Publicándose en Instagram ahora mismo…</p>'
-      : p.ig_state === 'error' ? `<p class="chro-edited">${ico('pen')}<span><b>No se pudo publicar sola en Instagram:</b> ${esc(p.ig_error || 'error desconocido')}. Corrígelo y pulsa otra vez «Aprobar y publicar» para que lo intente de nuevo.</span></p>`
-      : !done && p.status === 'lista' ? '<p class="muted small">✅ <b>Aprobada.</b> Sale sola en Instagram en menos de 2 horas (entre las 9 y las 23). Si cambias algo, pulsa otra vez «Aprobar y publicar».</p>'
-      : !done ? '<p class="muted small">📤 <b>Aprobar y publicar</b>: sale sola en Instagram en menos de 2 horas (fotos + cierre de patrocinadores + texto final con las etiquetas). <b>Guardar sin publicar</b>: guarda el texto y no sale nada.</p>' : ''}
-    ${done || !('ai_state' in p) || ('admin_notes' in p) ? '' : `<button type="button" class="btn block" data-cro="retry">${ico('refresh')} Corregir otra vez con Claude</button>`}
-    ${done || (('ai_state' in p) && p.ai_state !== 'error') ? '' : `<button type="button" class="btn block ghost" data-cro="ai">${ico('share')} Copiar petición para Claude</button>`}
-    ${done || !('admin_notes' in p) ? '' : `<div class="chro-notes"><label>Añadir datos al post <small class="muted">(opcional)</small><textarea name="notes" rows="4" maxlength="2000" placeholder="Ej.: Fue primero hasta el km 70 y los primeros 20 min siguió en cabeza. A 10 km de meta pinchó y perdió 3 minutos.">${esc(p.admin_notes || '')}</textarea></label>
-      <button type="button" class="btn block" data-cro="regen">${ico('refresh')} Volver a crear con estos datos</button>
-      <p class="muted small" id="cro-wait" aria-live="polite"></p></div>`}
-    <label>Texto final<textarea name="final" rows="9" maxlength="4000" ${done ? 'readonly' : ''}>${esc(p.final_text || '')}</textarea></label>
-    ${'post_url' in p ? `<label>Enlace del post en Instagram <small class="muted">(opcional: así los corredores lo pueden compartir)</small><input type="url" name="posturl" inputmode="url" maxlength="500" placeholder="https://www.instagram.com/p/…" value="${esc(p.post_url || '')}"></label>${done ? `<button type="button" class="btn block" data-cro="saveurl">Guardar el enlace</button>` : ''}` : ''}
-    ${sp.length ? `<details class="chro-tags-det"><summary>${ico('users')}<span>Etiquetas</span><b class="tag-n">${sp.length} de ${sp.length}</b>${ico('chevd', 'tag-chev')}</summary>
-      <div class="chro-tags">${sp.map((h) => `<label class="check"><input type="checkbox" name="tag" value="${esc(h)}" checked> ${esc(h)}</label>`).join('')}</div></details>` : '<p class="muted small">Sin patrocinadores guardados: añádelos en la lista de Crónicas.</p>'}
-    <div class="dlg-actions"><button type="button" class="btn" data-cro="copy">${ico('clip')} Copiar texto + etiquetas</button>
-      ${done ? '' : `<button type="button" class="btn primary" data-cro="save">📤 Aprobar y publicar</button><button type="button" class="btn" data-cro="draft">Guardar sin publicar</button><button type="button" class="btn ghost" data-cro="pub">Ya la publiqué a mano</button>`}<button value="" class="btn ghost" formnovalidate>Cerrar</button></div></form>`;
+  // la ventana va en el orden en que se revisa una crónica: 01 lo que escribió → 02 el post que saldrá → 03 las fotos → aprobar. Lo que se usa poco va plegado.
+  const author = runnerById(p.runner_id)?.name || 'Corredor', first = author.split(' ')[0];
+  const st = (() => {   // un solo aviso de estado (antes eran tres sueltos)
+    if (done) return ['ok', 'Publicada en redes.'];
+    if (p.ig_state === 'publicando') return ['wait', 'Se está publicando en Instagram ahora mismo…'];
+    if (p.ig_state === 'error') return ['bad', `No se pudo publicar sola en Instagram: ${esc(p.ig_error || 'error desconocido')}. Corrígelo y pulsa otra vez «Aprobar y publicar».`];
+    if (p.status === 'lista') return ['ok', '<b>Aprobada.</b> Sale sola en Instagram en menos de 2 horas (entre las 9 y las 23). Si cambias algo, pulsa otra vez «Aprobar y publicar».'];
+    if (p.ai_state === 'pendiente') return ['wait', 'Claude está corrigiendo la crónica… Ábrela otra vez en unos segundos.'];
+    if (p.ai_state === 'error') return ['bad', `Claude no pudo corregirla sola${p.ai_error ? `: <b>${esc(aiErrorHint(p.ai_error))}</b> <span class="muted">(${esc(p.ai_error)})</span>` : ''}. Pulsa «Volver a crear el post» (más abajo, en «Añadir datos de la carrera») o copia la petición desde «Más opciones».`];
+    if (p.ai_state === 'hecho') return ['ok', 'Corregida por Claude. Revísala y apruébala.'];
+    return ['', 'Revísala y apruébala.'];
+  })();
+  const hasNotes = 'admin_notes' in p && !done, hasAi = 'ai_state' in p;
+  const openNotes = hasNotes && (p.ai_state === 'error' || (!String(p.final_text || '').trim() && p.ai_state !== 'pendiente'));   // sin texto o con error, el botón de volver a crear tiene que estar a la vista
+  const needAi = !done && (!hasAi || p.ai_state === 'error');
+  dlg.innerHTML = `<form method="dialog" class="dlg chro-dlg cr-dlg"><h2>${esc(p.race_name)}</h2>
+    <p class="cr-meta"><span>${esc(author)}${p.race_date ? ' · ' + esc(formatDate(p.race_date, false)) : ''}</span><span class="chro-st ${CHRO_ST[p.status][1]}">${esc(CHRO_ST[p.status][0])}</span></p>
+    <p class="cr-status ${st[0]}">${st[1]}</p>
+    ${p.edits ? `<p class="chro-edited">${ico('pen')}<span><b>${esc(first)} ha editado su crónica</b>${p.edited_at ? ` el ${esc(formatDate(String(p.edited_at).slice(0, 10), false))}` : ''}. Es su versión final (no puede cambiarla más): revísala.</span></p>` : ''}
+    <section class="cr-step"><h3><span class="cr-n">01</span>Lo que escribió ${esc(first)}</h3>
+      <blockquote class="cr-quote">${esc(p.body).replace(/\n/g, '<br>')}</blockquote></section>
+    <section class="cr-step"><h3><span class="cr-n">02</span>${done ? 'El post publicado' : 'El post que saldrá'}</h3>
+      <label class="cr-final"><span class="sr-only">Texto del post</span><textarea name="final" rows="9" maxlength="4000" ${done ? 'readonly' : ''}>${esc(p.final_text || '')}</textarea></label>
+      <p class="cr-count" id="cro-count" aria-live="polite"></p>
+      ${sp.length ? `<div class="chro-tags-det"><label class="check chro-tagall"><input type="checkbox" name="tagall" checked> <span>Etiquetar a los patrocinadores <small class="muted">(${sp.length}, todos los de la temporada)</small></span></label>
+        <p class="chro-tags-list">${sp.map(esc).join(' ')}</p></div>` : '<p class="muted small">Sin patrocinadores guardados: añádelos en la lista de Crónicas.</p>'}
+      ${hasNotes ? `<details class="cr-det chro-notes"${openNotes ? ' open' : ''}><summary>Añadir datos de la carrera <small class="muted">(opcional)</small>${ico('chevd', 'tag-chev')}</summary>
+        <label><span class="sr-only">Datos de la carrera</span><textarea name="notes" rows="4" maxlength="2000" placeholder="Ej.: Fue primero hasta el km 70 y los primeros 20 min siguió en cabeza. A 10 km de meta pinchó y perdió 3 minutos.">${esc(p.admin_notes || '')}</textarea></label>
+        <button type="button" class="btn block" data-cro="regen">${ico('refresh')} Volver a crear el post con estos datos</button>
+        <p class="muted small" id="cro-wait" aria-live="polite"></p></details>` : ''}
+      ${!done && hasAi && !('admin_notes' in p) ? `<button type="button" class="btn block" data-cro="retry">${ico('refresh')} Pedir otra corrección a Claude</button>` : ''}</section>
+    <section class="cr-step"><h3><span class="cr-n">03</span>${done ? 'Fotos publicadas' : `Fotos del carrusel <small class="muted">(${photos.length} + cierre de patrocinadores)</small>`}</h3>
+      ${done ? (pubPics || '<p class="muted small">Fotos ya borradas del servidor.</p>') : `<div class="chro-photos chro-car">${photos.map((x, i) => `<figure><span class="chro-n">${i + 1}</span><img src="${esc(x.data)}" alt="Foto ${i + 1}"></figure>`).join('')}
+        <figure class="chro-close"><span class="chro-n">${photos.length + 1}</span><img src="${SPONSOR_CLOSE}" alt="Cierre de patrocinadores" loading="lazy"></figure></div>`}</section>
+    ${done ? '' : `<div class="cr-actions"><button type="button" class="btn primary block" data-cro="save">Aprobar y publicar</button>
+      <button type="button" class="btn block" data-cro="draft">${p.status === 'lista' ? 'Retirar y guardar sin publicar' : 'Guardar sin publicar'}</button>
+      <p class="muted small">${p.status === 'lista' ? 'Si la retiras, no sale nada.' : '«Aprobar» la deja programada: sale sola en Instagram con las fotos, el cierre de patrocinadores y las etiquetas. «Guardar» solo guarda el texto.'}</p></div>`}
+    <details class="cr-det"><summary>Más opciones${ico('chevd', 'tag-chev')}</summary>
+      <div class="cr-more">
+        <button type="button" class="btn block" data-cro="copy">${ico('clip')} Copiar el texto con las etiquetas</button>
+        ${done ? '' : `<button type="button" class="btn block" data-cro="dlall">${ico('down')} Descargar fotos y cierre, en orden</button>
+        ${canShareFiles ? `<button type="button" class="btn block" data-cro="share">${ico('share')} Compartir en Instagram <small>(copia el texto antes)</small></button>` : ''}`}
+        ${needAi ? `<button type="button" class="btn block ghost" data-cro="ai">${ico('share')} Copiar la petición para Claude</button>` : ''}
+        ${'post_url' in p ? `<label>Enlace del post en Instagram <small class="muted">(opcional: así los corredores lo pueden compartir)</small><input type="url" name="posturl" inputmode="url" maxlength="500" placeholder="https://www.instagram.com/p/…" value="${esc(p.post_url || '')}"></label>${done ? `<button type="button" class="btn block" data-cro="saveurl">Guardar el enlace</button>` : ''}` : ''}
+        ${done ? '' : `<button type="button" class="btn block ghost" data-cro="pub">Ya la publiqué a mano</button>`}
+      </div></details>
+    <div class="dlg-actions"><button value="" class="btn ghost" formnovalidate>Cerrar</button></div></form>`;
   const final = () => dlg.querySelector('textarea[name="final"]').value.trim();
-  const tags = () => [...dlg.querySelectorAll('input[name="tag"]:checked')].map((i) => i.value);
-  dlg.onchange = (ev) => { if (ev.target?.name === 'tag') { const n = dlg.querySelector('.tag-n'); if (n) n.textContent = `${tags().length} de ${sp.length}`; } };   // cuántas etiquetas van marcadas, con el desplegable cerrado
+  const tags = () => (dlg.querySelector('input[name="tagall"]')?.checked ? sp : []);   // se etiqueta a todos los patrocinadores de la temporada o a ninguno
   const withTags = () => { const t = final() || p.body, hs = tags().filter((h) => !t.includes(h)); return hs.length ? `${t}\n\n${hs.join(' ')}` : t; };
+  const count = () => { const el = dlg.querySelector('#cro-count'); if (!el) return; const n = withTags().length; el.textContent = `${n.toLocaleString('es-ES')} de 2.200 caracteres (con etiquetas)`; el.classList.toggle('bad', n > 2200); };
+  dlg.oninput = count; dlg.onchange = count; count();
   dlg.onclick = async (ev) => {
     const b = ev.target.closest('[data-cro]'); if (!b) return;
     ev.preventDefault();
@@ -3106,7 +3170,7 @@ async function openChroPost(id) {
       } catch (e) { ta.value = prev; wait.textContent = '⚠️ ' + friendlyError(e); }
       b.disabled = false;
     } else if (b.dataset.cro === 'dlall') {   // todo el material en orden, de una vez: fotos de los corredores y, al final, el cierre de patrocinadores
-      const list = [...photos.map((x, i) => ({ href: x.data, name: `${String(i + 1).padStart(2, '0')}-foto-${p.race_key.slice(0, 10)}.jpg` })), { href: SPONSOR_CLOSE, name: `${String(photos.length + 1).padStart(2, '0')}-cierre-patrocinadores.mp4` }];
+      const list = [...photos.map((x, i) => ({ href: x.data, name: `${String(i + 1).padStart(2, '0')}-foto-${p.race_key.slice(0, 10)}.jpg` })), { href: SPONSOR_CLOSE, name: `${String(photos.length + 1).padStart(2, '0')}-cierre-patrocinadores.jpg` }];
       b.disabled = true;
       for (const f of list) { const a = document.createElement('a'); a.href = f.href; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); await new Promise((r) => setTimeout(r, 450)); }
       b.disabled = false; toast(`${list.length} archivos descargados, en orden`);
@@ -3116,7 +3180,7 @@ async function openChroPost(id) {
       try {
         const files = [];
         for (const [i, x] of photos.entries()) files.push(new File([await (await fetch(x.data)).blob()], `${String(i + 1).padStart(2, '0')}-foto-${p.race_key.slice(0, 10)}.jpg`, { type: 'image/jpeg' }));
-        files.push(new File([await (await fetch(SPONSOR_CLOSE)).blob()], `${String(photos.length + 1).padStart(2, '0')}-cierre-patrocinadores.mp4`, { type: 'video/mp4' }));
+        files.push(new File([await (await fetch(SPONSOR_CLOSE)).blob()], `${String(photos.length + 1).padStart(2, '0')}-cierre-patrocinadores.jpg`, { type: 'image/jpeg' }));
         if (!navigator.canShare({ files })) throw new Error('no_compartir');
         try { await navigator.clipboard.writeText(withTags()); toast('Texto copiado: al abrir Instagram, pégalo en la descripción'); } catch { /* sin permiso: queda el botón de copiar */ }   // el menú de compartir solo lleva las fotos: el texto ya va en el portapapeles
         await navigator.share({ files });
@@ -3135,7 +3199,7 @@ async function openChroPost(id) {
       if (!final()) { toast('Falta el texto final'); return; }
       if (!nf) { toast('Necesita al menos una foto para Instagram. Si la publicas a mano, usa «Ya la publiqué a mano».'); return; }
       if (t.length > 2200) { toast(`El texto con las etiquetas tiene ${t.length} caracteres e Instagram admite 2200: acórtalo`); return; }
-      dlg.onclick = null; dlg.close();
+      dlg.onclick = null;   // sin cerrar la ventana antes: el «close» de ese cierre llegaba después y cancelaba la confirmación nada más abrirla
       if (!await confirmAction('Aprobar y publicar', `Saldrá en el <b>Instagram del club</b> en menos de 2 horas: ${nf} foto${nf > 1 ? 's' : ''} + cierre de patrocinadores, con este texto y las etiquetas. ¿La apruebas?`, 'Sí, publicar', 'primary')) { openChroPost(id); return; }
       await run(async () => { await api.updateChroPost(id, { final_text: t, status: 'lista' }); await loadChroPosts(true); }, 'Aprobada: saldrá sola en Instagram'); render(); }
     else if (b.dataset.cro === 'draft') { dlg.onclick = null; dlg.close(); await run(async () => { await api.updateChroPost(id, { final_text: final() || null, ...(p.status === 'lista' ? { status: 'enviada' } : {}) }); await loadChroPosts(true); }, p.status === 'lista' ? 'Guardada y retirada de la publicación' : 'Guardada sin publicar'); render(); }
@@ -3149,7 +3213,7 @@ async function openChroPost(id) {
       render();
     }
   };
-  dlg.onclose = () => { dlg.onclick = null; };
+  dlg.onclose = () => { dlg.onclick = null; dlg.oninput = null; dlg.onchange = null; };
   dlg.returnValue = '';
   if (!dlg.open) dlg.showModal();
 }
@@ -3170,8 +3234,8 @@ function askSponsors(current) {
 
 function netTabs(on) {
   if (S.session?.isAdmin && !S.chroPosts) loadChroPosts();
-  let pend = 0, due = 0; try { pend = socialPending(); due = pubDue(); } catch { /* sin datos aún */ }
-  return `<nav class="net-tabs no-print" aria-label="Redes">${[['panel', 'list', 'Panel', '#/redes', pend], ['cal', 'cal', 'Calendario', '#/semana', 0], ['pub', 'camera', 'Publicar', '#/publicaciones', due], ['cro', 'pen', 'Crónicas', '#/cronicas', chroPending()], ['med', 'file', 'Medios', '#/medios', 0], ['ig', 'bars', 'Instagram', '#/instagram', 0]]
+  let pend = 0; try { pend = socialPending(); } catch { /* sin datos aún */ }
+  return `<nav class="net-tabs no-print" aria-label="Redes">${[['panel', 'list', 'Panel', '#/redes', pend], ['cro', 'pen', 'Crónicas', '#/cronicas', chroPending()], ['med', 'file', 'Medios', '#/medios', 0], ['ig', 'bars', 'Instagram', '#/instagram', 0]]
     .map(([k, i, l, h, n]) => `<a class="net-tab${on === k ? ' on' : ''}" href="${h}"><span aria-hidden="true">${ico(i)}</span><b>${l}</b>${n ? `<em>${n}</em>` : ''}</a>`).join('')}</nav>`;
 }
 
@@ -3189,39 +3253,6 @@ function weekText(days, list = weekRaces(days)) {
 /** Casilla «publicada en redes» (se guarda en este móvil). */
 const postCheck = (g, k = postKey(g), label = 'Publicada en redes') => `<label class="check post-check"><input type="checkbox" data-act-change="post" data-key="${esc(k)}" ${postedSet().has(k) ? 'checked' : ''}> ✓ ${label}</label>`;
 /** Tarjeta de una carrera con inscritos (inscripción o carrera ya con resultados) y su casilla de publicada. */
-function postCard(g, done = false) {
-  const names = (done ? (g.results || []).map((x) => x.runner_name) : (g.entries || []).map((e) => runnerById(e.runner_id)?.name)).filter(Boolean)
-    .sort((a, b) => a.localeCompare(b, 'es'));
-  const isDone = done || g.date < todayISO();
-  const k = done ? resKey(g) : postKey(g);
-  return `<article class="card race ${modClass(g.modality)}${postedSet().has(k) ? ' gone' : ''}">${raceHead(g)}${typeTag(g)}
-    <p class="count">${isDone ? '🏁 Disputada · ' : ''}👥 ${esc(names.join(', '))}</p>
-    ${g.suspended ? '<p class="state-tag">⛔ Suspendida</p>' : ''}
-    <div class="row">${done ? postCheck(g, k, 'Resultados publicados') : postCheck(g, k, 'Aviso publicado')}<a class="btn small ghost" href="#/${done ? 'carreras' : 'inscripciones'}/${g.id}">Abrir</a></div></article>`;
-}
-function viewWeek() {
-  const days = S.weekDays || 14, cal = S.weekView === 'cal';
-  const views = `<div class="years"><button class="chip${cal ? '' : ' on'}" data-act="week-view" data-v="list">📋 Lista</button><button class="chip${cal ? ' on' : ''}" data-act="week-view" data-v="cal">📅 Calendario</button></div>`;
-  if (cal) {
-    const regs = S.data.registrations.filter((g) => g.entries.length && !g.suspended);
-    const done = S.data.races.filter((r) => (r.results || []).length);
-    return frame('Próximas carreras', `${netTabs('cal')}${views}
-      <p class="hint">Todas las carreras del club, próximas y ya hechas. En cada día sale ✓ si está publicada en redes (½ si hay alguna sin publicar). Toca un día y marca las casillas.</p>
-      ${calendarView(regs, (g) => postCard(g), () => false, { done, doneCard: (r) => postCard(r, true), isPosted: (g) => postedSet().has(g.results ? resKey(g) : postKey(g)) })}`, { back: '#/redes' });
-  }
-  const list = weekRaces(days), posted = postedSet(), todo = list.filter((g) => !posted.has(postKey(g)));
-  return frame('Próximas carreras', `${netTabs('cal')}${views}
-    <p class="hint">Para avisar al encargado de redes con una semana de antelación (cláusula 8 del contrato). Salen las carreras con algún inscrito, sin las suspendidas. Marca ✓ las que ya has publicado.</p>
-    <div class="years">${[7, 14, 30].map((n) => `<button class="chip${n === days ? ' on' : ''}" data-act="week-days" data-n="${n}">${n} días</button>`).join('')}</div>
-    ${list.length ? `<p class="hint"><b>${todo.length}</b> sin publicar de ${list.length}.</p>
-      <div class="row">${todo.length ? `<button class="btn primary" data-act="week-copy">📋 Copiar texto</button><button class="btn" data-act="week-wa">WhatsApp</button>` : ''}
-        <button class="btn ghost" data-act="week-all">${todo.length ? '✓ Marcar todas' : '↺ Desmarcar todas'}</button></div>
-      ${list.map((g) => postCard(g)).join('')}
-      <details class="card"><summary><b>Ver el texto que se copia</b></summary><pre class="week-pre">${esc(weekText(days, todo.length ? todo : list))}</pre></details>`
-      : `<p class="empty">No hay carreras con inscritos en los próximos ${days} días.</p>`}
-    `, { back: '#/redes' });
-}
-
 /** Dirección: marca o desmarca la crónica de uno o varios corredores en una carrera (clave «AAAA-MM-DD|nombre»). */
 async function setChronicleFor(runnerIds, key, done) {
   const ok = await run(async () => {
@@ -3259,52 +3290,6 @@ const raceResultText = (r) => resultText({ name: r.name, date: r.date, end_date:
   podium: (r.results || []).filter((x) => x.position >= 1 && x.position <= 3).sort((a, b) => a.position - b.position).map((x) => ({ position: x.position, name: x.runner_name, category: x.category })),
   participants: (r.results || []).length });
 
-/** Dirección: carpeta de publicaciones en redes: qué falta, qué está hecho y qué tiene alguna anomalía. */
-function viewPublications() {
-  const years = availableYears(S.data.races);
-  if (!years.includes(S.year)) S.year = years[0];
-  const a = pubAudit(S.year);
-  const warn = S.data.socialPosts === null ? '<p class="warn card">Falta ejecutar en Supabase <code>supabase/cambios/2026-11-12-redes.sql</code>: sin él las marcas solo se guardan en este móvil.</p>' : '';
-  const ago = (n) => (n <= 0 ? 'hoy' : n === 1 ? 'ayer' : `hace ${n} días`);
-  const open = (r) => `<a class="btn small ghost" href="#/carreras/${r.id}">Abrir</a>`;
-  const resCard = (x, late = false) => { const r = x.race; return `<article class="card race ${modClass(r.modality)}${late ? ' late' : ''}">${raceHead(r, { side: `<span class="rc-cd${late ? ' now' : ''}">terminó ${ago(x.days)}</span>` })}
-      <p class="pods">${(r.results || []).filter((y) => y.position >= 1 && y.position <= 3).sort((p, q) => p.position - q.position).map((y) => `${medal(y.position)} ${esc(y.runner_name)}${y.category ? ` <small>${esc(y.category)}</small>` : ''}`).join(' · ') || '<span class="muted small">Sin podio</span>'}</p>
-      <p class="count">${(r.results || []).length} del club</p>
-      <div class="row">${postCheck(r, x.key, 'Resultados publicados')}<button class="btn small" data-act="pub-copy" data-id="${r.id}">📋 Copiar texto</button>${open(r)}</div></article>`; };
-  const anomalies = [
-    ...a.resLate.map((x) => ({ icon: '⚠️', text: `Resultados sin publicar desde hace ${x.days} días: <b>${esc(x.race.name)}</b>`, card: resCard(x, true) })),
-    ...a.noResults.map((x) => ({ icon: '❓', text: `<b>${esc(x.reg.name)}</b> terminó ${ago(x.days)} y nadie ha puesto su puesto (${x.people} inscrito${x.people === 1 ? '' : 's'}): no hay resultados que publicar`, link: `#/inscripciones/${x.reg.id}` })),
-    ...a.suspendedPosted.map((x) => ({ icon: '⛔', text: `Se publicó el aviso de <b>${esc(x.name)}</b>, pero la carrera está suspendida: conviene publicar que se ha suspendido`, link: `#/inscripciones/${x.id}` })),
-    ...a.storyMissing.map((g) => ({ icon: '📸', text: `No consta la historia previa de <b>${esc(g.name)}</b> (${esc(shortDate(g.date))}); debía salir el ${esc(shortDate(storyDateOf(g)))}. Si se publicó y no consta, márcala a mano`, link: `#/${g.results ? 'carreras' : 'inscripciones'}/${g.id}`, storyKey: postKey(g) })),
-    ...(a.orphans.length ? [{ icon: '🔗', text: `<b>${a.orphans.length}</b> marca${a.orphans.length === 1 ? '' : 's'} de «publicada» sin carrera (se cambió el nombre o la fecha después de marcarla, o se borró): ${esc(a.orphans.slice(0, 3).map((o) => o.key.replace('res|', '').split('|')[1] || o.key).join(', '))}${a.orphans.length > 3 ? '…' : ''}`, orphan: true }] : []),
-  ];
-  return frame('Publicaciones en redes', `
-    ${netTabs('pub')}
-    ${yearPicker(years)}
-    <div class="rr-kpis pub-kpis">
-      <div class="rr-kpi good"><b>${a.done}</b><span>✅ hechas</span></div>
-      <div class="rr-kpi warn${a.pending ? '' : ' zero'}"><b>${a.pending}</b><span>⏳ pendientes</span></div>
-      <div class="rr-kpi bad${a.anomalies ? '' : ' zero'}"><b>${a.anomalies}</b><span>⚠️ anomalías</span></div>
-    </div>
-    <p class="hint">Cada carrera tiene <b>dos publicaciones</b>: el <b>aviso</b> antes y los <b>resultados</b> unos días después. Marca ✓ cada una cuando esté hecha (el encargado de redes también las marca desde su enlace). Si ya has publicado la <b>crónica</b> de una carrera, sus resultados se dan por publicados: la crónica los lleva dentro.</p>
-    ${warn}
-    ${anomalies.length ? `<h2 class="section">⚠️ Anomalías (${a.anomalies})</h2>${anomalies.map((x) => x.card || `<article class="card pen bad-box"><p>${x.icon} ${x.text}</p>
-      ${x.storyKey ? `<button class="btn small" data-act="pub-story-manual" data-key="${esc(x.storyKey)}">Marcar como publicada</button>` : ''}${x.link ? `<a class="btn small" href="${x.link}">Abrir</a>` : ''}${x.orphan ? '<button class="btn small danger ghost" data-act="pub-orphans-del">Quitar esas marcas</button>' : ''}</article>`).join('')}` : '<p class="card pen ok">✅ Sin anomalías.</p>'}
-    ${a.resOld.length ? `<article class="card"><p>📦 <b>${a.resOld.length}</b> carrera${a.resOld.length === 1 ? '' : 's'} de hace más de 45 días sin marca de «resultados publicados». No se vigilan (son de antes de este control), así que no cuentan como pendientes ni anomalías.</p>
-      <button class="btn small" data-act="pub-old-done">✓ Darlas por publicadas</button></article>` : ''}
-    <h2 class="section">🏁 Resultados por publicar (${a.resPending.length})</h2>
-    ${a.resPending.length ? `<p class="hint">Carreras ya disputadas con los resultados que han puesto los corredores. Copia el texto, publícalo y marca ✓. Pasados 7 días sin publicar, salen como anomalía.</p>
-      ${a.resPending.length > 1 ? `<button class="btn ghost" data-act="pub-all-res">✓ Marcar todas como publicadas</button>` : ''}
-      ${a.resPending.map((x) => resCard(x)).join('')}` : '<p class="empty small">No hay resultados pendientes de publicar. 🎉</p>'}
-    ${a.waiting.length ? `<h2 class="section">🕓 A la espera de los resultados (${a.waiting.length})</h2>
-      <p class="hint">Ya se han corrido, pero los corredores aún no han puesto su puesto (tienen una semana; luego pasan solas a resultados, y quien no lo puso lo puede poner después).</p>
-      ${a.waiting.map((x) => `<article class="card"><p><b>${esc(x.reg.name)}</b> · ${esc(when(x.reg))}<br><small class="muted">terminó ${ago(x.days)} · ${x.people} inscrito${x.people === 1 ? '' : 's'}</small></p><a class="btn small ghost" href="#/inscripciones/${x.reg.id}">Abrir</a></article>`).join('')}` : ''}
-    ${a.resDone.length ? `<details class="card"><summary><b>✅ Resultados ya publicados (${a.resDone.length})</b></summary><ul class="mini-list">${a.resDone.map((x) => `<li><div><b>${esc(x.race.name)}</b><small class="muted">${esc(when(x.race))}</small></div>
-      <label class="check"><input type="checkbox" data-act-change="post" data-key="${esc(x.key)}" checked> ✓</label></li>`).join('')}</ul><p class="hint">Quita la marca si te equivocaste.</p></details>` : ''}
-    <p class="hint">Las historias previas automáticas, el aviso y los resultados de cada carrera, de un vistazo, están en el <a href="#/redes">Panel</a>.</p>`, { back: '#/redes', actions: '<button class="icon-btn" data-act="pub-refresh" aria-label="Actualizar">↻</button>' });
-}
-
-
 // ======================================================================
 //  Redes (dirección): panel de lo pendiente, en curso y hecho
 // ======================================================================
@@ -3313,7 +3298,18 @@ const NET_ICON = { story: '📸', aviso: '📝', res: '🖼️', cro: '✍️' }
 const NET_LABEL = { story: 'Historia previa', aviso: 'Aviso', res: 'Resultados', cro: 'Crónicas de los corredores' };
 const NET_GLYPH = { ok: '✓', curso: '⏳', pend: '❗', late: '⚠️', na: '' };
 
-function viewNetworks() {
+/** Panel de Redes › bloque plegado de limpieza: marcas sin carrera, resultados antiguos y «marcar todos» (solo sale si hay algo). */
+function cleanFold(a) {
+  if (!a.orphans.length) return '';   // lo antiguo (resultados de hace más de 45 días) no cuenta como pendiente: solo se ofrece aquí dentro, sin avisar
+  return `<details class="card enc-det" data-open-key="net-clean"${S.open?.['net-clean'] ? ' open' : ''}><summary>🧹 Limpieza de marcas <small class="muted">· ${a.orphans.length} por revisar</small></summary>
+    ${a.orphans.length ? `<p>🔗 <b>${a.orphans.length}</b> marca${a.orphans.length === 1 ? '' : 's'} de «publicada» sin carrera (se cambió el nombre o la fecha después de marcarla, o se borró).</p>
+      <button class="btn small danger ghost" data-act="pub-orphans-del">Quitar esas marcas</button>` : ''}
+    ${a.resOld.length ? `<p>📦 <b>${a.resOld.length}</b> carrera${a.resOld.length === 1 ? '' : 's'} de hace más de 45 días sin marca de «resultados publicados». No se vigilan: son de antes de este control.</p>
+      <button class="btn small" data-act="pub-old-done">✓ Darlas por publicadas</button>` : ''}
+    ${a.resPending.length > 1 ? `<p>🏁 <b>${a.resPending.length}</b> resultados por publicar.</p><button class="btn small ghost" data-act="pub-all-res">✓ Marcar todos como publicados</button>` : ''}</details>`;
+}
+function viewNetworks(openKey) {
+  if (openKey) { S.open = { ...(S.open || {}), [openKey]: true }; try { history.replaceState(null, '', '#/redes'); } catch { /* sin historial */ } }   // antiguas pestañas Calendario y Publicar: abren su bloque en el Panel
   const wide = !!S.netAll;
   const b = netBoard(wide ? { back: 365, ahead: 365 } : undefined);
   const f = S.netFilter || (b.counts.pend ? 'pend' : b.counts.curso ? 'curso' : 'hecho');
@@ -3327,7 +3323,8 @@ function viewNetworks() {
       return `<li class="net-piece ${x.st}"><details class="net-cro" data-open-key="${esc(ok)}"${S.open?.[ok] ? ' open' : ''}><summary><span class="net-k" title="${NET_LABEL.cro}">${NET_ICON.cro}</span><span class="net-tx">${esc(x.text)}</span><span class="net-glyph" aria-hidden="true">${NET_GLYPH[x.st]}</span></summary>
         <ul class="net-people">${x.people.map((q) => `<li><label class="check"><input type="checkbox" data-act-change="chro-admin" data-runner="${esc(q.id)}" data-key="${esc(x.key)}" ${q.done ? 'checked' : ''}> ${esc(q.name)}</label></li>`).join('')}</ul>
         ${missing.length ? `<button class="btn small" data-act="chro-admin-all" data-ids="${esc(missing.join(','))}" data-key="${esc(x.key)}">✓ Todos la pasaron</button>` : ''}
-        <p class="hint">Basta con que la pase uno: en cuanto alguien la marca, la crónica queda hecha para todos. Marca a quien ya la pasó aunque no lo haya marcado en su perfil.</p></details></li>`;
+        <p class="hint">Basta con que la pase uno: en cuanto alguien la marca, la crónica queda hecha para todos. Marca a quien ya la pasó aunque no lo haya marcado en su perfil.</p></details>
+        ${(x.review || []).map((r) => `<button type="button" class="btn small primary net-cro-open" data-act="cro-open" data-id="${esc(r.id)}">${ico('pen')} ${r.status === 'enviada' ? 'Revisar' : 'Ver'} la crónica de ${esc(r.name)}</button>`).join('')}</li>`;
     }
     const isRes = x.k === 'res', canMark = x.key && (x.k === 'aviso' || isRes);
     if (isRes && x.people?.length) {   // resultados: desplegable para que la dirección ponga o corrija el puesto y el tiempo de cada uno
@@ -3368,7 +3365,7 @@ function viewNetworks() {
     <div class="years"><button class="chip${wide ? '' : ' on'}" data-act="net-range" data-w="0">Próximas y recientes</button><button class="chip${wide ? ' on' : ''}" data-act="net-range" data-w="1">Toda la temporada</button></div>
     ${shown.length ? shown.slice(0, cap).map(card).join('') : `<p class="empty">${f === 'pend' ? 'Nada pendiente. 🎉' : f === 'curso' ? 'Nada en curso.' : 'Todavía no hay nada hecho en este rango.'}</p>`}
     ${shown.length > cap ? `<button class="btn block ghost" data-act="net-more">Ver las ${shown.length}</button>` : ''}
-    ${audit.orphans.length ? `<a class="card pen bad-box net-orph" href="#/publicaciones">🔗 ${audit.orphans.length} marca${audit.orphans.length === 1 ? '' : 's'} de «publicada» sin carrera: revisar en el control detallado</a>` : ''}
+    ${cleanFold(audit)}
     ${socialAdminCard()}`, { actions: '<button class="icon-btn" data-act="pub-refresh" aria-label="Actualizar">↻</button>' });
 }
 
@@ -3564,7 +3561,6 @@ function adminAlerts() {
 }
 const pubAudit = (year = new Date().getFullYear()) => socialAudit(year, S.data.races, S.data.registrations, Array.isArray(S.data.socialPosts) ? S.data.socialPosts : [...postedSet()].map((key) => ({ key })), todayISO(), S.stories?.byKey ? S.stories : null, new Set((S.chroPosts?.rows || []).filter((p) => p.status === 'publicada').map((p) => p.race_key)));
 /** Publicaciones que la dirección tiene por hacer: resultados con 3 o más días sin publicar y anomalías. */
-const pubDue = () => { const a = pubAudit(); return a.resPending.filter((x) => x.days >= 3).length + a.anomalies; };
 const alertCount = () => { const a = adminAlerts(); return a.circuits.length + a.backup.length + a.corrections.length; };   // lo de redes está en la pestaña Redes
 /** Estado de las publicaciones de cada carrera (panel de Redes) y cuántas tienen algo pendiente. */
 const chronOpts = () => {
@@ -3572,7 +3568,9 @@ const chronOpts = () => {
   const done = new Map();
   for (const x of S.data.chronicles) (done.get(x.race_key) || done.set(x.race_key, new Set()).get(x.race_key)).add(x.runner_id);
   const published = new Set((S.chroPosts?.rows || []).filter((p) => p.status === 'publicada').map((p) => p.race_key));   // crónicas ya publicadas en Instagram
-  return { done, published, nameOf: (id) => runnerById(id)?.name };
+  const review = new Map();   // carrera → crónicas enviadas o aprobadas que aún no han salido
+  for (const p of S.chroPosts?.rows || []) if (p.status === 'enviada' || p.status === 'lista') (review.get(p.race_key) || review.set(p.race_key, []).get(p.race_key)).push({ id: p.id, name: runnerById(p.runner_id)?.name || 'un corredor', status: p.status });
+  return { done, published, review, nameOf: (id) => runnerById(id)?.name };
 };
 const netBoard = (opts) => socialBoard(S.data.races, S.data.registrations, postedSet(), todayISO(), S.stories?.byKey ? S.stories : null, { chron: chronOpts(), ...(opts || {}) });
 const socialPending = () => { try { return netBoard().counts.pend; } catch { return 0; } };
@@ -3615,7 +3613,7 @@ function viewAlerts() {
 // ======================================================================
 
 /** Lo urgente que marca la pestaña Hoy. */
-const todayCount = () => { try { return alertCount() + board().pendingResults.length; } catch { return 0; } };
+const todayCount = () => { try { return alertCount() + board().pendingResults.length + chroPending() + storiesMissing(); } catch { return 0; } };   // lo mismo que cuenta la cabecera de «Hoy»
 const avatars = (ids, max = 5) => { const names = ids.map((id) => runnerById(id)?.name).filter(Boolean).sort((a, b) => a.localeCompare(b, 'es'));
   return `<span class="avs">${names.slice(0, max).map((n) => avatar(n)).join('')}${names.length > max ? `<span class="av more">+${names.length - max}</span>` : ''}</span>`; };
 const MON3 = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
@@ -3634,71 +3632,122 @@ function reportsAndDataHtml() {
   const days = daysSince(BACKUP_KEY), stale = days === null || days > 30;
   return `<h2 class="sec-h">${ico('db')} Informes y copias</h2>
     <section class="card bk-card${stale ? ' stale' : ''}"><span class="pi">${ico('db')}</span><span class="pt"><b>Copia de datos</b><small>Última: ${agoText(days)}</small></span><button type="button" class="btn small primary" data-act="backup">${ico('download')}Descargar</button></section>
-    <section class="card rs-card rs-links"><h2>Informes y exportar</h2>
-      <a class="rs-link" href="#/memoria">${ico('book')}<span><b>Memoria para sponsors</b><small>Una página limpia para imprimir o PDF, sin bonos ni contratos</small></span>${ico('go')}</a>
-      <a class="rs-link" href="#/computo">${ico('money')}<span><b>Cómputo de la temporada</b><small>Bonos, control antes de cerrar e informe por corredor</small></span>${ico('go')}</a>
-      <a class="rs-link" href="#/calidad">${ico('list')}<span><b>Datos incompletos</b><small>Carreras a las que les falta algo</small></span>${ico('go')}</a>
-      <div class="row-btns"><button class="btn" data-act="csv-year">📊 Resultados ${S.year} (Excel)</button><button class="btn" data-act="tp-csv-runners">📊 Corredores</button><button class="btn" data-act="tp-csv-disc">📊 Disciplinas</button></div></section>
+    <section class="card rs-card rs-links"><a class="rs-link" href="#/resumen">${ico('book')}<span><b>Cierre de temporada</b><small>Memoria, informes, dossier y Excel, en la pestaña Temporada</small></span>${ico('go')}</a></section>
     <details class="card data-det" data-open-key="datos"${S.open?.datos ? ' open' : ''}><summary>${ico('settings')} Datos y copias <small class="muted">· restaurar, importar, borrar datos antiguos, aspecto y cerrar sesión</small></summary>${dataBody()}</details>`;
 }
+/** Historias de la semana: cuántas faltan (debían salir y no constan), cuántas salen hoy y cuántas constan. null mientras no ha cargado el registro. */
+function storiesWeek() {
+  if (S.stories === undefined) return null;
+  const list = weekRaces(7).map((g) => ({ g, st: pubStory(g) })).filter((x) => x.st);
+  const n = (k) => list.filter((x) => x.st.state === k).length;
+  return { none: !!S.stories.none, falta: n('falta'), hoy: n('hoy'), ok: n('ok') + n('manual'), list };
+}
+const storiesMissing = () => { try { return storiesWeek()?.falta || 0; } catch { return 0; } };
+/** Pedidos de ropa sin marcar como pagados y su importe (aportación del contrato + extras). null mientras no ha cargado o si no está activado. */
+function ropaDue() {
+  if (!S.cloAdmin) return null;
+  return ropaDueTotals(S.cloAdmin, S.data.runners);   // la misma cuenta que en cada corredor de Equipo
+}
+/** Tablero de «Hoy»: una ficha por área con su número real («…» mientras algo no ha cargado: nunca un 0 falso) y «lo siguiente» más urgente. */
+function hoyAreas() {
+  const b = board(), a = adminAlerts(), year = new Date().getFullYear(), pl = (n, s, p) => (n === 1 ? s : p);
+  const rows = S.chroPosts?.rows, cOk = Array.isArray(rows);
+  const cRev = cOk ? rows.filter((p) => p.status === 'enviada').length : null, cReady = cOk ? rows.filter((p) => p.status === 'lista').length : null;
+  const cErr = cOk ? rows.filter((p) => p.status !== 'publicada' && (p.ig_state === 'error' || p.ai_state === 'error')).length : null;
+  const sw = storiesWeek(), ropa = ropaDue();
+  const med = S.data.runners.filter((r) => medicalDue(r, year)).length;
+  const old = b.pendingResults.filter((x) => x.days > 7).length, first = b.pendingResults[0];
+  const areas = [
+    { k: 'cro', ic: 'pen', t: 'Crónicas', n: cOk ? cRev : null, href: '#/cronicas', tone: !cOk ? 'none' : cErr ? 'red' : cRev ? 'amber' : 'ok',
+      sub: !cOk ? (S.chroPosts?.missing || S.chroPosts?.failed ? 'Sin datos' : 'Cargando…') : [cRev ? `en revisión` : 'nada por revisar', cReady ? `${cReady} aprobada${cReady === 1 ? '' : 's'} esperando salir` : '', cErr ? `${cErr} con error` : ''].filter(Boolean).join(' · ') },
+    { k: 'his', ic: 'camera', t: 'Historias', n: sw && !sw.none ? sw.falta : null, href: '#/redes', tone: !sw || sw.none ? 'none' : sw.falta ? 'red' : sw.hoy ? 'blue' : 'ok',
+      sub: !sw ? 'Cargando…' : sw.none ? 'Aún no hay registro de historias' : [sw.falta ? `no ${sw.falta === 1 ? 'consta' : 'constan'}` : 'todas al día', sw.hoy ? `${sw.hoy} sale${sw.hoy === 1 ? '' : 'n'} hoy` : '', sw.ok ? `${sw.ok} publicada${sw.ok === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') },
+    { k: 'res', ic: 'flag', t: 'Resultados', n: b.pendingResults.length, href: first ? `#/inscripciones/${first.reg.id}` : '#/inscripciones', tone: old ? 'red' : b.pendingResults.length ? 'amber' : 'ok',
+      sub: b.pendingResults.length ? `${pl(b.pendingResults.length, 'carrera', 'carreras')} sin todos los puestos${old ? ` · ${old} de hace más de una semana` : ''}` : 'todos puestos' },
+    { k: 'avi', ic: 'alert', t: 'Avisos', n: a.corrections.length + a.circuits.length, href: '#/avisos', tone: a.corrections.length ? 'red' : a.circuits.length ? 'amber' : 'ok',
+      sub: a.corrections.length + a.circuits.length ? [a.corrections.length ? `${a.corrections.length} corrección${a.corrections.length === 1 ? '' : 'es'} de puesto` : '', a.circuits.length ? `${a.circuits.length} plus de circuito` : ''].filter(Boolean).join(' · ') : 'sin avisos' },
+    { k: 'red', ic: 'share', t: 'Redes', n: socialPending(), href: '#/redes', tone: socialPending() ? 'amber' : 'ok', sub: socialPending() ? 'Resultados, avisos y crónicas por publicar' : 'nada por publicar' },
+  ];
+  if (S.cloAdmin !== null) areas.push({ k: 'rop', ic: 'shirt', t: 'Ropa', n: ropa ? ropa.n : null, href: '#/corredores/debe', tone: !ropa ? 'none' : ropa.n ? 'amber' : 'ok', sub: !ropa ? 'Cargando…' : ropa.n ? `${ropa.eur.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € por cobrar` : 'todo cobrado' });
+  const noC = a.noContract.length;
+  areas.push({ k: 'cor', ic: 'users', t: 'Corredores', n: noC + med, href: noC ? '#/corredores/sincontrato' : '#/corredores/medica', tone: noC + med ? 'amber' : 'ok',
+    sub: noC + med ? [noC ? `${noC} sin contrato` : '', med ? `${med} con la revisión médica por renovar o sin fecha` : ''].filter(Boolean).join(' · ') : 'todo en orden' });
+  // lo más urgente, con su botón
+  const next = cErr ? { tone: 'red', title: `${cErr} crónica${cErr === 1 ? '' : 's'} con error`, sub: 'No se pudo corregir o publicar sola', href: '#/cronicas', cta: 'Abrir crónicas' }
+    : cRev ? { tone: 'amber', title: `${cRev} crónica${cRev === 1 ? '' : 's'} por revisar`, sub: 'Cuando la apruebes, sale sola en Instagram', href: '#/cronicas', cta: 'Revisar crónicas' }
+    : sw?.falta ? { tone: 'red', title: `No ${sw.falta === 1 ? 'consta' : 'constan'} ${sw.falta} historia${sw.falta === 1 ? '' : 's'}`, sub: esc(sw.list.filter((x) => x.st.state === 'falta').map((x) => x.g.name).slice(0, 3).join(', ')), href: '#/redes', cta: 'Ver en Redes' }
+    : old ? { tone: 'red', title: `Faltan resultados de ${first.reg.name}`, sub: `Terminó ${agoDays(first.days)}`, href: `#/inscripciones/${first.reg.id}`, cta: 'Ver la carrera' }
+    : a.corrections.length ? { tone: 'red', title: `${a.corrections.length} corrección${a.corrections.length === 1 ? '' : 'es'} de puesto`, sub: 'Un corredor pide cambiar su puesto', href: '#/avisos', cta: 'Revisar' }
+    : b.pendingResults.length ? { tone: 'amber', title: `Faltan resultados de ${first.reg.name}`, sub: `Terminó ${agoDays(first.days)}`, href: `#/inscripciones/${first.reg.id}`, cta: 'Ver la carrera' }
+    : a.circuits.length ? { tone: 'amber', title: `${a.circuits.length} plus de circuito por confirmar`, sub: 'Cuentan carreras extra para el bono', href: '#/avisos', cta: 'Confirmar' }
+    : socialPending() ? { tone: 'amber', title: `${socialPending()} publicación${socialPending() === 1 ? '' : 'es'} de redes pendiente${socialPending() === 1 ? '' : 's'}`, sub: 'Resultados, avisos y crónicas', href: '#/redes', cta: 'Abrir Redes' } : null;
+  return { areas, next, b, a };
+}
+const STORY_CHIP = { ok: ['ok', 'Historia ✓'], manual: ['ok', 'Historia ✓'], hoy: ['blue', 'Historia: sale hoy'], programada: ['none', 'Historia programada'], falta: ['red', 'Historia: no consta'] };
 function viewToday() {
-  const b = board(), a = adminAlerts(), year = new Date().getFullYear();
-  const per = bonusCfg(year).circuitExtra ?? 4;
+  if (S.cloAdmin === undefined) ropa.loadClothingAdmin();
+  if (!S.chroPosts) loadChroPosts();
+  const { areas, next, b, a } = hoyAreas(), year = new Date().getFullYear();
   const rows = rosterRows(), low = rows.filter((x) => x.low);
-  const social = socialPending();
   const tasks = [];
-  if (a.corrections.length) tasks.push(task({ tone: 'red', icon: 'pen', title: `${a.corrections.length} corrección${a.corrections.length === 1 ? '' : 'es'} de puesto por revisar`, sub: esc(a.corrections.map((c) => runnerById(c.runner_id)?.name).filter(Boolean).join(', ')), href: '#/avisos' }));
-  if (a.circuits.length) tasks.push(task({ tone: 'red', icon: 'trophy', title: `${a.circuits.length} plus de circuito por confirmar`, sub: `+${per} carreras para el bono si lo confirmas`, href: '#/avisos' }));
   for (const x of b.pendingResults.slice(0, 4)) {
     const miss = namesOf(x.missing);
     tasks.push(task({ tone: x.days > 7 ? 'red' : 'amber', icon: 'flag', title: `Faltan ${miss.length} resultado${miss.length === 1 ? '' : 's'} · ${esc(x.reg.name)}`,
       sub: `Terminó ${agoDays(x.days)} · ${esc(miss.join(', '))}`, href: `#/inscripciones/${x.reg.id}`, acts: msgBtn('results', x.reg.id) }));
   }
   if (b.pendingResults.length > 4) tasks.push(task({ tone: 'amber', icon: 'flag', title: `Y ${b.pendingResults.length - 4} carreras más sin todos los resultados`, href: '#/mensajes/results' }));
-  if (social) tasks.push(task({ tone: 'pink', icon: 'share', title: `${social} ${social === 1 ? 'publicación' : 'publicaciones'} de redes pendiente${social === 1 ? '' : 's'}`, sub: 'Historias, avisos, resultados y crónicas', href: '#/redes' }));
   for (const x of a.backup) tasks.push(task({ tone: 'amber', icon: 'db', title: `Copia de seguridad de ${x.kind === 'data' ? 'datos' : 'documentos'}`, sub: `Última: ${agoText(x.days)}`,
     acts: `<button class="btn small primary" data-act="${x.kind === 'data' ? 'backup' : 'backup-docs'}">Descargar</button><button class="btn small ghost" data-act="backup-snooze">En 7 días</button>` }));
   if (b.activity && b.counts.never + b.counts.cold) tasks.push(task({ tone: 'violet', icon: 'act', title: `${b.counts.never + b.counts.cold} corredor${b.counts.never + b.counts.cold === 1 ? ' no usa' : 'es no usan'} la app`,
     sub: `${b.counts.never ? `${b.counts.never} no la ha${b.counts.never === 1 ? '' : 'n'} abierto nunca` : ''}${b.counts.never && b.counts.cold ? ' · ' : ''}${b.counts.cold ? `${b.counts.cold} hace más de un mes` : ''}`, href: '#/actividad', acts: msgBtn('inactive') }));
-  if (low.length) tasks.push(task({ tone: 'amber', icon: 'alert', title: `${low.length} por debajo del mínimo de carreras`, sub: esc(low.map((x) => x.r.name).sort((p, q) => p.localeCompare(q, 'es')).slice(0, 6).join(', ') + (low.length > 6 ? '…' : '')), href: '#/corredores/bajo', acts: msgBtn('low') }));
-  if (a.noContract.length) tasks.push(task({ tone: 'blue', icon: 'file', title: `${a.noContract.length} sin tipo de contrato`, sub: 'Sin él no se calcula bien el bono', href: '#/bonos' }));
+  if (low.length) tasks.push(task({ tone: 'amber', icon: 'alert', title: `${low.length} por debajo del mínimo de carreras`, sub: esc(low.map((x) => x.r.name).sort((p, q) => p.localeCompare(q, 'es')).slice(0, 6).join(', ') + (low.length > 6 ? '…' : '')), href: '#/bonos' }));
   if (b.quality.length) tasks.push(task({ tone: 'blue', icon: 'list', title: `${b.quality.length} carrera${b.quality.length === 1 ? '' : 's'} con datos incompletos`, sub: 'Provincia, disciplina, km o puestos: para la memoria', href: '#/calidad' }));
   const urgent = todayCount();
   const active = b.activity ? b.activity.filter((x) => x.level === 'hot').length : null;
   const weekN = b.upcoming.filter((x) => x.days <= 7).length;
   const dt = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
-  const races = S.data.races.filter((r) => yearOf(r.date) === year).length;
+  const nRaces = S.data.races.filter((r) => yearOf(r.date) === year).length;
+  const stOf = (reg) => { const st = pubStory(reg); const c = st && STORY_CHIP[st.state]; return c ? `<span class="up-st ${c[0]}">${c[1]}</span>` : ''; };
   const up = b.upcoming.map((x) => `<a class="up-row" href="#/inscripciones/${x.reg.id}">${raceTile(x.reg)}
-      <span class="up-main"><b>${esc(x.reg.name)}</b><span class="rh-sub">${esc(raceSub(x.reg))}</span><span class="rc-meta">${raceMeta(x.reg)}</span>${avatars(x.ids)}</span>
+      <span class="up-main"><b>${esc(x.reg.name)}</b><span class="rh-sub">${esc(raceSub(x.reg))}</span><span class="rc-meta">${raceMeta(x.reg)}</span>${stOf(x.reg)}${avatars(x.ids)}</span>
       <span class="rc-side">${raceCd(x.reg)}<span class="rc-n" title="Inscritos del club">${ico('users')}${x.ids.length}</span></span></a>`).join('');
+  const area = (x, i) => `<a class="hb-row tone-${x.tone}" href="${esc(x.href)}"><span class="hb-i">${String(i + 1).padStart(2, '0')}</span>
+      <span class="hb-body"><b>${ico(x.ic)}${x.t}</b><small>${esc(x.sub)}</small></span><span class="hb-n${x.n === null ? ' load' : ''}">${x.n === null ? '…' : x.n}</span>${ico('go', 'hb-go')}</a>`;
+  const top = tasks.slice(0, 5), more = tasks.slice(5);
   return frame('Hoy', `
     <section class="hero-today">
       <p class="ht-date">${esc(dt)}</p>
-      <h2>${tasks.length ? `Tienes <b>${tasks.length}</b> cosa${tasks.length === 1 ? '' : 's'} por mirar` : 'Todo al día ✅'}</h2>
-      <p class="ht-sub">${urgent ? `${urgent} urgente${urgent === 1 ? '' : 's'} · ` : ''}${weekN ? `${weekN} carrera${weekN === 1 ? '' : 's'} esta semana` : 'Ninguna carrera esta semana'}</p>
+      <h2>${urgent ? `<b>${urgent}</b> cosa${urgent === 1 ? '' : 's'} urgente${urgent === 1 ? '' : 's'}` : 'Todo al día ✅'}</h2>
+      <p class="ht-sub">${weekN ? `${weekN} carrera${weekN === 1 ? '' : 's'} esta semana` : 'Ninguna carrera esta semana'}${tasks.length ? ` · ${tasks.length} por hacer` : ''}</p>
+    </section>
+    ${next ? `<a class="hoy-next tone-${next.tone}" href="${esc(next.href)}"><small>Lo siguiente</small><b>${esc(next.title)}</b><span>${next.sub}</span><em>${esc(next.cta)} ${ico('go')}</em></a>` : ''}
+    <h2 class="sec-h">${ico('list')} Tablero</h2>
+    <div class="hb">${areas.map(area).join('')}</div>
+    <h2 class="sec-h">${ico('cal')} Esta semana y la siguiente</h2>
+    ${up ? `<div class="up-list">${up}</div>` : '<p class="empty small">No hay carreras con gente del club en los próximos 10 días.</p>'}
+    ${b.upcoming.length ? `<p class="center">${msgBtn('next', b.upcoming[0].reg.id, `Animar a apuntarse a ${esc(b.upcoming[0].reg.name)}`)}</p>` : ''}
+    <h2 class="sec-h">${ico('check')} Por hacer</h2>
+    ${tasks.length ? `<div class="tasks">${top.join('')}</div>${more.length ? `<details class="hoy-more" data-open-key="hoymas"${S.open?.hoymas ? ' open' : ''}><summary>Ver ${more.length} más</summary><div class="tasks">${more.join('')}</div></details>` : ''}` : '<p class="card ok-card">✅ Nada más por hacer. Buen trabajo.</p>'}
+    <h2 class="sec-h">${ico('layers')} Atajos</h2>
+    <div class="qgrid">
+      <a class="qtile q-pink" href="#/cronicas">${ico('pen')}<b>Crónicas</b><small>revisar y aprobar</small></a>
+      <a class="qtile q-violet" href="#/redes">${ico('camera')}<b>Redes</b><small>historias y posts</small></a>
+      <a class="qtile q-orange" href="#/inscripciones/nueva">${ico('calplus')}<b>Inscripción</b><small>nueva carrera</small></a>
+      <a class="qtile q-blue" href="#/carreras">${ico('trophy')}<b>Carreras</b><small>resultados</small></a>
+      <a class="qtile q-green" href="#/corredores">${ico('users')}<b>Corredores</b><small>fichas y contratos</small></a>
+      <a class="qtile q-cyan" href="#/ropa">${ico('shirt')}<b>Ropa</b><small>pedidos y cobros</small></a>
+      <a class="qtile q-cyan" href="#/noticias">${ico('msg')}<b>Noticia</b><small>a todo el equipo</small></a>
+      <a class="qtile q-green" href="#/mensajes/all">${ico('send')}<b>WhatsApp</b><small>mensaje por grupos</small></a>
+    </div>
+    ${movementsCard()}
+    <details class="card hoy-fold" data-open-key="hoyinf"${S.open?.hoyinf ? ' open' : ''}><summary>${ico('db')}<b>Informes, copias y cifras del club</b>${ico('chevd', 'tag-chev')}</summary>
       <div class="ht-kpis">
         <a href="#/corredores"><b>${S.data.runners.length}</b><span>corredores</span></a>
         <a href="#/actividad"><b>${active == null ? '—' : `${active}`}</b><span>activos 7 días</span></a>
-        <a href="#/carreras"><b>${races}</b><span>carreras ${year}</span></a>
+        <a href="#/carreras"><b>${nRaces}</b><span>carreras ${year}</span></a>
         <a href="#/inscripciones"><b>${b.upcoming.reduce((n, x) => n + x.ids.length, 0)}</b><span>inscritos 10 días</span></a>
       </div>
-    </section>
-    <h2 class="sec-h">${ico('check')} Por hacer</h2>
-    ${tasks.length ? `<div class="tasks">${tasks.join('')}</div>` : '<p class="card ok-card">✅ No tienes nada pendiente. Buen trabajo.</p>'}
-    <h2 class="sec-h">${ico('cal')} Próximos 10 días</h2>
-    ${up ? `<div class="up-list">${up}</div>` : '<p class="empty small">No hay carreras con gente del club en los próximos 10 días.</p>'}
-    ${b.upcoming.length ? `<p class="center">${msgBtn('next', b.upcoming[0].reg.id, `Animar a apuntarse a ${esc(b.upcoming[0].reg.name)}`)}</p>` : ''}
-    ${movementsCard()}
-    <h2 class="sec-h">${ico('layers')} Atajos</h2>
-    <div class="qgrid">
-      <a class="qtile q-cyan" href="#/noticias">${ico('msg')}<b>Noticia</b><small>a todo el equipo</small></a>
-      <a class="qtile q-green" href="#/mensajes/all">${ico('send')}<b>WhatsApp</b><small>mensaje por grupos</small></a>
-      <a class="qtile q-orange" href="#/inscripciones/nueva">${ico('calplus')}<b>Inscripción</b><small>nueva carrera</small></a>
-      <a class="qtile q-violet" href="#/actividad">${ico('act')}<b>Actividad</b><small>quién usa la app</small></a>
-      <a class="qtile q-blue" href="#/calidad">${ico('list')}<b>Datos</b><small>carreras incompletas</small></a>
-      <a class="qtile q-pink" href="#/memoria">${ico('book')}<b>Memoria</b><small>para sponsors</small></a>
-    </div>
-    ${reportsAndDataHtml()}`, { actions: '' });
+      ${reportsAndDataHtml()}</details>`, { actions: '' });
 }
 
 
@@ -4107,7 +4156,7 @@ async function loadIg(force = false) {
   S.ig = { loading: true };
   try { const rows = await api.listIg(); S.ig = rows ? { rows } : { missing: true }; }
   catch (e) { S.ig = { failed: friendlyError(e) }; }
-  if (['instagram', 'memoria', 'dossier'].includes(parseRoute().view)) render();
+  if (['instagram', 'memoria', 'dossier', 'sponsor'].includes(parseRoute().view)) render();
 }
 
 function viewInstagram() {
@@ -4616,9 +4665,165 @@ function viewMemoria() {
       <nav class="mem-toc no-print-links" aria-label="Índice"><h3>Índice</h3><ol>${CH.map((c, k) => `<li><a href="#" data-act="goto-sec" data-to="mem-${c.id}"><span>${num(k)}</span>${esc(c.title)}</a></li>`).join('')}</ol></nav>
       ${CH.map((c, k) => `<section class="mem-ch" id="mem-${c.id}"><header class="mem-ch-h"><span class="mem-n">${num(k)}</span>${ico(c.ic)}<h2>${esc(c.title)}</h2></header>${c.lead ? `<p class="mem-lead">${c.lead}</p>` : ''}${c.body}</section>`).join('')}
       <footer class="mem-foot"><img src="icons/logo.png" alt=""><p><b>Club Ciclista Monzón</b> · Memoria ${year}<br>Datos del club a ${dateEs(todayISO())}. Desplazamientos y costes de viaje son estimaciones.</p></footer>
-    </article>`, { back: '#/hoy' });
+    </article>`, { back: '#/resumen' });
 }
 
+
+
+// ======================================================================
+//  Memoria por sponsor (dirección): una para cada patrocinador, en A4
+// ======================================================================
+
+/** Una memoria de patrocinador: portada, la temporada del club, lo que ha tenido su marca y el alcance del club. Sin bonos ni datos personales. */
+function sponsorMemoHtml(handle, ctx) {
+  const { year, pk, from, to, g, ig, chro } = ctx, t = pk.s.totals, i = pk.ins;
+  const names = S.data.settings?.sponsors?.names || {}, name = sponsorName(handle, names), m = sponsorMentions(ig, chro, handle, from, to);
+  const plural = (n, a, b = `${a}s`) => `${nfEs(n)} ${n === 1 ? a : b}`;
+  const tile = (v, l) => `<div class="rp-kpi"><b>${v}</b><span>${l}</span></div>`;
+  const inter = m.likes + m.comments + m.shares + m.saves;
+  const span = i.first && i.last ? `${formatDate(i.first, false)} – ${formatDate(i.last, false)}` : '';
+  const top = m.posts.slice(0, 5).map((p) => `<li><div><b>${esc(p.title || 'Publicación')}</b><small class="muted">${esc(formatDate(p.date, false))} · ${nfEs(p.views || 0)} visualizaciones${p.likes != null ? ` · ${nfEs(p.likes)} me gusta` : ''}</small></div>${p.link ? `<a class="no-print" href="${esc(p.link)}" target="_blank" rel="noopener noreferrer">Ver ↗</a>` : ''}</li>`).join('');
+  const igRange = g.nDays ? `${dateEs(g.first)} – ${dateEs(g.last)}` : '';
+  return `<article class="report memoria sponsor-memo" data-nofold>
+    <header class="mem-cover"><img src="icons/logo.png" alt=""><p class="mem-kick">Club Ciclista Monzón · equipo de competición</p><h2>Gracias, ${esc(name)}</h2><p class="mem-span">Temporada ${year}${span ? ` · ${esc(span)}` : ''}</p>
+      <div class="mem-cover-n"><div><b>${t.races}</b><span>carreras</span></div><div><b>${t.runners}</b><span>corredores</span></div><div><b>${t.podiums}</b><span>podios</span></div><div><b>${t.km ? kmShort(t.km) : '—'}</b><span>km</span></div></div></header>
+    <section class="mem-ch"><header class="mem-ch-h"><span class="mem-n">01</span>${ico('bars')}<h2>La temporada del club</h2></header>
+      <p class="mem-lead">En ${year}, el equipo corrió <b>${plural(t.races, 'carrera')}</b>${t.podiums ? ` y subió al podio <b>${plural(t.podiums, 'vez', 'veces')}</b>` : ''}. Cada kilómetro lleva también el nombre de quienes nos apoyan.</p>
+      ${seasonKpis(pk)}</section>
+    <section class="mem-ch"><header class="mem-ch-h"><span class="mem-n">02</span>${ico('star')}<h2>Tu marca con nosotros</h2></header>
+      ${m.n ? `<div class="rp-kpis">${tile(nfEs(m.n), m.n === 1 ? 'publicación que te cita' : 'publicaciones que te citan')}${tile(nfEs(m.views), 'visualizaciones')}${tile(nfEs(m.reach), 'alcance sumado')}${tile(nfEs(inter), 'interacciones')}</div>` : ''}
+      <p class="mem-lead">${m.chronicles ? `Saliste con tu etiqueta en <b>${plural(m.chronicles, 'crónica')}</b> de carreras${m.chroRaces.length ? ` (${esc(m.chroRaces.slice(0, 4).join(', '))}${m.chroRaces.length > 4 ? '…' : ''})` : ''}. ` : ''}${m.chroPublished ? (m.chroPublished === 1 ? 'Además, la crónica publicada termina con una imagen de agradecimiento a los patrocinadores.' : `Además, cada una de las <b>${nfEs(m.chroPublished)}</b> crónicas publicadas termina con una imagen de agradecimiento a los patrocinadores.`) : ''}</p>
+      ${top ? `<div class="mem-box"><h3>Tus publicaciones con más visualizaciones</h3><ul class="mini-list">${top}</ul></div>` : `<p class="hint">Aún no hay publicaciones que citen a ${esc(name)} en los datos de ${year}.</p>`}</section>
+    <section class="mem-ch"><header class="mem-ch-h"><span class="mem-n">03</span>${ico('share')}<h2>El club en Instagram</h2></header>
+      ${g.nDays ? `<div class="rp-kpis">${tile(nfEs(g.totals.views), 'visualizaciones del club')}${g.account?.followers != null ? tile(nfEs(g.account.followers), 'seguidores') : ''}${tile(nfEs(g.totals.interactions), 'interacciones')}${g.totals.follows ? tile(nfEs(g.totals.follows), 'nuevos seguidores') : ''}</div>
+      <p class="hint">Datos de ${esc(igRange)}.</p>` : '<p class="hint">Todavía no hay datos de Instagram de este periodo.</p>'}</section>
+    <footer class="mem-foot"><img src="icons/logo.png" alt=""><p><b>Club Ciclista Monzón</b> · Memoria de ${esc(name)} · ${year}<br>Se cuentan las publicaciones que citan a ${esc(handle)}: en la primera línea de su texto y, desde diciembre de 2026, en todo el texto. Las visualizaciones y el alcance se suman publicación a publicación, así que una misma persona puede contarse más de una vez.${igRange ? ` Datos de Instagram: ${esc(igRange)}.` : ''}</p></footer>
+  </article>`;
+}
+
+function viewSponsors() {
+  const years = availableYears(S.data.races);
+  if (!years.includes(S.year)) S.year = years[0];
+  if (!S.ig) loadIg();
+  if (S.session?.isAdmin && !S.chroPosts) loadChroPosts();
+  const year = S.year, handles = sponsorHandles(), which = parseRoute().id;
+  const back = which ? '#/sponsor' : '#/resumen';
+  if (!S.ig || S.ig.loading) return frame('Memoria por sponsor', '<p class="empty">Cargando…</p>', { back });
+  const ig = Array.isArray(S.ig.rows) ? S.ig.rows : [], chro = S.chroPosts?.rows || [], from = `${year}-01-01`, to = `${year}-12-31`;
+  const ctx = { year, pk: resPack(year, null), from, to, g: igSummary(ig, from, to), ig, chro };
+  const names = S.data.settings?.sponsors?.names || {};
+  if (!handles.length) return frame('Memoria por sponsor', '<p class="empty">Aún no hay patrocinadores guardados. Se añaden en Redes › Crónicas › «Patrocinadores a etiquetar».</p>', { back });
+  if (which) {
+    const list = which === 'todos' ? handles : handles.filter((h) => sponsorKey(h) === which);
+    if (!list.length) return frame('Memoria por sponsor', '<p class="empty">No encuentro ese patrocinador.</p>', { back });
+    return frame(which === 'todos' ? 'Memorias de los sponsors' : `Memoria · ${sponsorName(list[0], names)}`, `
+      <div class="no-print">${yearPicker(years)}<div class="row-btns rp-actions"><button class="btn primary" data-act="print-report">🖨️ Imprimir o guardar PDF</button></div>
+        <p class="hint">${which === 'todos' ? `Una memoria por patrocinador (${list.length}), cada una en su página.` : 'Una página para enviar al patrocinador, sin bonos ni datos de contratos.'}</p></div>
+      ${list.map((h) => sponsorMemoHtml(h, ctx)).join('')}`, { back });
+  }
+  const card = (h) => { const m = sponsorMentions(ig, chro, h, from, to), nm = sponsorName(h, names);
+    return `<article class="card sp-card"><div class="sp-h"><div><b>${esc(nm)}</b><small class="muted">${esc(h)}</small></div><button type="button" class="icon-btn" data-act="sp-rename" data-h="${esc(h)}" aria-label="Cambiar el nombre de ${esc(nm)}" title="Cambiar el nombre">${ico('pen')}</button></div>
+      <p class="hint">${m.n ? `<b>${m.n}</b> ${m.n === 1 ? 'publicación' : 'publicaciones'} · ${nfEs(m.views)} visualizaciones` : 'Sin publicaciones que lo citen todavía'}${m.chronicles ? ` · <b>${m.chronicles}</b> crónica${m.chronicles === 1 ? '' : 's'} con su etiqueta` : ''}</p>
+      <a class="btn small primary" href="#/sponsor/${esc(sponsorKey(h))}">Abrir su memoria${ico('go')}</a></article>`; };
+  return frame('Memoria por sponsor', `
+    ${yearPicker(years)}
+    <p class="hint">Una memoria para cada patrocinador: la temporada del club y lo que ha tenido su marca en las redes. Se pueden imprimir una a una o todas juntas.</p>
+    <a class="btn block" href="#/sponsor/todos">🖨️ Todas juntas (${handles.length})</a>
+    ${handles.map(card).join('')}
+    <p class="hint">Hoy se cuentan sobre todo los titulares con su nombre; las etiquetas del final de cada crónica se guardan en Instagram desde diciembre de 2026, así que el año completo se verá con la temporada 2027.</p>`, { back });
+}
+
+
+// ======================================================================
+//  Nota de prensa del final de temporada (dirección): la redacta Claude con los datos del club; se edita y se copia
+// ======================================================================
+
+/** Los datos compartibles de la temporada que se mandan a Claude (nunca bonos, contratos, pedidos ni datos personales). */
+function pressFactsNow() {
+  const year = S.year, pk = resPack(year, null), names = S.data.settings?.sponsors?.names || {};
+  const g = Array.isArray(S.ig?.rows) ? igSummary(S.ig.rows, `${year}-01-01`, `${year}-12-31`) : null;
+  return pressFacts({ year, s: pk.s, prev: pk.hasPrev ? pk.prev : null,
+    ig: g?.nDays ? { views: g.totals.views, followers: g.account?.followers, from: dateEs(g.first), to: dateEs(g.last) } : null,
+    sponsors: sponsorHandles().map((h) => sponsorName(h, names)) });
+}
+/** Carga las notas y recoge las respuestas de Claude ya llegadas; mientras haya una esperando, vuelve a mirar cada pocos segundos (sin repintar si nada cambia). */
+async function loadPress(force = false) {
+  if (S.press && !force) return;
+  const before = JSON.stringify((S.press?.rows || []).map((n) => [n.id, n.ai_state]));
+  try { await api.collectPressNotes(); const rows = await api.listPressNotes(); S.press = rows ? { rows } : { missing: true }; }
+  catch (e) { S.press = { failed: friendlyError(e) }; }
+  const after = JSON.stringify((S.press.rows || []).map((n) => [n.id, n.ai_state]));
+  if (parseRoute().view === 'prensa' && (!force || before !== after)) render();
+  clearTimeout(S.pressT);
+  if ((S.press.rows || []).some((n) => n.ai_state === 'pendiente')) S.pressT = setTimeout(() => loadPress(true), 4000);
+}
+function viewPress() {
+  const years = availableYears(S.data.races);
+  if (!years.includes(S.year)) S.year = years[0];
+  if (!S.ig) loadIg();
+  if (!S.press) loadPress();
+  const back = '#/resumen', head = (inner) => frame('Nota de prensa', inner, { back });
+  if (!S.press) return head('<p class="empty">Cargando…</p>');
+  if (S.press.missing) return head('<p class="card warn">Aún no está activada: falta ejecutar en Supabase <code>supabase/cambios/2026-12-13-nota-prensa.sql</code>.</p>');
+  if (S.press.failed) return head(`<p class="card warn">${esc(S.press.failed)}</p>`);
+  const year = S.year, rows = S.press.rows.filter((n) => n.year === year), busy = rows.some((n) => n.ai_state === 'pendiente');
+  const card = (n) => {
+    const when = formatDate(String(n.created_at).slice(0, 10), false);
+    const st = n.ai_state === 'pendiente' ? '<span class="chro-st warn">⏳ Claude la está redactando…</span>' : n.ai_state === 'error' ? '<span class="chro-st bad">⚠️ No se pudo redactar</span>' : '<span class="chro-st ok">✅ Lista para revisar</span>';
+    return `<article class="card press-card"><div class="pc-h"><b>${esc(when)}</b>${st}</div>
+      ${n.ai_state === 'error' ? `<p class="hint">${esc(aiErrorHint(n.ai_error) || n.ai_error || 'Error desconocido')}</p>` : ''}
+      ${n.ai_state === 'pendiente' ? '<p class="hint">Suele tardar menos de un minuto. Puedes quedarte aquí: se actualiza sola.</p>' : ''}
+      ${n.body || n.ai_state !== 'pendiente' ? `<textarea class="press-body" rows="16" data-press-body="${esc(n.id)}" aria-label="Texto de la nota de prensa">${esc(n.body || '')}</textarea>
+        <div class="row"><button type="button" class="btn small primary" data-act="press-save" data-id="${esc(n.id)}">Guardar cambios</button><button type="button" class="btn small" data-act="press-copy" data-id="${esc(n.id)}">📋 Copiar</button>
+          <button type="button" class="btn small ghost" data-act="press-retry" data-id="${esc(n.id)}"${busy ? ' disabled' : ''}>Volver a redactar</button><button type="button" class="btn small danger ghost" data-act="press-del" data-id="${esc(n.id)}">Borrar</button></div>` : ''}
+      <details class="card"><summary><b>Datos que se enviaron a Claude</b></summary><pre class="week-pre">${esc(n.facts)}${n.angle ? `\n\nLo que se quería destacar:\n${esc(n.angle)}` : ''}</pre></details></article>`;
+  };
+  return head(`
+    ${yearPicker(years)}
+    <p class="hint">Claude redacta la nota de prensa del año con los datos del club (cifras, podios, desplazamientos, alcance en redes y patrocinadores). <b>No lleva bonos, contratos ni pedidos.</b> Revísala y corrígela antes de enviarla: puede equivocarse.</p>
+    <section class="card stack"><h2>Redactar la nota de ${year}</h2>
+      <label>¿Qué quieres destacar? <small class="muted">(opcional)</small><textarea id="press-angle" rows="3" maxlength="1500" placeholder="Por ejemplo: el podio de la Marxa del Montsec, que el club renueva con todos sus patrocinadores…"></textarea></label>
+      <button type="button" class="btn primary block" data-act="press-new"${busy ? ' disabled' : ''}>✍️ Redactar la nota de ${year}</button>
+      <details><summary class="muted">Ver los datos que se enviarán</summary><pre class="week-pre">${esc(pressFactsNow())}</pre></details>
+      <p class="hint">Cada nota cuesta unos pocos céntimos de la API de Claude.</p></section>
+    ${rows.length ? rows.map(card).join('') : '<p class="empty">Todavía no hay ninguna nota de este año.</p>'}`);
+}
+
+
+// ======================================================================
+//  Galería de la temporada (dirección): las imágenes publicadas del año, por carrera, para memorias y notas de prensa
+// ======================================================================
+
+/** Imágenes del año por carrera: historias publicadas y fotos de las crónicas (lo que la tarea automática guarda en dos ramas públicas). */
+function galleryNow() {
+  const names = new Map(); for (const g of [...S.data.races, ...S.data.registrations]) names.set(postKey(g), g.name);
+  return seasonGallery(S.year, S.stories, S.gal?.cron, (k) => names.get(k) || null);
+}
+const galUrl = (it) => (it.kind === 'historia' ? STORY_IMG_BASE : CRON_BASE) + it.file;
+async function loadGallery() {
+  if (S.gal) return;
+  S.gal = { loading: true };
+  const cron = await loadCronLog().catch(() => new Map());
+  if (S.stories === undefined) await loadStories();
+  S.gal = { cron };
+  if (parseRoute().view === 'galeria') render();
+}
+function viewGallery() {
+  const years = availableYears(S.data.races);
+  if (!years.includes(S.year)) S.year = years[0];
+  if (!S.gal) loadGallery();
+  const back = '#/resumen', head = (inner) => frame('Galería de la temporada', inner, { back });
+  if (!S.gal || S.gal.loading || S.stories === undefined) return head('<p class="empty">Cargando…</p>');
+  const groups = galleryNow(), total = groups.reduce((n, g) => n + g.items.length, 0);
+  const fig = (g, it) => `<figure class="gal-fig k-${it.kind}"><a href="${esc(galUrl(it))}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${esc(it.label)} de ${esc(g.name)} en grande"><img src="${esc(galUrl(it))}" alt="${esc(it.label)} de ${esc(g.name)}" loading="lazy" onerror="this.closest('figure').classList.add('fail')"></a><figcaption>${esc(it.label)}</figcaption><p class="gal-fail">No se puede cargar.</p></figure>`;
+  return head(`
+    ${yearPicker(years)}
+    <p class="hint">Las imágenes que el club ha publicado en ${S.year}: <b>historias</b> y <b>fotos de las crónicas</b>, por carrera, listas para memorias, notas de prensa o enviar a un patrocinador. Tocar una la abre en grande.</p>
+    ${total ? `<button type="button" class="btn primary block" data-act="gal-zip" data-k="all">⬇️ Todo ${S.year} en un ZIP (${total})</button>` : ''}
+    ${groups.map((g) => `<section class="card gal-card"><div class="gal-h"><div><b>${esc(g.name)}</b><small class="muted">${esc(formatDate(g.date, false))} · ${g.items.length} imagen${g.items.length === 1 ? '' : 'es'}</small></div><button type="button" class="btn small ghost" data-act="gal-zip" data-k="${esc(g.key)}" aria-label="Descargar las imágenes de ${esc(g.name)}">⬇️ ZIP</button></div>
+      <div class="gal-grid">${g.items.map((it) => fig(g, it)).join('')}</div></section>`).join('') || `<p class="empty">Todavía no hay imágenes guardadas de ${S.year}.</p>`}
+    <p class="hint">Solo salen las imágenes que la tarea automática ha guardado al publicar (historias y crónicas). Las fotos del banco y las de «Medios» no están aquí.</p>`);
+}
 
 // ======================================================================
 //  Ubicación de las carreras (desplazamientos): la dirección busca sola las poblaciones que no están en el listado de la app
@@ -4682,10 +4887,35 @@ const mateIds = () => new Set([...teamRoster().map((x) => x.id), S.runnerData?.m
 const personTag = (key, name) => (viewerIsAdmin() ? `<a href="#/corredor/${esc(key)}"><b>${esc(name)}</b></a>`
   : S.runnerData && mateIds().has(key) ? `<button type="button" class="mate-link" data-act="mate-open" data-id="${esc(key)}" aria-label="Ver en qué carreras ha participado ${esc(name)}"><b>${esc(name)}</b></button>` : `<b>${esc(name)}</b>`);
 const RES_TABS = [['pan', 'Panorama', 'bars'], ['pod', 'Podios', 'trophy'], ['eq', 'Equipo', 'users'], ['alc', 'Alcance', 'flag']];
+/** Pestañas de Temporada (solo dirección): las del resumen del equipo y, delante, el Cierre de final de año. */
+const TEMP_TABS = [['cie', 'Cierre', 'book'], ...RES_TABS];
 const cap1 = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 /** «▲ 4» o «▼ 2» (sobre fondo claro u oscuro) frente al año anterior; vacío si no hay año anterior. */
 const rsDelta = (pk, cur, old, fmt = (n) => n) => (!pk.hasPrev || (cur === 0 && old === 0) ? '' : `<em class="rs-d ${cur > old ? 'up' : cur < old ? 'down' : ''}" title="frente a ${pk.year - 1}">${cur > old ? '▲' : cur < old ? '▼' : '='}${cur === old ? '' : ' ' + fmt(Math.abs(cur - old))}</em>`);
 
+/** Temporada › Cierre: lo que hay que hacer al acabar el año, en orden, y todo lo que se puede sacar (cada cosa con un solo sitio).
+ *  Dos grupos: lo interno (dinero y contratos) y lo que se comparte (memoria, dossier, Excel), que nunca lleva bonos ni datos personales. */
+function resCierre() {
+  const y = S.year, checks = seasonChecks(y), bad = checks.filter((c) => c.bad && !c.info).length;
+  const frozen = S.data.settings?.[`cierre_${y}`] || null;
+  const st = (ok, txt) => `<em class="cz-st ${ok ? 'ok' : 'warn'}">${esc(txt)}</em>`;
+  const link = (href, icon, title, sub, state = '') => `<a class="rs-link" href="${href}">${ico(icon)}<span><b>${esc(title)}</b><small>${sub}</small></span>${state}${ico('go')}</a>`;
+  return `<section class="card rs-card rs-links cz-card"><h2><span class="cz-n">1</span> Antes de cerrar ${y} <small class="muted">· interno</small></h2>
+      ${link('#/calidad', 'list', 'Datos completos', 'Carreras a las que les falta algo (puesto, tiempo, km…)')}
+      ${link('#/computo', 'money', 'Control y cómputo', 'Control antes de cerrar y descarga para Excel', st(!bad, bad ? `${bad} por revisar` : 'todo bien'))}
+      ${link('#/bonos', 'money', 'Bonos', 'Tramos, plus de circuito y penalizaciones')}
+      ${link('#/informe', 'book', 'Informe y cierre', 'Saldo de cada corredor. Aquí se guarda el cierre', st(!!frozen, frozen ? `cerrada ${dateEs(frozen.date)}` : 'sin cerrar'))}
+    </section>
+    <section class="card rs-card rs-links cz-card"><h2><span class="cz-n">2</span> Para compartir <small class="muted">· sin bonos ni contratos</small></h2>
+      ${link('#/memoria', 'book', 'Memoria de la temporada', 'Informe completo para imprimir o PDF: sponsors, resultados, alcance')}
+      ${link('#/sponsor', 'star', 'Memoria por sponsor', 'Una por patrocinador: la temporada del club y lo que ha tenido su marca', `<em class="cz-st ok">${sponsorHandles().length}</em>`)}
+      ${link('#/prensa', 'pen', 'Nota de prensa', 'La redacta Claude con los datos del club; la revisas y la copias')}
+      ${link('#/galeria', 'camera', 'Galería de fotos', 'Historias y fotos de crónicas del año, por carrera, para descargar')}
+      ${link('#/dossier', 'bars', 'Dossier de Instagram', 'A4 con el alcance, el contenido y la audiencia del club')}
+      <div class="row-btns"><button class="btn" data-act="csv-year">📊 Resultados ${y} (Excel)</button><button class="btn" data-act="tp-csv-runners">📊 Corredores</button><button class="btn" data-act="tp-csv-disc">📊 Disciplinas</button></div>
+    </section>
+`;
+}
 function resPack(year, mod, src = null) {
   const base = src || { races: S.data.races, runners: S.data.runners, registrations: S.data.registrations };
   const keep = (r) => !mod || (mod.includes('|') ? disciplineKey(r.modality, r.subtype) === mod : r.modality === mod);   // modalidad («BTT») o, en la pantalla del corredor, disciplina («BTT|XCO»)
@@ -5127,13 +5357,15 @@ function viewSummary() {
   if (S.sumMod && S.sumMod !== 'all' && !mods.some((m) => m.modality === S.sumMod.split('|')[0])) S.sumMod = 'all';
   const mod = S.sumMod && S.sumMod !== 'all' ? S.sumMod : null;
   const modLabel = mod ? mod.split('|').filter(Boolean).join(' · ') : '';
-  const tab = RES_TABS.some(([k]) => k === S.resTab) ? S.resTab : 'pan';
+  const nowM = new Date().getMonth(), closing = S.year < new Date().getFullYear() || nowM >= 10 || nowM <= 1;   // de noviembre a febrero (o un año ya pasado) se abre en el Cierre
+  const tab = TEMP_TABS.some(([k]) => k === S.resTab) ? S.resTab : closing ? 'cie' : 'pan';
   const pk = resPack(S.year, mod);
-  const body = { pan: resPanorama, pod: resPodiums, eq: resTeam, alc: resReach }[tab](pk);
+  const body = { cie: resCierre, pan: resPanorama, pod: resPodiums, eq: resTeam, alc: resReach }[tab](pk);
   const filterOn = !!mod || S.year !== years[0];
-  return frame('Resumen', `<div class="eq-bar"><nav class="rs-tabs" role="tablist" aria-label="Apartados del resumen">${RES_TABS.map(([k, l, ic]) => `<button type="button" class="${k === tab ? 'on' : ''}" data-act="res-tab" data-t="${k}" role="tab" aria-selected="${k === tab}">${ico(ic)}<span>${l}</span></button>`).join('')}</nav>
-      <button type="button" class="eq-fbtn${filterOn ? ' on' : ''}" data-act="eq-filters" aria-label="Filtros${filterOn ? ' (activos)' : ''}" title="Filtros">${icon(ICON_FILTER)}${filterOn ? '<i class="fdot"></i>' : ''}</button></div>
-    ${filterOn ? `<div class="eq-active"><span>${S.year}${mod ? ` · ${esc(modLabel)}` : ''}</span><button type="button" class="link" data-act="eq-clear">Quitar filtros ✕</button></div>` : ''}
+  return frame('Temporada', `<div class="eq-bar"><nav class="rs-tabs" role="tablist" aria-label="Apartados de la temporada">${TEMP_TABS.map(([k, l, ic]) => `<button type="button" class="${k === tab ? 'on' : ''}" data-act="res-tab" data-t="${k}" role="tab" aria-selected="${k === tab}">${ico(ic)}<span>${l}</span></button>`).join('')}</nav>
+      ${tab === 'cie' ? '' : `<button type="button" class="eq-fbtn${filterOn ? ' on' : ''}" data-act="eq-filters" aria-label="Filtros${filterOn ? ' (activos)' : ''}" title="Filtros">${icon(ICON_FILTER)}${filterOn ? '<i class="fdot"></i>' : ''}</button>`}</div>
+    ${tab === 'cie' ? yearPicker(years) : ''}
+    ${filterOn && tab !== 'cie' ? `<div class="eq-active"><span>${S.year}${mod ? ` · ${esc(modLabel)}` : ''}</span><button type="button" class="link" data-act="eq-clear">Quitar filtros ✕</button></div>` : ''}
     ${body}`);
 }
 
@@ -5283,7 +5515,7 @@ function viewBonus() {
         <button class="btn primary">Guardar condiciones de ${S.year}</button>
       </form>
     </details>
-    <button class="btn block" data-act="bonus-csv">Exportar bonos ${S.year} a CSV (Excel)</button>`, { back: '#/corredores' });
+    <button class="btn block" data-act="bonus-csv">Exportar bonos ${S.year} a CSV (Excel)</button>`, { back: '#/resumen' });
 }
 
 /** Dirección: podios en la general final de un circuito de la temporada (confirmar, añadir o borrar). */
@@ -5333,7 +5565,7 @@ async function saveBonus(year, cfg) {
 }
 
 /** Desplegable en la plantilla: carreras de un corredor en el año e inscripciones. */
-function adminRunnerRaces(r, year, forceOpen = false) {
+function adminRunnerRaces(r, year, forceOpen = false, compact = false) {
   const today = todayISO();
   const races = S.data.races.filter((x) => yearOf(x.date) === year && x.results.some((y) => y.runner_id === r.id))
     .sort((a, b) => b.date.localeCompare(a.date));
@@ -5345,7 +5577,7 @@ function adminRunnerRaces(r, year, forceOpen = false) {
   const res = (x) => { const y = x.results.find((z) => z.runner_id === r.id);
     return y.position ? `${isPodium(y.position) ? medal(y.position) + ' ' : ''}${y.position}º` : '<span class="muted">sin puesto</span>'; };
   return `<details class="runner-races"${forceOpen || S.open?.[key] ? ' open' : ''} data-open-key="${key}">
-    <summary>Carreras ${year}: <b>${races.length}</b>${days !== races.length ? ` (${days} días)` : ''} · apuntado a ${upcomingYear.length} próxima${upcomingYear.length === 1 ? '' : 's'}${upcoming.length !== upcomingYear.length ? ` (+${upcoming.length - upcomingYear.length} de otros años)` : ''}${pending.length ? ` · ${pending.length} ya disputada${pending.length === 1 ? '' : 's'} sin pasar a resultados` : ''}</summary>
+    <summary>${compact ? `Ver carreras${upcomingYear.length ? ` · <b>${upcomingYear.length}</b> próxima${upcomingYear.length === 1 ? '' : 's'}` : ''}${pending.length ? ` · <b>${pending.length}</b> sin resultado` : ''}` : `Carreras ${year}: <b>${races.length}</b>${days !== races.length ? ` (${days} días)` : ''} · apuntado a ${upcomingYear.length} próxima${upcomingYear.length === 1 ? '' : 's'}${upcoming.length !== upcomingYear.length ? ` (+${upcoming.length - upcomingYear.length} de otros años)` : ''}${pending.length ? ` · ${pending.length} ya disputada${pending.length === 1 ? '' : 's'} sin pasar a resultados` : ''}`}</summary>
     <p class="hint">Toca una carrera para abrirla y editarla o borrarla.</p>
     ${races.length ? `<ul class="mini-list">${races.map((x) => miniRow(x, `<a class="pos" href="#/carreras/${x.id}/${r.id}">${res(x)} ✏️</a>`, `#/carreras/${x.id}/${r.id}`)).join('')}</ul>` : `<p class="hint">Sin carreras con resultados en ${year}.</p>`}
     ${pending.length ? `<p class="hint"><b>Ya disputadas, aún sin pasar a resultados</b> (le cuentan para el bono si puso su puesto):</p><ul class="mini-list">${pending.map((g) => miniRow(g, `<a class="btn small" href="#/inscripciones/${g.id}/${r.id}">✏️ Editar</a>`, `#/inscripciones/${g.id}/${r.id}`)).join('')}</ul>` : ''}
@@ -5714,9 +5946,6 @@ function askCategory(name, okLabel = 'Apuntarme', current = '') {
 }
 
 /** Pestañas de arriba de Corredores: plantilla y contratos por tipo. */
-const runnersTabs = (cur) => `<div class="years subtabs">${[['corredores', '👥 Plantilla'], ['contratos', '📄 Contratos'], ['computo', '📊 Cómputo'], ['ropa', '👕 Ropa']].map(([v, l]) =>
-  `<a class="chip${cur === v ? ' on' : ''}" href="#/${v}" aria-current="${cur === v}">${l}</a>`).join('')}</div>`;
-
 /** Cómputo de fin de temporada: lo que ha hecho cada corredor y descarga para Excel. */
 function viewSeasonCount() {
   const years = availableYears(S.data.races);
@@ -5726,7 +5955,7 @@ function viewSeasonCount() {
   const ix = (name) => SEASON_COLUMNS.indexOf(name);
   const list = rows.filter((r) => r[ix('Carreras')] > 0);
   const idle = rows.filter((r) => r[ix('Carreras')] === 0 && !String(r[0]).endsWith('(baja)'));
-  return frame('Corredores', `${runnersTabs('computo')}
+  return frame('Cómputo de la temporada', `
     ${yearPicker(years)}
     <section class="card stack"><h2>✅ Control antes de cerrar ${S.year}</h2>
       <ul class="chk-list">${seasonChecks(S.year).map((c) => `<li class="${c.info ? 'info' : c.bad ? 'bad' : 'ok'}">${c.info ? 'ℹ️' : c.bad ? '⚠️' : '✅'} ${c.bad ? `<a href="${c.href}">${esc(c.text)} ›</a>` : esc(c.text)}</li>`).join('')}</ul>
@@ -5748,7 +5977,7 @@ function viewSeasonCount() {
           <small class="muted">${r[ix('Carreras')]} carrera${r[ix('Carreras')] === 1 ? '' : 's'} · ${r[ix('Días de carrera')]} día${r[ix('Días de carrera')] === 1 ? '' : 's'}${r[ix('Km')] ? ` · ${kmText(r[ix('Km')])}` : ''}${r[ix('Tiempo total (h:mm:ss)')] ? ` · ⏱️ ${r[ix('Tiempo total (h:mm:ss)')]}` : ''}${r[ix('Podios')] ? ` · 🏅 ${r[ix('Podios')]}` : ''}${r[ix('Provincias')] ? `<br>📍 ${esc(r[ix('Provincias')])}` : ''}</small></${id ? 'a' : 'div'}></li>`; }).join('')}</ul>`
         : '<p class="empty">Todavía no hay carreras con resultados este año.</p>'}
       ${idle.length ? `<p class="muted small">Sin carreras: ${esc(idle.map((r) => r[0]).join(', '))}.</p>` : ''}
-    </section>`);
+    </section>`, { back: '#/resumen' });
 }
 
 /** Cifras de una temporada: filas por corredor y totales. Es lo que se guarda al congelar el cierre. */
@@ -5902,7 +6131,7 @@ function viewSeasonReport() {
           <td class="num sal ${t.bal > 0 ? 'good' : t.bal < 0 ? 'bad' : ''}"><b>${signEuros(t.bal)}</b></td><td class="num">${t.podiums}</td><td class="num">${t.km ? kmText(Math.round(t.km)) : '—'}</td><td class="num">${t.timed ? formatTime(t.time, true) : '—'}</td><td></td></tr></tfoot>
       </table></div>
       <p class="rp-note"><b>Cómo leerlo.</b> <b>Bono</b>: según el tramo alcanzado por contrato (${tiersByContractLine(cfg)}). <b>Penalización</b>: solo si no llega al mínimo de ${m.minimum} carreras (${penaltiesLine(cfg)}). <b>Saldo</b> = bono − penalización; en verde lo que debe el club al corredor, en rojo lo que se descuenta. Los plus de liga (+${cfg.circuitExtra ?? 4}) suben el tramo pero no cuentan para el mínimo; una carrera suspendida cuenta para el mínimo, no para el bono. ${hasPrev ? `Las flechas comparan con ${S.year - 1} (con la plantilla actual). ` : ''}Cifras ${S.repFrozen && frozen ? 'del cierre guardado el ' + dateEs(frozen.date) : 'registradas a fecha de ' + dateEs(todayISO())}. Tiempo y km solo donde se han anotado.</p>
-    </article>`, { back: '#/computo' });
+    </article>`, { back: '#/resumen' });
 }
 
 /** Contratos por tipo: se sube uno de cada y cada corredor ve el de su tipo (el que se le asignó en su ficha). */
@@ -5935,29 +6164,73 @@ function viewContracts() {
           <p class="hint">Así cada corredor verá solo el contrato de su tipo, el que subes arriba. No se puede deshacer: descarga antes la copia.</p></section>`; })()}
       ${(() => { const sin = runners.filter((r) => !CONTRACTS.some((c) => c.id === r.contract)); return sin.length
         ? `<p class="card warn">⚠️ <b>${sin.length}</b> corredor${sin.length === 1 ? '' : 'es'} sin tipo de contrato asignado, y no verán ninguno: ${esc(sin.slice(0, 12).map((r) => r.name).join(', '))}${sin.length > 12 ? '…' : ''}. Asígnalo en la ficha de cada uno (campo «Contrato»).</p>` : ''; })()}`;
-  return frame('Corredores', `${runnersTabs('contratos')}${body}`);
+  return frame('Contratos', body, { back: '#/corredores' });
 }
 
-const RFILTERS = [['todos', 'Corredores', ''], ['sincontrato', 'Sin contrato', 'warn'], ['bajo', 'Bajo el mínimo', 'bad'], ['bono', 'Con bono', 'good'], ['app', 'Sin usar la app', 'violet']];
-const rfilters = () => RFILTERS.filter(([id]) => id !== 'app' || S.data.runners.some((r) => Object.prototype.hasOwnProperty.call(r, 'last_seen')));
+const RFILTERS = [['todos', 'Corredores', ''], ['bajo', 'Bajo el mínimo', 'bad'], ['sincontrato', 'Sin contrato', 'warn'], ['sinropa', 'Sin ropa', 'warn'], ['debe', 'Debe pago', 'bad'], ['medica', 'Médica', 'warn'], ['sinres', 'Sin resultado', 'warn'], ['app', 'Sin usar la app', 'violet']];
+const rfilters = () => RFILTERS.filter(([id]) => (id !== 'app' || S.data.runners.some((r) => Object.prototype.hasOwnProperty.call(r, 'last_seen'))) && (!['sinropa', 'debe'].includes(id) || !!S.cloAdmin));
+/** La plantilla con lo que se mira cada día: su ropa (la de la campaña abierta) y su revisión médica. Una sola cuenta para Equipo y Hoy. */
+function rosterX() {
+  const year = new Date().getFullYear(), pend = board().pendingResults;   // carreras ya corridas a las que les falta el puesto de algún inscrito (el mismo dato que Hoy)
+  return rosterRows().map((x) => { const rs = S.cloAdmin ? ropaStatus(S.cloAdmin, x.r) : null; const sr = pend.filter((p) => p.missing.includes(x.r.id)); return { ...x, rs, sr, sinres: sr.length > 0, sinropa: !!rs && !rs.equipo && x.r.contract !== 'renovacion_sin_licencia', debe: !!rs && rs.dueN > 0, med: medicalDue(x.r, year) }; });
+}
+/** Franja de estados de cada corredor: carreras, ropa y revisión médica; el de ropa y el de médica se abren ahí mismo. */
+function rosterStrip({ r, b, rs, med, sr }, year) {
+  const open = S.rrOpen?.[r.id] || '';
+  const chip = (kind, tone, txt) => `<button type="button" class="rr-chip ${tone}${open === kind ? ' on' : ''}" data-act="rr-chip" data-id="${r.id}" data-k="${kind}" aria-expanded="${open === kind}">${txt}</button>`;
+  const ropa = !S.cloAdmin ? chip('ropa', 'mute', '👕 …')
+    : rs.dueN ? chip('ropa', 'bad', `👕 Debe ${euros(rs.due)}`)
+    : rs.equipo ? chip('ropa', 'ok', '👕 Equipo ✓') : chip('ropa', r.contract === 'renovacion_sin_licencia' ? 'mute' : 'warn', '👕 sin pedido');
+  const ms = medicalStatus(r.medical_year, new Date().getFullYear());
+  const medChip = r.contract === 'renovacion_sin_licencia' && ms.state === 'none' ? ''
+    : chip('med', ms.state === 'ok' ? 'ok' : !med ? 'mute' : ms.state === 'last' ? 'warn' : 'bad', `🩺 ${ms.state === 'ok' ? 'ok' : ms.state === 'last' ? 'renovar' : ms.state === 'expired' ? 'caducada' : 'sin fecha'}`);
+  const resChip = sr.length ? chip('res', 'warn', `🏁 ${sr.length} sin resultado`) : '';
+  let det = '';
+  if (open === 'res') {
+    det = `<div class="rr-det">${sr.map((p) => `<div class="rr-ord"><span>${esc(p.reg.name)} <small class="muted">· ${dateEs(p.reg.date)} · hace ${p.days} día${p.days === 1 ? '' : 's'}</small></span><a class="btn small primary" href="#/inscripciones/${p.reg.id}/${r.id}">Poner resultado</a></div>`).join('')}</div>`;
+  } else if (open === 'ropa' && S.cloAdmin) {
+    const title = (l) => (ROPA_LINES.find(([id]) => id === l) || [l, l])[1];
+    det = `<div class="rr-det">${rs.orders.length ? rs.orders.map((x) => `<div class="rr-ord"><span>${ROPA_ICON[x.line] || '👕'} ${esc(title(x.line))} · <b>${euros(x.eur)}</b></span>${x.paid ? `<button type="button" class="btn small ghost" data-act="ra-paid" data-id="${esc(x.order.id)}">✓ Pagado · deshacer</button>` : x.eur > 0 ? `<button type="button" class="btn small primary" data-act="ra-paid" data-id="${esc(x.order.id)}">Marcar pagado</button>` : '<small class="muted">nada que pagar</small>'}</div>`).join('')
+      : '<p class="hint">Aún no ha hecho ningún pedido de esta campaña.</p>'}<a class="btn small ghost" href="#/ropa">Hoja de pedidos</a></div>`;
+  } else if (open === 'med') {
+    det = `<div class="rr-det"><label>Revisión médica (año)<select data-runner-medical="${r.id}" aria-label="Año de la revisión médica de ${esc(r.name)}"><option value="">Sin dato</option>${[0, 1, 2, 3].map((k) => year - k).map((y) => `<option${r.medical_year === y ? ' selected' : ''}>${y}</option>`).join('')}</select></label>
+      <small class="muted">Vale ese año y el siguiente${ms.renew ? `; toca renovarla en ${ms.renew}` : ''}.</small></div>`;
+  }
+  return `<div class="rr-st">${ropa}${medChip}${resChip}</div>${det}`;
+}
 
+/** Equipo › «Campañas del año»: lo que se usa una vez al año (contratos y ropa), a un toque pero sin ocupar la Plantilla. */
+function campaignsFold() {
+  const noC = S.data.runners.filter((r) => !CONTRACTS.some((c) => c.id === r.contract)).length, rd = ropaDue();
+  const link = (href, icon, title, sub, st) => `<a class="rs-link" href="${href}">${ico(icon)}<span><b>${esc(title)}</b><small>${sub}</small></span>${st}${ico('go')}</a>`;
+  const em = (ok, t) => `<em class="cz-st ${ok ? 'ok' : 'warn'}">${esc(t)}</em>`;
+  return `<details class="card enc-det rs-links" data-open-key="camp"${S.open?.camp ? ' open' : ''}><summary>📋 Campañas del año <small class="muted">· contratos y ropa</small></summary>
+    ${link('#/contratos', 'book', 'Contratos', 'Documento de cada tipo y quién lo tiene', em(!noC, noC ? `${noC} sin tipo` : 'al día'))}
+    ${link('#/ropa', 'shirt', 'Ropa', 'Pedidos, precios, cuenta de pago y hoja para el proveedor', rd ? em(!rd.n, rd.n ? `${euros(rd.eur)} por cobrar` : 'todo cobrado') : '')}
+  </details>`;
+}
 /** Lista filtrable de la plantilla: se repinta sola al escribir en el buscador. */
 function runnersListHtml() {
   const year = new Date().getFullYear();
   const q = S.q.rlist || '';
-  let rows = rosterRows();
+  let rows = rosterX();
   const f = S.rfilter || 'todos';
-  if (f === 'sincontrato') rows = rows.filter((x) => x.noContract);
+  if (f === 'sinres') rows = rows.filter((x) => x.sinres);
+  else if (f === 'sinropa') rows = rows.filter((x) => x.sinropa);
+  else if (f === 'debe') rows = rows.filter((x) => x.debe);
+  else if (f === 'medica') rows = rows.filter((x) => x.med);
+  else if (f === 'sincontrato') rows = rows.filter((x) => x.noContract);
   else if (f === 'bajo') rows = rows.filter((x) => x.low);
-  else if (f === 'bono') rows = rows.filter((x) => x.withBonus);
   else if (f === 'app') rows = rows.filter((x) => x.noApp);
   if (normalize(q).length >= 1) { const ids = new Set(matchPeople(q, rows.map((x) => x.r)).map((m) => m.id)); rows = rows.filter((x) => ids.has(x.r.id)); }
   const sort = S.rsort || 'nombre';
   if (sort === 'carreras') rows.sort((a, b) => (b.b?.count || 0) - (a.b?.count || 0) || byName(a.r, b.r));
   else if (sort === 'bono') rows.sort((a, b) => (b.b?.amount || 0) - (a.b?.amount || 0) || (b.b?.count || 0) - (a.b?.count || 0) || byName(a.r, b.r));
   else rows.sort((a, b) => byName(a.r, b.r));
+  if (['sinropa', 'debe'].includes(f) && !S.cloAdmin) return '<p class="empty">Cargando…</p>';
   if (!rows.length) return `<p class="empty">${q ? `Ningún corredor se parece a «${esc(q)}».` : f === 'todos' ? 'Todavía no hay corredores.' : 'Nadie en esta lista. 🎉'}</p>`;
-  const row = ({ r, b, total, noContract, low }) => {
+  const row = (x) => {
+    const { r, b, total, noContract, low } = x;
     const top = b?.tiers.at(-1)?.races || 1, pct = b ? Math.min(100, Math.round((b.bonusCount / top) * 100)) : 0;
     const tracked = Object.prototype.hasOwnProperty.call(r, 'last_seen'), sd = tracked ? seenDays(r.last_seen) : null;
     const sels = `<div class="roster-sel">
@@ -5971,28 +6244,34 @@ function runnersListHtml() {
         <button class="icon-btn link-btn" data-act="runner-menu" data-id="${r.id}" aria-label="Enviar o copiar el enlace de ${esc(r.name)}" title="Enlace personal">${ico('share')}</button></div>
       ${b ? `<div class="rr-bono"><div class="rp-bar ${b.reachesMinimum ? (b.tier ? 'ok' : 'mid') : 'low'}"><i style="width:${pct}%"></i></div>
         <small><b>${b.bonusCount}</b> en ${year} · ${b.reachesMinimum ? (b.tier ? `✅ bono ${euros(b.amount)}` : '✅ mínimo') : `<span class="bad-txt">⚠️ faltan ${b.missingToMinimum}</span>`}</small></div>` : ''}
+      ${rosterStrip(x, year)}
       ${noContract || !r.category ? sels : `<details class="rr-edit"><summary>Cambiar categoría o contrato</summary>${sels}</details>`}
-      ${adminRunnerRaces(r, year)}</li>`;
+      ${adminRunnerRaces(r, year, false, true)}</li>`;
   };
-  return `<p class="hint rr-count">${rows.length} corredor${rows.length === 1 ? '' : 'es'}${q || f !== 'todos' ? ' (filtrado)' : ''}</p><ul class="roster">${rows.map(row).join('')}</ul>`;
+  const owe = f === 'debe' && S.cloAdmin ? ` · ${euros(round2(rows.reduce((n, x) => n + x.rs.due, 0)))} por cobrar` : '';
+  return `<p class="hint rr-count">${rows.length} corredor${rows.length === 1 ? '' : 'es'}${q || f !== 'todos' ? ' (filtrado)' : ''}${owe}</p><ul class="roster">${rows.map(row).join('')}</ul>`;
 }
 
 function viewRunners() {
   const year = new Date().getFullYear();
-  const all = rosterRows();
-  const n = { todos: all.length, sincontrato: all.filter((x) => x.noContract).length, bajo: all.filter((x) => x.low).length, bono: all.filter((x) => x.withBonus).length, app: all.filter((x) => x.noApp).length };
+  if (['sinropa', 'debe'].includes(S.rfilter) && S.cloAdmin === null) S.rfilter = 'todos';   // la ropa no está activada: no hay nada que filtrar
+  const rid = parseRoute().id;
+  if (rid && RFILTERS.some(([k]) => k === rid)) { S.rfilter = rid; try { history.replaceState(null, '', '#/corredores'); } catch { /* sin historial */ } }   // los enlaces de Hoy llegan ya filtrados
+  const all = rosterX();
+  const n = { todos: all.length, sincontrato: all.filter((x) => x.noContract).length, bajo: all.filter((x) => x.low).length, sinres: all.filter((x) => x.sinres).length, app: all.filter((x) => x.noApp).length,
+    sinropa: all.filter((x) => x.sinropa).length, debe: all.filter((x) => x.debe).length, medica: all.filter((x) => x.med).length };
   const f = S.rfilter || 'todos';
   return frame(`Equipo (${all.length})`, `
-    ${runnersTabs('corredores')}
-    <div class="rr-kpis" style="grid-template-columns:repeat(${rfilters().length},1fr)">${rfilters().map(([id, label, cls]) => `<button class="rr-kpi ${cls}${f === id ? ' on' : ''}${id !== 'todos' && !n[id] ? ' zero' : ''}" data-act="r-filter" data-f="${id}" aria-pressed="${f === id}"><b>${n[id]}</b><span>${label}</span></button>`).join('')}</div>
+    <div class="rr-kpis rr-kpis8">${rfilters().map(([id, label, cls]) => `<button class="rr-kpi ${cls}${f === id ? ' on' : ''}${id !== 'todos' && !n[id] ? ' zero' : ''}" data-act="r-filter" data-f="${id}" aria-pressed="${f === id}"><b>${n[id]}</b><span>${label}</span></button>`).join('')}</div>
     <div class="toolbar">
       ${searchBox('rlist', 'Buscar corredor…')}
       <button class="btn primary add-btn" data-act="r-manage" aria-label="Añadir corredores" title="Añadir corredores">＋</button>
     </div>
     <div class="rr-sort"><span class="muted">Ordenar:</span>${[['nombre', 'A–Z'], ['carreras', 'Más carreras'], ['bono', 'Más bono']].map(([id, l]) => `<button class="chip${(S.rsort || 'nombre') === id ? ' on' : ''}" data-act="r-sort" data-s="${id}">${l}</button>`).join('')}</div>
     <div id="runner-list">${runnersListHtml()}</div>
+    ${campaignsFold()}
     <details class="card manage" id="manage" data-open-key="rmanage"${all.length && !S.open?.rmanage ? '' : ' open'}>
-      <summary><b>⚙️ Gestionar plantilla</b> <span class="muted">· añadir, renovar, enlaces, bonos</span></summary>
+      <summary><b>⚙️ Gestionar plantilla</b> <span class="muted">· añadir, renovar y enlaces</span></summary>
       <div class="stack">
         <div class="quick"><a class="btn" href="#/bonos">💶 Bonos ${year}</a>${all.length ? '<button class="btn" data-act="all-links">🔗 Copiar todos los enlaces</button>' : ''}</div>
         <details class="card">
@@ -6341,7 +6620,7 @@ const actions = {
   },
   async 'story-view'(el) { await storyDialog(el.dataset.key, `${el.dataset.name} · ${formatDate(el.dataset.date, false)}`); },
   async 'chro-write'(el) {
-    const c = chronicleStatus(S.runnerData, S.chron, S.runnerData.today || todayISO(), S.myYear || new Date().getFullYear());
+    const c = chronicleStatus(S.runnerData, S.chron, resultDay(S.runnerData.today || todayISO()), S.myYear || new Date().getFullYear());
     const x = [...c.pending, ...c.done].find((y) => y.key === el.dataset.key); if (!x) return;
     let group = null; try { group = await api.runnerRaceGroup(S.code, x.kind, x.id); } catch { group = null; }   // null = sin el SQL de grupo: solo el autor
     if (S.myPosts?.get(x.key)?.status === 'publicada') return;   // ya publicada en redes: no se toca más
@@ -6364,7 +6643,7 @@ const actions = {
   async 'cro-open'(el) { await openChroPost(el.dataset.id); },
   async 'cro-sponsors'() {
     const h = await askSponsors(sponsorHandles()); if (h === null) return;
-    await run(async () => { await api.saveSetting('sponsors', { handles: h }); await reload(); }, h.length ? 'Patrocinadores guardados' : 'Lista vaciada');
+    await run(async () => { await api.saveSetting('sponsors', { ...(S.data.settings?.sponsors || {}), handles: h }); await reload(); }, h.length ? 'Patrocinadores guardados' : 'Lista vaciada');
     render();
   },
   async 'r-leave'(el) {
@@ -6466,7 +6745,7 @@ const actions = {
   async 'insc-menu'() {
     const c = await choose('Más opciones', '', [
       { label: 'Carreras de las federaciones', value: 'fed', kind: 'primary' },
-      { label: '📅 Próximas carreras (para redes)', value: 'week' },
+      { label: '📅 Avisar al encargado de redes', value: 'week' },
       ...FED_CALENDARS.map((f, i) => ({ label: f.label + ' ↗', value: 'link' + i })),
     ]);
     if (c === 'fed') go('#/federaciones');
@@ -6610,6 +6889,55 @@ const actions = {
   'season-detail-csv'() { download(`monzon-participaciones-${S.year}.csv`, toCsv(seasonDetail(S.year, S.data.races), SEASON_DETAIL_COLUMNS), 'text/csv;charset=utf-8'); },
   'r-filter'(el) { S.rfilter = S.rfilter === el.dataset.f ? 'todos' : el.dataset.f; render(); },
   'r-sort'(el) { S.rsort = el.dataset.s; render(); },
+  async 'gal-zip'(el) {
+    const all = galleryNow(), list = el.dataset.k === 'all' ? all : all.filter((g) => g.key === el.dataset.k);
+    const items = list.flatMap((g) => g.items.map((it, i) => ({ g, it, n: i + 1 })));
+    if (!items.length) return;
+    toast(`Descargando ${items.length} imagen${items.length === 1 ? '' : 'es'}…`);
+    const files = [], used = new Set();
+    for (const x of items) {
+      try {
+        const r = await fetch(galUrl(x.it)); if (!r.ok) continue;
+        let name = `${x.g.date} ${slug(x.g.name) || 'carrera'}/${String(x.n).padStart(2, '0')} ${slug(x.it.label) || 'foto'}.jpg`;
+        while (used.has(name)) name = name.replace(/\.jpg$/, '-2.jpg');
+        used.add(name); files.push([name, new Uint8Array(await r.arrayBuffer())]);
+      } catch { /* una imagen que no se puede bajar no impide el resto */ }
+    }
+    if (!files.length) { toast('No se han podido descargar las imágenes. Prueba otra vez.', true); return; }
+    download(el.dataset.k === 'all' ? `fotos-${S.year}.zip` : `fotos-${slug(list[0].name) || 'carrera'}.zip`, zip(files), 'application/zip');
+    toast(files.length < items.length ? `Descargadas ${files.length} de ${items.length}` : `${files.length} imágenes descargadas`);
+  },
+  async 'press-new'() {
+    const angle = ($app.querySelector('#press-angle')?.value || '').trim();
+    const ok = await run(async () => { await api.requestPressNote(S.year, pressFactsNow(), angle); return true; }, 'Pedida: Claude la está redactando');
+    if (ok) { S.press = undefined; await loadPress(); }
+  },
+  async 'press-save'(el) {
+    const ta = $app.querySelector(`textarea[data-press-body="${el.dataset.id}"]`); if (!ta) return;
+    await run(async () => { await api.updatePressNote(el.dataset.id, ta.value); const n = S.press?.rows?.find((x) => x.id === el.dataset.id); if (n) n.body = ta.value; }, 'Nota guardada');
+  },
+  async 'press-copy'(el) {
+    const ta = $app.querySelector(`textarea[data-press-body="${el.dataset.id}"]`);
+    if (ta) await copyText(ta.value, 'Nota copiada');
+  },
+  async 'press-retry'(el) {
+    if (!await confirmAction('Volver a redactar', 'El texto nuevo <b>sustituirá</b> al actual (también si lo has corregido). ¿Seguimos?', 'Sí, redactar otra vez', 'primary')) return;
+    const ok = await run(async () => { await api.retryPressNote(el.dataset.id); return true; }, 'Claude la está redactando otra vez');
+    if (ok) { S.press = undefined; await loadPress(); }
+  },
+  async 'press-del'(el) {
+    if (!await confirmAction('Borrar la nota', 'Se borra esta nota y sus datos. No se puede deshacer.', 'Borrar', 'danger')) return;
+    const ok = await run(async () => { await api.deletePressNote(el.dataset.id); return true; }, 'Nota borrada');
+    if (ok) { S.press = undefined; await loadPress(); }
+  },
+  async 'sp-rename'(el) {
+    const h = el.dataset.h, prev = S.data.settings?.sponsors || {}, names = prev.names || {}, cur = sponsorName(h, names);
+    const v = prompt(`Nombre de ${h} en su memoria:`, cur);
+    if (v === null) return;
+    const next = { ...names }; if (v.trim() && v.trim() !== sponsorName(h, {})) next[sponsorKey(h)] = v.trim().slice(0, 60); else delete next[sponsorKey(h)];
+    await run(async () => { await api.saveSetting('sponsors', { ...prev, names: next }); await reload(); }, 'Nombre guardado'); render();
+  },
+  'rr-chip'(el) { const id = el.dataset.id, k = el.dataset.k; S.rrOpen = { ...(S.rrOpen || {}), [id]: S.rrOpen?.[id] === k ? '' : k }; render(); },
   'r-manage'() { (S.open ||= {}).rmanage = true; render(); document.getElementById('manage')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
   'theme'(el) { store.set(THEME_KEY, el.dataset.t); applyTheme(el.dataset.t); render(); },
   'r-ics'(el) {
@@ -6618,18 +6946,18 @@ const actions = {
   },
   async 'pub-copy'(el) { const r = S.data.races.find((x) => x.id === el.dataset.id); if (r) await copyText(raceResultText(r), 'Texto copiado'); },
   async 'pub-all-res'() {
-    const a = pubAudit(S.year);
+    const a = pubAudit();
     if (!await confirmAction('Marcar como publicadas', `Se marcarán <b>${a.resPending.length}</b> publicaciones de resultados como hechas. Úsalo si ya las habías publicado antes de tener esta pantalla.`, 'Marcar todas', 'primary')) return;
     await setPostedKeys(a.resPending.map((x) => x.key), true);
   },
   async 'pub-old-done'() {
-    const a = pubAudit(S.year);
+    const a = pubAudit();
     if (!await confirmAction('Marcar como publicadas', `Se marcarán <b>${a.resOld.length}</b> carreras antiguas como «resultados publicados». Así dejan de aparecer.`, 'Marcar', 'primary')) return;
     await setPostedKeys(a.resOld.map((x) => x.key), true);
   },
   async 'pub-refresh'() { await Promise.all([refreshPosts(true), loadStories()]); toast('Actualizado'); },
   async 'pub-story-manual'(el) { await setPostedKeys([el.dataset.key], true); toast('Marcada como publicada'); },
-  async 'pub-orphans-del'() { await setPostedKeys(pubAudit(S.year).orphans.map((o) => o.key), false); toast('Marcas quitadas'); },
+  async 'pub-orphans-del'() { await setPostedKeys(pubAudit().orphans.map((o) => o.key), false); toast('Marcas quitadas'); },
   'print-report'() { window.print(); },
   'ig-period'(el) { S.igPeriod = el.dataset.p; render(); },
   'net-filter'(el) { S.netFilter = el.dataset.f; S.netMore = false; render(); },
@@ -6805,11 +7133,11 @@ const actions = {
     await run(async () => { await api.runnerReplyNews(S.code, el.dataset.id, el.dataset.a, guests); await loadNews(); }, el.dataset.a === 'si' ? '¡Apuntado!' : 'Anotado: no vienes');
     render();
   },
+  'rl-del'(el) { if (S.rdraft) { S.rdraft.relay_ids = (S.rdraft.relay_ids || []).filter((x) => x !== el.dataset.id); render(); } },
   'goto-sec'(el) { if (el.dataset.tab) { S.calTab = el.dataset.tab; render(); } const t = document.getElementById(el.dataset.to); if (t) { const dt = t.matches('details') ? t : t.querySelector('details'); if (dt) { dt.open = true; S.open = { ...(S.open || {}), [dt.dataset.openKey]: true }; } for (let a = t.parentElement; a; a = a.parentElement) if (a.tagName === 'DETAILS' && !a.open) { a.open = true; if (a.dataset.openKey) S.open = { ...(S.open || {}), [a.dataset.openKey]: true }; } t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } else toast('No tienes carreras en este apartado.'); },
   'mov-filter'(el) { S.movFilter = el.dataset.f; render(); },
   'hist-filter'(el) { S.histFilter = el.dataset.f; render(); },
-  'week-view'(el) { S.weekView = el.dataset.v; render(); },
-  'week-all'() { const set = postedSet(), list = weekRaces(S.weekDays || 14); setPostedKeys(list.map(postKey), !list.every((g) => set.has(postKey(g)))); },
+  'week-all'() { const set = postedSet(), list = weekRaces(S.weekDays || 7); setPostedKeys(list.map(postKey), !list.every((g) => set.has(postKey(g)))); },
   'post-all'() { setPostedKeys(adminAlerts().week.map(postKey), true); },
   async 'alert-week-copy'() {
     const t = weekText(7, adminAlerts().weekTodo);
@@ -6835,10 +7163,10 @@ const actions = {
   },
   'week-days'(el) { S.weekDays = Number(el.dataset.n) || 14; render(); },
   async 'week-copy'() {
-    const t = weekText(S.weekDays || 14);
+    const t = weekText(S.weekDays || 7);
     try { await navigator.clipboard.writeText(t); toast('Texto copiado: pégalo en WhatsApp'); } catch { prompt('Copia el texto:', t); }
   },
-  'week-wa'() { window.open('https://wa.me/?text=' + encodeURIComponent(weekText(S.weekDays || 14)), '_blank'); },
+  'week-wa'() { window.open('https://wa.me/?text=' + encodeURIComponent(weekText(S.weekDays || 7)), '_blank'); },
   'ann-edit'(el) { S.annEdit = el.dataset.id; render(); window.scrollTo(0, 0); },
   'ann-cancel'() { S.annEdit = null; render(); },
   async 'ann-del'(el) {
@@ -7027,6 +7355,7 @@ const forms = {
       if (d.paid) { const raw = String(d.paid_amount ?? '').trim().replace(',', '.'); await api.runnerSetPaid(S.code, id, true, raw === '' ? null : Math.round(Number(raw) * 100) / 100, d.paid_on || todayISO()).catch((e) => toast(friendlyError(e), true)); }   // lo pagado de verdad (puede ser distinto del precio de referencia)
       if (d.priority && S.plans) await api.runnerPlanSave(S.code, { key: postKeyOf({ date: d.date, name }), name, date: d.date, priority: d.priority }).then(loadPlan).catch((e) => toast(friendlyError(e), true));
       if (d.pair && (d.partner_id || String(d.partner || '').trim())) await api.runnerSetPair(S.code, 'reg', id, d.partner_id ? '' : String(d.partner).trim(), d.partner_id || null).catch((e) => toast(friendlyError(e), true));
+      if (relayMembers(d).length) await api.runnerSetRelay(S.code, 'reg', id, relayMembers(d)).catch((e) => toast(friendlyError(e), true));
       await loadRunner(); await loadStageResults().catch(() => {});
       if (d.multi && d.stages?.length) {   // las etapas puestas en el formulario se guardan con la carrera
         await api.runnerSetStages(S.code, 'reg', id, d.stages).catch((e) => toast(friendlyError(e), true)); await loadRunner();
@@ -7341,7 +7670,7 @@ $app.addEventListener('change', async (ev) => {
   if (t.dataset.f === 'modality' && S.draft) { // cambia la modalidad: el formato depende de ella
     S.draft.modality = t.value; if (!SUBTYPES[t.value]?.includes(S.draft.subtype)) S.draft.subtype = guessSubtype(S.draft.name, t.value); render(); return;
   }
-  if (t.dataset.rf === 'subtype' && S.rdraft) { S.rdraft.subtype = t.value; render(); return; }   // XCO y Critérium abren los datos del circuito
+  if (t.dataset.rf === 'subtype' && S.rdraft) { S.rdraft.subtype = t.value; if (t.value === 'Relevos' && !S.rdraft.relay) { S.rdraft.relay = true; S.rdraft.pair = false; if (!S.team) await ensureTeamQuiet(); } render(); return; }   // XCO y Critérium abren los datos del circuito
   if (t.dataset.rf === 'modality' && S.rdraft) {
     S.rdraft.modality = t.value; if (!SUBTYPES[t.value]?.includes(S.rdraft.subtype)) S.rdraft.subtype = guessSubtype(S.rdraft.name, t.value); render(); return;
   }
@@ -7351,7 +7680,9 @@ $app.addEventListener('change', async (ev) => {
     return;
   }
   if ('rfPaid' in t.dataset && S.rdraft) { const r = S.rdraft; r.paid = t.checked; if (t.checked) { r.paid_on = r.paid_on || todayISO(); if (r.paid_amount === '' || r.paid_amount == null) r.paid_amount = parsePrice(r.price) ? String(r.price) : ''; } render(); return; }
-  if ('rfPair' in t.dataset && S.rdraft) { S.rdraft.pair = t.checked; if (t.checked && !S.team) await ensureTeamQuiet(); render(); return; }
+  if ('rfPair' in t.dataset && S.rdraft) { S.rdraft.pair = t.checked; if (t.checked) S.rdraft.relay = false; if (t.checked && !S.team) await ensureTeamQuiet(); render(); return; }
+  if ('rfRelay' in t.dataset && S.rdraft) { S.rdraft.relay = t.checked; if (t.checked) S.rdraft.pair = false; if (t.checked && !S.team) await ensureTeamQuiet(); render(); return; }
+  if ('rfRelayAdd' in t.dataset && S.rdraft) { if (t.value) S.rdraft.relay_ids = [...new Set([...(S.rdraft.relay_ids || []), t.value])]; render(); return; }
   if (t.dataset.rf === 'partner_id' && S.rdraft) { S.rdraft.partner_id = t.value; if (t.value) S.rdraft.partner = ''; render(); return; }
   if ('rfMulti' in t.dataset && S.rdraft) {
     S.rdraft.multi = t.checked; if (!t.checked) { S.rdraft.end_date = ''; S.rdraft.stages = []; } else if (S.rdraft.date && (!S.rdraft.end_date || S.rdraft.end_date < S.rdraft.date)) S.rdraft.end_date = nextDayISO(S.rdraft.date); render(); return;
@@ -7403,6 +7734,7 @@ $app.addEventListener('change', async (ev) => {
   } else if (t.dataset.runnerMedical) {
     const id = t.dataset.runnerMedical, y = t.value ? Number(t.value) : null;
     await run(async () => { await api.updateRunner(id, { medical_year: y }); runnerById(id).medical_year = y; }, y ? 'Revisión médica guardada' : 'Revisión médica quitada');
+    render();
   } else if (t.dataset.runnerCat) {
     const id = t.dataset.runnerCat;
     await run(async () => { await api.updateRunner(id, { category: t.value || null }); runnerById(id).category = t.value || null; }, 'Categoría guardada');
@@ -7634,7 +7966,7 @@ window.addEventListener('hashchange', onRoute);
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); S.installEvt = e; if (S.runnerData) render(); });
 
 // Lo que las pantallas de js/pantallas/ necesitan de este archivo y el núcleo (js/core.js) no puede importar.
-Object.assign(ui, { api, render, frame, previewBanner, onRoute, loadKit, runnersTabs, reload, netTabs });
+Object.assign(ui, { api, render, frame, previewBanner, onRoute, loadKit, reload, netTabs });
 for (const m of [ropa, medios, accidente, actividad, calidad, mensajes]) { Object.assign(actions, m.actions); Object.assign(screenViews.admin, m.views?.admin); }
 
 // ---------- arranque ----------

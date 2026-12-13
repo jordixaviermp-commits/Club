@@ -131,6 +131,12 @@ def title_of(caption):
     return first if len(first) <= 90 else first[:89].rstrip() + '…'
 
 
+def tags_of(caption):
+    """Todas las cuentas @citadas en el texto completo de una publicación (minúsculas, sin repetir y sin el punto final de una frase).
+    Las etiquetas de los patrocinadores van al final del texto, donde el título (solo la primera línea) no llega."""
+    return sorted({h.lower().rstrip('.') for h in re.findall(r'@([A-Za-z0-9._]+)', caption or '') if h.rstrip('.')})
+
+
 def day_range(day):
     """since/until (UNIX) de un día natural de Madrid."""
     a = datetime(day.year, day.month, day.day, tzinfo=MADRID)
@@ -225,7 +231,7 @@ def build_media(api, media_days, now, warn):
                 continue
             metrics = REEL_METRICS if product == 'REELS' else FEED_METRICS
             data = {'ts': m['timestamp'], 'type': m.get('media_type'), 'product': product, 'link': m.get('permalink'),
-                    'title': title_of(m.get('caption')), 'likes': m.get('like_count'), 'comments': m.get('comments_count')}
+                    'title': title_of(m.get('caption')), 'tags': tags_of(m.get('caption')), 'likes': m.get('like_count'), 'comments': m.get('comments_count')}
             for name, mm in insights_robust(api, f"{m['id']}/insights", metrics, warn=warn).items():
                 if name in MEDIA_KEYS:
                     data[MEDIA_KEYS[name]] = scalar(mm)

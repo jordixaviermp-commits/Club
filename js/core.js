@@ -121,7 +121,7 @@ export function choose(title, text, options) {
       <div class="dlg-actions">${options.map((o, i) =>
         `<button value="${i}" class="btn ${o.kind || ''}">${esc(o.label)}</button>`).join('')}
         <button value="" class="btn ghost">Cancelar</button></div></form>`;
-    dlg.onclose = () => { const v = dlg.returnValue; resolve(v === '' ? null : options[Number(v)]?.value ?? null); };
+    dlg.onclose = () => { if (dlg.open) return; const v = dlg.returnValue; resolve(v === '' ? null : options[Number(v)]?.value ?? null); };   // si la ventana ya se ha vuelto a abrir, es el «close» rezagado de otro cierre: no cancela esta pregunta
     dlg.returnValue = '';
     dlg.showModal();
   });
@@ -149,7 +149,7 @@ export function infoDialog(title, html, options = []) {
     const dlg = document.getElementById('dialog');
     dlg.innerHTML = `<form method="dialog" class="dlg dlg-info"><h2>${esc(title)}</h2><div class="dlg-body">${html}</div>
       <div class="dlg-actions">${options.map((o, i) => `<button value="${i}" class="btn ${o.kind || ''}">${esc(o.label)}</button>`).join('')}<button value="" class="btn ghost">Cerrar</button></div></form>`;
-    dlg.onclose = () => { const v = dlg.returnValue; resolve(v === '' ? null : options[Number(v)]?.value ?? null); };
+    dlg.onclose = () => { if (dlg.open) return; const v = dlg.returnValue; resolve(v === '' ? null : options[Number(v)]?.value ?? null); };   // si la ventana ya se ha vuelto a abrir, es el «close» rezagado de otro cierre: no cancela esta pregunta
     dlg.returnValue = ''; dlg.showModal();
   });
 }
@@ -176,7 +176,7 @@ export async function photoToJpeg(file, max = 1280, { limit = 800000, q0 = 0.8, 
 export async function copyText(t, okMsg) { try { await navigator.clipboard.writeText(t); toast(okMsg); } catch { prompt('Copia el texto:', t); } }
 
 // Lo que vive en app.js y las pantallas necesitan: se enchufa una vez al arrancar (ver el final de app.js).
-export const ui = { api: null, render: null, frame: null, previewBanner: null, onRoute: null, loadKit: null, runnersTabs: null, reload: null, netTabs: null };
+export const ui = { api: null, render: null, frame: null, previewBanner: null, onRoute: null, loadKit: null, reload: null, netTabs: null };
 // Pantallas de la dirección por ruta (#/medios…): cada módulo de js/pantallas/ aporta las suyas y render() las suma a su tabla.
 export const screenViews = { admin: {} };
 export const api = new Proxy({}, { get: (_, k) => ui.api[k] });

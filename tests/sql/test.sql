@@ -1083,7 +1083,7 @@ set role anon;
 select runner_chronicle_send('codigo-valorador-dos-02', '2026-04-02|ia con clave', 'Carrera IA 2', '2026-04-02', 'Mi cronica con faltas de ortografia', 'AAAA', null);
 reset role;
 select pg_temp.check((select ai_state = 'pendiente' and ai_req is not null and ai_tries = 1 from chronicle_posts where race_key = '2026-04-02|ia con clave'), 'ia: al enviar la crónica se manda a Claude');
-select pg_temp.check((select headers->>'x-api-key' = 'sk-test-123' and url = 'https://api.anthropic.com/v1/messages' and body->>'model' = 'claude-sonnet-5-5' and body::text like '%@patro_uno%' and body::text like '%Mi cronica con faltas%' from net.calls order by id desc limit 1), 'ia: petición con clave, modelo, texto y etiquetas');
+select pg_temp.check((select headers->>'x-api-key' = 'sk-test-123' and url = 'https://api.anthropic.com/v1/messages' and body->>'model' = 'claude-opus-5-5' and body->'thinking'->>'type' = 'adaptive' and body->'output_config'->>'effort' = 'high' and (body->>'max_tokens')::int >= 4000 and headers->>'anthropic-beta' = 'server-side-fallback-2026-07-01' and body::text like '%@patro_uno%' and body::text like '%Mi cronica con faltas%' from net.calls order by id desc limit 1), 'ia: petición con clave, modelo (Opus, pensamiento adaptativo y esfuerzo alto), texto y etiquetas');
 select pg_temp.check((select body::text not like '%Valorador Dos%' from net.calls order by id desc limit 1), 'ia: sin carrera en la base de datos solo viaja el nombre de pila');
 select pg_temp.check((select body->>'system' like '%CC Hinaco Prats%' and body->>'system' like '%Resultados del equipo%' and body->>'system' like '%➔ Xº cat.%' and body->>'system' like '%Gracias al apoyo de nuestros patrocinadores%' and body->>'system' like '%@patro_uno @patro_dos%' from net.calls order by id desc limit 1), 'guion: las instrucciones siguen el guion del club (titular, contexto, resultados, crónica, cierre y patrocinadores)');
 insert into net._http_response select ai_req, 200, '{"content":[{"type":"thinking","thinking":""},{"type":"text","text":"Mi crónica corregida.\n\n@patro_uno @patro_dos"}]}', null from chronicle_posts where race_key = '2026-04-02|ia con clave';
@@ -1339,6 +1339,17 @@ select pg_temp.expect_fail($q$select runner_set_pair('codigo-valorador-dos-02', 
 select runner_set_pair('codigo-valorador-uno-01', 'reg', '30000000-0000-0000-0000-0000000000e5', '');
 select pg_temp.check((select jsonb_array_length(runner_pairs('codigo-valorador-uno-01')) = 0), 'pareja: vacío la quita');
 reset role;
+-- relevos: equipo de compañeros etiquetados (sin límite), los etiquetados lo ven, solo quien está inscrito, vacío lo quita
+select id as v_r_dos from runners where code = 'codigo-valorador-dos-02' \gset
+set role anon;
+select runner_set_relay('codigo-valorador-uno-01', 'reg', '30000000-0000-0000-0000-0000000000e5', jsonb_build_array(jsonb_build_object('id', :'v_r_dos'), jsonb_build_object('name', '  Pere Libre '), jsonb_build_object('name', 'Ana Libre'), jsonb_build_object('name', '')));
+select pg_temp.check((select jsonb_array_length(runner_relays('codigo-valorador-uno-01')->0->'members') = 3 and (runner_relays('codigo-valorador-uno-01')->0->>'mine')::boolean), 'relevos: se guardan los 3 compañeros (club y libres), sin vacíos');
+select pg_temp.check((select (runner_relays('codigo-valorador-dos-02')->0->>'mine')::boolean = false and runner_relays('codigo-valorador-dos-02')->0->>'owner' is not null), 'relevos: el compañero etiquetado ve el equipo como ajeno');
+select pg_temp.expect_fail($q$select runner_set_relay('codigo-valorador-tres-03', 'reg', '30000000-0000-0000-0000-0000000000e5', '[]'::jsonb)$q$, 'relevos: solo quien está inscrito');
+select pg_temp.expect_fail($q$select runner_set_relay('codigo-valorador-uno-01', 'reg', '30000000-0000-0000-0000-0000000000e5', '{"a":1}'::jsonb)$q$, 'relevos: el equipo tiene que ser una lista');
+select runner_set_relay('codigo-valorador-uno-01', 'reg', '30000000-0000-0000-0000-0000000000e5', '[]'::jsonb);
+select pg_temp.check((select jsonb_array_length(runner_relays('codigo-valorador-uno-01')) = 0 and jsonb_array_length(runner_relays('codigo-valorador-dos-02')) = 0), 'relevos: lista vacía quita el equipo');
+reset role;
 -- pareja del club: invitación, aceptar copia los resultados, rechazar no copia nada
 select id as v_uno from runners where code = 'codigo-valorador-uno-01' \gset
 select id as v_dos from runners where code = 'codigo-valorador-dos-02' \gset
@@ -1365,6 +1376,29 @@ reset role;
 -- las etapas se guardan siempre por orden de día
 select stages_apply('reg', '30000000-0000-0000-0000-0000000000e5', stages_clean(jsonb_build_array(jsonb_build_object('name', 'B', 'date', (current_date + 1)::text), jsonb_build_object('name', 'A', 'date', (current_date - 1)::text)), current_date - 1, current_date + 2));
 select pg_temp.check((select stage_info->0->>'name' = 'A' and stage_info->1->>'name' = 'B' from registrations where id = '30000000-0000-0000-0000-0000000000e5'), 'etapas: se guardan ordenadas por día');
+-- relevos: el resultado de un miembro del equipo se copia a los demás (sin pisar un resultado distinto ya puesto)
+insert into registrations (id, name, date) values ('ee000000-0000-0000-0000-0000000000b1', 'Carrera Relevos A', current_date - 2), ('ee000000-0000-0000-0000-0000000000b2', 'Carrera Relevos B', current_date - 2);
+insert into registration_entries (registration_id, runner_id, category)
+  select v.g, r.id, 'M40' from runners r, (values ('ee000000-0000-0000-0000-0000000000b1'::uuid), ('ee000000-0000-0000-0000-0000000000b2'::uuid)) v(g) where r.code in ('codigo-valorador-uno-01', 'codigo-valorador-dos-02');
+select id as v_rl_dos from runners where code = 'codigo-valorador-dos-02' \gset
+set role anon;
+select runner_set_relay('codigo-valorador-uno-01', 'reg', 'ee000000-0000-0000-0000-0000000000b1', jsonb_build_array(jsonb_build_object('id', :'v_rl_dos')));
+select runner_set_relay('codigo-valorador-uno-01', 'reg', 'ee000000-0000-0000-0000-0000000000b2', jsonb_build_array(jsonb_build_object('id', :'v_rl_dos')));
+select runner_report_result('codigo-valorador-uno-01', 'reg', 'ee000000-0000-0000-0000-0000000000b1', 3, 'M40', 'suelta', 3600, false);
+reset role;
+select pg_temp.check((select self_position = 3 and self_time_seconds = 3600 and not coalesce(self_dnf, false) from registration_entries e join runners r on r.id = e.runner_id where r.code = 'codigo-valorador-dos-02' and e.registration_id = 'ee000000-0000-0000-0000-0000000000b1'), 'relevos: el resultado se copia al compañero del equipo');
+set role anon;
+select runner_set_general('codigo-valorador-uno-01', 'reg', 'ee000000-0000-0000-0000-0000000000b1', 12);
+reset role;
+select pg_temp.check((select self_general_position = 12 from registration_entries e join runners r on r.id = e.runner_id where r.code = 'codigo-valorador-dos-02' and e.registration_id = 'ee000000-0000-0000-0000-0000000000b1'), 'relevos: la general también se copia');
+set role anon;
+select runner_report_result('codigo-valorador-dos-02', 'reg', 'ee000000-0000-0000-0000-0000000000b2', 7, 'M40', 'suelta', 4000, false);
+select runner_report_result('codigo-valorador-uno-01', 'reg', 'ee000000-0000-0000-0000-0000000000b2', 3, 'M40', 'suelta', 3600, false);
+reset role;
+select pg_temp.check((select self_position = 7 from registration_entries e join runners r on r.id = e.runner_id where r.code = 'codigo-valorador-dos-02' and e.registration_id = 'ee000000-0000-0000-0000-0000000000b2'), 'relevos: no pisa un resultado distinto que el compañero ya había puesto');
+reset role;
+select pg_temp.check((select self_position = 3 from registration_entries e join runners r on r.id = e.runner_id where r.code = 'codigo-valorador-uno-01' and e.registration_id = 'ee000000-0000-0000-0000-0000000000b2'), 'relevos: el resultado propio sigue siendo el suyo');
+reset role;
 -- ===== Pasar a resultados conserva el puesto en la general =====
 insert into registrations (id, name, date) values ('20000000-0000-0000-0000-0000000000e1', 'Carrera General', current_date - 9);
 insert into registration_entries (registration_id, runner_id, category, self_position, self_general_position, self_time_seconds)
@@ -1553,4 +1587,69 @@ update clothing_lines set is_open = true, campaign = '2028' where line = 'equipo
 select pg_temp.check(jsonb_array_length(runner_clothing('codigo-valorador-uno-01')->'orders') = 1, 'ropa: al cambiar la campaña, el pedido de equipo anterior ya no sale (se guarda)');
 select pg_temp.check((select count(*) from clothing_orders where line = 'equipo') = 1, 'ropa: el pedido anterior sigue guardado');
 update clothing_lines set campaign = '2027' where line = 'equipo';
+-- Vigilancia diaria (health_report / health_ai_ping)
+reset role;
+select token as hctok from ig_secret \gset
+set role anon;
+select set_config('request.jwt.claim.sub', '', false);
+select set_config('request.headers', '{}', false);
+select pg_temp.expect_fail('select health_report()', 'vigilancia: sin token no se ve el informe');
+select pg_temp.expect_fail('select health_ai_ping()', 'vigilancia: sin token no se prueba la clave');
+select set_config('request.headers', '{"x-ig-token":"falso"}', false);
+select pg_temp.expect_fail('select health_report()', 'vigilancia: token falso rechazado');
+select set_config('request.headers', json_build_object('x-ig-token', :'hctok')::text, false);
+select health_ai_ping() as hcping \gset
+select pg_temp.check(:'hcping' in ('lanzada', 'sin_clave'), 'vigilancia: la prueba de la clave se lanza');
+select health_report() as hc \gset
+select pg_temp.check((:'hc'::jsonb) ? 'resultados_sospechosos' and (:'hc'::jsonb) ? 'claude_api' and (:'hc'::jsonb) ? 'cron_base', 'vigilancia: el informe trae todas las secciones');
+reset role;
+update results set time_seconds = 150 where id = (select id from results where dnf = false limit 1);
+set role anon;
+reset role;
+insert into ig_snapshots (kind, key, data) values ('day', to_char(current_date - 5, 'YYYY-MM-DD'), '{"views":1,"reach":1}'), ('day', to_char(current_date - 3, 'YYYY-MM-DD'), '{"views":1}')
+  on conflict (kind, key) do update set data = excluded.data;
+set role anon;
+select pg_temp.check(coalesce((health_report()->'instagram'->'huecos') @> to_jsonb(current_date - 4), false), 'vigilancia: detecta un día sin estadísticas de Instagram');
+select pg_temp.check(coalesce((health_report()->'instagram'->'dias_incompletos') @> to_jsonb(current_date - 3), false), 'vigilancia: detecta un día de Instagram a medias (sin alcance)');
+select pg_temp.check((select coalesce(bool_or(x->>'problema' like 'tiempo de 150 s%'), false) from jsonb_array_elements(health_report()->'resultados_sospechosos') x), 'vigilancia: detecta un tiempo de 2 min 30 s (horas puestas como minutos)');
+select set_config('request.headers', '{}', false);
+reset role;
+
+-- ===== Nota de prensa del final de temporada =====
+set role anon;
+select pg_temp.expect_fail($q$select admin_press_note_request(2031, 'datos')$q$, 'prensa: el anónimo no pide notas');
+select pg_temp.expect_fail($q$select admin_press_note_collect()$q$, 'prensa: el anónimo no recoge respuestas');
+select pg_temp.expect_fail($q$select press_note_ai_queue('00000000-0000-0000-0000-000000000000')$q$, 'prensa: el anónimo no manda peticiones');
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '', false);
+select pg_temp.expect_fail($q$select admin_press_note_request(2031, 'datos')$q$, 'prensa: un usuario que no es dirección no pide notas');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select admin_press_note_request(2031, E'Carreras: 12\nPodios: 5', 'Destaca el trabajo en equipo');
+reset role;
+select pg_temp.check((select ai_state = 'pendiente' and ai_req is not null and body = '' from press_notes where year = 2031), 'prensa: al pedirla sale hacia Claude y espera la respuesta');
+set role anon;
+select pg_temp.check((select count(*) from press_notes) = 0, 'prensa: el anónimo no ve ninguna nota (seguridad por filas)');
+reset role;
+select pg_temp.check((select headers->>'x-api-key' = 'sk-test-123' and body->>'model' = 'claude-opus-5-5' and body->'output_config'->>'effort' = 'high' and (body->>'max_tokens')::int >= 4000 from net.calls order by id desc limit 1), 'prensa: usa Opus con esfuerzo alto y margen para pensar');
+select pg_temp.check((select body->>'system' like '%nota de prensa%' and body->>'system' like '%No inventes declaraciones%' and body->'messages'->0->>'content' like '%Carreras: 12%' and body->'messages'->0->>'content' like '%Destaca el trabajo en equipo%' from net.calls order by id desc limit 1), 'prensa: lleva el guion, los datos y lo que la dirección quiere destacar');
+insert into net._http_response select ai_req, 200, '{"content":[{"type":"thinking","thinking":""},{"type":"text","text":"Titular de la nota\n\nCuerpo de la nota."}]}', null from press_notes where year = 2031;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select pg_temp.check(admin_press_note_collect() = 1, 'prensa: dirección recoge la respuesta');
+select set_config('request.jwt.claim.sub', '', false);
+select pg_temp.expect_fail($q$select admin_press_note_collect()$q$, 'prensa: quien no es dirección no recoge');
+reset role;
+select pg_temp.check((select ai_state = 'hecho' and body like 'Titular de la nota%' and ai_error is null from press_notes where year = 2031), 'prensa: el texto de Claude queda como texto de la nota');
+-- volver a redactar y que falle (sin saldo): queda el motivo y el texto anterior no se pierde
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select admin_press_note_retry((select id from press_notes where year = 2031));
+reset role;
+insert into net._http_response select ai_req, 400, '{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low"}}', null from press_notes where year = 2031;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select admin_press_note_collect();
+reset role;
+select pg_temp.check((select ai_state = 'error' and ai_error like 'HTTP 400%credit balance%' and body like 'Titular de la nota%' from press_notes where year = 2031), 'prensa: si falla al volver a redactar, queda el motivo y se conserva el texto anterior');
 \echo TODAS LAS PRUEBAS SQL OK

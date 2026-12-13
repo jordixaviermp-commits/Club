@@ -295,6 +295,13 @@ export function supabaseApi(url, key) {
     async updateChroPost(id, patch) { ok(await sb.from('chronicle_posts').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id)); },
     async collectChroAi() { try { return ok(await sb.rpc('admin_chronicle_ai_collect')); } catch { return null; } },   // recoge las correcciones de Claude ya listas (null = sin el SQL de IA)
     async retryChroAi(id) { ok(await sb.rpc('admin_chronicle_ai_retry', { p_id: id })); },
+    // Nota de prensa del final de temporada (la redacta Claude con los datos que manda la pantalla)
+    async listPressNotes() { const { data, error } = await sb.from('press_notes').select('*').order('created_at', { ascending: false }); return error ? null : data; },
+    async requestPressNote(year, facts, angle) { return ok(await sb.rpc('admin_press_note_request', { p_year: year, p_facts: facts, p_angle: angle || '' })); },
+    async retryPressNote(id) { ok(await sb.rpc('admin_press_note_retry', { p_id: id })); },
+    async collectPressNotes() { try { return ok(await sb.rpc('admin_press_note_collect')); } catch { return null; } },
+    async updatePressNote(id, body) { ok(await sb.from('press_notes').update({ body, updated_at: new Date().toISOString() }).eq('id', id)); },
+    async deletePressNote(id) { ok(await sb.from('press_notes').delete().eq('id', id)); },
     async deleteChroPhotos(id) { ok(await sb.from('chronicle_photos').delete().eq('post_id', id)); ok(await sb.from('chronicle_posts').update({ photos: 0 }).eq('id', id)); },
     /** Dirección: marca o desmarca la crónica de un corredor (por si la pasó y no la marcó en su perfil). */
     async setChronicle(runnerId, key, done) {
@@ -370,6 +377,8 @@ export function supabaseApi(url, key) {
     async runnerPairInvites(code) { return ok(await sb.rpc('runner_pair_invites', { p_code: code })) || []; },
     async runnerAnswerPair(code, key, from, accept) { ok(await sb.rpc('runner_answer_pair', { p_code: code, p_key: key, p_from: from, p_accept: !!accept })); },
     async runnerPairs(code) { return ok(await sb.rpc('runner_pairs', { p_code: code })) || []; },
+    async runnerSetRelay(code, kind, id, members) { ok(await sb.rpc('runner_set_relay', { p_code: code, p_kind: kind, p_id: id, p_members: members || [] })); },
+    async runnerRelays(code) { return ok(await sb.rpc('runner_relays', { p_code: code })) || []; },
     async runnerStageResults(code) { return ok(await sb.rpc('runner_stage_results', { p_code: code })) || []; },
     async adminSetStages(kind, id, stages) { ok(await sb.rpc('admin_set_stages', { p_kind: kind, p_id: id, p_stages: stages })); },
     async runnerSetType(code, id, type, circuit) { ok(await sb.rpc('runner_set_race_type', { p_code: code, p_id: id, p_type: type, p_circuit: circuit || null })); },
@@ -484,7 +493,7 @@ export function demoApi(storage = globalThis.localStorage) {
         it('invierno', 'Culotte largo Absolute', null, 65, null, 5, { sizes: big, info: '0 a 15 ºC' }), it('invierno', 'Guante invierno Grizzly', null, 25, null, 6, { sizes: big.slice(0, 7), info: '5 a 12 ºC' }),
         it('equipo', 'Maillot', null, 25, null, 1, { info: 'Carrera', incl_nuevo: 2, incl_renovacion: 1, max_extra: 3, kit_col: 'kit_jersey' }), it('equipo', 'Culotte', null, 40, null, 2, { info: 'Absolute', incl_nuevo: 2, incl_renovacion: 1, max_extra: 3, kit_col: 'kit_bibs' }),
         it('equipo', 'Manga larga Hyder', null, 45, null, 3, { incl_nuevo: 1, max_extra: 3 }), it('equipo', 'Calcetines aero (par)', null, 15, null, 4, { info: 'Vortex', sizes: sz.slice(0, 6), incl_nuevo: 1, incl_renovacion: 1, max_extra: 3, kit_col: 'kit_socks' }),
-        it('equipo', 'Camiseta del sponsor', null, 0, null, 5, { sizes: sz.slice(0, 6), incl_nuevo: 1, incl_renovacion: 1, incl_sin_licencia: 1, max_extra: 0 })];
+        it('equipo', 'Camiseta del sponsor', null, 0, null, 5, { info: 'Essential', sizes: sz.slice(0, 6), incl_nuevo: 1, incl_renovacion: 1, incl_sin_licencia: 1, max_extra: 0 })];
       d.clothing_orders = []; d.clothing_order_lines = []; save();
     }
     return { lines: d.clothing_lines, items: d.clothing_items, orders: d.clothing_orders, orderLines: d.clothing_order_lines };
@@ -740,6 +749,13 @@ export function demoApi(storage = globalThis.localStorage) {
     },
     async listPosts() { requireAdmin(); return clone(load().social_posts || []); },
     async listIg() { requireAdmin(); return clone(load().ig_snapshots || []); },
+    // Nota de prensa (demo): la «respuesta de Claude» llega a los 2 segundos con un texto de ejemplo hecho con los datos
+    async listPressNotes() { requireAdmin(); return clone((load().press_notes || []).sort((a, b) => b.created_at.localeCompare(a.created_at))); },
+    async requestPressNote(year, facts, angle) { requireAdmin(); const d = load(); d.press_notes = d.press_notes || []; const id = 'pn' + Date.now(); d.press_notes.push({ id, year, facts, angle: angle || '', body: '', ai_state: 'pendiente', ai_at: new Date().toISOString(), ai_error: null, created_at: new Date().toISOString(), updated_at: new Date().toISOString() }); save(); return id; },
+    async retryPressNote(id) { requireAdmin(); const d = load(), n = (d.press_notes || []).find((x) => x.id === id); if (n) { n.ai_state = 'pendiente'; n.ai_at = new Date().toISOString(); n.ai_error = null; save(); } },
+    async collectPressNotes() { requireAdmin(); const d = load(); let c = 0; for (const n of d.press_notes || []) if (n.ai_state === 'pendiente' && Date.now() - Date.parse(n.ai_at) > 2000) { n.ai_state = 'hecho'; n.body = `Titular de ejemplo de la temporada ${n.year}\n\n(Texto de prueba del modo demostración.)\n\n${String(n.facts).split('\n').slice(0, 6).join('\n')}`; c++; } if (c) save(); return c; },
+    async updatePressNote(id, body) { requireAdmin(); const d = load(), n = (d.press_notes || []).find((x) => x.id === id); if (n) { n.body = body; n.updated_at = new Date().toISOString(); save(); } },
+    async deletePressNote(id) { requireAdmin(); const d = load(); d.press_notes = (d.press_notes || []).filter((x) => x.id !== id); save(); },
     async deleteIgPeriod(key) { requireAdmin(); const d = load(); d.ig_snapshots = (d.ig_snapshots || []).filter((x) => !(x.kind === 'period' && x.key === key)); save(); },
     async setPosted(keys, value) {
       requireAdmin(); const d = load(); const set = new Set(keys);
@@ -882,6 +898,18 @@ export function demoApi(storage = globalThis.localStorage) {
         logc(me.name, 'resultado', old ? `cambió su resultado: ${old}º → ${position}º en ${d.races.find((x) => x.id === id)?.name}` : `puso su resultado: ${position}º en ${d.races.find((x) => x.id === id)?.name}`);
       }
       d.correction_requests = (d.correction_requests || []).filter((c) => !(c.runner_id === me.id && c.target_id === id && c.status === 'pendiente'));
+      // relevos: el resultado se copia a los compañeros del club del equipo (los que no tenían resultado o tenían ese mismo puesto)
+      { const t = kind === 'reg' ? d.registrations.find((x) => x.id === id) : d.races.find((x) => x.id === id), key = t && `${t.date}|${normalize(t.name)}`, rel = d.race_relays || [];
+        const mates = new Set(rel.filter((x) => x.key === key && x.runner_id === me.id).map((x) => x.member_id).filter(Boolean));
+        for (const x of rel.filter((y) => y.key === key && y.member_id === me.id)) { mates.add(x.runner_id); for (const y of rel.filter((z) => z.key === key && z.runner_id === x.runner_id && z.member_id)) mates.add(y.member_id); }
+        mates.delete(me.id);
+        for (const mid of mates) {
+          const m = kind === 'reg' ? d.registration_entries.find((x) => x.registration_id === id && x.runner_id === mid) : d.results.find((x) => x.race_id === id && x.runner_id === mid); if (!m) continue;
+          const cur = kind === 'reg' ? m.self_position : m.position, curDnf = kind === 'reg' ? !!m.self_dnf : !!m.dnf;
+          if (!((cur == null && !curDnf) || (cur === position && curDnf === !!dnf))) continue;
+          if (kind === 'reg') Object.assign(m, { self_position: position, self_dnf: !!dnf, self_podium_type: pod, self_time_seconds: timeSeconds || null, self_general_position: generalPosition || null, self_reported_at: new Date().toISOString() });
+          else Object.assign(m, { position, dnf: !!dnf, podium_type: pod || 'suelta', time_seconds: timeSeconds || null, general_position: generalPosition || null, self_reported: true });
+        } }
       save();
     },
     async runnerSetSuspended(code, id, suspended) {
@@ -1288,6 +1316,28 @@ export function demoApi(storage = globalThis.localStorage) {
       const key = `${t.date}|${normalize(t.name)}`; d.race_pairs = (d.race_pairs || []).filter((x) => !(x.key === key && x.runner_id === me.id));
       if (p) d.race_pairs.push({ key, runner_id: me.id, partner: p, partner_id: partnerId || null, status: null });
       save();
+    },
+    async runnerSetRelay(code, kind, id, members) {
+      const me = byCode(code), d = load(), t = kind === 'reg' ? d.registrations.find((x) => x.id === id) : d.races.find((x) => x.id === id);
+      if (!t) throw new Error('no_existe');
+      const mine = kind === 'reg' ? (d.registration_entries || []).some((e) => e.registration_id === id && e.runner_id === me.id) : (d.results || []).some((x) => x.race_id === id && x.runner_id === me.id);
+      if (!mine) throw new Error('no_es_tuya');
+      if (!Array.isArray(members) || members.length > 40) throw new Error('datos_no_validos');
+      const key = `${t.date}|${normalize(t.name)}`; d.race_relays = (d.race_relays || []).filter((x) => !(x.key === key && x.runner_id === me.id));
+      for (const m of members) {
+        let name = String(m?.name || '').trim().slice(0, 60); const mid = m?.id || null;
+        if (mid) { const o = d.runners.find((x) => x.id === mid); if (!o || o.id === me.id) continue; name = o.name; }
+        if (name && !d.race_relays.some((x) => x.key === key && x.runner_id === me.id && x.member === name)) d.race_relays.push({ key, runner_id: me.id, member: name, member_id: mid });
+      }
+      save();
+    },
+    async runnerRelays(code) {
+      const me = byCode(code), d = load(), all = d.race_relays || [], seen = new Set();
+      return all.filter((x) => x.runner_id === me.id || x.member_id === me.id).flatMap((x) => {
+        const k = `${x.key}#${x.runner_id}`; if (seen.has(k)) return []; seen.add(k);
+        return [{ key: x.key, owner_id: x.runner_id, owner: d.runners.find((r) => r.id === x.runner_id)?.name || '', mine: x.runner_id === me.id,
+          members: all.filter((y) => y.key === x.key && y.runner_id === x.runner_id).sort((p, q) => p.member.localeCompare(q.member, 'es')).map((y) => ({ name: y.member, id: y.member_id || null })) }];
+      });
     },
     async adminSetStageResult(key, runnerId, stage, position, general, time) {
       requireAdmin(); const d = load(); d.stage_results = (d.stage_results || []).filter((x) => !(x.key === key && x.runner_id === runnerId && x.stage === stage));
