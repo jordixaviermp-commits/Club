@@ -7925,7 +7925,7 @@ $app.addEventListener('change', async (ev) => {
   });
 })();
 
-// Deslizar con el dedo a izquierda/derecha para pasar a la pestaña de al lado del menú de abajo (corredor y dirección).
+// Deslizar con el dedo a izquierda/derecha para pasar a la pestaña de al lado del menú de abajo (solo corredor; en dirección está desactivado).
 // La pantalla acompaña al dedo (se desplaza y se atenúa) y por el borde por el que viene la siguiente asoma su nombre con un degradado; si no se llega al umbral, vuelve a su sitio.
 // No se activa sobre lo que ya se desliza (pila de carreras, páginas de Carreras, tablas) salvo que esté en su tope, ni junto a los bordes (gesto «atrás» del móvil), ni con una ventana abierta.
 (() => {
@@ -7943,6 +7943,7 @@ $app.addEventListener('change', async (ev) => {
   const reset = (main, animate) => { if (main) { main.style.transition = animate ? 'transform .22s cubic-bezier(.22,.8,.3,1), opacity .22s' : ''; main.style.transform = ''; main.style.opacity = ''; if (animate) setTimeout(() => { main.style.transition = ''; }, 260); } const e = document.getElementById('swipe-peek'); if (e) { e.style.opacity = '0'; } };
   document.addEventListener('touchstart', (ev) => {
     const t = ev.touches[0]; g = null;
+    if (S.session?.isAdmin) return;   // en dirección no se pasa de pestaña deslizando: saltaba sin querer al mirar ropa, plantilla, etc.
     if (ev.touches.length !== 1 || !t || document.getElementById('dialog')?.open || !$app.querySelector('nav.tabs a.on')) return;
     if (t.clientX < 24 || t.clientX > innerWidth - 24) return;
     g = { x: t.clientX, y: t.clientY, t: Date.now(), target: ev.target, active: false, dead: false, to: null };
