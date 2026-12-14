@@ -583,6 +583,21 @@ select runner_upload_medical('BBBBBBBBBB', extract(year from now())::int - 1, 'c
 reset role;
 select pg_temp.check((select medical_year from runners where code = 'BBBBBBBBBB') = extract(year from now())::int, 'un certificado más antiguo no baja el año');
 select pg_temp.check((select count(*) from change_log where action = 'revision_medica_doc' and summary not like '%medica uno%') >= 1, 'queda en el historial sin contenido');
+-- contrato firmado: el corredor cuelga el suyo (solo el de cada temporada) sin tocar lo que sube la dirección
+set role anon;
+select runner_upload_contract('BBBBBBBBBB', extract(year from now())::int + 1, 'f.pdf', 'application/pdf', encode('%PDF-1.4 firmado uno'::bytea, 'base64')) as fir1 \gset
+select pg_temp.check(convert_from(decode(runner_get_document('BBBBBBBBBB', :'fir1')->>'b64', 'base64'), 'UTF8') = '%PDF-1.4 firmado uno', 'el corredor descarga su contrato firmado');
+select pg_temp.check(jsonb_array_length(runner_documents_list('BBBBBBBBBB')) = 3, 'se suma al contrato de la dirección y al certificado');
+select runner_upload_contract('BBBBBBBBBB', extract(year from now())::int + 1, 'f2.pdf', 'application/pdf', encode('%PDF-1.4 firmado dos'::bytea, 'base64')) as fir2 \gset
+select pg_temp.check(jsonb_array_length(runner_documents_list('BBBBBBBBBB')) = 3, 'otro del mismo año sustituye al anterior');
+select runner_upload_contract('BBBBBBBBBB', extract(year from now())::int, 'f3.pdf', 'application/pdf', 'aGk=');
+select pg_temp.check(jsonb_array_length(runner_documents_list('BBBBBBBBBB')) = 4, 'el de otra temporada se conserva');
+select pg_temp.check((select count(*) from jsonb_array_elements(runner_documents_list('BBBBBBBBBB')) x where x->>'title' = 'Contrato 2026') = 1, 'el contrato de la dirección sigue intacto');
+select pg_temp.expect_fail($q$select runner_get_document('CCCCCCCCCC', '$q$ || :'fir2' || $q$')$q$, 'otro corredor no ve el firmado ajeno');
+select pg_temp.expect_fail($q$select runner_upload_contract('ZZZZZZZZZZ', extract(year from now())::int, 'c.pdf', 'application/pdf', 'aGk=')$q$, 'código falso no sube el firmado');
+select pg_temp.expect_fail($q$select runner_upload_contract('BBBBBBBBBB', extract(year from now())::int + 2, 'c.pdf', 'application/pdf', 'aGk=')$q$, 'año fuera de rango');
+select pg_temp.expect_fail($q$select runner_upload_contract('BBBBBBBBBB', extract(year from now())::int, 'c.exe', 'application/x-msdownload', 'aGk=')$q$, 'solo PDF o imágenes (firmado)');
+reset role;
 -- tiempo de carrera
 reset role;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);

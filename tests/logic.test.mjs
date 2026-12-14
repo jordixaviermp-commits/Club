@@ -1029,3 +1029,21 @@ test('medicalCampaign: certificados de la plantilla para tramitar licencias', as
   assert.equal(m.rows[2].doc.id, 'x1');                       // el título del documento decide, no otro documento suyo
   assert.equal(medicalCampaign([], [], 2026).total, 0);
 });
+
+test('contratos firmados: no se mezclan con los contratos antiguos que se pueden borrar', async () => {
+  const { oldContractDocs, signedContracts } = await import('../js/logic.js');
+  const docs = [
+    { id: '1', runner_id: 'a', title: 'Contrato 2027', year: 2027, created_at: '2026-12-01' },
+    { id: '2', runner_id: 'a', title: 'Contrato firmado', year: 2027, created_at: '2026-12-02' },
+    { id: '3', runner_id: 'b', title: 'Contrato firmado', year: 2026, created_at: '2025-12-02' },
+    { id: '4', runner_id: 'b', title: 'Contrato firmado', year: 2027, created_at: '2026-12-03' },
+    { id: '5', runner_id: 'b', title: 'Revisión médica', year: 2026, created_at: '2026-12-03' },
+  ];
+  assert.deepEqual(oldContractDocs(docs).map((x) => x.id), ['1']);   // solo el que subió la dirección
+  const rs = [{ id: 'a', name: 'Ana', contract: 'renovacion' }, { id: 'b', name: 'Beto', contract: 'renovacion_sin_licencia' }, { id: 'c', name: 'Cris', contract: 'nuevo' }, { id: 'd', name: 'Dani', contract: null }];
+  const m = signedContracts(rs, docs);
+  assert.equal(m.total, 3);                                          // Dani no tiene tipo asignado
+  assert.equal(m.firmados, 2); assert.equal(m.sinFirmar, 1);
+  assert.deepEqual(m.rows.map((x) => x.runner.name), ['Cris', 'Ana', 'Beto']);
+  assert.equal(m.rows.find((x) => x.runner.id === 'b').doc.id, '4');   // el de la temporada más reciente
+});

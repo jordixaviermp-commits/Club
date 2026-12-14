@@ -315,6 +315,7 @@ export function supabaseApi(url, key) {
     async runnerNews(code) { return ok(await sb.rpc('runner_news', { p_code: code })); },
     async runnerDocuments(code) { return ok(await sb.rpc('runner_documents_list', { p_code: code })); },
     async runnerGetDocument(code, id) { return ok(await sb.rpc('runner_get_document', { p_code: code, p_id: id })); },
+    async runnerUploadContract(code, year, filename, mime, b64) { return ok(await sb.rpc('runner_upload_contract', { p_code: code, p_year: year, p_filename: filename, p_mime: mime, p_b64: b64 })); },
     async runnerUploadMedical(code, year, filename, mime, b64) { return ok(await sb.rpc('runner_upload_medical', { p_code: code, p_year: year, p_filename: filename, p_mime: mime, p_b64: b64 })); },
     async runnerReport(code, kind, id, position, category, podiumType, timeSeconds, generalPosition, dnf = false) {
       const args = { p_code: code, p_kind: kind, p_id: id, p_position: dnf ? null : position, p_category: category || null, p_podium_type: podiumType || null };
@@ -636,6 +637,11 @@ export function demoApi(storage = globalThis.localStorage) {
       if (!x) throw new Error('no_existe'); return { filename: x.filename, mime: x.mime, b64: x.b64 };
     },
     async runnerDocuments(code) { const me = byCode(code); return clone((load().documents || []).filter((x) => x.runner_id === me.id).map(({ b64, runner_id, ...m }) => m)); },
+    async runnerUploadContract(code, year, filename, mime, b64) {
+      const me = byCode(code); const d = load(); d.documents = (d.documents || []).filter((x) => !(x.runner_id === me.id && x.title === 'Contrato firmado' && x.year === year));
+      const doc = { id: uuid(), runner_id: me.id, year, title: 'Contrato firmado', filename, mime, size: Math.round(b64.length * 0.75), created_at: new Date().toISOString(), b64 };
+      d.documents.push(doc); save(); return doc.id;
+    },
     async runnerUploadMedical(code, year, filename, mime, b64) {
       const me = byCode(code); const d = load(); d.documents = (d.documents || []).filter((x) => !(x.runner_id === me.id && x.title === 'Revisión médica'));
       const doc = { id: uuid(), runner_id: me.id, year, title: 'Revisión médica', filename, mime, size: Math.round(b64.length * 0.75), created_at: new Date().toISOString(), b64 };
