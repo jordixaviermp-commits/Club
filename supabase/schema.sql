@@ -3473,8 +3473,8 @@ drop trigger if exists chronicle_ready on public.chronicle_posts;
 create trigger chronicle_ready before update of status on public.chronicle_posts for each row execute function public.trg_chronicle_ready();
 -- Revisión médica: el corredor cuelga su certificado (PDF o foto) para tenerlo a mano mientras esté en vigor.
 -- Se guarda en la tabla privada de documentos (`runner_documents`, sin permisos para anon: solo se lee con el código del
--- propio corredor o siendo dirección). La marca es el título exacto «Revisión médica». No toca `runners.medical_year`:
--- el estado oficial (al día / caducada) lo sigue fijando la dirección.
+-- propio corredor o siendo dirección). La marca es el título exacto «Revisión médica». Sube `runners.medical_year` al año del certificado
+-- si es más reciente (nunca lo baja); la dirección puede corregirlo desde la ficha.
 create or replace function public.runner_upload_medical(p_code text, p_year int, p_filename text, p_mime text, p_b64 text)
 returns uuid language plpgsql security definer set search_path = public as $$
 declare v_runner uuid; v_name text; v_id uuid; v_data bytea; v_now int := extract(year from now())::int;
@@ -3490,6 +3490,7 @@ begin
   insert into runner_documents (runner_id, year, title, filename, mime, size, data)
   values (v_runner, p_year, 'Revisión médica', left(coalesce(nullif(btrim(p_filename), ''), 'revision-medica'), 200), p_mime, length(v_data), v_data)
   returning id into v_id;
+  update runners set medical_year = p_year where id = v_runner and (medical_year is null or medical_year < p_year);   -- sube el año oficial, nunca lo baja; la dirección puede corregirlo
   perform public.log_change(v_name, 'runner', v_runner, 'revision_medica_doc', 'colgó su certificado de revisión médica');
   return v_id;
 end $$;

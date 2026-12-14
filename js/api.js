@@ -639,6 +639,7 @@ export function demoApi(storage = globalThis.localStorage) {
     async runnerUploadMedical(code, year, filename, mime, b64) {
       const me = byCode(code); const d = load(); d.documents = (d.documents || []).filter((x) => !(x.runner_id === me.id && x.title === 'Revisión médica'));
       const doc = { id: uuid(), runner_id: me.id, year, title: 'Revisión médica', filename, mime, size: Math.round(b64.length * 0.75), created_at: new Date().toISOString(), b64 };
+      if (!(me.medical_year >= year)) me.medical_year = year;
       d.documents.push(doc); save(); return doc.id;
     },
     async runnerGetDocument(code, id) {

@@ -577,6 +577,11 @@ select pg_temp.expect_fail($q$select runner_upload_medical('BBBBBBBBBB', extract
 select pg_temp.expect_fail($q$select runner_upload_medical('BBBBBBBBBB', extract(year from now())::int, 'c.exe', 'application/x-msdownload', 'aGk=')$q$, 'solo PDF o imágenes');
 select pg_temp.expect_fail('select * from runner_documents', 'anon sigue sin leer la tabla');
 reset role;
+select pg_temp.check((select medical_year from runners where code = 'BBBBBBBBBB') = extract(year from now())::int, 'la subida fija el año de la revisión');
+set role anon;
+select runner_upload_medical('BBBBBBBBBB', extract(year from now())::int - 1, 'c.pdf', 'application/pdf', 'aGk=');
+reset role;
+select pg_temp.check((select medical_year from runners where code = 'BBBBBBBBBB') = extract(year from now())::int, 'un certificado más antiguo no baja el año');
 select pg_temp.check((select count(*) from change_log where action = 'revision_medica_doc' and summary not like '%medica uno%') >= 1, 'queda en el historial sin contenido');
 -- tiempo de carrera
 reset role;

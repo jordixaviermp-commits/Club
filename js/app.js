@@ -2503,7 +2503,7 @@ function medicalCard() {
     ok: ['ok', 'Al día', `Hecha en ${m.done}. Vale hasta ${m.until}.`],
     last: ['warn', `Toca renovarla en ${m.renew}`, `Hecha en ${m.done}. Este es su último año de validez (${m.until}).`],
     expired: ['bad', 'Caducada', `Hecha en ${m.done}: caducó en ${m.until}. Hay que renovarla para poder competir.`],
-    none: ['none', 'Sin fecha anotada', 'La dirección aún no tiene tu fecha. Si ya la has hecho, cuelga tu certificado aquí abajo y la dirección la apuntará.'],
+    none: ['none', 'Sin fecha anotada', 'La dirección aún no tiene tu fecha. Si ya la has hecho, cuelga tu certificado aquí abajo.'],
   }[m.state];
   return `<div class="mt2"><section class="card cal-card med-card st-${t[0]}" id="sec-med"><details class="chro-det" data-open-key="med"${S.open?.med ? ' open' : ''}>
     <summary class="mt-h">${ico('check')}<h2>Revisión médica</h2><span class="med-pill ${t[0]}">${esc(t[1])}</span>${ico('chevd', 'mt-chev')}</summary>
@@ -7637,6 +7637,7 @@ const fileHandlers = {
     const ok = await run(async () => {
       const { b64, mime } = await fileToB64(file);
       await api.runnerUploadMedical(S.code || S.previewCode, year, file.name, mime, b64);
+      const me = S.runnerData?.me; if (me && !(me.medical_year >= year)) me.medical_year = year;   // igual que la base: sube el año, nunca lo baja
       await loadMyDocs(true); return true;
     }, 'Certificado guardado');
     if (ok) render();
