@@ -1,63 +1,11 @@
 {
- "updated_at": "2026-12-10T06:04:51.663Z",
+ "updated_at": "2026-12-14T06:16:34.540Z",
  "sources": {
   "FCC": "https://www.ciclisme.cat/calendari/tot",
   "FAC": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
  },
  "errors": [],
  "races": [
-  {
-   "source": "FCC",
-   "date": "2026-12-12",
-   "name": "Pista Montroig",
-   "place": "Mont-roig del Camp",
-   "province": "Tarragona",
-   "country": "España",
-   "modality": "Pista",
-   "discipline": "Pista · Pistard",
-   "kind": "Competición",
-   "info": "LLIGA PISTA 2026 - 2027",
-   "url": "https://www.ciclisme.cat/cursa/pista/pista-montroig"
-  },
-  {
-   "source": "FCC",
-   "date": "2026-12-13",
-   "name": "Copa Tarragona Trial Cambrils",
-   "place": "Cambrils",
-   "province": "Tarragona",
-   "country": "España",
-   "modality": "Otra",
-   "discipline": "Trial · Competició",
-   "kind": "Competición",
-   "info": "Copa Tarragona Trial",
-   "url": "https://www.ciclisme.cat/cursa/trial/copa-tarragona-trial-cambrils-3"
-  },
-  {
-   "source": "FCC",
-   "date": "2026-12-13",
-   "name": "CX Masquefa",
-   "place": "Masquefa",
-   "province": "Barcelona",
-   "country": "España",
-   "modality": "Ciclocross",
-   "discipline": "Ciclocròs · CX",
-   "kind": "Competición",
-   "info": "Copa Catalana Ciclocròs",
-   "url": "https://www.ciclisme.cat/cursa/ciclocros/cx-masquefa"
-  },
-  {
-   "source": "FCC",
-   "date": "2026-12-13",
-   "name": "CX MASQUEFA - Promoció",
-   "place": "Masquefa",
-   "province": "Barcelona",
-   "country": "España",
-   "modality": "Ciclocross",
-   "discipline": "Ciclocròs · Promoció",
-   "kind": "Competición",
-   "info": "Copa Catalana Ciclocròs",
-   "url": "https://www.ciclisme.cat/cursa/ciclocros/cx-masquefa-promocio"
-  },
   {
    "source": "FAC",
    "date": "2026-12-13",
@@ -114,8 +62,8 @@
    "source": "FCC",
    "date": "2026-12-19",
    "name": "Lliga Catalana Hivern Pc Baix Ebre Tortosa",
-   "place": "Tarragona",
-   "province": "",
+   "place": "Tortosa",
+   "province": "Tarragona",
    "country": "España",
    "modality": "Pista",
    "discipline": "Pista · Pistard",
