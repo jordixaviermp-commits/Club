@@ -1005,3 +1005,27 @@ test('panel de Redes: una crónica enviada a la que le faltan resultados de otro
   assert.match(cro(chron).text, /en espera: faltan los resultados de Ana Puig, Pere Soler/);
   assert.match(cro({ ...chron, review: new Map([[pk, [{ id: 'cp1', name: 'Jordi', status: 'enviada', missing: [] }]]]) }).text, /por revisar: Jordi/);
 });
+
+test('medicalCampaign: certificados de la plantilla para tramitar licencias', async () => {
+  const { medicalCampaign } = await import('../js/logic.js');
+  const rs = [
+    { id: 'a', name: 'Ana', contract: 'renovacion', medical_year: 2026 },
+    { id: 'b', name: 'Beto', contract: 'nuevo', medical_year: 2025 },
+    { id: 'c', name: 'Cris', contract: 'renovacion', medical_year: null },
+    { id: 'd', name: 'Dani', contract: 'renovacion_sin_licencia', medical_year: null },
+  ];
+  const docs = [
+    { id: 'x1', runner_id: 'a', title: 'Revisión médica', year: 2026, created_at: '2026-12-01' },
+    { id: 'x2', runner_id: 'a', title: 'Contrato 2026', year: 2026, created_at: '2026-12-02' },
+    { id: 'x3', runner_id: 'd', title: 'Revisión médica', year: 2026, created_at: '2026-12-03' },
+  ];
+  const m = medicalCampaign(rs, docs, 2026);
+  assert.equal(m.total, 3);                                   // el de «sin licencia» no cuenta
+  assert.equal(m.sinLicencia, 1);
+  assert.equal(m.conCertificado, 1);
+  assert.equal(m.sinCertificado, 2);
+  assert.equal(m.porRenovar, 2);                              // Beto (último año) y Cris (sin fecha)
+  assert.deepEqual(m.rows.map((x) => x.runner.name), ['Beto', 'Cris', 'Ana']);   // primero a quien le falta el certificado
+  assert.equal(m.rows[2].doc.id, 'x1');                       // el título del documento decide, no otro documento suyo
+  assert.equal(medicalCampaign([], [], 2026).total, 0);
+});

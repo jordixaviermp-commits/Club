@@ -1818,6 +1818,21 @@ export function medicalDue(runner, year) {
   return runner.contract !== 'renovacion_sin_licencia' && ['expired', 'last', 'none'].includes(medicalStatus(runner.medical_year, year).state);
 }
 
+/**
+ * Revisiones médicas de la plantilla para tramitar las licencias: una fila por corredor que necesita licencia (los de «renovación sin
+ * licencia» van aparte), con su estado de vigencia y el certificado que haya colgado (documento titulado «Revisión médica»; `docs` no lleva el archivo).
+ * `falta`: sin certificado colgado. `renovar`: caducada, en su último año o sin fecha anotada. Orden: primero a quien le falta el certificado.
+ */
+export function medicalCampaign(runners, docs, year) {
+  const certOf = (id) => (docs || []).filter((d) => d.runner_id === id && d.title === 'Revisión médica').sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0] || null;
+  const rows = (runners || []).filter((r) => r.contract !== 'renovacion_sin_licencia').map((r) => {
+    const st = medicalStatus(r.medical_year, year), doc = certOf(r.id);
+    return { runner: r, status: st, doc, falta: !doc, renovar: st.state !== 'ok' };
+  }).sort((a, b) => (b.falta - a.falta) || String(a.runner.name).localeCompare(String(b.runner.name), 'es'));
+  return { rows, total: rows.length, conCertificado: rows.filter((x) => x.doc).length, sinCertificado: rows.filter((x) => x.falta).length, porRenovar: rows.filter((x) => x.renovar).length,
+    sinLicencia: (runners || []).filter((r) => r.contract === 'renovacion_sin_licencia').length };
+}
+
 /** Motivo por el que Claude no pudo corregir una crónica (columna ai_error), en palabras de la dirección y con qué hacer. */
 export function aiErrorHint(err) {
   const e = String(err || '').trim();

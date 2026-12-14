@@ -5,7 +5,7 @@ import {
   CATEGORIES, MODALITIES, PODIUM_TYPES, RACE_TYPES, CIRCUIT_SCOPES, SUBTYPES, disciplineKey, parseKm, kmText, socialAudit, resKeyOf, parseStoryLog, parseCronLog, storyState, storyDateOf, daysTo, daysToText, icsEvent, parseTime, formatTime, seasonByRunner, seasonStats, seasonDetail, SEASON_COLUMNS, SEASON_BONUS_COLUMNS, SEASON_DETAIL_COLUMNS, guessSubtype, missingFields, PROVINCES, DEFAULT_COUNTRY, podiumLabel, normalize, cleanName, stageName, podiumsOf,
   teamMoves, parseBulkRunners, planRosterRenewal, isPodium, yearOf, availableYears, yearSummary, csvRows, toCsv, importResultsCsv,
   isLapRace, circuitTotals, preLight, postLight, lightRank, directorBoard, defaultStages, cleanStages, stageTotals, seasonRaces, mediaStats, MEDIA_KINDS, raceImpact, alDia, tierRanges, nextTeamRace, igLastUpdate, avgSpeed, postKeyOf, groupMessage, watchInfo, sortWatch, watchTbc, nextYearWatch, projectLeagueRaces, WATCH_TBC, watchMatch, parseElev, parsePrice, elevText, SOFT_GAPS, modalityTree, subLabel, fullLabel, yearInsights, WEEKDAYS, seenDays, seenText, seenLevel, extractCode, newCode, todayISO, pastLimit, formatDate, searchRaces, matchPeople, cleanGoogleLink, CONTRACTS, contractLabel, bonusConfigFor, bonusStatus, closedStatus, tiersFor, yearBonuses, MONTH_NAMES, igSummary, igPrevTotals, igPeriods, igHeadline, importantOf, IMPORTANT_KINDS, generalOf, uspacShift, USPAC_GROUPS, USPAC_NAMES, socialBoard, chronicleStatus, monthGrid, monthGridFull, addMonths, formatRange, daysOf, numDays,
-  medicalStatus, medicalDue, resultDay, sponsorMentions, sponsorName, sponsorKey, pressFacts, seasonGallery,
+  medicalStatus, medicalDue, medicalCampaign, resultDay, sponsorMentions, sponsorName, sponsorKey, pressFacts, seasonGallery,
   aiErrorHint,
 } from './logic.js';
 
@@ -560,6 +560,7 @@ const adminScreens = () => [
   ['📊', 'Resumen de la temporada', '#/resumen', 'resumen estadistica categorias podios km modalidad temporada'],
   ['👥', 'Corredores (plantilla)', '#/corredores', 'corredores plantilla categoria enlaces renovar anadir ropa pedido filtros'],
   ['👕', 'Pedidos de ropa (club y equipo)', '#/ropa', 'ropa pedido pedidos maillot culotte anorak chaqueta pantalon tallas pagado cobrar excel pdf'],
+  ['🩺', 'Revisiones médicas (certificados para las licencias)', '#/medicas', 'revision revisiones medica medicas certificado certificados licencia licencias zip descargar caducada'],
   ['📄', 'Contratos por tipo', '#/contratos', 'contratos contrato nuevo renovacion licencia pdf subir antiguos'],
   ['📈', 'Resumen: panorama, podios, equipo y alcance', '#/resumen', 'temporada fin de ano disciplinas podios records corredores comparar anterior exportar excel panorama alcance bonos'],
   ['🤝', 'Memoria por sponsor (una por patrocinador)', '#/sponsor', 'memoria sponsor patrocinador agradecimiento informe imprimir pdf marca alcance'],
@@ -730,7 +731,7 @@ function render() {
       carreras: S.draft ? viewRaceEdit : viewRaces,
       resumen: viewSummary, temporada: viewSummary, memoria: viewMemoria, dossier: viewIgDossier, instagram: viewInstagram, sponsor: viewSponsors, prensa: viewPress, galeria: viewGallery, redes: viewNetworks,
       semana: () => viewNetworks('encargado'), publicaciones: () => viewNetworks('net-clean'),   // antiguas pestañas Calendario y Publicar: ahora son bloques del Panel
-      cronicas: viewChronicles, corredores: viewRunners, contratos: viewContracts, computo: viewSeasonCount, informe: viewSeasonReport, datos: viewData, federaciones: viewFed, bonos: viewBonus, avisos: viewAlerts, noticias: viewAdminNews, historial: viewHistory, corredor: () => viewRunnerCard(parseRoute().id), docs: () => viewDocs(parseRoute().id), ropa: ropa.viewClothingAdmin,
+      cronicas: viewChronicles, corredores: viewRunners, contratos: viewContracts, medicas: viewMedicals, computo: viewSeasonCount, informe: viewSeasonReport, datos: viewData, federaciones: viewFed, bonos: viewBonus, avisos: viewAlerts, noticias: viewAdminNews, historial: viewHistory, corredor: () => viewRunnerCard(parseRoute().id), docs: () => viewDocs(parseRoute().id), ropa: ropa.viewClothingAdmin,
       vista: () => (S.preview && S.runnerData ? runnerScreen(parseRoute().id || '') : viewRunners()),
       equipo: () => (S.preview ? viewTeam() : viewSummary()),
       ...screenViews.admin,
@@ -6284,6 +6285,21 @@ function viewContracts() {
   return frame('Contratos', body, { back: '#/corredores' });
 }
 
+/** Equipo › Campañas › «Revisiones médicas»: los certificados que han colgado los corredores, todos juntos para tramitar las licencias. */
+function viewMedicals() {
+  if (S.docs === null) return frame('Revisiones médicas', `<p class="card warn">Falta activar los documentos: ejecuta en Supabase el SQL <code>supabase/cambios/2026-11-13-contratos-tipo.sql</code>.</p>`, { back: '#/corredores' });
+  const year = new Date().getFullYear(), m = medicalCampaign(S.data.runners, S.docs || [], year);
+  const pill = { ok: ['ok', 'Al día'], last: ['warn', 'Último año'], expired: ['bad', 'Caducada'], none: ['none', 'Sin fecha'] };
+  const row = (x) => { const p = pill[x.status.state];
+    return `<li><div><b>${esc(x.runner.name)}</b><small class="muted">${x.status.done ? `Revisión ${x.status.done} · hasta ${x.status.until}` : 'Sin fecha anotada'}</small></div>
+      <span class="med-r"><span class="med-pill ${p[0]}">${p[1]}</span>${x.doc ? `<button class="btn small" data-act="doc-open" data-id="${x.doc.id}">Ver certificado</button>` : '<em class="cz-st warn">Sin certificado</em>'}</span></li>`; };
+  const body = `<p class="hint">Aquí están juntas las revisiones médicas de quienes necesitan licencia (${m.total}). Cada corredor cuelga su certificado en <b>Contrato › Revisión médica</b> y aparece aquí solo.${m.sinLicencia ? ` Los ${m.sinLicencia} de «renovación sin licencia» no la necesitan y no salen.` : ''}</p>
+    <section class="card stack"><h2>${m.conCertificado} de ${m.total} certificados subidos${m.porRenovar ? ` <small class="muted">· ${m.porRenovar} por renovar</small>` : ''}</h2>
+      ${m.conCertificado ? `<button class="btn primary" data-act="med-zip">⬇️ Descargar los ${m.conCertificado} certificados (ZIP)</button><p class="hint">Un archivo por corredor, con su nombre, listo para adjuntar en cada licencia. Son datos de salud: no los reenvíes ni los guardes fuera de donde haga falta.</p>` : '<p class="empty small">Todavía nadie ha colgado su certificado.</p>'}
+      <ul class="mini-list">${m.rows.map(row).join('')}</ul></section>`;
+  return frame('Revisiones médicas', body, { back: '#/corredores' });
+}
+
 const RFILTERS = [['todos', 'Corredores', ''], ['bajo', 'Bajo el mínimo', 'bad'], ['sincontrato', 'Sin contrato', 'warn'], ['sinropa', 'Sin ropa', 'warn'], ['debe', 'Debe pago', 'bad'], ['medica', 'Médica', 'warn'], ['sinres', 'Sin resultado', 'warn'], ['app', 'Sin usar la app', 'violet']];
 const rfilters = () => RFILTERS.filter(([id]) => (id !== 'app' || S.data.runners.some((r) => Object.prototype.hasOwnProperty.call(r, 'last_seen'))) && (!['sinropa', 'debe'].includes(id) || !!S.cloAdmin));
 /** La plantilla con lo que se mira cada día: su ropa (la de la campaña abierta) y su revisión médica. Una sola cuenta para Equipo y Hoy. */
@@ -6321,9 +6337,11 @@ function campaignsFold() {
   const noC = S.data.runners.filter((r) => !CONTRACTS.some((c) => c.id === r.contract)).length, rd = ropaDue();
   const link = (href, icon, title, sub, st) => `<a class="rs-link" href="${href}">${ico(icon)}<span><b>${esc(title)}</b><small>${sub}</small></span>${st}${ico('go')}</a>`;
   const em = (ok, t) => `<em class="cz-st ${ok ? 'ok' : 'warn'}">${esc(t)}</em>`;
-  return `<details class="card enc-det rs-links" data-open-key="camp"${S.open?.camp ? ' open' : ''}><summary>📋 Campañas del año <small class="muted">· contratos y ropa</small></summary>
+  const mc = S.docs === null ? null : medicalCampaign(S.data.runners, S.docs || [], new Date().getFullYear());
+  return `<details class="card enc-det rs-links" data-open-key="camp"${S.open?.camp ? ' open' : ''}><summary>📋 Campañas del año <small class="muted">· contratos, ropa y revisiones</small></summary>
     ${link('#/contratos', 'book', 'Contratos', 'Documento de cada tipo y quién lo tiene', em(!noC, noC ? `${noC} sin tipo` : 'al día'))}
     ${link('#/ropa', 'shirt', 'Ropa', 'Pedidos, precios, cuenta de pago y hoja para el proveedor', rd ? em(!rd.n, rd.n ? `${euros(rd.eur)} por cobrar` : 'todo cobrado') : '')}
+    ${link('#/medicas', 'check', 'Revisiones médicas', 'Certificados de todos, para tramitar las licencias', mc ? em(!mc.sinCertificado, mc.sinCertificado ? `${mc.sinCertificado} sin certificado` : 'todos subidos') : '')}
   </details>`;
 }
 /** Lista filtrable de la plantilla: se repinta sola al escribir en el buscador. */
@@ -6572,6 +6590,24 @@ const actions = {
   async logout() { await api.signOut(); S.session = null; S.data = null; go('#/'); },
 
   // corredor
+  async 'med-zip'() {
+    const m = medicalCampaign(S.data.runners, S.docs || [], new Date().getFullYear()), list = m.rows.filter((x) => x.doc);
+    if (!list.length) return;
+    const files = [], used = new Set(); let fail = 0, n = 0;
+    for (const x of list) {
+      toast(`Descargando certificados… ${++n} de ${list.length}`);
+      try {
+        const d = await api.getDocument(x.doc.id);
+        const ext = /pdf/.test(d.mime) ? 'pdf' : /png/.test(d.mime) ? 'png' : /webp/.test(d.mime) ? 'webp' : 'jpg';
+        let name = `${slug(x.runner.name) || 'corredor'} - revision medica ${x.doc.year}.${ext}`;
+        while (used.has(name)) name = name.replace(/\.(\w+)$/, '-2.$1');
+        used.add(name); files.push([name, Uint8Array.from(atob(d.b64), (c) => c.charCodeAt(0))]);
+      } catch { fail++; }   // un certificado que falla no impide los demás
+    }
+    if (!files.length) return toast('No se han podido descargar los certificados. Prueba otra vez.', true);
+    download(`revisiones-medicas-${new Date().getFullYear()}.zip`, zip(files), 'application/zip');
+    toast(fail ? `Descargados ${files.length}; ${fail} no se pudieron bajar.` : `${files.length} certificados descargados`, !!fail);
+  },
   async 'doc-open'(el) { const doc = await run(() => api.getDocument(el.dataset.id)); if (doc) openDoc(doc); },
   async 'my-doc-open'(el) { const doc = await run(() => api.runnerGetDocument(S.code || S.previewCode, el.dataset.id)); if (doc) openDoc(doc); },
   async 'my-tpl-open'() { const doc = await run(() => api.runnerGetContractTemplate(S.code || S.previewCode)); if (doc) openDoc(doc); },
