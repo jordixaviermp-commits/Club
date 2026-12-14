@@ -12,6 +12,9 @@ const OPTIONAL = new Set(['settings', 'circuit_podiums', 'announcements', 'annou
 export function friendlyError(e) {
   const msg = String(e?.message || e || '');
   if (/enlace_no_valido/.test(msg)) return 'Este enlace ya no es válido. Pide uno nuevo a la dirección del club.';
+  if (/archivo_demasiado_grande/.test(msg)) return 'El archivo es demasiado grande (máximo 5 MB).';
+  if (/archivo_no_valido/.test(msg)) return 'Sube un PDF o una foto (JPG, PNG o WEBP).';
+  if (/año_no_valido/.test(msg)) return 'Elige el año actual o el anterior.';
   if (/limite_ediciones/.test(msg)) return 'Ya has editado tu crónica una vez: no se puede cambiar más. Si hay algún error, díselo a la dirección y lo corrige ella.';
   if (/ya_en_proceso/.test(msg)) return 'Tu crónica ya está en proceso (la dirección la está preparando o publicando): no se puede cambiar. Si hay algún error, díselo a la dirección.';
   if (/resultado_cerrado/.test(msg)) return 'Este resultado ya está cerrado porque se publicó en redes. Si hay algún error, avisa a la dirección y lo corrige ella.';
@@ -312,6 +315,7 @@ export function supabaseApi(url, key) {
     async runnerNews(code) { return ok(await sb.rpc('runner_news', { p_code: code })); },
     async runnerDocuments(code) { return ok(await sb.rpc('runner_documents_list', { p_code: code })); },
     async runnerGetDocument(code, id) { return ok(await sb.rpc('runner_get_document', { p_code: code, p_id: id })); },
+    async runnerUploadMedical(code, year, filename, mime, b64) { return ok(await sb.rpc('runner_upload_medical', { p_code: code, p_year: year, p_filename: filename, p_mime: mime, p_b64: b64 })); },
     async runnerReport(code, kind, id, position, category, podiumType, timeSeconds, generalPosition, dnf = false) {
       const args = { p_code: code, p_kind: kind, p_id: id, p_position: dnf ? null : position, p_category: category || null, p_podium_type: podiumType || null };
       if (dnf) args.p_dnf = true;   // abandonó: sin puesto ni tiempo (necesita el SQL de abandonos)
@@ -632,6 +636,12 @@ export function demoApi(storage = globalThis.localStorage) {
       if (!x) throw new Error('no_existe'); return { filename: x.filename, mime: x.mime, b64: x.b64 };
     },
     async runnerDocuments(code) { const me = byCode(code); return clone((load().documents || []).filter((x) => x.runner_id === me.id).map(({ b64, runner_id, ...m }) => m)); },
+    async runnerUploadMedical(code, year, filename, mime, b64) {
+      const me = byCode(code); const d = load(); d.documents = (d.documents || []).filter((x) => !(x.runner_id === me.id && x.title === 'Revisión médica'));
+      const doc = { id: uuid(), runner_id: me.id, year, title: 'Revisión médica', filename, mime, size: Math.round(b64.length * 0.75), created_at: new Date().toISOString(), b64 };
+      if (!(me.medical_year >= year)) me.medical_year = year;
+      d.documents.push(doc); save(); return doc.id;
+    },
     async runnerGetDocument(code, id) {
       const me = byCode(code); const x = (load().documents || []).find((y) => y.id === id && y.runner_id === me.id);
       if (!x) throw new Error('no_es_tuya'); return { filename: x.filename, mime: x.mime, b64: x.b64 };

@@ -562,6 +562,27 @@ select pg_temp.expect_fail($q$select runner_get_document('CCCCCCCCCC', '$q$ || :
 select pg_temp.expect_fail('select * from runner_documents', 'anon no lee la tabla');
 select pg_temp.expect_fail($q$select upload_document('10000000-0000-0000-0000-000000000002', 2026, 'x', 'x.pdf', 'application/pdf', 'aGk=')$q$, 'anon no sube');
 reset role;
+-- revisión médica: el corredor cuelga su certificado (lo suyo, y solo el último)
+set role anon;
+select runner_upload_medical('BBBBBBBBBB', extract(year from now())::int, 'cert.pdf', 'application/pdf', encode('%PDF-1.4 medica uno'::bytea, 'base64')) as med1 \gset
+select pg_temp.check(jsonb_array_length(runner_documents_list('BBBBBBBBBB')) = 2, 'el certificado se suma a su contrato');
+select pg_temp.check(convert_from(decode(runner_get_document('BBBBBBBBBB', :'med1')->>'b64', 'base64'), 'UTF8') = '%PDF-1.4 medica uno', 'el corredor descarga su certificado');
+select runner_upload_medical('BBBBBBBBBB', extract(year from now())::int, 'cert2.pdf', 'application/pdf', encode('%PDF-1.4 medica dos'::bytea, 'base64')) as med2 \gset
+select pg_temp.check(jsonb_array_length(runner_documents_list('BBBBBBBBBB')) = 2, 'un segundo certificado sustituye al primero');
+select pg_temp.expect_fail($q$select runner_get_document('BBBBBBBBBB', '$q$ || :'med1' || $q$')$q$, 'el certificado anterior ya no existe');
+select pg_temp.expect_fail($q$select runner_get_document('CCCCCCCCCC', '$q$ || :'med2' || $q$')$q$, 'otro corredor no ve el certificado ajeno');
+select pg_temp.check(jsonb_array_length(runner_documents_list('CCCCCCCCCC')) = 0, 'ni lo ve en su lista');
+select pg_temp.expect_fail($q$select runner_upload_medical('ZZZZZZZZZZ', extract(year from now())::int, 'c.pdf', 'application/pdf', 'aGk=')$q$, 'código falso no sube');
+select pg_temp.expect_fail($q$select runner_upload_medical('BBBBBBBBBB', extract(year from now())::int - 2, 'c.pdf', 'application/pdf', 'aGk=')$q$, 'año fuera de rango');
+select pg_temp.expect_fail($q$select runner_upload_medical('BBBBBBBBBB', extract(year from now())::int, 'c.exe', 'application/x-msdownload', 'aGk=')$q$, 'solo PDF o imágenes');
+select pg_temp.expect_fail('select * from runner_documents', 'anon sigue sin leer la tabla');
+reset role;
+select pg_temp.check((select medical_year from runners where code = 'BBBBBBBBBB') = extract(year from now())::int, 'la subida fija el año de la revisión');
+set role anon;
+select runner_upload_medical('BBBBBBBBBB', extract(year from now())::int - 1, 'c.pdf', 'application/pdf', 'aGk=');
+reset role;
+select pg_temp.check((select medical_year from runners where code = 'BBBBBBBBBB') = extract(year from now())::int, 'un certificado más antiguo no baja el año');
+select pg_temp.check((select count(*) from change_log where action = 'revision_medica_doc' and summary not like '%medica uno%') >= 1, 'queda en el historial sin contenido');
 -- tiempo de carrera
 reset role;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);

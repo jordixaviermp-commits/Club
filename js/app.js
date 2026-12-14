@@ -2478,6 +2478,22 @@ function licenseCard() {
     <div class="lic-row">${ORDEN_FEDERACIONES.map(link).join('')}</div></details></section></div>`;
 }
 
+/** El certificado de la revisión que cuelga el corredor (PDF o foto): lo ve solo él y la dirección, y le queda a mano mientras esté en vigor. */
+const MEDICAL_TITLE = 'Revisión médica';
+function medicalDoc() { return (S.myDocs || []).find((x) => x.title === MEDICAL_TITLE) || null; }
+function medicalDocHtml(now) {
+  if (S.myDocs === null || S.myDocs === undefined) return '';
+  const x = medicalDoc();
+  const picker = (label) => `<form class="med-up" data-form="med-upload" data-nofold>
+      <label class="med-yr">Año de la revisión <select name="year" aria-label="Año de la revisión"><option value="${now}">${now}</option><option value="${now - 1}"${x && x.year === now - 1 ? ' selected' : ''}>${now - 1}</option></select></label>
+      <label class="btn file small">📎 ${label}<input type="file" accept="application/pdf,image/*" data-file="med-up" hidden></label></form>`;
+  if (!x) return `<div class="med-doc" data-nofold><p class="muted small">Cuelga aquí tu certificado (PDF o foto) para tenerlo siempre a mano. Solo lo ven la dirección y tú.</p>${picker('Subir certificado')}</div>`;
+  const when = new Date(x.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+  return `<div class="med-doc" data-nofold><ul class="file-list"><li class="file-row"><span class="file-ic ${/pdf/.test(x.mime) ? 'pdf' : 'img'}">${ico('file')}</span>
+      <span class="file-tx"><b>Certificado ${x.year}</b><small class="muted">(vale hasta ${x.year + 1} · subido el ${esc(when)} · ${fmtSize(x.size)})</small></span>
+      <button class="btn ghost small" data-act="my-doc-open" data-id="${x.id}">Ver</button></li></ul>${picker('Sustituir')}</div>`;
+}
+
 /** «Revisión médica»: año en que la hizo, hasta cuándo vale (ese año y el siguiente) y cuándo toca renovarla. */
 function medicalCard() {
   const d = S.runnerData, me = d?.me; if (!me) return '';
@@ -2487,12 +2503,13 @@ function medicalCard() {
     ok: ['ok', 'Al día', `Hecha en ${m.done}. Vale hasta ${m.until}.`],
     last: ['warn', `Toca renovarla en ${m.renew}`, `Hecha en ${m.done}. Este es su último año de validez (${m.until}).`],
     expired: ['bad', 'Caducada', `Hecha en ${m.done}: caducó en ${m.until}. Hay que renovarla para poder competir.`],
-    none: ['none', 'Sin fecha anotada', 'La dirección aún no tiene tu fecha. Si ya la has hecho, avísala.'],
+    none: ['none', 'Sin fecha anotada', 'La dirección aún no tiene tu fecha. Si ya la has hecho, cuelga tu certificado aquí abajo.'],
   }[m.state];
   return `<div class="mt2"><section class="card cal-card med-card st-${t[0]}" id="sec-med"><details class="chro-det" data-open-key="med"${S.open?.med ? ' open' : ''}>
     <summary class="mt-h">${ico('check')}<h2>Revisión médica</h2><span class="med-pill ${t[0]}">${esc(t[1])}</span>${ico('chevd', 'mt-chev')}</summary>
     <p class="hint" data-nofold>${esc(t[2])}</p>
-    <p class="muted small" data-nofold>La revisión vale el año en que se hace y el siguiente.</p></details></section></div>`;
+    <p class="muted small" data-nofold>La revisión vale el año en que se hace y el siguiente.</p>
+    ${medicalDocHtml(now)}</details></section></div>`;
 }
 
 function viewRunnerMine() {
@@ -5763,7 +5780,7 @@ function myDocsCard() {
     <button class="btn ghost small" data-act="${act}"${idAttr}>Ver</button></li>`;
   const list = [
     tpl ? row(tpl, esc(contractLabel(tpl.contract)), 'my-tpl-open', '') : '',
-    ...docs.map((x) => row(x, `Temporada ${x.year}`, 'my-doc-open', ` data-id="${x.id}"`)),
+    ...docs.filter((x) => x.title !== MEDICAL_TITLE).map((x) => row(x, `Temporada ${x.year}`, 'my-doc-open', ` data-id="${x.id}"`)),
   ].filter(Boolean);
   return `<div class="mt2"><section class="card cal-card docs-block" id="sec-docs"><details class="chro-det" data-open-key="docs"${S.open?.docs ? ' open' : ''}>
     <summary class="mt-h">${ico('folder')}<h2>Mi contrato y documentos</h2>${list.length ? `<small class="mt-hs peek">${list.length} documento${list.length === 1 ? '' : 's'}</small>` : ''}${ico('chevd', 'mt-chev')}</summary>
@@ -7613,6 +7630,18 @@ const forms = {
 };
 
 const fileHandlers = {
+  async 'med-up'(file) {
+    if (S.preview) return toast('Vista previa: aquí no se puede cambiar nada.', true);
+    if (!/^(application\/pdf|image\/)/.test(file.type)) return toast('Sube un PDF o una foto (JPG, PNG o WEBP).', true);
+    const sel = document.querySelector('.med-up select[name="year"]'), year = Number(sel?.value) || new Date().getFullYear();
+    const ok = await run(async () => {
+      const { b64, mime } = await fileToB64(file);
+      await api.runnerUploadMedical(S.code || S.previewCode, year, file.name, mime, b64);
+      const me = S.runnerData?.me; if (me && !(me.medical_year >= year)) me.medical_year = year;   // igual que la base: sube el año, nunca lo baja
+      await loadMyDocs(true); return true;
+    }, 'Certificado guardado');
+    if (ok) render();
+  },
   async restore(file) {
     let data;
     try { data = JSON.parse(await file.text()); } catch { return toast('El archivo no es una copia válida.', true); }
