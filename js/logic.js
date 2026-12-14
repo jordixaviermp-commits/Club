@@ -1833,6 +1833,23 @@ export function medicalCampaign(runners, docs, year) {
     sinLicencia: (runners || []).filter((r) => r.contract === 'renovacion_sin_licencia').length };
 }
 
+/** Títulos de los documentos que cuelgan los propios corredores (la marca con la que se reconocen en `runner_documents`). */
+export const MEDICAL_TITLE = 'Revisión médica';
+export const SIGNED_TITLE = 'Contrato firmado';
+
+/** Contratos antiguos subidos uno a uno por la dirección (título con «contrato»). NUNCA incluye lo que cuelgan los corredores: el contrato firmado se llama «Contrato firmado» y no puede acabar en el botón de borrar antiguos. */
+export function oldContractDocs(docs) {
+  return (docs || []).filter((x) => /contrato/i.test(x.title) && x.title !== SIGNED_TITLE && x.title !== MEDICAL_TITLE);
+}
+
+/** Contratos firmados que han colgado los corredores: una fila por corredor con tipo de contrato asignado (también los de «renovación sin licencia», que firman igual), con el firmado de la temporada más reciente. Primero a quien le falta. */
+export function signedContracts(runners, docs) {
+  const signedOf = (id) => (docs || []).filter((d) => d.runner_id === id && d.title === SIGNED_TITLE).sort((a, b) => (b.year - a.year) || String(b.created_at).localeCompare(String(a.created_at)))[0] || null;
+  const rows = (runners || []).filter((r) => r.contract).map((r) => ({ runner: r, doc: signedOf(r.id), falta: !signedOf(r.id) }))
+    .sort((a, b) => (b.falta - a.falta) || String(a.runner.name).localeCompare(String(b.runner.name), 'es'));
+  return { rows, total: rows.length, firmados: rows.filter((x) => x.doc).length, sinFirmar: rows.filter((x) => x.falta).length };
+}
+
 /** Motivo por el que Claude no pudo corregir una crónica (columna ai_error), en palabras de la dirección y con qué hacer. */
 export function aiErrorHint(err) {
   const e = String(err || '').trim();

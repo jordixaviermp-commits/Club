@@ -5,7 +5,7 @@ import {
   CATEGORIES, MODALITIES, PODIUM_TYPES, RACE_TYPES, CIRCUIT_SCOPES, SUBTYPES, disciplineKey, parseKm, kmText, socialAudit, resKeyOf, parseStoryLog, parseCronLog, storyState, storyDateOf, daysTo, daysToText, icsEvent, parseTime, formatTime, seasonByRunner, seasonStats, seasonDetail, SEASON_COLUMNS, SEASON_BONUS_COLUMNS, SEASON_DETAIL_COLUMNS, guessSubtype, missingFields, PROVINCES, DEFAULT_COUNTRY, podiumLabel, normalize, cleanName, stageName, podiumsOf,
   teamMoves, parseBulkRunners, planRosterRenewal, isPodium, yearOf, availableYears, yearSummary, csvRows, toCsv, importResultsCsv,
   isLapRace, circuitTotals, preLight, postLight, lightRank, directorBoard, defaultStages, cleanStages, stageTotals, seasonRaces, mediaStats, MEDIA_KINDS, raceImpact, alDia, tierRanges, nextTeamRace, igLastUpdate, avgSpeed, postKeyOf, groupMessage, watchInfo, sortWatch, watchTbc, nextYearWatch, projectLeagueRaces, WATCH_TBC, watchMatch, parseElev, parsePrice, elevText, SOFT_GAPS, modalityTree, subLabel, fullLabel, yearInsights, WEEKDAYS, seenDays, seenText, seenLevel, extractCode, newCode, todayISO, pastLimit, formatDate, searchRaces, matchPeople, cleanGoogleLink, CONTRACTS, contractLabel, bonusConfigFor, bonusStatus, closedStatus, tiersFor, yearBonuses, MONTH_NAMES, igSummary, igPrevTotals, igPeriods, igHeadline, importantOf, IMPORTANT_KINDS, generalOf, uspacShift, USPAC_GROUPS, USPAC_NAMES, socialBoard, chronicleStatus, monthGrid, monthGridFull, addMonths, formatRange, daysOf, numDays,
-  medicalStatus, medicalDue, medicalCampaign, resultDay, sponsorMentions, sponsorName, sponsorKey, pressFacts, seasonGallery,
+  medicalStatus, medicalDue, medicalCampaign, MEDICAL_TITLE, SIGNED_TITLE, oldContractDocs, signedContracts, resultDay, sponsorMentions, sponsorName, sponsorKey, pressFacts, seasonGallery,
   aiErrorHint,
 } from './logic.js';
 
@@ -2480,7 +2480,6 @@ function licenseCard() {
 }
 
 /** El certificado de la revisión que cuelga el corredor (PDF o foto): lo ve solo él y la dirección, y le queda a mano mientras esté en vigor. */
-const MEDICAL_TITLE = 'Revisión médica';
 function medicalDoc() { return (S.myDocs || []).find((x) => x.title === MEDICAL_TITLE) || null; }
 function medicalDocHtml(now) {
   if (S.myDocs === null || S.myDocs === undefined) return '';
@@ -5772,6 +5771,19 @@ async function loadMyDocs(force = false) {
   if (S.runnerData && !prefetching) render();
 }
 
+/** «Mi contrato firmado»: el corredor cuelga el suyo (PDF o foto) para tenerlo siempre a mano; la dirección los ve todos en Equipo › Contratos. */
+function signedHtml(docs) {
+  const now = new Date().getFullYear(), def = new Date().getMonth() >= 8 ? now + 1 : now;   // desde septiembre se firma ya la temporada siguiente
+  const mine = (docs || []).filter((x) => x.title === SIGNED_TITLE).sort((a, b) => b.year - a.year);
+  const picker = (label) => `<form class="med-up" data-form="sg-upload" data-nofold>
+      <label class="med-yr">Temporada <select name="year" aria-label="Temporada del contrato">${[now + 1, now].map((y) => `<option value="${y}"${y === def ? ' selected' : ''}>${y}</option>`).join('')}</select></label>
+      <label class="btn file small">📎 ${label}<input type="file" accept="application/pdf,image/*" data-file="sg-up" hidden></label></form>`;
+  const rows = mine.map((x) => `<li class="file-row"><span class="file-ic ${/pdf/.test(x.mime) ? 'pdf' : 'img'}">${ico('file')}</span>
+      <span class="file-tx"><b>Temporada ${x.year}</b><small class="muted">(subido el ${esc(new Date(x.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }))} · ${fmtSize(x.size)})</small></span>
+      <button class="btn ghost small" data-act="my-doc-open" data-id="${x.id}">Ver</button></li>`).join('');
+  return `<div class="med-doc sg-doc" data-nofold><h3 class="sg-h">Mi contrato firmado</h3>${rows ? `<ul class="file-list">${rows}</ul>` : '<p class="muted small">Cuando lo firmes, cuelga aquí tu copia (PDF o foto) para tenerla siempre a mano. Solo la ven la dirección y tú.</p>'}${picker(mine.length ? 'Subir otro o sustituir' : 'Subir mi contrato firmado')}</div>`;
+}
+
 function myDocsCard() {
   const docs = S.myDocs, tpl = S.myTpl;
   if (docs === undefined && !S.preview) return `<div class="mt2"><section class="card cal-card docs-block"><div class="mt-h">${ico('folder')}<h2>Mi contrato y documentos</h2><small class="mt-hs peek">Cargando…</small></div></section></div>`;   // se reserva el sitio mientras llega, para que no salte lo de debajo
@@ -5781,11 +5793,12 @@ function myDocsCard() {
     <button class="btn ghost small" data-act="${act}"${idAttr}>Ver</button></li>`;
   const list = [
     tpl ? row(tpl, esc(contractLabel(tpl.contract)), 'my-tpl-open', '') : '',
-    ...docs.filter((x) => x.title !== MEDICAL_TITLE).map((x) => row(x, `Temporada ${x.year}`, 'my-doc-open', ` data-id="${x.id}"`)),
+    ...docs.filter((x) => x.title !== MEDICAL_TITLE && x.title !== SIGNED_TITLE).map((x) => row(x, `Temporada ${x.year}`, 'my-doc-open', ` data-id="${x.id}"`)),
   ].filter(Boolean);
   return `<div class="mt2"><section class="card cal-card docs-block" id="sec-docs"><details class="chro-det" data-open-key="docs"${S.open?.docs ? ' open' : ''}>
     <summary class="mt-h">${ico('folder')}<h2>Mi contrato y documentos</h2>${list.length ? `<small class="mt-hs peek">${list.length} documento${list.length === 1 ? '' : 's'}</small>` : ''}${ico('chevd', 'mt-chev')}</summary>
     ${list.length ? `<ul class="file-list">${list.join('')}</ul>` : '<p class="empty small">La dirección aún no ha subido tu contrato.</p>'}
+    ${signedHtml(docs)}
   </details></section></div>`;
 }
 
@@ -6270,8 +6283,17 @@ function viewContracts() {
             <label>Título<input name="title" value="${esc(t?.title || 'Contrato ' + c.label.toLowerCase())}" maxlength="120"></label>
             <button class="btn primary">${t ? 'Sustituir' : 'Subir'}</button>
           </form></section>`; }).join('')}
+      ${(() => { // contratos firmados que han colgado los corredores
+        if (S.docs === null) return '';
+        const m = signedContracts(runners, S.docs || []);
+        if (!m.total) return '';
+        return `<section class="card stack"><h2>✍️ Contratos firmados <small class="muted">· ${m.firmados} de ${m.total}</small></h2>
+          <p class="hint">Cada corredor cuelga su copia firmada en <b>Contrato › Mi contrato firmado</b> y aparece aquí solo. Los corredores con tipo de contrato asignado cuentan todos, también los de «renovación sin licencia».</p>
+          ${m.firmados ? `<button class="btn primary" data-act="sg-zip">⬇️ Descargar los ${m.firmados} contratos firmados (ZIP)</button>` : ''}
+          <ul class="mini-list">${m.rows.map((x) => `<li><div><b>${esc(x.runner.name)}</b><small class="muted">${x.doc ? `Temporada ${x.doc.year} · subido el ${esc(new Date(x.doc.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }))}` : 'Aún no ha subido el suyo'}</small></div>
+            ${x.doc ? `<button class="btn small" data-act="doc-open" data-id="${x.doc.id}">Ver</button>` : '<em class="cz-st warn">Sin firmar</em>'}</li>`).join('')}</ul></section>`; })()}
       ${(() => { // contratos antiguos subidos uno a uno a cada corredor (ficha → Subir documentos)
-        const old = (S.docs || []).filter((x) => /contrato/i.test(x.title)), rest = (S.docs || []).length - old.length;
+        const old = oldContractDocs(S.docs), rest = (S.docs || []).length - old.length;
         if (!old.length) return '';
         const who = new Set(old.map((x) => x.runner_id)).size;
         return `<section class="card stack old-docs"><h2>🧹 Contratos antiguos de cada corredor</h2>
@@ -6337,9 +6359,10 @@ function campaignsFold() {
   const noC = S.data.runners.filter((r) => !CONTRACTS.some((c) => c.id === r.contract)).length, rd = ropaDue();
   const link = (href, icon, title, sub, st) => `<a class="rs-link" href="${href}">${ico(icon)}<span><b>${esc(title)}</b><small>${sub}</small></span>${st}${ico('go')}</a>`;
   const em = (ok, t) => `<em class="cz-st ${ok ? 'ok' : 'warn'}">${esc(t)}</em>`;
+  const sg = S.docs === null ? null : signedContracts(S.data.runners, S.docs || []);
   const mc = S.docs === null ? null : medicalCampaign(S.data.runners, S.docs || [], new Date().getFullYear());
   return `<details class="card enc-det rs-links" data-open-key="camp"${S.open?.camp ? ' open' : ''}><summary>📋 Campañas del año <small class="muted">· contratos, ropa y revisiones</small></summary>
-    ${link('#/contratos', 'book', 'Contratos', 'Documento de cada tipo y quién lo tiene', em(!noC, noC ? `${noC} sin tipo` : 'al día'))}
+    ${link('#/contratos', 'book', 'Contratos', 'Documento de cada tipo, y los firmados que cuelgan los corredores', sg ? em(!noC && !sg.sinFirmar, noC ? `${noC} sin tipo` : sg.sinFirmar ? `${sg.sinFirmar} sin firmar` : 'todos firmados') : em(!noC, noC ? `${noC} sin tipo` : 'al día'))}
     ${link('#/ropa', 'shirt', 'Ropa', 'Pedidos, precios, cuenta de pago y hoja para el proveedor', rd ? em(!rd.n, rd.n ? `${euros(rd.eur)} por cobrar` : 'todo cobrado') : '')}
     ${link('#/medicas', 'check', 'Revisiones médicas', 'Certificados de todos, para tramitar las licencias', mc ? em(!mc.sinCertificado, mc.sinCertificado ? `${mc.sinCertificado} sin certificado` : 'todos subidos') : '')}
   </details>`;
@@ -6580,6 +6603,25 @@ async function runnerDo(choice, r) {
 
 }
 
+/** Baja de uno en uno los documentos (`{ id, name }`, sin extensión) y los entrega juntos en un ZIP; uno que falla no impide los demás. */
+async function downloadDocsZip(items, zipName, what) {
+  if (!items.length) return;
+  const files = [], used = new Set(); let fail = 0, n = 0;
+  for (const x of items) {
+    toast(`Descargando ${what}… ${++n} de ${items.length}`);
+    try {
+      const d = await api.getDocument(x.id);
+      const ext = /pdf/.test(d.mime) ? 'pdf' : /png/.test(d.mime) ? 'png' : /webp/.test(d.mime) ? 'webp' : 'jpg';
+      let name = `${x.name}.${ext}`;
+      while (used.has(name)) name = name.replace(/\.(\w+)$/, '-2.$1');
+      used.add(name); files.push([name, Uint8Array.from(atob(d.b64), (c) => c.charCodeAt(0))]);
+    } catch { fail++; }
+  }
+  if (!files.length) return toast(`No se han podido descargar los ${what}. Prueba otra vez.`, true);
+  download(zipName, zip(files), 'application/zip');
+  toast(fail ? `Descargados ${files.length}; ${fail} no se pudieron bajar.` : `${files.length} ${what} descargados`, !!fail);
+}
+
 const actions = {
   async install() { S.installEvt?.prompt(); S.installEvt = null; render(); },
   async 'demo-admin'() { await api.signIn(); S.session = await api.session(); await run(reload); go('#/hoy'); },
@@ -6591,29 +6633,19 @@ const actions = {
 
   // corredor
   async 'med-zip'() {
-    const m = medicalCampaign(S.data.runners, S.docs || [], new Date().getFullYear()), list = m.rows.filter((x) => x.doc);
-    if (!list.length) return;
-    const files = [], used = new Set(); let fail = 0, n = 0;
-    for (const x of list) {
-      toast(`Descargando certificados… ${++n} de ${list.length}`);
-      try {
-        const d = await api.getDocument(x.doc.id);
-        const ext = /pdf/.test(d.mime) ? 'pdf' : /png/.test(d.mime) ? 'png' : /webp/.test(d.mime) ? 'webp' : 'jpg';
-        let name = `${slug(x.runner.name) || 'corredor'} - revision medica ${x.doc.year}.${ext}`;
-        while (used.has(name)) name = name.replace(/\.(\w+)$/, '-2.$1');
-        used.add(name); files.push([name, Uint8Array.from(atob(d.b64), (c) => c.charCodeAt(0))]);
-      } catch { fail++; }   // un certificado que falla no impide los demás
-    }
-    if (!files.length) return toast('No se han podido descargar los certificados. Prueba otra vez.', true);
-    download(`revisiones-medicas-${new Date().getFullYear()}.zip`, zip(files), 'application/zip');
-    toast(fail ? `Descargados ${files.length}; ${fail} no se pudieron bajar.` : `${files.length} certificados descargados`, !!fail);
+    const m = medicalCampaign(S.data.runners, S.docs || [], new Date().getFullYear());
+    await downloadDocsZip(m.rows.filter((x) => x.doc).map((x) => ({ id: x.doc.id, name: `${slug(x.runner.name) || 'corredor'} - revision medica ${x.doc.year}` })), `revisiones-medicas-${new Date().getFullYear()}.zip`, 'certificados');
+  },
+  async 'sg-zip'() {
+    const m = signedContracts(S.data.runners, S.docs || []);
+    await downloadDocsZip(m.rows.filter((x) => x.doc).map((x) => ({ id: x.doc.id, name: `${slug(x.runner.name) || 'corredor'} - contrato firmado ${x.doc.year}` })), `contratos-firmados-${new Date().getFullYear()}.zip`, 'contratos');
   },
   async 'doc-open'(el) { const doc = await run(() => api.getDocument(el.dataset.id)); if (doc) openDoc(doc); },
   async 'my-doc-open'(el) { const doc = await run(() => api.runnerGetDocument(S.code || S.previewCode, el.dataset.id)); if (doc) openDoc(doc); },
   async 'my-tpl-open'() { const doc = await run(() => api.runnerGetContractTemplate(S.code || S.previewCode)); if (doc) openDoc(doc); },
   async 'tpl-open'(el) { const doc = await run(() => api.getContractTemplate(el.dataset.c)); if (doc) openDoc(doc); },
   async 'docs-old-del'() {
-    const old = (S.docs || []).filter((x) => /contrato/i.test(x.title));
+    const old = oldContractDocs(S.docs);
     if (!old.length) return;
     const who = new Set(old.map((x) => x.runner_id)).size;
     if (!await confirmAction('Borrar contratos antiguos', `Se borrarán <b>${old.length}</b> contrato${old.length === 1 ? '' : 's'} subido${old.length === 1 ? '' : 's'} a <b>${who}</b> corredor${who === 1 ? '' : 'es'}. Los corredores solo verán el contrato de su tipo. <b>No se puede deshacer.</b> ¿Descargaste antes la copia?`, 'Borrar', 'danger')) return;
@@ -7666,10 +7698,21 @@ const forms = {
 };
 
 const fileHandlers = {
+  async 'sg-up'(file) {
+    if (S.preview) return toast('Vista previa: aquí no se puede cambiar nada.', true);
+    if (!/^(application\/pdf|image\/)/.test(file.type)) return toast('Sube un PDF o una foto (JPG, PNG o WEBP).', true);
+    const sel = document.querySelector('.med-up select[name="year"][aria-label="Temporada del contrato"]'), year = Number(sel?.value) || new Date().getFullYear();
+    const ok = await run(async () => {
+      const { b64, mime } = await fileToB64(file);
+      await api.runnerUploadContract(S.code || S.previewCode, year, file.name, mime, b64);
+      await loadMyDocs(true); return true;
+    }, 'Contrato firmado guardado');
+    if (ok) render();
+  },
   async 'med-up'(file) {
     if (S.preview) return toast('Vista previa: aquí no se puede cambiar nada.', true);
     if (!/^(application\/pdf|image\/)/.test(file.type)) return toast('Sube un PDF o una foto (JPG, PNG o WEBP).', true);
-    const sel = document.querySelector('.med-up select[name="year"]'), year = Number(sel?.value) || new Date().getFullYear();
+    const sel = document.querySelector('.med-up select[aria-label="Año de la revisión"]'), year = Number(sel?.value) || new Date().getFullYear();
     const ok = await run(async () => {
       const { b64, mime } = await fileToB64(file);
       await api.runnerUploadMedical(S.code || S.previewCode, year, file.name, mime, b64);

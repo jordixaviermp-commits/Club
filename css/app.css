@@ -4273,3 +4273,7 @@ a.rc-pub.l.no.tappable { color: var(--warn, #b45309); border-color: color-mix(in
 .med-r { display: flex; flex-direction: column; align-items: flex-end; gap: .35rem; flex: none; }
 .med-r .med-pill { margin-left: 0; white-space: nowrap; }
 .med-r .cz-st { white-space: nowrap; }
+
+/* Mi contrato firmado (corredor): bloque dentro de «Mi contrato y documentos» */
+.sg-doc { border-top: 1px solid var(--line); padding-top: .7rem; margin-top: .8rem; }
+.sg-h { margin: 0; font-size: var(--fs-3); }
