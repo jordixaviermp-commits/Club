@@ -110,8 +110,10 @@ function etasFor(start) { return S.samples.map((s) => start + R.timeAt(S.track.p
 function retime() {
   S.tl = R.timeline(S.track.points, paceOpts());
   S.etas = etasFor(S.start);
-  S.along = S.wx ? R.weatherAlong(S.samples, S.etas, S.wx) : null;
+  // la previsión solo vale si es de estos mismos puntos (al elegir un tramo o invertir el sentido cambian)
+  S.along = S.wx && S.wxKey === wxKeyNow() ? R.weatherAlong(S.samples, S.etas, S.wx) : null;
 }
+const wxKeyNow = () => `${S.samples.map((q) => `${q.lat.toFixed(3)},${q.lon.toFixed(3)}`).join(';')}|${startOfDay(S.start)}`;
 const at = (d) => S.start + R.timeAt(S.track.points, S.tl.t, d);
 const wxAt = (d) => {
   if (!S.along) return null;
@@ -122,7 +124,7 @@ const wxAt = (d) => {
 
 async function fetchWeather() {
   const from = startOfDay(S.start), to = startOfDay(S.start) + 86400000 + S.tl.total;
-  const key = `${S.samples.map((s) => `${s.lat.toFixed(3)},${s.lon.toFixed(3)}`).join(';')}|${from}`;
+  const key = wxKeyNow();
   if (key === S.wxKey && S.wx) return;
   if (from - Date.now() > 15 * 86400000) {
     S.wx = null; S.wxKey = ''; S.wxErr = 'La previsión llega hasta 16 días: vuelve a mirarlo más cerca de la fecha.'; S.along = null;
@@ -480,28 +482,26 @@ function renderPlan() {
     <div id="top"></div>
     <div id="s1"></div>
     <div class="step"><b>2</b><h2>Mapa, perfil y subidas</h2></div>
-    <div class="seg" id="modes">${[['viento', 'Viento'], ['rachas', 'Rachas'], ['temp', 'Temp.'], ['superficie', 'Superficie']].map(([k, l]) => `<button data-mode="${k}">${l}</button>`).join('')}</div>
-    <div id="legend" class="legend"></div>
-    <p class="hint" id="surfstatus"></p>
-    <div class="map-wrap" id="mapwrap"><div id="map"></div><div class="hint-map" id="maphint" hidden>Toca el track donde quieras el waypoint · <button class="linkbtn" style="color:inherit" data-act="cancelwp">Cancelar</button></div>
-      <div class="windbadge" id="windbadge" hidden></div></div>
-    <label class="check"><input type="checkbox" id="windanim" ${S.windAnim ? 'checked' : ''}> Animación del viento</label>
-    <div class="row prof-head"><h3 style="margin:0">Elevación</h3><button class="btn small" data-act="addwp">+ Añadir waypoint</button></div>
-    <div id="profbox">
-    <div class="row prof-tools"><button class="btn small" data-act="prof-axis" id="profaxis">${S.profAxis === 'km' ? 'Ver por horas' : 'Ver por km'}</button>
-      <button class="btn small icon-only" data-act="prof-full" aria-label="Perfil a pantalla completa" title="Pantalla completa">⛶</button>
-      <div class="seg mini" id="profcolor"></div></div>
-    <p id="pinfo" class="readout">Toca el perfil para ver la hora, el tiempo y el viento en ese punto.</p>
-    <div id="profile"></div>
-    <div id="pzoom"></div>
-    <p class="hint">Toca el perfil para ver ese tramo ampliado. Arrastra los tiradores de los extremos para planificar solo un tramo.</p>
-    </div>
+    <section class="card2" id="mapcard">
+      <div class="cardhead"><h3>El mapa</h3></div>
+      <div class="colorby"><span class="lbl">Colorear por</span><div class="seg" id="modes">${[['viento', 'Viento'], ['rachas', 'Rachas'], ['temp', 'Temp.'], ['superficie', 'Firme']].map(([k, l]) => `<button data-mode="${k}">${l}</button>`).join('')}</div></div>
+      <div id="legend" class="legend"></div>
+      <p class="hint" id="surfstatus"></p>
+      <div class="map-wrap" id="mapwrap"><div id="map"></div><div class="hint-map" id="maphint" hidden>Toca el track donde quieras el waypoint · <button class="linkbtn" style="color:inherit" data-act="cancelwp">Cancelar</button></div>
+        <div class="windbadge" id="windbadge" hidden></div></div>
+      <details class="more"><summary>¿Qué significan los colores?</summary><p class="hint" id="mapexp"></p></details>
+      <div class="cardfoot"><button class="btn small" data-act="addwp">+ Waypoint en el mapa</button><small class="muted">Qué se ve en el mapa: botón «Capas», arriba a la derecha del mapa.</small></div>
+    </section>
+    <section class="card2" id="profbox">
+      <div class="cardhead"><h3>El perfil</h3><button class="btn small icon-only" data-act="prof-full" aria-label="Perfil a pantalla completa" title="Pantalla completa">⛶</button></div>
+      <div id="rangebar"></div>
+      <div class="prof-tools"><div class="tg"><span class="lbl">Eje</span><div class="seg mini" id="profaxis"></div></div><div class="tg"><span class="lbl">Color</span><div class="seg mini" id="profcolor"></div></div></div>
+      <p id="pinfo" class="readout">Toca el perfil para ver la hora, el tiempo y el viento en ese punto.</p>
+      <div id="profile"></div>
+      <div id="pzoom"></div>
+      <p class="hint">Toca para ampliar · arrastra los extremos para quedarte con un tramo.</p>
+    </section>
     <div id="climbs"></div>
-    <details class="more mapopts" ${S.open.mapopts ? 'open' : ''} data-sec="mapopts"><summary>Opciones del mapa</summary>
-      <p class="hint" id="mapexp"></p>
-      <label class="row" style="flex-direction:row;align-items:center">Flechas cada <input type="range" id="arrows" min="2" max="10" step="1" value="${S.arrowsKm}" style="flex:1"> <span id="arrowsv">${S.arrowsKm} km</span></label>
-      <label class="check"><input type="checkbox" id="showfont" ${S.showFont ? 'checked' : ''}> Fuentes en el mapa y en el perfil</label>
-    </details>
     <div id="fountains"></div>
     <div id="rest"></div>
     ${foot()}
@@ -525,7 +525,7 @@ function renderTop() {
   const t = S.track;
   document.getElementById('top').innerHTML = `
     <div class="title-row"><h2>${esc(S.name)}</h2><p class="muted">${dayShort(S.start)} · ${km(t.distance)} km · ${int(t.gain)} m+ · ${R.TERRAIN[S.pace.terrain].label.toLowerCase()}</p>
-      ${S.range ? `<p class="hint">Solo el tramo del km ${km(S.range[0])} al ${km(S.range[1])} de ${km(S.full.distance)} km. <button class="linkbtn" data-act="range-off">Toda la ruta</button></p>` : ''}</div>
+      ${S.range ? `<p class="hint">Solo el tramo del km ${km(S.range[0])} al ${km(S.range[1])} de ${km(S.full.distance)} km. <button class="linkbtn" data-act="range-off">Volver a la ruta entera</button></p>` : ''}</div>
     <div class="panel">
       ${salidaHtml()}
       <details><summary>Ritmo: <b>${paceText()}</b></summary><div style="margin-top:.6rem">${ritmoHtml()}</div></details>
@@ -599,21 +599,21 @@ function initMap() {
   arrowLayer = L.layerGroup().addTo(map);
   kmLayer = L.layerGroup().addTo(map);
   map.on('zoomend', () => { drawArrows(); drawKm(); });
-  // botones del mapa: pantalla completa, fuentes y dónde estoy
+  // botones del mapa: pantalla completa y dónde estoy (a la izquierda, con el zoom)
   const Tools = L.Control.extend({ options: { position: 'topleft' }, onAdd() {
     const box = L.DomUtil.create('div', 'leaflet-bar maptools');
     box.innerHTML = `<a href="#" role="button" data-act="map-full" title="Pantalla completa" aria-label="Mapa a pantalla completa">⛶</a>
-      <a href="#" role="button" data-act="map-me" title="Dónde estoy" aria-label="Dónde estoy">⌖</a>
-      <a href="#" role="button" data-act="map-km" title="Kilómetros y sentido" aria-label="Mostrar u ocultar los kilómetros y el sentido de la ruta" class="kmbtn ${S.showKm ? 'on' : ''}">km</a>`;
+      <a href="#" role="button" data-act="map-me" title="Dónde estoy" aria-label="Dónde estoy">⌖</a>`;
     L.DomEvent.disableClickPropagation(box);
     return box;
   } });
   new Tools().addTo(map);
-  // «Capas»: quitar o poner lo que se dibuja encima del recorrido
+  // «Capas»: todo lo que se dibuja sobre el recorrido y sus ajustes, en un solo sitio (también a pantalla completa)
   const Layers = L.Control.extend({ options: { position: 'topright' }, onAdd() {
     const box = L.DomUtil.create('div', 'leaflet-bar maplayers');
-    box.innerHTML = `<a href="#" role="button" data-act="layers" title="Capas" aria-label="Qué se ve en el mapa" class="layersbtn">▤<i class="dot" hidden></i></a><div class="layerpanel" id="layerpanel" hidden></div>`;
+    box.innerHTML = `<a href="#" role="button" data-act="layers" title="Qué se ve en el mapa" aria-label="Capas: qué se ve en el mapa" class="layersbtn">Capas ▾<i class="dot" hidden></i></a><div class="layerpanel" id="layerpanel" hidden></div>`;
     L.DomEvent.disableClickPropagation(box); L.DomEvent.disableScrollPropagation(box);
+    L.DomEvent.on(box, 'pointerdown touchstart mousedown', L.DomEvent.stopPropagation); // arrastrar el deslizador no mueve el mapa
     return box;
   } });
   new Layers().addTo(map);
@@ -867,14 +867,29 @@ function zoomRange() {
   const a = Math.max(0, Math.min(total - w, c - w / 2));
   return [a, a + w];
 }
+/** Aviso del tramo elegido, pegado al perfil: dónde estás dentro de la ruta y cómo volver a la ruta entera. */
+function renderRangeBar() {
+  const el = document.getElementById('rangebar');
+  if (!el) return;
+  if (!S.range) { el.innerHTML = ''; return; }
+  const [a, b] = S.range, T = S.full.distance;
+  el.innerHTML = `<div class="rangebar"><div class="rbtext"><b>✂ Solo el tramo del km ${km(a)} al ${km(b)}</b> <small>(de ${km(T)} km)</small></div>
+    <div class="rbtrack"><i style="left:${(a / T) * 100}%;width:${((b - a) / T) * 100}%"></i></div>
+    <button class="btn small primary" data-act="range-off">Volver a la ruta entera</button></div>`;
+}
 function renderProfile() {
   document.getElementById('profile').innerHTML = `${profileSvg()}
     ${S.profColor === 'pendiente'
       ? '<div class="legend"><b>Pendiente</b><span><i style="background:var(--g1)"></i>&lt; 3 % y bajadas</span><span><i style="background:var(--g2)"></i>3-6 %</span><span><i style="background:var(--g3)"></i>6-9 %</span><span><i style="background:var(--g4)"></i>9-12 %</span><span><i style="background:var(--g5)"></i>&gt; 12 %</span></div>'
       : catLegend()}
-    ${S.mode === 'superficie' ? `<div class="legend"><b>Firme</b>${['carretera', 'pista', 'sendero', ''].map((k) => sw(surfColor(k), SURF[k])).join('')}</div>` : `<div class="legend"><b>Viento</b>${sw(pal().cara, 'De cara')}${sw(pal().lateral, 'Lateral')}${sw(pal().poco, 'Poco viento')}${sw(pal().favor, 'Favorable')}</div>`}`;
+    ${S.mode === 'superficie' ? `<div class="legend"><b>Franja (igual que el mapa): firme</b>${['carretera', 'pista', 'sendero', ''].map((k) => sw(surfColor(k), SURF[k])).join('')}</div>`
+      : S.mode === 'temp' || S.mode === 'rachas' ? `<div class="legend"><b>Franja (igual que el mapa): ${S.mode === 'temp' ? 'temperatura' : 'rachas'}</b></div>`
+      : `<div class="legend"><b>Franja (igual que el mapa): viento</b>${sw(pal().cara, 'De cara')}${sw(pal().lateral, 'Lateral')}${sw(pal().poco, 'Poco viento')}${sw(pal().favor, 'Favorable')}</div>`}`;
   const pc = document.getElementById('profcolor');
   if (pc) pc.innerHTML = [['subidas', 'Subidas'], ['pendiente', 'Pendiente']].map(([k, l]) => `<button data-profcolor="${k}" class="${S.profColor === k ? 'on' : ''}">${l}</button>`).join('');
+  const pa = document.getElementById('profaxis');
+  if (pa) pa.innerHTML = [['km', 'Km'], ['horas', 'Horas']].map(([k, l]) => `<button data-act="prof-axis" data-v="${k}" class="${S.profAxis === k ? 'on' : ''}">${l}</button>`).join('');
+  renderRangeBar();
   renderZoom();
 }
 /** Lupa: el detalle ampliado de la zona tocada en el perfil. */
@@ -1003,13 +1018,26 @@ function focusAtKeepZoom(d, d0, d1) { S.zoomLock = [d0, d1]; focusAt(d); S.zoomL
  * punto en el perfil y deja añadir un waypoint justo ahí.
  */
 /** Panel de capas del mapa y el punto en el botón cuando hay alguna apagada. */
-const LAYERS = [['mapArrows', 'Flechas de viento'], ['showKm', 'Kilómetros y sentido'], ['showFont', 'Fuentes'], ['mapFood', 'Tomas de comida'], ['mapWps', 'Tus waypoints'], ['mapClimbs', 'Números de las subidas']];
+const LAYERS = [['mapArrows', 'Flechas de viento'], ['showKm', 'Kilómetros y sentido'], ['showFont', 'Fuentes (también en el perfil)'], ['mapFood', 'Tomas de comida'], ['mapWps', 'Tus waypoints'], ['mapClimbs', 'Números de las subidas']];
 function layersUi() {
   const lp = document.getElementById('layerpanel');
-  if (lp) lp.innerHTML = `<b>En el mapa</b>${LAYERS.map(([k, l]) => `<label class="check"><input type="checkbox" data-layer="${k}" ${S[k] ? 'checked' : ''}> ${l}</label>`).join('')}`;
+  if (lp) {
+    const row = ([k, l]) => `<label class="check"><input type="checkbox" data-layer="${k}" ${S[k] ? 'checked' : ''}> ${l}</label>`;
+    lp.innerHTML = `<b>En el mapa</b>
+      ${row(LAYERS[0])}
+      <div class="sub${S.mapArrows ? '' : ' off'}"><label class="row" style="flex-direction:row;align-items:center;gap:.4rem">Una cada <input type="range" id="arrows" min="2" max="10" step="1" value="${S.arrowsKm}" style="flex:1" ${S.mapArrows ? '' : 'disabled'}> <span id="arrowsv">${S.arrowsKm} km</span></label>
+        <label class="check"><input type="checkbox" id="windanim" ${S.windAnim ? 'checked' : ''} ${S.mapArrows ? '' : 'disabled'}> Animar el viento</label></div>
+      ${LAYERS.slice(1).map(row).join('')}
+      <div class="row lpbtns"><button class="btn small" data-act="layers-none">Ver solo el recorrido</button><button class="btn small" data-act="layers-all">Ver todo</button></div>`;
+  }
   const dot = document.querySelector('.layersbtn .dot');
   if (dot) dot.hidden = LAYERS.every(([k]) => S[k]);
-  document.querySelector('[data-act=map-km]')?.classList.toggle('on', S.showKm);
+}
+/** Aplica un cambio de capas: dibuja de nuevo lo que haga falta y sincroniza el panel, la tarjeta de fuentes y el perfil. */
+function layersApplied() {
+  saveLast(); layersUi();
+  if (!S.mapArrows && S.windAnim) { S.windAnim = false; windAnimStop(); }
+  drawMap(); renderProfile(); renderFountains();
 }
 
 function drawKm() {
@@ -1102,7 +1130,7 @@ function renderFountains() {
   if (!el) return;
   const list = S.fountains ? fountains() : [];
   const when = S.fountains ? new Date(S.fountains.at).toLocaleDateString('es-ES') : '';
-  el.innerHTML = `<h3>💧 Fuentes</h3>
+  el.innerHTML = `<div class="card2"><div class="cardhead"><h3>💧 Fuentes${S.fountains ? ` (${list.length})` : ''}</h3><label class="check sw"><input type="checkbox" id="showfont" ${S.showFont ? 'checked' : ''}> En mapa y perfil</label></div>
     ${S.fLoading ? '<p class="hint">Buscando fuentes de agua en OpenStreetMap… (puede tardar unos segundos por cada 30 km)</p>' : ''}
     ${S.fErr ? `<p class="warn">${esc(S.fErr)}</p>` : ''}
     ${S.fountains ? `<p>${list.length ? `<b>${list.length}</b> fuente${list.length > 1 ? 's' : ''}` : 'Ninguna fuente'} a menos de 500 m de la ruta <span class="muted">(datos de OpenStreetMap del ${when})</span>.
@@ -1110,7 +1138,7 @@ function renderFountains() {
       ${list.length ? `<ul class="mini-list fuentes">${list.map((f) => `<li class="tappable"><button class="sv-item" data-act="fuente-go" data-d="${f.d}">
         <b>km ${km(f.d)} · ${esc(f.name || f.kind)}</b><small class="muted">${hm(at(f.d))} · ${f.off < 30 ? 'en la ruta' : `a ${int(f.off)} m de la ruta`}${f.name ? ` · ${f.kind.toLowerCase()}` : ''}${f.unsure ? ' · puede no tener agua siempre' : ''}</small></button></li>`).join('')}</ul>
         <p class="hint">Son las que alguien ha marcado como agua potable en OpenStreetMap: puede faltar alguna o estar cerrada. Si conoces una que no sale, se puede añadir en openstreetmap.org.</p>` : ''}`
-      : (!S.fLoading && !S.fErr ? '<p class="hint">Aún no se han buscado.</p>' : '')}`;
+      : (!S.fLoading && !S.fErr ? '<p class="hint">Aún no se han buscado.</p>' : '')}</div>`;
 }
 
 function renderClimbs() {
@@ -1431,7 +1459,7 @@ function renderRest() {
   else wxHtml = `<label class="check"><input type="checkbox" id="bgprof" ${S.bgProfile ? 'checked' : ''}> Perfil de la ruta de fondo</label>
     <div id="wcharts">${chartsHtml()}</div>
     <details class="fact"><summary><b>Ver la tabla</b></summary><div class="wrap-x"><table class="wx"><thead><tr><th>Hora</th><th>Km</th><th></th><th>Temp.</th><th>Lluvia</th><th>Viento (rachas)</th></tr></thead><tbody>
-    ${S.along.map((w) => { const [ic, lab] = R.weatherLabel(w.code); return `<tr><td><b>${hm(w.eta)}</b></td><td class="k">${km(w.d)}</td><td title="${lab}">${ic}</td>
+    ${S.along.filter((w) => w.wind !== undefined).map((w) => { const [ic, lab] = R.weatherLabel(w.code); return `<tr><td><b>${hm(w.eta)}</b></td><td class="k">${km(w.d)}</td><td title="${lab}">${ic}</td>
       <td>${int(w.temp)}°</td><td>${int(w.rainProb ?? 0)} %${w.rain >= 0.1 ? ` <small class="muted">${nf1.format(w.rain)} mm</small>` : ''}</td>
       <td><span class="pill ${w.rel.kind}">${KIND[w.rel.kind]}</span> ${int(w.wind)} <small class="muted">(${int(w.gust)}) ${compass(w.windFrom)}</small></td></tr>`; }).join('')}
     </tbody></table></div></details>`;
@@ -1636,14 +1664,14 @@ document.addEventListener('click', async (e) => {
   else if (act === 'surf-reload') fetchSurface(true);
   else if (act === 'bar-export') { S.view = 'completa'; S.open.export = true; update(); document.getElementById('sec-export')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   else if (act === 'cb') { S.cb = !S.cb; try { localStorage.setItem('ruta-daltonismo', S.cb ? '1' : '0'); } catch { /* sin almacenamiento */ } render(); }
-  else if (act === 'prof-axis') { S.profAxis = S.profAxis === 'km' ? 'horas' : 'km'; b.textContent = S.profAxis === 'km' ? 'Ver por horas' : 'Ver por km'; saveLast(); renderProfile(); }
+  else if (act === 'prof-axis') { S.profAxis = b.dataset.v; saveLast(); renderProfile(); }
   else if (act === 'prof-full') toggleProfFull();
   else if (act === 'map-full') { e.preventDefault(); document.getElementById('mapwrap').classList.toggle('full'); document.body.classList.toggle('noscroll'); setTimeout(() => map.invalidateSize(), 50); }
-  else if (act === 'map-km') { e.preventDefault(); S.showKm = !S.showKm; b.classList.toggle('on', S.showKm); saveLast(); drawKm(); layersUi(); if (S.showKm) toast('Toca un kilómetro para verlo en el perfil o poner un waypoint'); }
   else if (act === 'wp-here') { map?.closePopup(); wpDialog(+b.dataset.d); }
-  else if (act === 'map-font') { e.preventDefault(); S.showFont = !S.showFont; b.classList.toggle('on', S.showFont); const c = document.getElementById('showfont'); if (c) c.checked = S.showFont; saveLast(); drawMap(); renderProfile(); }
   else if (act === 'map-me') { e.preventDefault(); map.locate({ enableHighAccuracy: true, timeout: 10000 }); }
   else if (act === 'layers') { e.preventDefault(); const lp = document.getElementById('layerpanel'); if (lp) { lp.hidden = !lp.hidden; layersUi(); } }
+  else if (act === 'layers-none') { for (const [k] of LAYERS) S[k] = false; layersApplied(); }
+  else if (act === 'layers-all') { for (const [k] of LAYERS) S[k] = true; layersApplied(); }
   else if (act === 'zoom-w') { S.zoomW = +b.dataset.w; saveLast(); renderProfile(); }
   else if (act === 'zoom-pan') { const w = (S.zoomW || 5) * 1000; focusAt(Math.max(0, Math.min(S.track.distance, (S.cursorD ?? 0) + +b.dataset.n * w * 0.8))); }
   else if (act === 'zoom-close') { S.zoomOn = false; saveLast(); renderProfile(); }
@@ -1746,19 +1774,15 @@ document.addEventListener('change', (e) => {
   }
   else if (t.id === 'feedmap') { S.feedOnMap = t.checked; saveLast(); renderProfile(); }
   else if (t.dataset.exp) S.exp[t.dataset.exp] = t.checked;
-  else if (t.dataset.layer) {
-    const k = t.dataset.layer; S[k] = t.checked; saveLast(); layersUi();
-    if (k === 'mapArrows' && !t.checked && S.windAnim) { S.windAnim = false; windAnimStop(); const wa = document.getElementById('windanim'); if (wa) wa.checked = false; }
-    drawMap(); if (k === 'showFont') { renderProfile(); const c = document.getElementById('showfont'); if (c) c.checked = S.showFont; }
-  }
-  else if (t.id === 'showfont') { S.showFont = t.checked; layersUi(); document.querySelector('[data-act=map-font]')?.classList.toggle('on', S.showFont); saveLast(); drawMap(); renderProfile(); }
-  else if (t.id === 'windanim') { S.windAnim = t.checked; if (t.checked && !S.mapArrows) { S.mapArrows = true; layersUi(); drawArrows(); } saveLast(); windAnimToggle(); }
+  else if (t.dataset.layer) { S[t.dataset.layer] = t.checked; layersApplied(); }
+  else if (t.id === 'showfont') { S.showFont = t.checked; layersApplied(); }
+  else if (t.id === 'windanim') { S.windAnim = t.checked; saveLast(); windAnimToggle(); }
   else if (t.id === 'bgprof') { S.bgProfile = t.checked; saveLast(); renderCharts(); }
   else if (t.dataset.chart !== undefined) { S.charts[+t.dataset.chart] = t.value; saveLast(); renderCharts(); }
   else if (t.id === 'chart-add' && t.value) { S.charts.push(t.value); saveLast(); renderCharts(); }
 });
 document.addEventListener('input', (e) => {
-  if (e.target.id === 'arrows') { S.arrowsKm = +e.target.value; document.getElementById('arrowsv').textContent = `${S.arrowsKm} km`; drawMap(); }
+  if (e.target.id === 'arrows') { S.arrowsKm = +e.target.value; document.getElementById('arrowsv').textContent = `${S.arrowsKm} km`; drawArrows(); saveLast(); } // sin rehacer el panel: así el dedo no pierde el deslizador
 });
 document.addEventListener('pointerdown', (e) => {
   const hd = e.target.closest('[data-handle]');
