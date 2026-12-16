@@ -200,6 +200,7 @@ async function overpass(query, timeoutMs = 75000) {
 
 /** Fuentes de agua de OpenStreetMap a menos de 500 m (se guardan por ruta; «Buscar las más recientes» las vuelve a pedir). */
 const K_FONT = 'ruta-osm2'; // fuentes y, en la misma consulta, collados, picos y pueblos para nombrar los puertos
+store.del('ruta-fuentes'); // la caché anterior (solo fuentes) ya no se usa
 async function fetchFountains(force = false) {
   if (S.fLoading || !S.full) return;
   const cache = store.get(K_FONT, {});
@@ -208,12 +209,13 @@ async function fetchFountains(force = false) {
   const { json, error } = await overpass(R.fountainsQuery(S.full.points));
   S.fLoading = false;
   if (!json) { S.fErr = `No se han podido buscar las fuentes en OpenStreetMap. ${error}.`; return renderFountains(); }
-  const elements = (json.elements || []).map((e) => ({ type: 'node', id: e.id, lat: e.lat, lon: e.lon, tags: e.tags }));
+  // solo se guarda lo que sirve (agua a ≤ 600 m y nombres a ≤ 1,2 km del track, con las etiquetas justas): así no se llena el móvil
+  const elements = R.trimOsm(json.elements || [], S.full.points);
   S.fountains = { at: Date.now(), elements };
   const all = { ...cache, [S.id]: S.fountains };
   const keys = Object.keys(all);
-  while (keys.length > 15) delete all[keys.shift()];
-  store.set(K_FONT, all);
+  while (keys.length > 10) delete all[keys.shift()];
+  while (keys.length && !store.set(K_FONT, all)) delete all[keys.shift()];
   update();
 }
 /** Firme de la ruta (carretera, pista, sendero) desde OpenStreetMap, por trozos de ~30 km; se guarda por ruta y sentido. */

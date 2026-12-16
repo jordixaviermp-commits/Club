@@ -399,3 +399,17 @@ test('nombre de puerto para el Garmin y clave de la cima igual en los dos sentid
   assert.equal(R.manualName(saved, back.points, cb), 'Mi puerto');
   assert.equal(R.manualName(saved, t.points, R.findClimbs(t.points)[0].gain < 300 ? R.findClimbs(t.points)[0] : { end: 0 }), null);
 });
+
+test('caché de OpenStreetMap: solo agua cercana y nombres cercanos, con las etiquetas justas', () => {
+  const t = perfil(10, () => 300), lon = (km) => 0.19 + (km * 1000) / 82900;
+  const els = [
+    { type: 'node', id: 1, lat: 41.9, lon: lon(2), tags: { amenity: 'drinking_water', note: 'larga nota', wheelchair: 'yes' } },
+    { type: 'node', id: 2, lat: 41.95, lon: lon(5), tags: { natural: 'peak', name: 'Lejos', ele: '900' } }, // ~5,5 km
+    { type: 'node', id: 3, lat: 41.905, lon: lon(5), tags: { place: 'village', name: 'Cerca', population: '100', wikidata: 'Q1' } },
+    { type: 'node', id: 4, lat: 41.9, lon: lon(6), tags: { natural: 'tree' } },
+  ];
+  const r = R.trimOsm(els, t.points);
+  assert.deepEqual(r.map((e) => e.id), [1, 3]);
+  assert.deepEqual(r[0].tags, { amenity: 'drinking_water' });
+  assert.deepEqual(r[1].tags, { name: 'Cerca', place: 'village' });
+});

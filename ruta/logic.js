@@ -289,7 +289,8 @@ export function fountainsQuery(points, { chunk = 40000 } = {}) {
   const tags = ['["amenity"="drinking_water"]["access"!="private"]', '["amenity"="fountain"]["drinking_water"="yes"]',
     '["man_made"="water_tap"]["drinking_water"!="no"]', '["natural"="spring"]["drinking_water"="yes"]', '["amenity"="water_point"]',
     // y, en la misma consulta, lo que da nombre a los puertos: collados, picos y pueblos
-    '["mountain_pass"="yes"]["name"]', '["natural"="saddle"]["name"]', '["natural"="peak"]["name"]', '["place"~"^(village|hamlet|town)$"]["name"]'];
+    '["mountain_pass"="yes"]["name"]', '["natural"="saddle"]["name"]', '["natural"="peak"]["name"]',
+    '["place"="village"]["name"]', '["place"="hamlet"]["name"]', '["place"="town"]["name"]'];
   return `[out:json][timeout:60];(\n${boxes.flatMap((b) => tags.map((t) => `node${t}(${b});`)).join('\n')}\n);out body;`;
 }
 /** ¿Es un punto de agua potable? (la consulta también trae collados, picos y pueblos para los nombres de los puertos) */
@@ -645,4 +646,21 @@ export function manualName(saved, points, c, tol = 250) {
     if (d <= tol && d < bd) { bd = d; best = v; }
   }
   return best;
+}
+
+/** Lo que vale la pena guardar de la respuesta: agua a ≤ 600 m y nodos con nombre a ≤ 1,2 km del track, con las etiquetas justas. */
+export function trimOsm(elements, points) {
+  const keep = ['name', 'name:es', 'ele', 'natural', 'mountain_pass', 'place', 'amenity', 'drinking_water', 'man_made', 'access', 'seasonal', 'disused', 'name:ca'];
+  const out = [];
+  for (const e of elements || []) {
+    if (e.type !== 'node' || !e.tags) continue;
+    const water = isWater(e.tags), named = !!osmName(e.tags);
+    if (!water && !named) continue;
+    const p = pointAt(points, nearestD(points, e.lat, e.lon));
+    if (haversine(p.lat, p.lon, e.lat, e.lon) > (water ? 600 : 1200)) continue;
+    const tags = {};
+    for (const k of keep) if (e.tags[k] !== undefined) tags[k] = e.tags[k];
+    out.push({ type: 'node', id: e.id, lat: e.lat, lon: e.lon, tags });
+  }
+  return out;
 }
