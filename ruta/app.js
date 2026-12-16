@@ -141,6 +141,8 @@ async function fetchWeather() {
   }
   S.wxLoading = false;
   retime(); update();
+  // si mientras cargaba se cambió el día, la hora o el tramo, esta previsión ya no vale: se pide la que toca
+  if (!S.wxErr && key !== wxKeyNow()) fetchWeather();
 }
 
 /** Altitud del modelo del terreno para el track (Open-Meteo, de 100 en 100 puntos). */
