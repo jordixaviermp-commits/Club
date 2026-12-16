@@ -414,3 +414,170 @@ export function surfaceShare(segs, total) {
   for (const k of Object.keys(r)) r[k] = total ? r[k] / total : 0;
   return r;
 }
+
+// ---------- Avituallamiento: despensa de alimentos y plan por toma ----------
+/**
+ * Alimentos por defecto (valores orientativos, cada uno los cambia por los de su marca).
+ * kind: gel, solido, bebida (bidón), sales, cafeina. hc g, na mg, caf mg, ml. abbr: nombre corto (≤ 6) para el Garmin.
+ */
+export const FOODS_DEFAULT = [
+  { id: 'gel', name: 'Gel', abbr: 'Gel', icon: '⚡', kind: 'gel', hc: 25, na: 50, caf: 0, ml: 0 },
+  { id: 'gelcaf', name: 'Gel con cafeína', abbr: 'GelCaf', icon: '☕', kind: 'gel', hc: 25, na: 50, caf: 75, ml: 0 },
+  { id: 'gomi', name: 'Gominolas (bolsita)', abbr: 'Gomi', icon: '🍬', kind: 'gel', hc: 30, na: 20, caf: 0, ml: 0 },
+  { id: 'barrita', name: 'Barrita energética', abbr: 'Barr', icon: '🍫', kind: 'solido', hc: 40, na: 60, caf: 0, ml: 0 },
+  { id: 'barsal', name: 'Barrita salada', abbr: 'BarSal', icon: '🥨', kind: 'solido', hc: 25, na: 250, caf: 0, ml: 0 },
+  { id: 'platano', name: 'Plátano', abbr: 'Platan', icon: '🍌', kind: 'solido', hc: 25, na: 0, caf: 0, ml: 0 },
+  { id: 'datil', name: 'Dátiles (2)', abbr: 'Datil', icon: '🌴', kind: 'solido', hc: 32, na: 0, caf: 0, ml: 0 },
+  { id: 'orejon', name: 'Orejones (5)', abbr: 'Orejon', icon: '🍑', kind: 'solido', hc: 20, na: 0, caf: 0, ml: 0 },
+  { id: 'casero', name: 'Bocadillo o pastel de arroz', abbr: 'Bocata', icon: '🥪', kind: 'solido', hc: 40, na: 300, caf: 0, ml: 0 },
+  { id: 'fsecos', name: 'Frutos secos (puñado)', abbr: 'FSecos', icon: '🥜', kind: 'solido', hc: 6, na: 0, caf: 0, ml: 0 },
+  { id: 'sales', name: 'Pastilla de sales', abbr: 'Sales', icon: '🧂', kind: 'sales', hc: 0, na: 250, caf: 0, ml: 0 },
+  { id: 'cafe', name: 'Pastilla de cafeína', abbr: 'Cafe', icon: '💊', kind: 'cafeina', hc: 0, na: 0, caf: 100, ml: 0 },
+  { id: 'agua', name: 'Agua', abbr: 'Agua', icon: '💧', kind: 'bebida', hc: 0, na: 0, caf: 0, ml: 500 },
+  { id: 'isot', name: 'Bebida isotónica', abbr: 'Isot', icon: '🥤', kind: 'bebida', hc: 30, na: 300, caf: 0, ml: 500 },
+  { id: 'bebener', name: 'Bebida energética', abbr: 'BebEn', icon: '🧃', kind: 'bebida', hc: 60, na: 400, caf: 0, ml: 500 },
+];
+
+/** Lo que se bebe por hora (ml) según la temperatura media: orientativo, cada uno puede poner el suyo. */
+export const drinkPerHour = (tempC) => (tempC === null || tempC === undefined ? 500 : tempC <= 15 ? 400 : tempC <= 25 ? 600 : 800);
+
+/**
+ * Bebida a lo largo de la salida: se bebe a `mlh` ml/h; los bidones (cada uno con su contenido, por ml)
+ * se vacían uno tras otro y en cada relleno (ms) se llenan todos con `refill` (un alimento de tipo bebida).
+ * Devuelve { hcAt(ms) (g de HC bebidos hasta ms), naAt(ms), runOut (ms en que se acaba el líquido o null),
+ *   carried (ml que caben), need (ml para toda la salida) }.
+ */
+export function drinkPlan(total, { mlh = 500, bottles = [], refills = [], refill = null } = {}) {
+  const rate = mlh / 3600000; // ml por ms
+  const legs = [];
+  let ms = 0, runOut = null;
+  const fill = () => bottles.map((b) => ({ ...b }));
+  let stock = fill();
+  const stops = [...refills].filter((r) => r > 0 && r < total).sort((a, b) => a - b);
+  let next = 0;
+  while (ms < total) {
+    const stop = next < stops.length ? stops[next] : total;
+    let left = stop;
+    for (const b of stock) {
+      if (ms >= left) break;
+      const dur = Math.min(left - ms, b.ml / rate);
+      if (dur > 0) { legs.push({ ms0: ms, ms1: ms + dur, hc: b.ml ? (b.hc / b.ml) * rate : 0, na: b.ml ? (b.na / b.ml) * rate : 0 }); b.ml -= dur * rate; ms += dur; }
+    }
+    if (ms < left && runOut === null) runOut = ms;
+    ms = left;
+    if (next < stops.length) { stock = (refill ? bottles.map((b) => ({ ...b, hc: refill.hc * (b.ml0 / (refill.ml || 500)), na: refill.na * (b.ml0 / (refill.ml || 500)), ml: b.ml0 })) : fill()); next++; }
+  }
+  const sum = (key, t) => legs.reduce((a, l) => a + l[key] * Math.max(0, Math.min(t, l.ms1) - l.ms0), 0);
+  return { hcAt: (t) => sum('hc', t), naAt: (t) => sum('na', t), runOut, carried: bottles.reduce((a, b) => a + b.ml0, 0), need: mlh * total / 3600000, legs };
+}
+/** Bidones a partir de cuántos, de cuántos ml y con qué alimento de tipo bebida. */
+export const makeBottles = (n, ml, food) => Array.from({ length: n }, () => ({ ml, ml0: ml, hc: (food?.hc || 0) * (ml / (food?.ml || 500)), na: (food?.na || 0) * (ml / (food?.ml || 500)) }));
+
+/**
+ * Plan de comida por toma. Las horas salen de feedingPlan (modo inteligente o cada `everyMin`); en cada toma
+ * se eligen 1 o 2 alimentos de la despensa para llegar a lo que toca hasta la siguiente toma (g/h × tiempo,
+ * menos lo que aportan los bidones), arrastrando lo que falte o sobre a la siguiente. Reglas:
+ * sólidos solo en los primeros 2/3 y en llano (ni en rampa > 5 % ni bajando > 3 %); geles en subidas y al final;
+ * cafeína desde la mitad y hasta `cafMax` mg; se evita repetir el mismo alimento en dos tomas seguidas;
+ * sales (si están en la despensa) cada 60 min con calor (≥ 22 °C) o cada 90 si no, junto a la toma más cercana.
+ * `foods`: alimentos activos (no bebidas); `stock`: { id: unidades } si solo vale lo que se lleva (si no, sin límite).
+ * Devuelve [{ ms, d, moved, items: [{ id, n }] }].
+ */
+export function fuelPlan(points, t, { gph = 90, everyMin = 30, smart = true, foods = [], stock = null, drink = null, cafMax = 200, tempC = null } = {}) {
+  const total = t[t.length - 1];
+  const times = feedingPlan(points, t, { gph, everyMin, smart });
+  const at = (ms) => distAtTime(points, t, ms);
+  const left = stock ? { ...stock } : null;
+  const eat = foods.filter((f) => f.kind === 'gel' || f.kind === 'solido');
+  const caffeine = foods.filter((f) => f.kind === 'cafeina');
+  let eaten = 0, caf = 0, prev = new Set();
+  const used = {};
+  const out = [];
+  times.forEach((tm, i) => {
+    const nextMs = i + 1 < times.length ? times[i + 1].ms : total;
+    const want = (gph * nextMs) / 3600000 - (drink ? drink.hcAt(nextMs) : 0) - eaten; // lo que falta hasta la siguiente toma
+    const g = gradeAt(points, tm.d, 300), phase = tm.ms / total;
+    const solidOk = phase < 2 / 3 && g <= 0.05 && g >= -0.03;
+    const preferGel = g > 0.04 || phase >= 2 / 3;
+    const items = [];
+    let need = want;
+    const avail = (f) => (!left || (left[f.id] || 0) > 0) && f.hc > 0 && (f.kind !== 'solido' || solidOk) && (!f.caf || (phase >= 0.5 && caf + f.caf <= cafMax));
+    for (let k = 0; k < 2 && need > 8; k++) {
+      const cands = eat.filter((f) => avail(f) && !items.some((x) => x.id === f.id));
+      if (!cands.length) break;
+      const score = (f) => {
+        let s = Math.abs(need - f.hc);
+        if (f.hc > need + 15) s += 20;                       // pasarse mucho
+        if (preferGel && f.kind === 'solido') s += 25;       // en subida o al final, mejor gel
+        if (!preferGel && f.kind === 'gel' && phase < 1 / 3 && solidOk) s += 12; // al principio y en llano, mejor sólido
+        if (prev.has(f.id)) s += 18;                         // variar: no repetir la toma anterior
+        s += 4 * (used[f.id] || 0);                          // ni tirar siempre del mismo
+        if (f.caf) s += phase < 0.75 ? 6 : -4;               // la cafeína, mejor hacia el final
+        return s;
+      };
+      const f = cands.sort((a, b) => score(a) - score(b) || a.id.localeCompare(b.id))[0];
+      items.push({ id: f.id, n: 1 });
+      used[f.id] = (used[f.id] || 0) + 1;
+      need -= f.hc; eaten += f.hc; caf += f.caf || 0;
+      if (left) left[f.id] = (left[f.id] || 0) - 1;
+    }
+    prev = new Set(items.map((x) => x.id));
+    out.push({ ms: tm.ms, d: tm.d, moved: tm.moved, items });
+  });
+  // sales: cada 60 min con calor, cada 90 si no; a la toma más cercana
+  const salt = foods.find((f) => f.kind === 'sales');
+  if (salt && out.length && total > 90 * 60000) {
+    const every = (tempC !== null && tempC >= 22 ? 60 : 90) * 60000;
+    for (let ms = every; ms < total - 15 * 60000; ms += every) {
+      if (left && (left[salt.id] || 0) <= 0) break;
+      const tk = out.reduce((b, x) => (Math.abs(x.ms - ms) < Math.abs(b.ms - ms) ? x : b), out[0]);
+      const it = tk.items.find((x) => x.id === salt.id);
+      if (it) it.n++; else tk.items.push({ id: salt.id, n: 1 });
+      if (left) left[salt.id]--;
+    }
+  }
+  // pastilla de cafeína: si no se ha llegado a la cafeína prevista con geles, una a 2/3 de la salida
+  const pill = caffeine[0];
+  if (pill && caf + pill.caf <= cafMax && out.length && total > 120 * 60000 && (!left || (left[pill.id] || 0) > 0)) {
+    const tk = out.reduce((b, x) => (Math.abs(x.ms - total * 2 / 3) < Math.abs(b.ms - total * 2 / 3) ? x : b), out[0]);
+    tk.items.push({ id: pill.id, n: 1 });
+  }
+  return out;
+}
+
+/**
+ * Totales del plan: HC (comida + bebida), sodio, cafeína y, por cada hora, HC frente al objetivo.
+ * `byId`: alimentos por id (o la copia guardada en cada toma). Devuelve { hc, na, caf, hours: [{ h, hc, target }], low: [horas] }.
+ */
+export function fuelTotals(tomas, byId, total, { gph = 90, drink = null } = {}) {
+  let hc = 0, na = 0, caf = 0;
+  const H = Math.max(1, Math.ceil(total / 3600000)), hours = Array.from({ length: H }, (_, h) => ({ h, hc: 0, target: gph * Math.min(1, (total - h * 3600000) / 3600000) }));
+  for (const tk of tomas) for (const it of tk.items) {
+    const f = it.food || byId[it.id];
+    if (!f) continue;
+    hc += f.hc * it.n; na += (f.na || 0) * it.n; caf += (f.caf || 0) * it.n;
+    hours[Math.min(H - 1, Math.floor(tk.ms / 3600000))].hc += f.hc * it.n;
+  }
+  if (drink) {
+    hc += drink.hcAt(total); na += drink.naAt(total);
+    hours.forEach((x) => { x.hc += drink.hcAt(Math.min(total, (x.h + 1) * 3600000)) - drink.hcAt(x.h * 3600000); });
+  }
+  const low = hours.filter((x) => x.target > 20 && x.hc < 0.8 * x.target && x.h > 0).map((x) => x.h);
+  return { hc, na, caf, hours, low };
+}
+
+/** Aviso de una toma para el Garmin: abreviaturas sin emojis y los gramos («Gel+Barr 65g»), como mucho 15 caracteres. */
+export function fuelLabel(items, byId) {
+  const fs = items.map((it) => ({ f: it.food || byId[it.id], n: it.n })).filter((x) => x.f);
+  if (!fs.length) return 'Comer';
+  const g = Math.round(fs.reduce((a, x) => a + x.f.hc * x.n, 0));
+  const main = fs.filter((x) => x.f.hc > 0);
+  const names = (main.length ? main : fs).map((x) => (x.n > 1 ? `${x.n}${x.f.abbr}` : x.f.abbr));
+  const tail = g ? ` ${g}g` : '';
+  // si no cabe, se quitan alimentos del final y se dice cuántos más hay («Barr+Gel+1 97g»)
+  let keep = names.length, s = names.join('+');
+  while ((s + tail).length > 15 && keep > 1) { keep--; s = `${names.slice(0, keep).join('+')}+${names.length - keep}`; }
+  if ((s + tail).length > 15) s = s.slice(0, 15 - tail.length);
+  // el Garmin no enseña emojis: fuera; las tildes se quitan (á → a) en vez de perder la letra
+  return (s + tail).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, '').replace(/\s+/g, ' ').trim().slice(0, 15);
+}

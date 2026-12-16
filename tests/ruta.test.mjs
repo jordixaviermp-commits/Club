@@ -306,3 +306,56 @@ test('fuentes: una ruta larga se consulta por varios rectángulos, no por uno en
   const q = R.fountainsQuery(t.points);
   assert.equal((q.match(/node\["amenity"="drinking_water"\]/g) || []).length, 3); // 100 km en trozos de 40 km
 });
+
+test('avituallamiento: plan por toma con alimentos variados, sin sólidos en subida y cuadrando el total', () => {
+  // 5 h aprox.: 40 km llanos, 10 km de subida al 6 %, 90 km llanos
+  const t = R.buildTrack(perfil(140, (k) => (k < 40 ? 100 : k < 50 ? 100 + (k - 40) * 60 : 700)).points);
+  const tl = R.timeline(t.points, { flatKmh: 28 });
+  const foods = R.FOODS_DEFAULT.filter((f) => ['gel', 'gelcaf', 'barrita', 'platano', 'gomi', 'sales'].includes(f.id));
+  const byId = Object.fromEntries(R.FOODS_DEFAULT.map((f) => [f.id, f]));
+  const bottles = R.makeBottles(2, 500, byId.isot);
+  const drink = R.drinkPlan(tl.total, { mlh: 500, bottles, refills: [tl.total / 2], refill: byId.isot });
+  const plan = R.fuelPlan(t.points, tl.t, { gph: 80, everyMin: 30, foods, drink, tempC: 25 });
+  assert.ok(plan.length >= 8);
+  const tot = R.fuelTotals(plan, byId, tl.total, { gph: 80, drink });
+  const target = 80 * tl.total / 3600000;
+  assert.ok(Math.abs(tot.hc - target) / target < 0.12, `HC ${Math.round(tot.hc)} de ${Math.round(target)}`);
+  // variado: al menos 3 alimentos distintos
+  assert.ok(new Set(plan.flatMap((x) => x.items.map((i) => i.id))).size >= 3);
+  // nada sólido en la subida (km 40-50)
+  for (const tk of plan) if (tk.d > 40500 && tk.d < 49500) assert.ok(tk.items.every((i) => byId[i.id].kind !== 'solido'), `sólido en subida km ${tk.d / 1000}`);
+  // cafeína solo a partir de la mitad
+  for (const tk of plan) if (tk.items.some((i) => byId[i.id].caf)) assert.ok(tk.ms >= tl.total / 2);
+  // sales con calor: cada hora más o menos
+  const salts = plan.reduce((a, x) => a + (x.items.find((i) => i.id === 'sales')?.n || 0), 0);
+  assert.ok(salts >= Math.floor(tl.total / 3600000) - 1, `sales ${salts}`);
+});
+
+test('avituallamiento: con unidades contadas no se gasta más de lo que se lleva', () => {
+  const t = R.buildTrack(perfil(120, () => 100).points);
+  const tl = R.timeline(t.points, { flatKmh: 28 });
+  const foods = R.FOODS_DEFAULT.filter((f) => ['gel', 'barrita'].includes(f.id));
+  const plan = R.fuelPlan(t.points, tl.t, { gph: 90, foods, stock: { gel: 3, barrita: 2 } });
+  const used = (id) => plan.reduce((a, x) => a + (x.items.find((i) => i.id === id)?.n || 0), 0);
+  assert.ok(used('gel') <= 3 && used('barrita') <= 2);
+});
+
+test('bebida: cuándo se acaba el agua y cuánto aporta un bidón con hidratos', () => {
+  const H = 3600000, isot = R.FOODS_DEFAULT.find((f) => f.id === 'isot');
+  const d = R.drinkPlan(4 * H, { mlh: 600, bottles: R.makeBottles(2, 600, isot) }); // 1200 ml a 600 ml/h: 2 h
+  assert.ok(Math.abs(d.runOut - 2 * H) < 1000, `${d.runOut / H} h`);
+  assert.ok(Math.abs(d.hcAt(4 * H) - 2 * 36) < 0.5); // 600 ml de isotónica = 36 g, dos bidones
+  const r = R.drinkPlan(4 * H, { mlh: 600, bottles: R.makeBottles(2, 600, isot), refills: [2 * H], refill: R.FOODS_DEFAULT.find((f) => f.id === 'agua') });
+  assert.equal(r.runOut, null);
+  assert.ok(Math.abs(r.hcAt(4 * H) - 72) < 0.5); // tras rellenar con agua ya no suma hidratos
+});
+
+test('aviso de la toma para Garmin: sin emojis, corto y con los gramos', () => {
+  const byId = Object.fromEntries(R.FOODS_DEFAULT.map((f) => [f.id, f]));
+  assert.equal(R.fuelLabel([{ id: 'gel', n: 1 }, { id: 'barrita', n: 1 }], byId), 'Gel+Barr 65g');
+  assert.equal(R.fuelLabel([{ id: 'gel', n: 2 }], byId), '2Gel 50g');
+  const long = R.fuelLabel([{ id: 'gelcaf', n: 1 }, { id: 'casero', n: 1 }, { id: 'sales', n: 1 }], byId);
+  assert.ok(long.length <= 15 && /65g$/.test(long), long);
+  assert.equal(R.fuelLabel([{ id: 'barrita', n: 1 }, { id: 'gel', n: 1 }, { id: 'datil', n: 1 }], byId), 'Barr+Gel+1 97g');
+  assert.equal(R.fuelLabel([{ id: 'x', n: 1, food: { abbr: 'Mío🍕', hc: 10 } }], byId), 'Mio 10g');
+});

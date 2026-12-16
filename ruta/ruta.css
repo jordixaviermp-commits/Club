@@ -197,3 +197,30 @@ body.has-bar { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .kmmark { min-width: 26px; height: 20px; padding: 0 4px; border-radius: 10px; background: #fff; color: #111; border: 2px solid #1d3a4c;
   font: 800 11px/16px system-ui, sans-serif; text-align: center; box-shadow: 0 1px 3px rgb(0 0 0 / .35); cursor: pointer; }
 .kmdir { width: 16px; height: 16px; font-size: 11px; line-height: 16px; text-align: center; color: #1d3a4c; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; }
+/* Avituallamiento: despensa, plan por toma, totales y lista */
+.pantry { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .45rem; margin: .4rem 0 .6rem; }
+.pantry .food { display: flex; gap: .5rem; align-items: center; text-align: left; font: inherit; color: var(--text); background: var(--card); border: 1.5px solid var(--line); border-radius: 12px; padding: .45rem .55rem; cursor: pointer; opacity: .55; }
+.pantry .food.on { opacity: 1; border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.pantry .food b { display: block; font-size: .85rem; line-height: 1.15; }
+.pantry .food small { color: var(--muted); font-size: .75rem; }
+.fi { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 1.2rem; background: var(--accent-2); }
+.fuelsum { background: var(--card); border-radius: 14px; padding: .7rem .8rem; margin: .8rem 0; box-shadow: var(--rs-shadow, 0 2px 8px rgb(0 0 0 / .08)); }
+.fuelsum .hcbar { height: 12px; border-radius: 6px; background: var(--line); overflow: hidden; }
+.fuelsum .hcbar i { display: block; height: 100%; background: #16a34a; border-radius: 6px; }
+.fuelsum .hcbar i.lo { background: #e6b300; } .fuelsum .hcbar i.hi { background: #f08c2a; }
+.fuelsum p { margin: .45rem 0; }
+.tomas .tomarow { flex-direction: row; align-items: center; gap: .6rem; }
+.tomarow .ti { flex: none; min-width: 44px; font-size: 1.25rem; letter-spacing: -.1em; }
+.tomarow .tt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tomarow .tt small { font-size: .8rem; }
+.tomarow .tg { flex: none; font-variant-numeric: tabular-nums; }
+.cnum.toma { width: auto !important; min-width: 26px; height: 26px; padding: 0 4px; border-radius: 13px; background: #fff4c2; border: 2px solid #e6b300; font-size: 14px; }
+.profile .ptoma { cursor: pointer; }
+.packlist { list-style: none; padding: 0; margin: .3rem 0 .6rem; display: grid; gap: .3rem; }
+.packlist li { display: flex; gap: .5rem; align-items: center; background: var(--card); border-radius: 10px; padding: .4rem .6rem; }
+.packlist li span { font-size: 1.15rem; }
+.dlg.sheet { max-height: 85vh; overflow-y: auto; }
+.pantry-ed .pe { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; padding: .55rem 0; border-bottom: 1px solid var(--line); }
+.pantry-ed .pe b { flex: 1 1 60%; }
+.pantry-ed .pe label { flex: 1 1 26%; display: flex; flex-direction: column; font-size: .72rem; gap: .15rem; }
+.pantry-ed .pe label input { width: 100%; min-width: 0; }

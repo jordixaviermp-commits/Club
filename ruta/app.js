@@ -61,7 +61,7 @@ const S = {
   wx: null, wxKey: '', wxErr: '', wxLoading: false,
   view: 'completa', mode: 'viento', arrowsKm: 4, wps: [], addingWp: false,
   feeding: false, gph: 90, every: 30, feedOnMap: true, feedMode: 'smart', custom: null,
-  carry: { bid: { n: 2, g: 0 }, gel: { n: 0, g: 25 }, bar: { n: 0, g: 30 } },
+  fuel: null, // avituallamiento de la ruta: bidones, rellenos, lo que se lleva y las tomas (null = por defecto)
   exp: { wps: true, climbs: false, tomas: false, times: false, fuentes: true }, cursorD: null,
   charts: ['viento', 'temp', 'lluvia', 'humedad', 'uv'], bgProfile: true, tCursor: null,
   profAxis: 'km', showFont: true, showKm: false, windAnim: false, open: {}, cb: (() => { try { return localStorage.getItem('ruta-daltonismo') === '1'; } catch { return false; } })(),
@@ -72,7 +72,7 @@ let map = null, mapLayer = null, arrowLayer = null, kmLayer = null, cursorMarker
 function saveLast() {
   if (!S.id) return;
   store.set(K_LAST, { id: S.id, start: S.start, pace: S.pace, eleSrc: S.eleSrc, stage: S.stage, range: S.range, climbView: S.climbView, profColor: S.profColor, reversed: S.reversed, wps: S.wps,
-    gph: S.gph, every: S.every, feeding: S.feeding, view: S.view, mode: S.mode, charts: S.charts, bgProfile: S.bgProfile, profAxis: S.profAxis, showFont: S.showFont, showKm: S.showKm, windAnim: S.windAnim, open: S.open, feedMode: S.feedMode, custom: S.custom, carry: S.carry });
+    gph: S.gph, every: S.every, feeding: S.feeding, view: S.view, mode: S.mode, charts: S.charts, bgProfile: S.bgProfile, profAxis: S.profAxis, showFont: S.showFont, showKm: S.showKm, windAnim: S.windAnim, open: S.open, feedMode: S.feedMode, fuel: S.fuel });
 }
 function saveRecent(id, name, pts, dem = null) {
   let list = store.get(K_REC, []).filter((r) => r.id !== id);
@@ -375,9 +375,10 @@ async function readFile(file) {
 function openRoute(name, points, settings = null) {
   const pts = Array.isArray(points[0]) ? points : R.decimate(points, 4000);
   const id = settings?.id || `r${Date.now().toString(36)}`;
-  Object.assign(S, { id, name, raw: pts, dem: settings?.dem || null, eleSrc: 'file', demErr: '', fountains: null, fErr: '', surf: null, sErr: '', sProg: '', reversed: false, range: null, stage: 'setup', wps: [], feeding: false, custom: null, wx: null, wxKey: '', wxErr: '', cursorD: null, tCursor: null });
+  Object.assign(S, { id, name, raw: pts, dem: settings?.dem || null, eleSrc: 'file', demErr: '', fountains: null, fErr: '', surf: null, sErr: '', sProg: '', reversed: false, range: null, stage: 'setup', wps: [], feeding: false, custom: null, fuel: null, wx: null, wxKey: '', wxErr: '', cursorD: null, tCursor: null });
   if (settings) {
-    for (const k of ['start', 'pace', 'eleSrc', 'stage', 'range', 'climbView', 'profColor', 'reversed', 'wps', 'gph', 'every', 'feeding', 'view', 'mode', 'charts', 'bgProfile', 'profAxis', 'showFont', 'showKm', 'windAnim', 'open', 'feedMode', 'custom', 'carry']) if (settings[k] !== undefined) S[k] = settings[k];
+    for (const k of ['start', 'pace', 'eleSrc', 'stage', 'range', 'climbView', 'profColor', 'reversed', 'wps', 'gph', 'every', 'feeding', 'view', 'mode', 'charts', 'bgProfile', 'profAxis', 'showFont', 'showKm', 'windAnim', 'open', 'feedMode', 'custom', 'fuel']) if (settings[k] !== undefined) S[k] = settings[k];
+    migrateFuel();
     if (settings.flat && !settings.pace) S.pace = { ...S.pace, kmh: settings.flat }; // ajustes guardados por la versión anterior
     if (S.start < Date.now() - 3600000) { const d = new Date(S.start); const n = new Date(defaultStart()); n.setHours(d.getHours(), d.getMinutes()); S.start = n.getTime(); }
   }
@@ -708,8 +709,8 @@ function drawMap() {
   });
   if (S.feeding && S.feedOnMap) feeding().forEach((f, i) => {
     const p = R.pointAt(P, f.d);
-    L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', iconSize: [22, 22], html: `<div class="cnum toma">${i + 1}</div>` }) })
-      .bindPopup(`<b>${esc(tomaLabel(f, i))}</b><br>${hm(S.start + f.ms)} · km ${km(f.d)} · ${f.grams} g`).addTo(mapLayer);
+    L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', iconSize: [28, 28], html: `<div class="cnum toma">${tomaIcons(f).slice(0, 4)}</div>` }) })
+      .bindPopup(`<b>Toma ${i + 1} · ${hm(S.start + f.ms)}</b><br>${f.items.map((it) => `${it.n > 1 ? `${it.n}× ` : ''}${esc(it.food?.name || '?')}`).join(' + ')}<br>km ${km(f.d)} · ${int(f.grams)} g<br><button class="linkbtn" data-act="toma-open" data-i="${i}">Cambiar</button>`).addTo(mapLayer);
   });
   if (S.showFont) fountains().forEach((f) => {
     L.marker([f.lat, f.lon], { icon: L.divIcon({ className: '', iconSize: [22, 22], html: '<div class="cnum fuente">💧</div>' }) })
@@ -780,7 +781,7 @@ function renderProfile() {
     for (let k = 0; k < cuts.length - 1; k++) strip += `<rect x="${x(cuts[k])}" y="${base + 20}" width="${x(cuts[k + 1]) - x(cuts[k]) + .5}" height="9" fill="${segColor(S.along[k])}"/>`;
     strip += `<text x="${PAD.l - 5}" y="${base + 28}" text-anchor="end">${S.mode === 'temp' ? 'Temp.' : S.mode === 'rachas' ? 'Rachas' : 'Viento'}</text>`;
   }
-  const feeds = S.feeding && S.feedOnMap ? feeding().map((f, i) => `<circle cx="${x(f.d)}" cy="${base - 8}" r="7" fill="#e6c229" stroke="#fff"/><text x="${x(f.d)}" y="${base - 4.5}" text-anchor="middle" style="fill:#111;font-size:9px;font-weight:700">${i + 1}</text>`).join('') : '';
+  const feeds = S.feeding && S.feedOnMap ? feeding().map((f, i) => `<g class="ptoma" data-act="toma-open" data-i="${i}"><circle cx="${x(f.d)}" cy="${base - 10}" r="9" fill="#fff4c2" stroke="#e6b300" stroke-width="1.5"/><text x="${x(f.d)}" y="${base - 5.5}" text-anchor="middle" style="font-size:11px">${[...tomaIcons(f)][0]}</text></g>`).join('') : '';
   const drops = (S.showFont ? fountains() : []).map((f) => `<text x="${x(f.d)}" y="${base - 2}" text-anchor="middle" style="font-size:13px">💧</text>`).join('');
   let cur = '';
   if (S.cursorD !== null && S.cursorD <= total) {
@@ -878,7 +879,7 @@ function handleUp() {
 function setRange(r) {
   const oldOff = S.range ? S.range[0] : 0, newOff = r ? r[0] : 0, newLen = r ? r[1] - r[0] : S.full.distance;
   S.wps = S.wps.map((w) => ({ ...w, d: w.d + oldOff - newOff })).filter((w) => w.d >= 0 && w.d <= newLen);
-  S.range = r; S.custom = null; S.cursorD = null; S.tCursor = null; fitted = false;
+  S.range = r; if (S.fuel) { S.fuel.tomas = null; S.fuel.refills = []; } S.cursorD = null; S.tCursor = null; fitted = false;
   build(); update(); fetchWeather();
   toast(r ? `Planificando del km ${km(r[0])} al ${km(r[1])}` : 'Planificando toda la ruta');
 }
@@ -1055,15 +1056,57 @@ function climbCard() {
 }
 
 // ---------- Tiempo, avituallamiento y exportar ----------
-const WHAT = { g: ['Solo gramos', null], gel: ['Gel', 'gel'], bar: ['Barrita', 'bar'], bid: ['Bidón', 'bid'], fruta: ['Fruta', null], otro: ['Otro', null] };
-/** Tomas: la lista editada por el usuario o la calculada (inteligente o cada X minutos). */
-function feeding() {
-  if (S.custom) return S.custom.map((c) => ({ ...c, ms: Math.min(c.ms, S.tl.total), d: R.distAtTime(S.track.points, S.tl.t, Math.min(c.ms, S.tl.total)) }));
-  return R.feedingPlan(S.track.points, S.tl.t, { gph: S.gph, everyMin: S.every, smart: S.feedMode === 'smart' });
+// ---------- Avituallamiento: despensa, bidones y plan por toma ----------
+const K_PANTRY = 'ruta-despensa';
+const FUEL_DEF = () => ({ v: 2, bottlesN: 2, bottleMl: 600, drink: 'isot', refillWith: 'agua', mlh: null, refills: [], onlyStock: false, stock: {}, tomas: null });
+/** Despensa (global, en este dispositivo): alimentos por defecto con tus cambios y los que añadas, y cuáles usas. */
+function pantry() {
+  const saved = store.get(K_PANTRY, null) || {};
+  const edits = saved.edits || {}, own = saved.own || [];
+  const list = [...R.FOODS_DEFAULT.map((f) => ({ ...f, ...(edits[f.id] || {}) })), ...own];
+  const on = saved.on || { gel: true, gelcaf: true, barrita: true, platano: true, gomi: true, sales: true };
+  return list.map((f) => ({ ...f, on: !!on[f.id] }));
 }
-const tomaLabel = (f, i) => (f.label || (f.what && f.what !== 'g' ? `Toma ${i + 1}: ${WHAT[f.what][0].toLowerCase()}` : `Toma ${i + 1}: ${f.grams} g`)).slice(0, 15);
-/** Pasa a lista propia (la primera vez que se toca una toma). */
-function own() { if (!S.custom) S.custom = feeding().map((f) => ({ ms: f.ms, grams: f.grams, what: 'g', label: '' })); return S.custom; }
+function savePantry(fn) { const saved = store.get(K_PANTRY, null) || {}; fn(saved); store.set(K_PANTRY, saved); }
+const foodsById = () => Object.fromEntries(pantry().map((f) => [f.id, f]));
+const fuel = () => (S.fuel ||= FUEL_DEF());
+/** Tomas guardadas con el formato anterior ({ms, grams, what}): se pasan al nuevo sin perderlas. */
+function migrateFuel() {
+  if (!S.custom || (S.fuel && S.fuel.tomas)) { S.custom = null; return; }
+  const byId = foodsById(), map = { gel: 'gel', bar: 'barrita', bid: 'isot', fruta: 'platano' };
+  const F = fuel();
+  F.tomas = S.custom.map((c) => {
+    const f = byId[map[c.what]];
+    const food = f ? { ...f, hc: c.grams || f.hc } : { id: 'gen', name: c.label || 'Toma', abbr: (c.label || 'Toma').slice(0, 6), icon: '🍴', kind: 'gel', hc: c.grams || 0, na: 0, caf: 0 };
+    return { ms: c.ms, items: [{ id: food.id, n: 1, food }] };
+  });
+  S.custom = null;
+}
+const meanTemp = () => { const a = (S.along || []).filter((w) => w.temp !== undefined && w.temp !== null); return a.length ? a.reduce((x, w) => x + w.temp, 0) / a.length : null; };
+const mlPerHour = () => fuel().mlh || R.drinkPerHour(meanTemp());
+function drinkObj() {
+  const F = fuel(), byId = foodsById();
+  return R.drinkPlan(S.tl.total, { mlh: mlPerHour(), bottles: R.makeBottles(F.bottlesN, F.bottleMl, byId[F.drink]), refills: F.refills.map((r) => r.ms), refill: byId[F.refillWith] });
+}
+const cafMax = () => (S.pace.mode === 'power' ? 3 * S.pace.rider : 200);
+/** Tomas: las tuyas (si has tocado alguna) o el plan automático con tu despensa. */
+function feeding() {
+  const F = fuel(), byId = foodsById(), P = S.track.points, T = S.tl.total;
+  let tomas;
+  if (F.tomas) tomas = F.tomas.map((x) => ({ ...x, ms: Math.min(x.ms, T), items: x.items.map((it) => ({ ...it, food: it.food || byId[it.id] })) }));
+  else {
+    const foods = pantry().filter((f) => f.on && f.kind !== 'bebida');
+    tomas = R.fuelPlan(P, S.tl.t, { gph: S.gph, everyMin: S.every, smart: S.feedMode === 'smart', foods, stock: F.onlyStock ? F.stock : null, drink: drinkObj(), cafMax: cafMax(), tempC: meanTemp() })
+      .map((x) => ({ ...x, items: x.items.map((it) => ({ ...it, food: byId[it.id] })) }));
+  }
+  return tomas.map((x) => ({ ...x, d: R.distAtTime(P, S.tl.t, x.ms), grams: x.items.reduce((a, it) => a + (it.food?.hc || 0) * it.n, 0) }));
+}
+const tomaLabel = (f) => R.fuelLabel(f.items, foodsById());
+const tomaIcons = (f) => f.items.filter((it) => it.food).map((it) => it.food.icon).join('') || '🍴';
+/** Pasa a lista propia (la primera vez que se toca una toma), con una copia de cada alimento. */
+function own() { const F = fuel(); if (!F.tomas) F.tomas = feeding().map((f) => ({ ms: f.ms, items: f.items.map((it) => ({ id: it.id, n: it.n, food: it.food })) })); return F.tomas; }
+/** Si hay tomas propias, pregunta antes de rehacer el plan. */
+const keepOwn = () => !fuel().tomas || confirm('Esto rehace el plan automático y pierdes los cambios que has hecho en las tomas. ¿Seguir?');
 
 // ---------- Gráficas del tiempo en la ruta ----------
 const CHARTS = {
@@ -1166,6 +1209,105 @@ function chartPick(ev) {
   renderCharts();
 }
 
+/** Sección 4: objetivo, despensa, bidones, plan por toma, totales y lista para llevar. */
+function fuelHtml(tomas) {
+  const F = fuel(), byId = foodsById(), T = S.tl.total, P = pantry();
+  const drink = drinkObj(), tot = R.fuelTotals(tomas, byId, T, { gph: S.gph, drink });
+  const target = (S.gph * T) / 3600000, pctHc = Math.min(130, Math.round((tot.hc / (target || 1)) * 100));
+  const hrs = T / 3600000, mlh = mlPerHour(), tC = meanTemp();
+  const runKm = drink.runOut !== null ? R.distAtTime(S.track.points, S.tl.t, drink.runOut) : null;
+  // fuente más cercana después de quedarte sin agua (si las hay)
+  const fNext = runKm !== null ? fountains().filter((f) => f.d <= runKm + 300).sort((a, b) => b.d - a.d)[0] || fountains().find((f) => f.d > runKm) : null;
+  const opts = [[60, '60 g/h', 'Hasta 2,5 h o ritmo suave'], [90, '90 g/h', 'Marchas y tiradas largas'], [120, '120 g/h', 'Solo con el intestino entrenado']];
+  const drinks = P.filter((f) => f.kind === 'bebida'), eatable = P.filter((f) => f.kind !== 'bebida');
+  // lista para llevar: unidades por alimento
+  const need = {};
+  for (const tk of tomas) for (const it of tk.items) { const k = it.food?.id || it.id; need[k] = need[k] || { f: it.food || byId[it.id], n: 0 }; need[k].n += it.n; }
+  const pack = Object.values(need).filter((x) => x.f).sort((a, b) => b.n - a.n);
+  return `
+    <h3>Hidratos por hora</h3>
+    <div class="opts">${opts.map(([v, a, b]) => `<button data-gph="${v}" class="${S.gph === v ? 'on' : ''}"><b>${a}</b><small>${b}</small></button>`).join('')}
+      <button data-act="gph-manual" class="${![60, 90, 120].includes(S.gph) ? 'on' : ''}"><b>Manual</b><small>${![60, 90, 120].includes(S.gph) ? `${S.gph} g/h` : 'Tu cantidad'}</small></button></div>
+    <details class="more"><summary>¿Por qué no te pedimos el peso?</summary><p class="hint">Los hidratos que aprovechas por hora no dependen de lo que pesas, sino de lo que absorbe el intestino, y eso se entrena. Elige según la intensidad de la salida y lo que estés acostumbrado a tomar. Más de 90 g/h, solo si lo has probado entrenando.</p></details>
+
+    <h3>Tu despensa <button class="linkbtn small" data-act="pantry-edit">Editar alimentos y gramos</button></h3>
+    <p class="hint">Toca para usar o no cada alimento. El plan los reparte por ti.</p>
+    <div class="pantry">${eatable.map((f) => `<button class="food${f.on ? ' on' : ''}" data-act="pantry-toggle" data-id="${esc(f.id)}"><span class="fi">${f.icon}</span><span><b>${esc(f.name)}</b><small>${f.hc ? `${f.hc} g HC` : f.kind === 'sales' ? `${f.na} mg sodio` : f.caf ? `${f.caf} mg cafeína` : 'sin cantidad'}</small></span></button>`).join('')}</div>
+    ${eatable.some((f) => f.on && !f.hc && f.kind !== 'sales' && f.kind !== 'cafeina') ? '<p class="warn-inline">Hay alimentos sin gramos: no suman a tu nutrición. Ponlos en «Editar alimentos y gramos».</p>' : ''}
+    <label class="check"><input type="checkbox" id="onlystock" ${F.onlyStock ? 'checked' : ''}> Planificar solo con las unidades que llevo</label>
+    ${F.onlyStock ? `<div class="stock">${eatable.filter((f) => f.on).map((f) => `<div class="carry"><b>${f.icon} ${esc(f.name)}</b><span class="stepper"><button class="icon-btn" data-act="stock" data-id="${esc(f.id)}" data-n="-1">−</button><b>${F.stock[f.id] || 0}</b><button class="icon-btn" data-act="stock" data-id="${esc(f.id)}" data-n="1">+</button></span></div>`).join('')}</div>` : ''}
+
+    <h3>Bidones y agua</h3>
+    <div class="carry"><b>Bidones</b><span class="stepper"><button class="icon-btn" data-act="bottles" data-n="-1" ${F.bottlesN ? '' : 'disabled'}>−</button><b>${F.bottlesN}</b><button class="icon-btn" data-act="bottles" data-n="1">+</button></span>
+      <select data-fuel="bottleMl">${[500, 600, 750, 950].map((v) => `<option value="${v}" ${F.bottleMl === v ? 'selected' : ''}>${v} ml</option>`).join('')}</select></div>
+    <div class="grid2"><label>Con<select data-fuel="drink">${drinks.map((f) => `<option value="${esc(f.id)}" ${F.drink === f.id ? 'selected' : ''}>${f.icon} ${esc(f.name)}${f.hc ? ` (${f.hc} g/${f.ml} ml)` : ''}</option>`).join('')}</select></label>
+      <label>Al rellenar<select data-fuel="refillWith">${drinks.map((f) => `<option value="${esc(f.id)}" ${F.refillWith === f.id ? 'selected' : ''}>${f.icon} ${esc(f.name)}</option>`).join('')}</select></label></div>
+    <label class="inline">Bebes <input type="number" data-fuel="mlh" value="${Math.round(mlh)}" min="200" max="1500" step="50" inputmode="numeric" style="width:6rem"> ml/h
+      <small class="muted">${F.mlh ? '(tu cantidad)' : `(orientativo${tC !== null ? ` con ${int(tC)} °C de media` : ''})`}</small></label>
+    <p class="${drink.runOut !== null ? 'bad' : ''}">${drink.runOut !== null
+      ? `Te quedas sin agua hacia el <b>km ${km(runKm)}</b> (${hm(S.start + drink.runOut)}). Para toda la salida necesitas unos ${nf1.format(drink.need / 1000)} l y llevas ${nf1.format(drink.carried / 1000)} l.`
+      : `Te llega el agua para toda la salida (unos ${nf1.format(drink.need / 1000)} l${F.refills.length ? `, con ${F.refills.length} relleno${F.refills.length > 1 ? 's' : ''}` : ''}).`}</p>
+    ${drink.runOut !== null && !F.bottlesN ? '<p class="hint">Sin bidones: añade al menos uno arriba.</p>' : ''}
+    ${drink.runOut !== null && F.bottlesN && runKm > 500 ? `<div class="row">${fNext && fNext.d > 300 ? `<button class="btn small" data-act="refill-add" data-d="${fNext.d}">💧 Rellenar en la fuente del km ${km(fNext.d)}</button>` : ''}
+      <button class="btn small" data-act="refill-add" data-d="${runKm > 4000 ? runKm - 3000 : runKm * 0.8}">Rellenar en el km ${km(runKm > 4000 ? runKm - 3000 : runKm * 0.8)}${fNext ? '' : ' (en un pueblo o bar)'}</button></div>` : ''}
+    ${F.refills.length ? `<ul class="mini-list">${F.refills.map((r, i) => `<li><div><b>💧 Relleno en el km ${km(R.distAtTime(S.track.points, S.tl.t, r.ms))}</b><small class="muted">${hm(S.start + r.ms)} · con ${esc(byId[F.refillWith]?.name || 'agua').toLowerCase()}</small></div><button class="btn small ghost" data-act="refill-del" data-i="${i}" aria-label="Quitar">✕</button></li>`).join('')}</ul>` : ''}
+
+    <h3>Reparto de las tomas</h3>
+    <div class="seg narrow"><button data-feedmode="smart" class="${S.feedMode === 'smart' ? 'on' : ''}">Inteligente</button><button data-feedmode="manual" class="${S.feedMode === 'manual' ? 'on' : ''}">Cada X min</button></div>
+    <label style="flex-direction:row;align-items:center;gap:.6rem">Una toma cada <select id="every">${[20, 30, 40, 45, 60].map((m) => `<option value="${m}" ${S.every === m ? 'selected' : ''}>${m} min</option>`).join('')}</select></label>
+    <details class="more"><summary>Cómo hace el plan</summary><p class="hint">La primera toma a los 25 minutos y después cada ${S.every} minutos${S.feedMode === 'smart' ? ', moviendo cada una hasta 8 minutos para que no caiga en una bajada ni en una rampa dura' : ''}. En cada toma elige uno o dos alimentos de tu despensa para llegar a ${S.gph} g/h, contando lo que bebes; lo que falte o sobre pasa a la siguiente. Sólidos solo en los primeros dos tercios y en llano; geles en las subidas y al final; cafeína a partir de la mitad (como mucho ${int(cafMax())} mg); no repite el mismo alimento dos tomas seguidas; con calor, una pastilla de sales cada hora (cada hora y media si no). Valores orientativos: ajústalos a lo que toleras entrenando.</p></details>
+    ${F.tomas ? '<p class="hint">Estás usando tus propias tomas. <button class="linkbtn" data-act="fuel-auto">Volver al plan automático</button></p>' : ''}
+
+    <div class="fuelsum">
+      <div class="hcbar"><i style="width:${Math.min(100, pctHc)}%" class="${pctHc < 85 ? 'lo' : pctHc > 115 ? 'hi' : ''}"></i></div>
+      <p><b>${int(tot.hc)} g</b> de hidratos de ${int(target)} g (${pctHc} %) · ${nf1.format(tot.hc / hrs)} g/h</p>
+      <div class="facts"><div><small>Tomas</small><b>${tomas.length}</b></div><div><small>Sodio</small><b>${int(tot.na / hrs)} mg/h</b></div><div><small>Cafeína</small><b>${int(tot.caf)} mg</b></div></div>
+      ${tot.low.length ? `<p class="warn-inline">Te quedas corto en la hora ${tot.low.map((h) => `${h + 1}ª`).join(', ')} (menos del 80 % de lo previsto).</p>` : ''}
+      ${tot.caf > cafMax() ? `<p class="warn-inline">Más de ${int(cafMax())} mg de cafeína: mucho para una sola salida.</p>` : ''}
+    </div>
+    <label class="check"><input type="checkbox" id="feedmap" ${S.feedOnMap ? 'checked' : ''}> Ver las tomas en el mapa y en el perfil</label>
+    <ul class="mini-list tomas">${tomas.map((f, i) => `<li class="tappable"><button class="sv-item tomarow" data-act="toma-open" data-i="${i}">
+      <span class="ti">${tomaIcons(f)}</span><span class="tt"><b>${hm(S.start + f.ms)} · km ${km(f.d)}</b><small>${f.items.map((it) => `${it.n > 1 ? `${it.n}× ` : ''}${esc(it.food?.name || '?')}`).join(' + ') || 'Nada'}</small><small class="muted">Aviso: «${esc(tomaLabel(f))}»${f.moved ? ` · movida para no caer en ${f.moved === 'bajada' ? 'la bajada' : 'la rampa'}` : ''}</small></span><b class="tg">${int(f.grams)} g</b></button></li>`).join('')}</ul>
+    <button class="btn" data-act="toma-add">+ Añadir una toma</button>
+
+    <h3>Lista para llevar</h3>
+    <ul class="packlist">${pack.map((x) => `<li><span>${x.f.icon}</span><b>${x.n}×</b> ${esc(x.f.name)}</li>`).join('')}
+      <li><span>${byId[F.drink]?.icon || '💧'}</span><b>${F.bottlesN}×</b> bidón de ${F.bottleMl} ml con ${esc((byId[F.drink]?.name || 'agua').toLowerCase())}</li>
+      ${F.refills.length ? `<li><span>💧</span>${F.refills.length} relleno${F.refills.length > 1 ? 's' : ''} con ${esc((byId[F.refillWith]?.name || 'agua').toLowerCase())}</li>` : ''}</ul>
+    <button class="btn small" data-act="pack-copy">Copiar la lista</button>
+    <p class="hint">Guía orientativa: los gramos son los habituales de cada alimento; cámbialos por los de tu marca en «Editar alimentos y gramos». El sodio y lo que bebes varían mucho de una persona a otra.</p>
+    <button class="linkbtn" data-act="feed-off">Quitar el avituallamiento</button>`;
+}
+/** Panel para cambiar una toma: hora, alimentos (+/−), añadir alimento o quitarla. */
+function tomaSheet(i) {
+  const tk = feeding()[i];
+  if (!tk) return;
+  const timeOpts = (sel) => { let o = ''; for (let m = 5; m * 60000 < S.tl.total; m += 5) { const ms = m * 60000; o += `<option value="${ms}" ${Math.abs(ms - sel) < 150000 ? 'selected' : ''}>${hm(S.start + ms)}</option>`; } return o; };
+  dialog.innerHTML = `<div class="dlg sheet"><h3>Toma ${i + 1} · km ${km(tk.d)} <button class="linkbtn" data-act="close">✕</button></h3>
+    <label class="inline">A las <select data-tomatime="${i}">${timeOpts(tk.ms)}</select></label>
+    <ul class="mini-list">${tk.items.map((it, j) => `<li><div><b>${it.food?.icon || ''} ${esc(it.food?.name || '?')}</b><small class="muted">${it.food?.hc || 0} g HC${it.food?.na ? ` · ${it.food.na} mg sodio` : ''}${it.food?.caf ? ` · ${it.food.caf} mg cafeína` : ''}</small></div>
+      <span class="stepper"><button class="icon-btn" data-act="toma-item" data-i="${i}" data-j="${j}" data-n="-1">−</button><b>${it.n}</b><button class="icon-btn" data-act="toma-item" data-i="${i}" data-j="${j}" data-n="1">+</button></span></li>`).join('')}</ul>
+    <label>Añadir<select data-tomaadd="${i}"><option value="">Elige un alimento…</option>${pantry().filter((f) => f.kind !== 'bebida').map((f) => `<option value="${esc(f.id)}">${f.icon} ${esc(f.name)} (${f.hc} g)</option>`).join('')}</select></label>
+    <p class="hint">Aviso en el ciclocomputador: «${esc(tomaLabel(tk))}» · ${int(tk.grams)} g de hidratos</p>
+    <div class="row"><button class="btn danger ghost small" data-act="toma-del" data-i="${i}">Quitar esta toma</button><button class="btn primary" data-act="close" style="margin-left:auto">Listo</button></div></div>`;
+  if (!dialog.open) dialog.showModal();
+}
+/** Editor de la despensa: gramos de cada alimento, usarlo o no, añadir los tuyos y volver a los de fábrica. */
+function pantrySheet() {
+  dialog.innerHTML = `<div class="dlg sheet"><h3>Alimentos y gramos <button class="linkbtn" data-act="close">✕</button></h3>
+    <p class="hint">Pon los valores de tu marca (vienen en el envase). HC = hidratos de carbono por unidad. Los cambios valen para el plan automático; las tomas que ya has cambiado a mano guardan los valores que tenían.</p>
+    <div class="pantry-ed">${pantry().map((f) => `<div class="pe"><span class="fi">${f.icon}</span><b>${esc(f.name)}</b>
+      <label>HC g<input type="number" min="0" max="150" data-pf="${esc(f.id)}" data-k="hc" value="${f.hc}" inputmode="numeric"></label>
+      <label>Sodio mg<input type="number" min="0" max="2000" step="10" data-pf="${esc(f.id)}" data-k="na" value="${f.na}" inputmode="numeric"></label>
+      <label>Cafeína mg<input type="number" min="0" max="400" step="5" data-pf="${esc(f.id)}" data-k="caf" value="${f.caf}" inputmode="numeric"></label>
+      ${f.kind === 'bebida' ? `<label>ml<input type="number" min="100" max="1000" step="50" data-pf="${esc(f.id)}" data-k="ml" value="${f.ml}" inputmode="numeric"></label>` : ''}</div>`).join('')}</div>
+    <h3>Añadir un alimento tuyo</h3>
+    <div class="grid2"><label>Nombre<input id="pn-name" maxlength="30" placeholder="Ej.: Membrillo"></label><label>Icono<select id="pn-icon">${['🍴', '🍪', '🥐', '🍯', '🥔', '🍎', '🧇', '🥤', '⚡'].map((x) => `<option>${x}</option>`).join('')}</select></label>
+      <label>Tipo<select id="pn-kind"><option value="solido">Sólido</option><option value="gel">Gel o blando</option><option value="bebida">Bebida (bidón)</option><option value="sales">Sales</option></select></label><label>HC g<input id="pn-hc" type="number" min="0" max="150" value="25" inputmode="numeric"></label></div>
+    <div class="row"><button class="btn" data-act="pantry-add">Añadir</button><button class="linkbtn" data-act="pantry-reset" style="margin-left:auto">Volver a los valores de fábrica</button></div></div>`;
+  if (!dialog.open) dialog.showModal();
+}
+
 function renderRest() {
   const el = document.getElementById('rest');
   if (S.view !== 'completa') { el.innerHTML = ''; return; }
@@ -1181,50 +1323,7 @@ function renderRest() {
     </tbody></table></div></details>`;
 
   const tomas = S.feeding ? feeding() : [];
-  const grams = tomas.reduce((s, f) => s + f.grams, 0);
-  const need = Math.round((S.gph * S.tl.total) / 3600000 / 10) * 10;
-  const carried = Object.values(S.carry).reduce((a, c) => a + c.n * c.g, 0);
-  const timeOpts = (sel) => { let o = ''; for (let m = 5; m * 60000 < S.tl.total; m += 5) { const ms = m * 60000; o += `<option value="${ms}" ${Math.abs(ms - sel) < 150000 ? 'selected' : ''}>${hm(S.start + ms)}</option>`; } return o; };
-  const avit = S.feeding ? `
-    <h3>Hidratos por hora</h3>
-    <div class="opts">${[[60, '60 g/h', 'Hasta 2,5 h o ritmo suave'], [90, '90 g/h', 'Marchas y tiradas largas'], [120, '120 g/h', 'Solo si lo tienes entrenado']].map(([v, a, b]) =>
-      `<button data-gph="${v}" class="${S.gph === v ? 'on' : ''}"><b>${a}</b><small>${b}</small></button>`).join('')}
-      <button data-act="gph-manual" class="${![60, 90, 120].includes(S.gph) ? 'on' : ''}"><b>Manual</b><small>${![60, 90, 120].includes(S.gph) ? `${S.gph} g/h` : 'Tu cantidad'}</small></button></div>
-    <details class="more"><summary>¿Por qué no te pedimos el peso?</summary><p class="hint">Los hidratos que aprovechas por hora no dependen de lo que pesas, sino de lo que absorbe el intestino, y eso se entrena. Elige según la intensidad de la salida y lo que estés acostumbrado a tomar.</p></details>
-    <h3>Reparto de las tomas</h3>
-    <div class="seg narrow"><button data-feedmode="smart" class="${S.feedMode === 'smart' ? 'on' : ''}">Inteligente</button><button data-feedmode="manual" class="${S.feedMode === 'manual' ? 'on' : ''}">Manual</button></div>
-    <label style="flex-direction:row;align-items:center;gap:.6rem">Una toma cada <select id="every">${[20, 30, 40, 45, 60].map((m) => `<option value="${m}" ${S.every === m ? 'selected' : ''}>${m} min</option>`).join('')}</select></label>
-    <details class="more"><summary>Cómo reparte las tomas</summary><p class="hint">${S.feedMode === 'smart'
-      ? `La primera a los 25 minutos y después cada ${S.every} minutos, hasta 20 minutos antes de llegar. Calcula los hidratos de toda la salida (${S.gph} g/h × ${dur(S.tl.total)} ≈ ${need} g) y los reparte a partes iguales. Luego mueve cada toma hasta 8 minutos para que no caiga en una bajada ni en una rampa dura: se come mejor en llano o subiendo suave.`
-      : `La primera a los 25 minutos y después cada ${S.every} minutos, con lo que toca a ${S.gph} g/h en cada intervalo, sin mirar el terreno.`}</p></details>
-    ${S.custom ? '<p class="hint">Estás usando tu propia lista de tomas. <button class="linkbtn" data-act="feed-reset">Volver al reparto automático</button></p>' : ''}
-    <label class="check"><input type="checkbox" id="feedmap" ${S.feedOnMap ? 'checked' : ''}> Marcar las tomas en el mapa y en el perfil</label>
-    <div class="facts"><div><small>Duración</small><b>${dur(S.tl.total)}</b></div><div><small>Hidratos · ${S.gph} g/h</small><b><mark>${int(grams)} g</mark></b></div>
-      <div><small>Tomas${S.custom ? '' : ` · cada ${S.every} min`}</small><b>${S.custom || new Set(tomas.map((f) => f.grams)).size > 1 ? `${tomas.length}` : `${tomas.length} × ${tomas[0]?.grams ?? 0} g`}</b></div></div>
-    <details class="more" ${S.custom ? 'open' : ''}><summary>Cambia el aviso de cada toma</summary>
-      <p>En cada toma puedes elegir qué te vas a tomar, añadir otra o quitarla. En cuanto cambies una, la lista pasa a ser tuya.</p>
-      ${tomas.map((f, i) => `<div class="toma-ed">
-        <div class="row"><span class="dot">${i + 1}</span><b>${hm(S.start + f.ms)}</b><small class="muted">${dur(f.ms)}</small><span class="muted">km ${km(f.d)}</span><b style="margin-left:auto">${f.grams} g</b></div>
-        ${f.moved ? `<p class="hint">Movida unos minutos para no caer en ${f.moved === 'bajada' ? 'la bajada' : 'la rampa'}.</p>` : ''}
-        <div class="row"><label class="inline">A las <select data-toma="${i}" data-f="ms">${timeOpts(f.ms)}</select></label></div>
-        <div class="row"><select data-toma="${i}" data-f="what">${Object.entries(WHAT).map(([k, [l]]) => `<option value="${k}" ${(f.what || 'g') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
-          <input type="number" data-toma="${i}" data-f="grams" value="${f.grams}" min="0" max="300" step="5" inputmode="numeric" style="width:5.5rem"> g</div>
-        <div class="row"><button class="linkbtn small" data-act="toma-dup" data-i="${i}">Otra 15 min después</button><button class="linkbtn small" data-act="toma-del" data-i="${i}">Quitar esta toma</button></div>
-        <label class="inline">Aviso <input data-toma="${i}" data-f="label" maxlength="15" value="${esc(tomaLabel(f, i))}"> <small class="muted">${tomaLabel(f, i).length}/15</small></label>
-      </div>`).join('')}
-      <button class="btn" data-act="toma-add">Añadir una toma</button>
-    </details>
-    <h3>Lo que llevas</h3>
-    ${[['bid', 'Bidones'], ['gel', 'Geles'], ['bar', 'Barritas']].map(([k, l]) => `<div class="carry">
-      <b>${l}</b><label class="inline"><input type="number" data-carry="${k}" value="${S.carry[k].g}" min="0" max="200" step="5" inputmode="numeric"> g/ud</label>
-      <span class="stepper"><button class="icon-btn" data-act="carry" data-k="${k}" data-n="-1" ${S.carry[k].n ? '' : 'disabled'}>−</button><b>${S.carry[k].n}</b><button class="icon-btn" data-act="carry" data-k="${k}" data-n="1">+</button></span>
-      <b class="tot">${S.carry[k].n * S.carry[k].g} g</b></div>`).join('')}
-    <p class="${carried < grams ? 'bad' : ''}">Llevas ${int(carried)} g de los ${int(grams)} g de las tomas${carried < grams ? `: te faltan ${int(grams - carried)} g (rellena en ruta o lleva más)` : carried > grams + 30 ? `: te sobran ${int(carried - grams)} g` : ''}.</p>
-    ${fountains().length ? `<p class="hint">💧 Agua por el camino: ${fountains().slice(0, 8).map((f) => `km ${km(f.d)}`).join(', ')}${fountains().length > 8 ? '…' : ''} (ver «Fuentes» arriba).</p>` : ''}
-    <details class="more"><summary>Cómo rellenar los bidones</summary><p class="hint">Si solo llevas agua, deja 0 g/ud. Si llevas bebida con hidratos, pon los gramos de cada bidón: los indica el bote (lo habitual es entre 30 y 60 g por bidón de 500-750 ml). Más concentrada cuesta más de digerir. Lo que lleven los bidones también cuenta para las tomas.</p></details>
-    <p class="hint">Una guía: ajústala a lo que toleras en los entrenamientos.</p>
-    <button class="linkbtn" data-act="feed-off">Quitar el avituallamiento</button>`
-    : `<p>Hidratos y tomas para tus ${dur(S.tl.total)} de salida.</p><button class="btn" data-act="feed-on">Calcular</button>`;
+  const avit = S.feeding ? fuelHtml(tomas) : `<p>Qué comer y beber, cuándo y dónde en tus ${dur(S.tl.total)} de salida, con tus alimentos.</p><button class="btn" data-act="feed-on">Calcular</button>`;
 
   const name15 = S.name.slice(0, 15);
   el.innerHTML = `
@@ -1256,7 +1355,14 @@ function exportGPX() {
   const pt = (d) => R.pointAt(P, d);
   if (S.exp.wps) S.wps.forEach((w) => { const p = pt(w.d); wps.push({ lat: p.lat, lon: p.lon, name: w.name, desc: `${wpType(w.type)[2]} · km ${km(w.d)}`, sym: wpType(w.type)[3] }); });
   if (S.exp.climbs) S.climbs.forEach((c, i) => { const p = pt(c.start); wps.push({ lat: p.lat, lon: p.lon, name: `Subida ${i + 1}`.slice(0, 15), desc: `${km(c.length)} km al ${pct(c.avg)}`, sym: 'Summit' }); });
-  if (S.exp.tomas && S.feeding) feeding().forEach((f, i) => { const p = pt(f.d); wps.push({ lat: p.lat, lon: p.lon, name: tomaLabel(f, i), desc: `${hm(S.start + f.ms)} · ${f.grams} g`, sym: 'Food' }); });
+  if (S.exp.tomas && S.feeding) {
+    feeding().forEach((f) => {
+      const p = pt(f.d), onlyDrink = f.items.length && f.items.every((it) => it.food?.kind === 'bebida');
+      const desc = `${hm(S.start + f.ms)} · ${f.items.map((it) => `${it.n > 1 ? `${it.n}x ` : ''}${it.food?.name || ''}`).join(' + ')} · ${Math.round(f.grams)} g`.replace(/·/g, '-').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, '');
+      wps.push({ lat: p.lat, lon: p.lon, name: tomaLabel(f), desc, sym: onlyDrink ? 'Drinking Water' : 'Food' });
+    });
+    for (const r of fuel().refills) { const p = pt(R.distAtTime(P, S.tl.t, r.ms)); wps.push({ lat: p.lat, lon: p.lon, name: 'Rellenar agua', desc: hm(S.start + r.ms), sym: 'Drinking Water' }); }
+  }
   if (S.exp.fuentes) fountains().forEach((f) => wps.push({ lat: f.lat, lon: f.lon, name: (f.name || f.kind).slice(0, 15), desc: `${f.kind} · km ${km(f.d)}`, sym: 'Drinking Water' }));
   const text = R.toGPX(name, P, wps, S.exp.times ? { startMs: S.start, t: S.tl.t } : {});
   const file = `${name.replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-') || 'ruta'}.gpx`;
@@ -1384,9 +1490,9 @@ document.addEventListener('click', async (e) => {
   const pc = e.target.closest('[data-profcolor]');
   if (pc) { S.profColor = pc.dataset.profcolor; saveLast(); return renderProfile(); }
   const fm = e.target.closest('[data-feedmode]');
-  if (fm) { S.feedMode = fm.dataset.feedmode; S.custom = null; return update(); }
+  if (fm) { if (!keepOwn()) return; S.feedMode = fm.dataset.feedmode; fuel().tomas = null; return update(); }
   const gph = e.target.closest('[data-gph]');
-  if (gph) { S.gph = +gph.dataset.gph; S.custom = null; return update(); }
+  if (gph) { if (!keepOwn()) return; S.gph = +gph.dataset.gph; fuel().tomas = null; return update(); }
   const b = e.target.closest('[data-act]');
   if (!b) return;
   const act = b.dataset.act;
@@ -1437,11 +1543,42 @@ document.addEventListener('click', async (e) => {
   else if (act === 'chart-all') { S.charts = Object.keys(CHARTS); saveLast(); renderCharts(); }
   else if (act === 'retry') { S.wxKey = ''; fetchWeather(); }
   else if (act === 'feed-on') { S.feeding = true; S.exp.tomas = true; update(); }
-  else if (act === 'feed-reset') { S.custom = null; update(); }
-  else if (act === 'toma-dup') { const c = own(), i = +b.dataset.i; c.splice(i + 1, 0, { ...c[i], ms: Math.min(S.tl.total - 60000, c[i].ms + 15 * 60000), label: '' }); c.sort((x, y) => x.ms - y.ms); update(); }
-  else if (act === 'toma-del') { own().splice(+b.dataset.i, 1); update(); }
-  else if (act === 'toma-add') { const c = own(); const last = c[c.length - 1]?.ms ?? 0; c.push({ ms: Math.min(S.tl.total - 5 * 60000, last + S.every * 60000), grams: c[c.length - 1]?.grams ?? 30, what: 'g', label: '' }); c.sort((x, y) => x.ms - y.ms); update(); }
-  else if (act === 'carry') { const k = S.carry[b.dataset.k]; k.n = Math.max(0, k.n + +b.dataset.n); update(); }
+  else if (act === 'fuel-auto') { if (confirm('¿Volver al plan automático? Se pierden los cambios que has hecho en las tomas.')) { fuel().tomas = null; update(); } }
+  else if (act === 'toma-open') { map?.closePopup(); tomaSheet(+b.dataset.i); }
+  else if (act === 'toma-del') { own().splice(+b.dataset.i, 1); dialog.close(); update(); }
+  else if (act === 'toma-item') {
+    const c = own(), tk = c[+b.dataset.i], it = tk.items[+b.dataset.j];
+    it.n += +b.dataset.n; if (it.n <= 0) tk.items.splice(+b.dataset.j, 1);
+    update(); tomaSheet(+b.dataset.i);
+  }
+  else if (act === 'toma-add') {
+    const c = own(), last = c.length ? c[c.length - 1].ms : 0, ms = Math.min(S.tl.total - 5 * 60000, last + S.every * 60000);
+    const g = pantry().find((f) => f.on && f.kind === 'gel') || pantry()[0];
+    c.push({ ms, items: [{ id: g.id, n: 1, food: { ...g } }] }); c.sort((x, y) => x.ms - y.ms);
+    update(); tomaSheet(c.findIndex((x) => x.ms === ms));
+  }
+  else if (act === 'pantry-edit') pantrySheet();
+  else if (act === 'pantry-toggle') { if (!keepOwn()) return; const id = b.dataset.id; savePantry((sv) => { sv.on = sv.on || Object.fromEntries(pantry().filter((f) => f.on).map((f) => [f.id, true])); sv.on[id] = !sv.on[id]; }); fuel().tomas = null; update(); }
+  else if (act === 'pantry-add') {
+    const name = document.getElementById('pn-name').value.trim();
+    if (!name) return toast('Pon un nombre al alimento', true);
+    const kind = document.getElementById('pn-kind').value, hc = Math.max(0, Math.min(150, parseInt(document.getElementById('pn-hc').value, 10) || 0));
+    const id = `mio-${Date.now().toString(36)}`;
+    savePantry((sv) => { sv.own = [...(sv.own || []), { id, name, abbr: name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]/g, '').slice(0, 6) || 'Mio', icon: document.getElementById('pn-icon').value, kind, hc, na: kind === 'sales' ? 250 : 0, caf: 0, ml: kind === 'bebida' ? 500 : 0 }];
+      sv.on = sv.on || Object.fromEntries(pantry().filter((f) => f.on).map((f) => [f.id, true])); sv.on[id] = true; });
+    toast(`${name} añadido a tu despensa`); pantrySheet(); update();
+  }
+  else if (act === 'pantry-reset') { if (confirm('¿Volver a los gramos de fábrica? Se borran tus alimentos propios.')) { store.del(K_PANTRY); pantrySheet(); update(); } }
+  else if (act === 'stock') { if (!keepOwn()) return; const F = fuel(), id = b.dataset.id; F.stock[id] = Math.max(0, (F.stock[id] || 0) + +b.dataset.n); F.tomas = null; update(); }
+  else if (act === 'bottles') { const F = fuel(); F.bottlesN = Math.max(0, Math.min(6, F.bottlesN + +b.dataset.n)); update(); }
+  else if (act === 'refill-add') { const F = fuel(); F.refills.push({ ms: R.timeAt(S.track.points, S.tl.t, +b.dataset.d) }); F.refills.sort((x, y) => x.ms - y.ms); update(); toast('Relleno añadido: también irá como aviso al ciclocomputador'); }
+  else if (act === 'refill-del') { fuel().refills.splice(+b.dataset.i, 1); update(); }
+  else if (act === 'pack-copy') {
+    const F = fuel(), byId = foodsById(), need = {};
+    for (const tk of feeding()) for (const it of tk.items) { const f = it.food || byId[it.id]; if (f) { need[f.name] = (need[f.name] || 0) + it.n; } }
+    const txt = [`Avituallamiento · ${S.name}`, ...Object.entries(need).map(([n, k]) => `- ${k} × ${n}`), `- ${F.bottlesN} × bidón de ${F.bottleMl} ml con ${(byId[F.drink]?.name || 'agua').toLowerCase()}`].join('\n');
+    try { await navigator.clipboard.writeText(txt); toast('Lista copiada'); } catch { toast('No se ha podido copiar', true); }
+  }
   else if (act === 'feed-off') { S.feeding = false; S.exp.tomas = false; update(); }
   else if (act === 'gph-manual') {
     const v = parseInt(prompt('Gramos de hidratos por hora', String(S.gph)) || '', 10);
@@ -1461,15 +1598,25 @@ document.addEventListener('change', (e) => {
     const v = parseFloat(String(t.value).replace(',', '.'));
     const lim = { kmh: [10, 50], pFlat: [60, 500], pClimb: [60, 600], rider: [30, 150], bike: [5, 30] }[t.dataset.pace];
     if (Number.isFinite(v)) { S.pace[t.dataset.pace] = Math.max(lim[0], Math.min(lim[1], v)); retime(); update(); }
-  } else if (t.id === 'every') { S.every = +t.value; S.custom = null; update(); }
-  else if (t.dataset.toma !== undefined) {
-    const c = own(), f = c[+t.dataset.toma], k = t.dataset.f;
-    if (k === 'ms') { f.ms = +t.value; c.sort((x, y) => x.ms - y.ms); }
-    else if (k === 'grams') f.grams = Math.max(0, Math.min(300, parseInt(t.value, 10) || 0));
-    else if (k === 'label') f.label = t.value.trim().slice(0, 15);
-    else if (k === 'what') { f.what = t.value; const src = WHAT[t.value][1]; if (src && S.carry[src].g) f.grams = S.carry[src].g; f.label = ''; }
+  } else if (t.id === 'every') { if (!keepOwn()) { t.value = S.every; return; } S.every = +t.value; fuel().tomas = null; update(); }
+  else if (t.dataset.tomatime !== undefined) { const c = own(), i = +t.dataset.tomatime, tk = c[i]; tk.ms = +t.value; c.sort((x, y) => x.ms - y.ms); update(); tomaSheet(c.indexOf(tk)); }
+  else if (t.dataset.tomaadd !== undefined && t.value) {
+    const c = own(), i = +t.dataset.tomaadd, f = foodsById()[t.value], ex = c[i].items.find((it) => it.id === f.id);
+    if (ex) ex.n++; else c[i].items.push({ id: f.id, n: 1, food: { ...f } });
+    update(); tomaSheet(i);
+  }
+  else if (t.dataset.fuel) {
+    const F = fuel(), k = t.dataset.fuel;
+    if (k === 'mlh') { const v = parseInt(t.value, 10); F.mlh = Number.isFinite(v) ? Math.max(200, Math.min(1500, v)) : null; }
+    else if (k === 'bottleMl') F.bottleMl = +t.value; else F[k] = t.value;
     update();
-  } else if (t.dataset.carry) { S.carry[t.dataset.carry].g = Math.max(0, Math.min(200, parseInt(t.value, 10) || 0)); update(); }
+  }
+  else if (t.id === 'onlystock') { if (!keepOwn()) { t.checked = !t.checked; return; } fuel().onlyStock = t.checked; fuel().tomas = null; update(); }
+  else if (t.dataset.pf) {
+    const id = t.dataset.pf, k = t.dataset.k, v = Math.max(0, parseInt(t.value, 10) || 0);
+    savePantry((sv) => { if (id.startsWith('mio-')) { const f = (sv.own || []).find((x) => x.id === id); if (f) f[k] = v; } else { sv.edits = sv.edits || {}; sv.edits[id] = { ...(sv.edits[id] || {}), [k]: v }; } });
+    update();
+  }
   else if (t.id === 'feedmap') { S.feedOnMap = t.checked; drawMap(); }
   else if (t.dataset.exp) S.exp[t.dataset.exp] = t.checked;
   else if (t.id === 'showfont') { S.showFont = t.checked; document.querySelector('[data-act=map-font]')?.classList.toggle('on', S.showFont); saveLast(); drawMap(); renderProfile(); }
