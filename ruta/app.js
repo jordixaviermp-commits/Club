@@ -1247,8 +1247,9 @@ function fuelHtml(tomas) {
     <p class="${drink.runOut !== null ? 'bad' : ''}">${drink.runOut !== null
       ? `Te quedas sin agua hacia el <b>km ${km(runKm)}</b> (${hm(S.start + drink.runOut)}). Para toda la salida necesitas unos ${nf1.format(drink.need / 1000)} l y llevas ${nf1.format(drink.carried / 1000)} l.`
       : `Te llega el agua para toda la salida (unos ${nf1.format(drink.need / 1000)} l${F.refills.length ? `, con ${F.refills.length} relleno${F.refills.length > 1 ? 's' : ''}` : ''}).`}</p>
-    ${drink.runOut !== null ? `<div class="row">${fNext ? `<button class="btn small" data-act="refill-add" data-d="${fNext.d}">💧 Rellenar en la fuente del km ${km(fNext.d)}</button>` : ''}
-      <button class="btn small" data-act="refill-add" data-d="${Math.max(0, runKm - 3000)}">Rellenar en el km ${km(Math.max(0, runKm - 3000))}${fNext ? '' : ' (en un pueblo o bar)'}</button></div>` : ''}
+    ${drink.runOut !== null && !F.bottlesN ? '<p class="hint">Sin bidones: añade al menos uno arriba.</p>' : ''}
+    ${drink.runOut !== null && F.bottlesN && runKm > 500 ? `<div class="row">${fNext && fNext.d > 300 ? `<button class="btn small" data-act="refill-add" data-d="${fNext.d}">💧 Rellenar en la fuente del km ${km(fNext.d)}</button>` : ''}
+      <button class="btn small" data-act="refill-add" data-d="${runKm > 4000 ? runKm - 3000 : runKm * 0.8}">Rellenar en el km ${km(runKm > 4000 ? runKm - 3000 : runKm * 0.8)}${fNext ? '' : ' (en un pueblo o bar)'}</button></div>` : ''}
     ${F.refills.length ? `<ul class="mini-list">${F.refills.map((r, i) => `<li><div><b>💧 Relleno en el km ${km(R.distAtTime(S.track.points, S.tl.t, r.ms))}</b><small class="muted">${hm(S.start + r.ms)} · con ${esc(byId[F.refillWith]?.name || 'agua').toLowerCase()}</small></div><button class="btn small ghost" data-act="refill-del" data-i="${i}" aria-label="Quitar">✕</button></li>`).join('')}</ul>` : ''}
 
     <h3>Reparto de las tomas</h3>
@@ -1294,7 +1295,7 @@ function tomaSheet(i) {
 /** Editor de la despensa: gramos de cada alimento, usarlo o no, añadir los tuyos y volver a los de fábrica. */
 function pantrySheet() {
   dialog.innerHTML = `<div class="dlg sheet"><h3>Alimentos y gramos <button class="linkbtn" data-act="close">✕</button></h3>
-    <p class="hint">Pon los valores de tu marca (vienen en el envase). HC = hidratos de carbono por unidad.</p>
+    <p class="hint">Pon los valores de tu marca (vienen en el envase). HC = hidratos de carbono por unidad. Los cambios valen para el plan automático; las tomas que ya has cambiado a mano guardan los valores que tenían.</p>
     <div class="pantry-ed">${pantry().map((f) => `<div class="pe"><span class="fi">${f.icon}</span><b>${esc(f.name)}</b>
       <label>HC g<input type="number" min="0" max="150" data-pf="${esc(f.id)}" data-k="hc" value="${f.hc}" inputmode="numeric"></label>
       <label>Sodio mg<input type="number" min="0" max="2000" step="10" data-pf="${esc(f.id)}" data-k="na" value="${f.na}" inputmode="numeric"></label>
@@ -1568,7 +1569,7 @@ document.addEventListener('click', async (e) => {
     toast(`${name} añadido a tu despensa`); pantrySheet(); update();
   }
   else if (act === 'pantry-reset') { if (confirm('¿Volver a los gramos de fábrica? Se borran tus alimentos propios.')) { store.del(K_PANTRY); pantrySheet(); update(); } }
-  else if (act === 'stock') { const F = fuel(), id = b.dataset.id; F.stock[id] = Math.max(0, (F.stock[id] || 0) + +b.dataset.n); F.tomas = null; update(); }
+  else if (act === 'stock') { if (!keepOwn()) return; const F = fuel(), id = b.dataset.id; F.stock[id] = Math.max(0, (F.stock[id] || 0) + +b.dataset.n); F.tomas = null; update(); }
   else if (act === 'bottles') { const F = fuel(); F.bottlesN = Math.max(0, Math.min(6, F.bottlesN + +b.dataset.n)); update(); }
   else if (act === 'refill-add') { const F = fuel(); F.refills.push({ ms: R.timeAt(S.track.points, S.tl.t, +b.dataset.d) }); F.refills.sort((x, y) => x.ms - y.ms); update(); toast('Relleno añadido: también irá como aviso al ciclocomputador'); }
   else if (act === 'refill-del') { fuel().refills.splice(+b.dataset.i, 1); update(); }
