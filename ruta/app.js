@@ -74,7 +74,7 @@ let map = null, mapLayer = null, arrowLayer = null, kmLayer = null, cursorMarker
 function saveLast() {
   if (!S.id) return;
   store.set(K_LAST, { id: S.id, start: S.start, pace: S.pace, eleSrc: S.eleSrc, stage: S.stage, range: S.range, climbView: S.climbView, profColor: S.profColor, reversed: S.reversed, wps: S.wps,
-    gph: S.gph, every: S.every, feeding: S.feeding, view: S.view, mode: S.mode, charts: S.charts, bgProfile: S.bgProfile, profAxis: S.profAxis, showFont: S.showFont, showKm: S.showKm, zoomOn: S.zoomOn, zoomW: S.zoomW, mapFood: S.mapFood, mapWps: S.mapWps, mapClimbs: S.mapClimbs, mapArrows: S.mapArrows, windAnim: S.windAnim, open: S.open, feedMode: S.feedMode, fuel: S.fuel, cnames: S.cnames });
+    gph: S.gph, every: S.every, feeding: S.feeding, view: S.view, mode: S.mode, charts: S.charts, bgProfile: S.bgProfile, profAxis: S.profAxis, showFont: S.showFont, showKm: S.showKm, feedOnMap: S.feedOnMap, zoomOn: S.zoomOn, zoomW: S.zoomW, mapFood: S.mapFood, mapWps: S.mapWps, mapClimbs: S.mapClimbs, mapArrows: S.mapArrows, windAnim: S.windAnim, open: S.open, feedMode: S.feedMode, fuel: S.fuel, cnames: S.cnames });
 }
 function saveRecent(id, name, pts, dem = null) {
   let list = store.get(K_REC, []).filter((r) => r.id !== id);
@@ -391,7 +391,7 @@ function openRoute(name, points, settings = null) {
   const id = settings?.id || `r${Date.now().toString(36)}`;
   Object.assign(S, { id, name, raw: pts, dem: settings?.dem || null, eleSrc: 'file', demErr: '', fountains: null, fErr: '', surf: null, sErr: '', sProg: '', reversed: false, range: null, stage: 'setup', wps: [], feeding: false, custom: null, fuel: null, cnames: {}, wx: null, wxKey: '', wxErr: '', cursorD: null, tCursor: null });
   if (settings) {
-    for (const k of ['start', 'pace', 'eleSrc', 'stage', 'range', 'climbView', 'profColor', 'reversed', 'wps', 'gph', 'every', 'feeding', 'view', 'mode', 'charts', 'bgProfile', 'profAxis', 'showFont', 'showKm', 'zoomOn', 'zoomW', 'mapFood', 'mapWps', 'mapClimbs', 'mapArrows', 'windAnim', 'open', 'feedMode', 'custom', 'fuel', 'cnames']) if (settings[k] !== undefined) S[k] = settings[k];
+    for (const k of ['start', 'pace', 'eleSrc', 'stage', 'range', 'climbView', 'profColor', 'reversed', 'wps', 'gph', 'every', 'feeding', 'view', 'mode', 'charts', 'bgProfile', 'profAxis', 'showFont', 'showKm', 'feedOnMap', 'zoomOn', 'zoomW', 'mapFood', 'mapWps', 'mapClimbs', 'mapArrows', 'windAnim', 'open', 'feedMode', 'custom', 'fuel', 'cnames']) if (settings[k] !== undefined) S[k] = settings[k];
     migrateFuel();
     if (settings.flat && !settings.pace) S.pace = { ...S.pace, kmh: settings.flat }; // ajustes guardados por la versión anterior
     if (S.start < Date.now() - 3600000) { const d = new Date(S.start); const n = new Date(defaultStart()); n.setHours(d.getHours(), d.getMinutes()); S.start = n.getTime(); }
@@ -599,7 +599,6 @@ function initMap() {
   arrowLayer = L.layerGroup().addTo(map);
   kmLayer = L.layerGroup().addTo(map);
   map.on('zoomend', () => { drawArrows(); drawKm(); });
-  layersUi();
   // botones del mapa: pantalla completa, fuentes y dónde estoy
   const Tools = L.Control.extend({ options: { position: 'topleft' }, onAdd() {
     const box = L.DomUtil.create('div', 'leaflet-bar maptools');
@@ -618,6 +617,7 @@ function initMap() {
     return box;
   } });
   new Layers().addTo(map);
+  layersUi();
   map.on('click', () => { const lp = document.getElementById('layerpanel'); if (lp) lp.hidden = true; });
   map.on('locationfound', (e) => {
     meMarker?.remove();
@@ -895,7 +895,7 @@ function renderZoom() {
 }
 // ---------- Animación del viento (partículas que se mueven con el viento previsto) ----------
 const ANIM = { canvas: null, raf: 0, parts: [], field: [] };
-function windAnimToggle() { if (S.windAnim && S.along && map?._loaded) windAnimStart(); else windAnimStop(); }
+function windAnimToggle() { if (S.windAnim && S.mapArrows && S.along && map?._loaded) windAnimStart(); else windAnimStop(); }
 function windAnimStop() { cancelAnimationFrame(ANIM.raf); ANIM.raf = 0; ANIM.canvas?.remove(); ANIM.canvas = null; ANIM.parts = []; }
 function windCanvasReset() {
   if (!ANIM.canvas || !map?._loaded) return;
@@ -1744,15 +1744,15 @@ document.addEventListener('change', (e) => {
     savePantry((sv) => { if (id.startsWith('mio-')) { const f = (sv.own || []).find((x) => x.id === id); if (f) f[k] = v; } else { sv.edits = sv.edits || {}; sv.edits[id] = { ...(sv.edits[id] || {}), [k]: v }; } });
     update();
   }
-  else if (t.id === 'feedmap') { S.feedOnMap = t.checked; drawMap(); }
+  else if (t.id === 'feedmap') { S.feedOnMap = t.checked; saveLast(); renderProfile(); }
   else if (t.dataset.exp) S.exp[t.dataset.exp] = t.checked;
   else if (t.dataset.layer) {
     const k = t.dataset.layer; S[k] = t.checked; saveLast(); layersUi();
     if (k === 'mapArrows' && !t.checked && S.windAnim) { S.windAnim = false; windAnimStop(); const wa = document.getElementById('windanim'); if (wa) wa.checked = false; }
     drawMap(); if (k === 'showFont') { renderProfile(); const c = document.getElementById('showfont'); if (c) c.checked = S.showFont; }
   }
-  else if (t.id === 'showfont') { S.showFont = t.checked; document.querySelector('[data-act=map-font]')?.classList.toggle('on', S.showFont); saveLast(); drawMap(); renderProfile(); }
-  else if (t.id === 'windanim') { S.windAnim = t.checked; saveLast(); windAnimToggle(); }
+  else if (t.id === 'showfont') { S.showFont = t.checked; layersUi(); document.querySelector('[data-act=map-font]')?.classList.toggle('on', S.showFont); saveLast(); drawMap(); renderProfile(); }
+  else if (t.id === 'windanim') { S.windAnim = t.checked; if (t.checked && !S.mapArrows) { S.mapArrows = true; layersUi(); drawArrows(); } saveLast(); windAnimToggle(); }
   else if (t.id === 'bgprof') { S.bgProfile = t.checked; saveLast(); renderCharts(); }
   else if (t.dataset.chart !== undefined) { S.charts[+t.dataset.chart] = t.value; saveLast(); renderCharts(); }
   else if (t.id === 'chart-add' && t.value) { S.charts.push(t.value); saveLast(); renderCharts(); }
