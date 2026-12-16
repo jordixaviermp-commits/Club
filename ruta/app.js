@@ -63,7 +63,7 @@ const S = {
   feeding: false, gph: 90, every: 30, feedOnMap: true, feedMode: 'smart', custom: null,
   cnames: {}, // nombres de puertos puestos a mano, por la posición de la cima
   fuel: null, // avituallamiento de la ruta: bidones, rellenos, lo que se lleva y las tomas (null = por defecto)
-  exp: { wps: true, climbs: false, tomas: false, times: false, fuentes: true }, cursorD: null,
+  exp: { wps: true, climbs: false, tomas: false, times: false, fuentes: true, walls: true }, walls: [], wallsWhy: '', cursorD: null,
   charts: ['viento', 'temp', 'lluvia', 'humedad', 'uv'], bgProfile: true, tCursor: null,
   profAxis: 'km', showFont: true, showKm: false, zoomOn: false, zoomW: 5, zoomLock: null,
   mapFood: true, mapWps: true, mapClimbs: true, mapArrows: true, windAnim: false, open: {}, cb: (() => { try { return localStorage.getItem('ruta-daltonismo') === '1'; } catch { return false; } })(),
@@ -96,6 +96,8 @@ function build() {
     if (part.length > 1) S.track = R.buildTrack(part); else { S.range = null; S.track = S.full; }
   } else S.track = S.full;
   S.climbs = R.findClimbs(S.track.points);
+  S.wallsWhy = R.wallsUnavailable(S.track, S.eleSrc);
+  S.walls = S.wallsWhy ? [] : R.findWalls(S.track.points);
   S.samples = R.samplePoints(S.track.points);
   retime();
 }
@@ -587,7 +589,7 @@ function renderSummary() {
       const order = ['HC', '1', '2', '3', '4'], parts = order.filter((k) => byCat[k]).map((k) => `${byCat[k]} de ${k === 'HC' ? 'especial' : `${k}ª`}`);
       if (byCat['']) parts.push(`${byCat['']} repecho${byCat[''] > 1 ? 's' : ''}`);
       const asc = S.climbs.reduce((a, c) => a + c.gain, 0);
-      return `<details class="fact" data-k="puertos"><summary><b>Puertos</b> ${parts.join(', ')}</summary><p>En subidas se acumulan ${int(asc)} m de los ${int(t.gain)} m de desnivel de la ruta. Toca una subida en la lista de abajo para ver su perfil kilómetro a kilómetro.</p></details>`;
+      return `<details class="fact" data-k="puertos"><summary><b>Puertos</b> ${parts.join(', ')}</summary><p>En subidas se acumulan ${int(asc)} m de los ${int(t.gain)} m de desnivel de la ruta. ${S.wallsWhy ? `No se buscan muros: ${S.wallsWhy}.` : S.walls.length ? `Hay ${S.walls.length} muro${S.walls.length > 1 ? 's' : ''} (tramos de más del 12 %), marcados en rojo en el perfil.` : 'No hay muros (tramos de más del 12 %).'} Toca una subida en la lista de abajo para ver su perfil kilómetro a kilómetro.</p></details>`;
     })()}
     <details class="fact" data-k="subida"><summary><b>Subida más dura</b> ${h ? `${climbName(h) ? `${esc(climbName(h))}, ` : ''}${km(h.length)} km al ${pct(h.avg)}` : 'ninguna'}</summary>
       <p>${h ? `Empieza en el km ${km(h.start)}, la pasas entre las ${hm(at(h.start))} y las ${hm(at(h.end))}. Sube ${int(h.gain)} m, máx. ${pct(h.max)}.` : 'No hay subidas de 40 m o más al 2,5 % o más, ni puertos largos y tendidos.'}</p></details>`;
@@ -797,6 +799,13 @@ function profileSvg({ d0 = 0, d1 = S.track.distance, zoom = false, W = PW, H = P
   let outline = '';
   for (let d = d0; d <= d1; d += step) outline += `${x(d).toFixed(1)},${y(R.pointAt(P, d).es).toFixed(1)} `;
   outline += `${x(d1).toFixed(1)},${y(R.pointAt(P, d1).es).toFixed(1)}`;
+  // muros: el perfil se pinta en rojo grueso donde hay tramos de más del 12 %
+  let wallLines = '';
+  for (const w of S.walls) {
+    if (w.end < d0 || w.start > d1) continue;
+    const pts = []; for (let d = Math.max(w.start, d0); d <= Math.min(w.end, d1); d += 10) pts.push(`${x(d).toFixed(1)},${y(R.pointAt(P, d).es).toFixed(1)}`);
+    if (pts.length > 1) wallLines += `<polyline points="${pts.join(' ')}" fill="none" stroke="#c1121f" stroke-width="${zoom ? 5 : 4}" stroke-linecap="round"/>`;
+  }
   const yTicks = []; const ys = Math.max(unit, Math.ceil((hi - lo) / 4 / unit) * unit);
   for (let e = lo; e <= hi; e += ys) yTicks.push(`<line x1="${L0}" x2="${L1}" y1="${y(e)}" y2="${y(e)}" stroke="var(--line)"/><text x="${L0 - 5}" y="${y(e) + 4}" text-anchor="end">${e}</text>`);
   const xs = span > 100000 ? 20000 : span > 40000 ? 10000 : span > 15000 ? 5000 : span > 6000 ? 1000 : 500;
@@ -860,7 +869,7 @@ function profileSvg({ d0 = 0, d1 = S.track.distance, zoom = false, W = PW, H = P
   // un rectángulo de la zona que muestra la lupa, en el perfil completo
   const zbox = !zoom && S.zoomOn && S.cursorD !== null ? (() => { const [a, b] = zoomRange(); return `<rect x="${x(a)}" y="${PAD.t}" width="${Math.max(2, x(b) - x(a))}" height="${base - PAD.t}" fill="var(--accent)" opacity=".1" stroke="var(--accent)" stroke-opacity=".5"/>`; })() : '';
   return `<svg class="profile${zoom ? ' zoomsvg' : ''}" id="${zoom ? 'zsvg' : 'psvg'}" data-d0="${d0}" data-d1="${d1}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${zoom ? 'Detalle ampliado del perfil' : 'Perfil de elevación'}">
-    ${yTicks.join('')}${zbox}${fills}<polyline points="${outline}" fill="none" stroke="var(--prof-line)" stroke-width="${zoom ? 2.2 : 1.6}"/>${pcts}${nums}${xTicks.join('')}${hl}<text x="${L1}" y="${base + 13}" text-anchor="end">${zoom ? '' : 'km'}</text>${strip}${pins}${feeds}${drops}${cur}${extra}</svg>`;
+    ${yTicks.join('')}${zbox}${fills}<polyline points="${outline}" fill="none" stroke="var(--prof-line)" stroke-width="${zoom ? 2.2 : 1.6}"/>${wallLines}${pcts}${nums}${xTicks.join('')}${hl}<text x="${L1}" y="${base + 13}" text-anchor="end">${zoom ? '' : 'km'}</text>${strip}${pins}${feeds}${drops}${cur}${extra}</svg>`;
 }
 /** Tramo de la lupa: el ancho elegido centrado en el punto marcado, sin salirse del track. */
 function zoomRange() {
@@ -1172,6 +1181,8 @@ function climbCard() {
   const what = c.kind === 'puerto' || c.gain >= 100 ? 'Puerto' : 'Repecho';
   const hard = [det.hardest1k && `Kilómetro más duro: <b>${pct(det.hardest1k.grade)}</b> (km ${km(det.hardest1k.d0)}–${km(det.hardest1k.d1)})`,
     det.hardest500 && `500 m más duros: <b>${pct(det.hardest500.grade)}</b>`, `Rampa máx.: <b>${pct(c.max)}</b> (100 m)`].filter(Boolean);
+  const inWalls = S.walls.filter((w) => w.start < c.end && w.end > c.start);
+  if (inWalls.length) hard.push(`<span class="wallnote">Muros (más del 12 %): ${inWalls.map((w) => `km ${km(w.start)} · ${nf1.format(w.avg * 100)} % · ${int(Math.round(w.length / 10) * 10)} m`).join('; ')}</span>`);
   // perfil del puerto: barras por tramo, coloreadas por pendiente y con el % encima
   const W = 640, H = 220, L = 34, Rr = 8, T = 26, B = 30;
   const lo = Math.floor((R.pointAt(P, c.start).es - 10) / 50) * 50, hi = Math.ceil((c.top + 25) / 50) * 50;
@@ -1481,6 +1492,8 @@ function renderRest() {
       <label>Nombre de la ruta en el ciclocomputador<input id="expname" maxlength="40" value="${esc(name15)}"></label>
       <label class="check"><input type="checkbox" data-exp="wps" ${S.exp.wps ? 'checked' : ''}> Tus waypoints (${S.wps.length})</label>
       <label class="check"><input type="checkbox" data-exp="climbs" ${S.exp.climbs ? 'checked' : ''}> Inicio de cada subida (${S.climbs.length})</label>
+      <label class="check"><input type="checkbox" data-exp="walls" ${S.exp.walls && !S.wallsWhy ? 'checked' : ''} ${S.wallsWhy ? 'disabled' : ''}> Avisos de muro: tramos de más del 12 % (${S.walls.length})</label>
+      ${S.wallsWhy ? `<p class="hint">Sin avisos de muro: ${esc(S.wallsWhy)}.</p>` : ''}
       <label class="check"><input type="checkbox" data-exp="tomas" ${S.exp.tomas ? 'checked' : ''} ${S.feeding ? '' : 'disabled'}> Tus avisos de avituallamiento (${tomas.length})</label>
       <label class="check"><input type="checkbox" data-exp="fuentes" ${S.exp.fuentes ? 'checked' : ''}> Fuentes de agua (${fountains().length})</label>
       <label class="check"><input type="checkbox" data-exp="times" ${S.exp.times ? 'checked' : ''}> Horas de paso previstas (para el «compañero virtual»; van con fecha de 2020 para que Garmin las acepte, el ritmo es el mismo)</label>
@@ -1498,6 +1511,10 @@ function exportGPX() {
   const P = S.track.points, wps = [];
   const pt = (d) => R.pointAt(P, d);
   if (S.exp.wps) S.wps.forEach((w) => { const p = pt(w.d); wps.push({ lat: p.lat, lon: p.lon, name: w.name, desc: `${wpType(w.type)[2]} · km ${km(w.d)}`, sym: wpType(w.type)[3] }); });
+  if (S.exp.walls && !S.wallsWhy) S.walls.forEach((w) => {
+    const d = Math.max(0, w.start - 150), p = pt(d); // el aviso salta 150 m antes de que empiece
+    wps.push({ lat: p.lat, lon: p.lon, name: R.wallLabel(w), desc: `Muro del ${Math.round(w.avg * 100)} por ciento, ${Math.round(w.length)} m, empieza en el km ${km(w.start)}`, sym: 'Danger Area' });
+  });
   if (S.exp.climbs) S.climbs.forEach((c, i) => { const p = pt(c.start), nm = climbName(c); wps.push({ lat: p.lat, lon: p.lon, name: nm ? R.garminName(nm) : `Subida ${i + 1}`, desc: `${nm ? `${nm} - ` : ''}${km(c.length)} km al ${pct(c.avg)}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, ''), sym: 'Summit' }); });
   if (S.exp.tomas && S.feeding) {
     feeding().forEach((f) => {

@@ -413,3 +413,20 @@ test('caché de OpenStreetMap: solo agua cercana y nombres cercanos, con las eti
   assert.deepEqual(r[0].tags, { amenity: 'drinking_water' });
   assert.deepEqual(r[1].tags, { name: 'Cerca', place: 'village' });
 });
+
+test('muros: un tramo de 300 m al 15 % sale (con altitud del archivo y limpia), 8 % no, y el DEM los descarta', () => {
+  const t = perfil(10, (k) => (k < 4 ? 300 : k < 4.3 ? 300 + (k - 4) * 1000 * 0.15 : k < 6 ? 345 + (k - 4.3) * 80 : 345 + 1.7 * 80 + (k - 6) * 20)); // km 4-4,3 al 15 %, luego 8 %
+  const w = R.findWalls(t.points);
+  assert.equal(w.length, 1, JSON.stringify(w));
+  assert.ok(w[0].start > 3700 && w[0].start < 4100 && w[0].length >= 250 && w[0].avg > 0.12, JSON.stringify(w[0]));
+  assert.equal(R.wallLabel({ length: 300, avg: 0.14 }), 'Muro14%300m');
+  assert.equal(R.wallLabel({ length: 1240, avg: 0.13 }), 'Muro13%1.2km');
+  assert.equal(R.wallsUnavailable(t, 'file'), '');
+  assert.match(R.wallsUnavailable(t, 'dem'), /terreno/);
+  assert.match(R.wallsUnavailable({ hasEle: true, quality: { noise: 6 } }, 'file'), /ruido/);
+  // un puerto largo al 6 % no tiene muros
+  assert.equal(R.findWalls(perfil(10, (k) => 100 + k * 60).points).length, 0);
+  // con el ruido típico del GPS (4 m) y un muro real, sigue saliendo
+  const ruido = R.buildTrack(perfil(10, () => 0).points.map((p, i) => ({ lat: p.lat, lon: p.lon, ele: (p.d < 4000 ? 300 : p.d < 4300 ? 300 + (p.d - 4000) * 0.15 : 345) + 2.5 * Math.sin(i * 1.7) })));
+  assert.ok(R.findWalls(ruido.points).length >= 1);
+});

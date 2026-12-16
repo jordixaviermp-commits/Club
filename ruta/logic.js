@@ -664,3 +664,50 @@ export function trimOsm(elements, points) {
   }
   return out;
 }
+
+// ---------- Muros (tramos muy empinados) ----------
+/**
+ * ¿Se pueden detectar muros con esta altitud? Hace falta la del archivo (no la del modelo del terreno, que
+ * es una cuadrícula de 90 m y aplana las rampas cortas) y que no tenga mucho ruido. Devuelve '' si se puede,
+ * o el motivo en palabras.
+ */
+export function wallsUnavailable(track, eleSrc) {
+  if (!track.hasEle) return 'el archivo no trae altitud';
+  if (eleSrc === 'dem') return 'la altitud del terreno es demasiado suave para ver muros';
+  if ((track.quality?.noise ?? 0) > 3) return 'la altitud de este archivo tiene demasiado ruido para ver muros';
+  return '';
+}
+/**
+ * Muros: tramos de ≥ 100 m con una pendiente de ≥ 12 % medida en 200 m (o ≥ 14 % en 100 m), sobre la altitud
+ * limpia (sin picos ni saltos de túneles) y con solo ±30 m de suavizado. Los tramos seguidos (a menos de
+ * 100 m) se funden en uno. Devuelve [{ start, end, length, avg, max }] (distancias en m).
+ */
+export function findWalls(points, { win = 200, minLen = 100 } = {}) {
+  const n = points.length, total = points[n - 1].d;
+  if (n < 5 || total < win) return [];
+  const e = cleanElevation(points), sm = new Array(n);
+  let lo = 0, hi = 0, sum = 0;
+  for (let i = 0; i < n; i++) {
+    while (hi < n && points[hi].d <= points[i].d + 30) sum += e[hi++];
+    while (points[lo].d < points[i].d - 30) sum -= e[lo++];
+    sm[i] = sum / (hi - lo);
+  }
+  const at = (d) => { const i = indexAt(points, d); if (i === 0) return sm[0]; const a = points[i - 1], b = points[i], f = b.d === a.d ? 0 : (d - a.d) / (b.d - a.d); return sm[i - 1] + (sm[i] - sm[i - 1]) * f; };
+  const hot = [];
+  for (let d = 0; d + 100 <= total; d += 25) {
+    const g200 = d + win <= total ? (at(d + win) - at(d)) / win : 0, g100 = (at(d + 100) - at(d)) / 100;
+    if (g200 >= 0.12) hot.push([d, d + win]); else if (g100 >= 0.14) hot.push([d, d + 100]);
+  }
+  const merged = [];
+  for (const [a, b] of hot) { const l = merged[merged.length - 1]; if (l && a <= l[1] + 100) l[1] = Math.max(l[1], b); else merged.push([a, b]); }
+  return merged.filter(([a, b]) => b - a >= minLen).map(([a, b]) => {
+    let mx = 0;
+    for (let d = a; d + 50 <= b; d += 25) mx = Math.max(mx, (at(d + 50) - at(d)) / 50);
+    return { start: a, end: b, length: b - a, avg: (at(b) - at(a)) / (b - a), max: mx };
+  });
+}
+/** Aviso de un muro para el Garmin: «Muro14%300m» (≤ 15 caracteres, sin espacios por si el Edge lo corta). */
+export function wallLabel(w) {
+  const len = w.length >= 1000 ? `${(Math.round(w.length / 100) / 10).toFixed(1)}km` : `${Math.round(w.length / 50) * 50}m`;
+  return `Muro${Math.round(w.avg * 100)}%${len}`.slice(0, 15);
+}

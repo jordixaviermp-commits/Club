@@ -266,3 +266,4 @@ body.has-bar { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .layerpanel .lpbtns { gap: .4rem; margin-top: .5rem; }
 .layerpanel .lpbtns .btn { flex: 1; min-height: 36px; padding: .2rem .4rem; font-size: .8rem; }
 #profbox.full { border-radius: 0; margin: 0; box-shadow: none; }
+.climbcard .wallnote { display: inline-block; color: #c1121f; font-weight: 700; margin-top: .2rem; }
