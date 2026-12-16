@@ -461,3 +461,46 @@ test('mejor día: elige el día tranquilo, penaliza la lluvia y el frío, y etiq
   assert.equal(R.bestDays(json, samples, [0, 2 * H], 3 * H, [day0 + 30 * 86400000], { now: day0 })[0].none, true);
   assert.match(R.weekUrl(samples, day0, 8), /hourly=temperature_2m.*daily=sunrise%2Csunset/);
 });
+
+test('enlace del plan: ida y vuelta, tamaño pequeño y valores acotados', async () => {
+  // ruta de 100 km con 3000 puntos y un puerto
+  const t = R.buildTrack(perfil(100, (k) => 300 + 250 * Math.sin(k / 9)).points.map((p, i) => ({ lat: p.lat + 0.02 * Math.sin(i / 300), lon: p.lon, ele: p.ele })));
+  const plan = { name: 'Vuelta al Cinca', start: Date.UTC(2031, 5, 1, 7), pace: { mode: 'power', pFlat: 210, pClimb: 240, rider: 70, bike: 8, terrain: 'gravel', stopsPH: 5 }, range: [10000, 80000],
+    wps: [{ d: 12000, type: 'agua', name: 'Fuente' }], cnames: { '41.90000,0.31000': 'Mi puerto' } };
+  const code = await R.encodePlan(plan, t.points, { max: 250 });
+  assert.ok(code.length < 2800, `enlace de ${code.length} caracteres`);
+  const back = await R.decodePlan(code);
+  assert.equal(back.name, 'Vuelta al Cinca');
+  assert.ok(back.points.length <= 250 && back.points.length >= 50);
+  assert.deepEqual(back.range, [10000, 80000]);
+  // el final del tramo es el final de la ruta real, un poco más larga que la simplificada: no se pierde
+  const full = await R.decodePlan(await R.encodePlan({ name: 'x', range: [5000, t.distance] }, t.points));
+  assert.ok(full.range && full.range[0] === 5000, 'el tramo hasta el final no llega');
+  assert.equal(back.pace.terrain, 'gravel'); assert.equal(back.pace.pFlat, 210);
+  assert.deepEqual(back.wps, [{ d: 12000, type: 'agua', name: 'Fuente' }]);
+  assert.equal(back.cnames['41.90000,0.31000'], 'Mi puerto');
+  assert.ok(Math.abs(back.km - t.distance / 1000) / (t.distance / 1000) < 0.01, `${back.km} km`);
+  // el perfil se conserva: la altitud máxima y mínima salen casi iguales
+  const mx = Math.max(...back.points.map((p) => p[2])), mn = Math.min(...back.points.map((p) => p[2]));
+  assert.ok(Math.abs(mx - t.maxEle) < 25 && Math.abs(mn - t.minEle) < 25, `${mx}/${mn} vs ${t.maxEle}/${t.minEle}`);
+});
+
+test('enlace del plan: lo que llega de fuera se rechaza o se acota', async () => {
+  const t = R.buildTrack(perfil(20, (k) => 100 + k).points);
+  const bad = { name: '<img src=x onerror=alert(1)>' + 'x'.repeat(200), start: 'ayer', pace: { mode: 'power', kmh: 9999, pFlat: -5, terrain: 'volando', stopsPH: 7 }, range: [5, 1], wps: [{ d: 99999999, type: 'x', name: 'a' }, { d: 100, type: '<b>', name: '<script>' }], cnames: { 'no-es-una-clave': 'x', '41.9,0.3': 'ok' } };
+  const b = await R.decodePlan(await R.encodePlan(bad, t.points));
+  assert.ok(!/[<>]/.test(b.name) && b.name.length <= 60);
+  assert.equal(b.pace.kmh, 50); assert.equal(b.pace.pFlat, 60); assert.equal(b.pace.terrain, 'road'); assert.equal(b.pace.stopsPH, 0);
+  assert.equal(b.range, null);
+  assert.equal(b.wps.length, 1); assert.ok(!/[<>]/.test(b.wps[0].name + b.wps[0].type));
+  assert.deepEqual(Object.keys(b.cnames), ['41.9,0.3']);
+  await assert.rejects(R.decodePlan('basura'), /cortado/);
+  await assert.rejects(R.decodePlan('z' + 'A'.repeat(30)), /dañado|cortado/);
+  await assert.rejects(R.decodePlan('z' + 'A'.repeat(13000)), /cortado/);
+  // bomba de compresión: un megabyte de ceros comprimido ocupa poco, pero no se infla
+  const bomb = 'z' + btoa(String.fromCharCode(...new Uint8Array(await new Response(new Blob([new Uint8Array(1_000_000)]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  await assert.rejects(R.decodePlan(bomb), /grande/);
+  // ruta cortada a mitad
+  const good = await R.encodePlan({ name: 'x' }, t.points);
+  await assert.rejects(R.decodePlan(good.slice(0, Math.floor(good.length / 2))), /dañado|cortado/);
+});

@@ -762,3 +762,101 @@ export function bestDays(json, samples, offsets, total, dayStarts, { now = Date.
       darkMin: best.dark, maxWind: Math.max(...wx.map((w) => w.wind)), rain: Math.max(...wx.map((w) => w.rainProb ?? 0)), code: wx.reduce((c, w) => (w.code > c ? w.code : c), 0), reliability: reliability(k) };
   });
 }
+
+// ---------- Enlace del plan (sin servidor) ----------
+/** Simplifica la ruta a como mucho `max` puntos (Douglas-Peucker en 3D: la altitud pesa ×3 para no perder el perfil). */
+export function simplifyRoute(points, max = 250) {
+  const n = points.length;
+  if (n <= max) return points.map((_, i) => i);
+  const lat0 = points[0].lat, kx = 111320 * Math.cos(rad(lat0)), ky = 110540;
+  const X = points.map((p) => p.lon * kx), Y = points.map((p) => p.lat * ky), Z = points.map((p) => (p.es ?? p.ele ?? 0) * 3);
+  const run = (eps) => {
+    const keep = new Uint8Array(n); keep[0] = keep[n - 1] = 1;
+    const stack = [[0, n - 1]];
+    while (stack.length) {
+      const [a, b] = stack.pop();
+      const vx = X[b] - X[a], vy = Y[b] - Y[a], vz = Z[b] - Z[a], L2 = vx * vx + vy * vy + vz * vz || 1;
+      let md = -1, mi = -1;
+      for (let i = a + 1; i < b; i++) {
+        const t = Math.max(0, Math.min(1, ((X[i] - X[a]) * vx + (Y[i] - Y[a]) * vy + (Z[i] - Z[a]) * vz) / L2));
+        const dx = X[i] - (X[a] + t * vx), dy = Y[i] - (Y[a] + t * vy), dz = Z[i] - (Z[a] + t * vz), d = dx * dx + dy * dy + dz * dz;
+        if (d > md) { md = d; mi = i; }
+      }
+      if (md > eps * eps) { keep[mi] = 1; stack.push([a, mi], [mi, b]); }
+    }
+    const idx = []; for (let i = 0; i < n; i++) if (keep[i]) idx.push(i);
+    return idx;
+  };
+  let lo = 0.5, hi = 20000, best = run(hi);
+  for (let k = 0; k < 18; k++) { const mid = Math.sqrt(lo * hi), r = run(mid); if (r.length > max) lo = mid; else { hi = mid; best = r; } }
+  return best;
+}
+const zz = (v) => (v << 1) ^ (v >> 31), unzz = (u) => (u >>> 1) ^ -(u & 1);
+function putVar(out, v) { v >>>= 0; while (v > 0x7f) { out.push((v & 0x7f) | 0x80); v >>>= 7; } out.push(v); }
+function getVar(buf, st) { let v = 0, sh = 0, b; do { if (st.p >= buf.length || sh > 28) throw new Error('enlace dañado'); b = buf[st.p++]; v |= (b & 0x7f) << sh; sh += 7; } while (b & 0x80); return v >>> 0; }
+const b64u = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64u = (str) => { const s = atob(str.replace(/-/g, '+').replace(/_/g, '/')); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
+async function pipe(bytes, stream, cap = Infinity) {
+  const rd = new Blob([bytes]).stream().pipeThrough(stream).getReader(), parts = [];
+  let size = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; size += value.length; if (size > cap) { rd.cancel(); throw new Error('enlace demasiado grande'); } parts.push(value); }
+  const out = new Uint8Array(size); let o = 0; for (const c of parts) { out.set(c, o); o += c.length; }
+  return out;
+}
+export const LINK_MAX_CHARS = 12000, LINK_INFLATED_MAX = 200000;
+/**
+ * Código del plan para ir en el enlace (#p=…): `plan` = { name, start, pace, range, wps, cnames } y `points` (la
+ * ruta entera, en el sentido de la marcha). Devuelve el texto (empieza por «z» si va comprimido, «r» si no).
+ */
+export async function encodePlan(plan, points, { max = 250 } = {}) {
+  const idx = simplifyRoute(points, max), head = new TextEncoder().encode(JSON.stringify({ v: 1, ...plan }));
+  const out = []; putVar(out, head.length); for (const b of head) out.push(b);
+  putVar(out, idx.length);
+  let pl = 0, po = 0, pe = 0;
+  for (const i of idx) {
+    const la = Math.round(points[i].lat * 1e5), lo = Math.round(points[i].lon * 1e5), el = Math.round(points[i].es ?? points[i].ele ?? 0);
+    putVar(out, zz(la - pl)); putVar(out, zz(lo - po)); putVar(out, zz(el - pe)); pl = la; po = lo; pe = el;
+  }
+  const raw = Uint8Array.from(out);
+  if (typeof CompressionStream === 'function') return `z${b64u(await pipe(raw, new CompressionStream('deflate-raw')))}`;
+  return `r${b64u(raw)}`;
+}
+/**
+ * Lee el código de un enlace. Todo lo que llega se comprueba y se acota (es de otra persona): como mucho 12.000
+ * caracteres, 200 KB ya descomprimido, 5.000 puntos y números en su rango. Lanza un Error con el motivo en palabras.
+ */
+export async function decodePlan(code) {
+  if (typeof code !== 'string' || code.length < 20 || code.length > LINK_MAX_CHARS || !/^[zr][A-Za-z0-9_-]+$/.test(code)) throw new Error('el enlace está cortado o no es de la app');
+  let raw;
+  try { raw = unb64u(code.slice(1)); } catch { throw new Error('el enlace está cortado o no es de la app'); }
+  if (code[0] === 'z') {
+    if (typeof DecompressionStream !== 'function') throw new Error('este navegador es demasiado antiguo para abrir el enlace (actualízalo)');
+    try { raw = await pipe(raw, new DecompressionStream('deflate-raw'), LINK_INFLATED_MAX); } catch (e) { throw new Error(/grande/.test(e.message) ? e.message : 'el enlace está dañado'); }
+  }
+  const st = { p: 0 };
+  const hl = getVar(raw, st);
+  if (hl < 2 || hl > 6000 || st.p + hl > raw.length) throw new Error('enlace dañado');
+  let head;
+  try { head = JSON.parse(new TextDecoder().decode(raw.subarray(st.p, st.p + hl))); } catch { throw new Error('enlace dañado'); }
+  st.p += hl;
+  const n = getVar(raw, st);
+  if (!head || head.v !== 1 || n < 2 || n > 5000) throw new Error('enlace dañado');
+  const pts = []; let la = 0, lo = 0, el = 0;
+  for (let i = 0; i < n; i++) {
+    la += unzz(getVar(raw, st)); lo += unzz(getVar(raw, st)); el += unzz(getVar(raw, st));
+    if (Math.abs(la) > 9000000 || Math.abs(lo) > 18000000 || el < -500 || el > 9000) throw new Error('enlace dañado');
+    pts.push([la / 1e5, lo / 1e5, el]);
+  }
+  const num = (v, a, b, d) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d);
+  const str = (v, m) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f<>]/g, '').slice(0, m) : '');
+  const pc = head.pace && typeof head.pace === 'object' ? head.pace : {};
+  const pace = { mode: pc.mode === 'power' ? 'power' : 'speed', kmh: num(pc.kmh, 10, 50, 27), pFlat: num(pc.pFlat, 60, 500, 200), pClimb: num(pc.pClimb, 60, 600, 220),
+    rider: num(pc.rider, 30, 150, 72), bike: num(pc.bike, 5, 30, 8), terrain: TERRAIN[pc.terrain] ? pc.terrain : 'road', stopsPH: [0, 5, 10, 15].includes(pc.stopsPH) ? pc.stopsPH : 0 };
+  let total = 0; for (let i = 1; i < pts.length; i++) total += haversine(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
+  const range = Array.isArray(head.range) && head.range.length === 2 && head.range.every((x) => typeof x === 'number' && Number.isFinite(x)) && head.range[0] >= 0 && head.range[1] > head.range[0] && head.range[1] <= total * 1.05 + 100 ? [head.range[0], Math.min(head.range[1], total)] : null; // la ruta simplificada es un poco más corta que la real
+  const wps = (Array.isArray(head.wps) ? head.wps : []).slice(0, 40).filter((w) => w && typeof w.d === 'number' && Number.isFinite(w.d) && w.d >= 0 && w.d <= total * 1.05 + 100)
+    .map((w) => ({ d: Math.min(w.d, total), type: str(w.type, 12) || 'otro', name: str(w.name, 15) || 'Aviso' }));
+  const cnames = {};
+  for (const [k, v] of Object.entries(head.cnames && typeof head.cnames === 'object' ? head.cnames : {}).slice(0, 12)) if (/^-?\d{1,3}\.\d{1,6},-?\d{1,3}\.\d{1,6}$/.test(k) && typeof v === 'string') cnames[k] = str(v, 40);
+  return { name: str(head.name, 60) || 'Ruta compartida', start: num(head.start, 0, 4e12, Date.now() + 86400000), pace, range, wps, cnames, points: pts, km: total / 1000 };
+}

@@ -1550,6 +1550,9 @@ function renderRest() {
       <button class="btn wa" data-act="card">🖼️ Crear la ficha para compartir</button>
       <label class="check"><input type="checkbox" data-exp="cardgpx" ${S.exp.cardgpx ? 'checked' : ''}> Adjuntar también el .gpx</label>
       <button class="linkbtn" data-act="whatsapp">Enviar solo el texto por WhatsApp</button>
+      <h3 style="margin-top:1rem">Enlace del plan</h3>
+      <p class="hint">Quien lo abra ve esta misma ruta con tu hora y tu ritmo, sin subir ningún archivo. No se guarda en ningún servidor: va todo dentro del enlace.</p>
+      <div class="row"><button class="btn" data-act="link-copy">🔗 Copiar enlace</button><button class="btn" data-act="link-share">Compartir enlace</button></div>
     </div></details>`;
 }
 
@@ -1595,6 +1598,46 @@ function shareText() {
   return lines.join('\n');
 }
 
+// ---------- Enlace del plan ----------
+/** Enlace que contiene la ruta entera y tus ajustes (en el sentido de la marcha; el tramo elegido va aparte). */
+async function planLink() {
+  if (typeof CompressionStream !== 'function') throw new Error('este navegador es demasiado antiguo para crear el enlace');
+  const plan = { name: S.name.slice(0, 60), start: S.start, pace: S.pace, range: S.range, cnames: S.cnames,
+    wps: S.wps.map((w) => ({ d: Math.round(w.d), type: w.type, name: w.name })) };
+  const code = await R.encodePlan(plan, S.full.points, { max: 250 });
+  return `${location.href.split('#')[0]}#p=${code}`;
+}
+async function linkAction(share) {
+  try {
+    const url = await planLink(), kb = (url.length / 1000).toFixed(1).replace('.', ',');
+    const note = url.length > 2600 ? ` Es largo (${kb} KB): si WhatsApp lo corta, comparte mejor el .gpx.` : ` (${kb} KB)`;
+    if (share && navigator.share) { try { await navigator.share({ title: S.name, text: `Plan de ruta: ${S.name}`, url }); } catch (e) { if (e.name !== 'AbortError') throw e; } }
+    else { await navigator.clipboard.writeText(url); toast(`Enlace copiado.${note}`); }
+  } catch (e) { toast(`No se ha podido crear el enlace (${e.message})`, true); }
+}
+/** Al abrir la página con un enlace de plan (#p=…): se lee, se enseña lo que es y se pregunta antes de abrirlo. */
+let SHARED = null;
+async function sharedFromHash() {
+  const m = /^#p=(.+)$/.exec(location.hash);
+  if (!m) return;
+  try {
+    SHARED = { plan: await R.decodePlan(m[1]), code: m[1] };
+  } catch (e) { history.replaceState(null, '', location.pathname + location.search); return toast(`No se ha podido abrir el enlace: ${e.message}`, true); }
+  const pl = SHARED.plan;
+  dialog.innerHTML = `<div class="dlg"><h3>Plan compartido <button class="linkbtn" data-act="close">✕</button></h3>
+    <p><b>${esc(pl.name)}</b></p>
+    <p class="muted">${nf1.format(pl.km)} km · salida ${dayName(pl.start)} ${new Date(pl.start).toLocaleDateString('es-ES')} a las ${hm(pl.start)}${pl.wps.length ? ` · ${pl.wps.length} aviso${pl.wps.length > 1 ? 's' : ''}` : ''}</p>
+    <p class="hint">Se abrirá como una ruta nueva en este dispositivo; no cambia las que ya tienes.</p>
+    <div class="row"><button class="btn primary" data-act="shared-open">Abrir el plan</button><button class="btn" data-act="close">Ahora no</button></div></div>`;
+  dialog.showModal();
+}
+function openShared() {
+  if (!SHARED) return;
+  const pl = SHARED.plan; let h = 0; for (const ch of SHARED.code) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  dialog.close(); SHARED = null; history.replaceState(null, '', location.pathname + location.search);
+  openRoute(pl.name, pl.points, { id: `l-${h.toString(36)}`, start: pl.start, pace: pl.pace, range: pl.range, wps: pl.wps, cnames: pl.cnames, stage: 'setup' });
+}
+
 // ---------- Ficha para compartir ----------
 const CARD = { blob: null, url: '' };
 async function openCard() {
@@ -1627,7 +1670,8 @@ async function openCard() {
       ${tiles ? '' : '<p class="hint">No se ha podido cargar el fondo del mapa (sin conexión con OpenStreetMap): la ruta sale sobre fondo liso.</p>'}
       <div class="cardprev"><img src="${CARD.url}" alt="Ficha de la ruta: mapa con el viento, perfil y tiempo"></div>
       <button class="btn wa block" data-act="card-share">Compartir${S.exp.cardgpx ? ' con el .gpx' : ''}</button>
-      <button class="btn block" data-act="card-save">Descargar la imagen</button></div>`;
+      <button class="btn block" data-act="card-save">Descargar la imagen</button>
+      <button class="btn block" data-act="link-share">🔗 Compartir el enlace del plan</button></div>`;
   } catch (e) {
     dialog.innerHTML = `<div class="dlg"><h3>Ficha para compartir <button class="linkbtn" data-act="close">✕</button></h3><p class="warn">No se ha podido crear la imagen (${esc(e.message)}).</p></div>`;
   }
@@ -1742,6 +1786,9 @@ document.addEventListener('click', async (e) => {
   else if (act === 'zoom-w') { S.zoomW = +b.dataset.w; saveLast(); renderProfile(); }
   else if (act === 'zoom-pan') { const w = (S.zoomW || 5) * 1000; focusAt(Math.max(0, Math.min(S.track.distance, (S.cursorD ?? 0) + +b.dataset.n * w * 0.8))); }
   else if (act === 'zoom-close') { S.zoomOn = false; saveLast(); renderProfile(); }
+  else if (act === 'link-copy') linkAction(false);
+  else if (act === 'link-share') linkAction(true);
+  else if (act === 'shared-open') openShared();
   else if (act === 'climb-rename') {
     const c = S.climbs[+b.dataset.i]; if (!c) return;
     const v = prompt('Nombre de esta subida (déjalo vacío para usar el de OpenStreetMap)', climbName(c));
@@ -1870,3 +1917,5 @@ document.addEventListener('drop', (e) => { e.preventDefault(); const f = e.dataT
 
 // Si se vuelve a abrir con la última ruta a medias, se sigue en el mismo paso
 renderHome();
+sharedFromHash();
+window.addEventListener('hashchange', sharedFromHash); // enlace pegado en la misma pestaña
