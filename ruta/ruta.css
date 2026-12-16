@@ -266,3 +266,20 @@ body.has-bar { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .layerpanel .lpbtns { gap: .4rem; margin-top: .5rem; }
 .layerpanel .lpbtns .btn { flex: 1; min-height: 36px; padding: .2rem .4rem; font-size: .8rem; }
 #profbox.full { border-radius: 0; margin: 0; box-shadow: none; }
+.climbcard .wallnote { display: inline-block; color: #c1121f; font-weight: 700; margin-top: .2rem; }
+/* Mejor día de los próximos 7 */
+.weekbox { margin: .3rem 0 .8rem; }
+.weekstrip { display: flex; gap: .45rem; overflow-x: auto; padding: .4rem 0 .5rem; scroll-snap-type: x proximity; }
+.daycard { flex: none; width: 128px; scroll-snap-align: start; display: flex; flex-direction: column; gap: .1rem; text-align: left; font: inherit; color: var(--text); background: var(--card); border: 1.5px solid var(--line); border-radius: 12px; padding: .5rem .55rem; cursor: pointer; }
+.daycard.none { opacity: .55; cursor: default; }
+.daycard.best { border-color: #16a34a; box-shadow: inset 0 0 0 1px #16a34a; background: #effaf2; color: #111; }
+.daycard.cur { outline: 2px solid var(--accent); outline-offset: 1px; }
+.daycard em { font-style: normal; font-size: .72rem; font-weight: 800; color: #15803d; }
+.daycard .ic { font-size: 1.5rem; line-height: 1.3; }
+.daycard .hr { font-weight: 800; }
+.daycard small { font-size: .74rem; line-height: 1.25; color: var(--muted); }
+.daycard.best small { color: #4b5563; }
+/* Después de la salida */
+.cmp { background: var(--card); border-radius: 14px; box-shadow: var(--rs-shadow, 0 2px 8px rgb(0 0 0 / .08)); padding: .7rem .8rem; margin: .8rem 0; }
+.cmptab td, .cmptab th { padding: .35rem .3rem; }
+.calnote { background: #effaf2; color: #111; border-left: 4px solid #16a34a; border-radius: 0 10px 10px 0; padding: .5rem .7rem; margin: .6rem 0; font-size: .9rem; }

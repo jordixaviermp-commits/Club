@@ -1,6 +1,7 @@
 // Planificar ruta: interfaz. Las reglas están en logic.js; el tiempo viene de Open-Meteo y el mapa de OpenStreetMap.
 import * as R from './logic.js';
 import { buildCard } from './card.js';
+import { buildCheatSheet } from './chuleta.js';
 
 const main = document.getElementById('main');
 const dialog = document.getElementById('dialog');
@@ -63,7 +64,7 @@ const S = {
   feeding: false, gph: 90, every: 30, feedOnMap: true, feedMode: 'smart', custom: null,
   cnames: {}, // nombres de puertos puestos a mano, por la posición de la cima
   fuel: null, // avituallamiento de la ruta: bidones, rellenos, lo que se lleva y las tomas (null = por defecto)
-  exp: { wps: true, climbs: false, tomas: false, times: false, fuentes: true }, cursorD: null,
+  exp: { wps: true, climbs: false, tomas: false, times: false, fuentes: true, walls: true }, walls: [], wallsWhy: '', cursorD: null,
   charts: ['viento', 'temp', 'lluvia', 'humedad', 'uv'], bgProfile: true, tCursor: null,
   profAxis: 'km', showFont: true, showKm: false, zoomOn: false, zoomW: 5, zoomLock: null,
   mapFood: true, mapWps: true, mapClimbs: true, mapArrows: true, windAnim: false, open: {}, cb: (() => { try { return localStorage.getItem('ruta-daltonismo') === '1'; } catch { return false; } })(),
@@ -85,6 +86,7 @@ function saveRecent(id, name, pts, dem = null) {
 
 // ---------- Cálculos ----------
 function build() {
+  S.cmp = null; // la comparación guardada apunta a subidas y distancias de la ruta anterior
   const useDem = S.eleSrc === 'dem' && S.dem && S.dem.length === S.raw.length;
   const src = S.raw.map(([lat, lon, ele], i) => ({ lat, lon, ele: useDem ? S.dem[i] : ele }));
   const pts = S.reversed ? src.reverse() : src;
@@ -96,6 +98,8 @@ function build() {
     if (part.length > 1) S.track = R.buildTrack(part); else { S.range = null; S.track = S.full; }
   } else S.track = S.full;
   S.climbs = R.findClimbs(S.track.points);
+  S.wallsWhy = R.wallsUnavailable(S.track, S.eleSrc);
+  S.walls = S.wallsWhy ? [] : R.findWalls(S.track.points);
   S.samples = R.samplePoints(S.track.points);
   retime();
 }
@@ -305,7 +309,55 @@ function bestOfDay(day) {
   }
   return best;
 }
-function openBest() { BEST.open = true; BEST.sel = null; renderBest(); if (!dialog.open) dialog.showModal(); }
+// ---------- Mejor día de los próximos 7 ----------
+// Una sola petición ligera (12 puntos, 8 días, pocas variables) por ruta; se guarda 45 min y se vuelve a calcular sola si cambia el ritmo.
+const WEEK = { json: null, samples: null, at: 0, key: '', loading: false, err: '', memo: null };
+const weekKey = () => { const p0 = S.track.points[0]; return `${p0.lat.toFixed(3)},${p0.lon.toFixed(3)}|${Math.round(S.track.distance / 100)}|${new Date().toDateString()}`; };
+async function fetchWeek() {
+  if (WEEK.loading || !S.track) return;
+  const key = weekKey();
+  if (WEEK.json && WEEK.key === key && Date.now() - WEEK.at < 45 * 60000) return;
+  WEEK.loading = true; WEEK.err = ''; if (BEST.open && dialog.open) renderBest();
+  try {
+    const samples = R.samplePoints(S.track.points, { max: 12, minStep: 3000 });
+    const res = await fetch(R.weekUrl(samples, startOfDay(Date.now()), 8)), json = await res.json();
+    if (!res.ok || json.error) throw new Error(json.reason || `Error ${res.status}`);
+    Object.assign(WEEK, { json, samples, at: Date.now(), key, memo: null }); // la clave de cuando se pidió, no la de la ruta de ahora
+  } catch (e) { WEEK.err = `No se ha podido cargar la previsión de los próximos días (${e.message}).`; }
+  WEEK.loading = false; if (BEST.open && dialog.open) renderBest();
+}
+function weekDays() {
+  if (!WEEK.json) return null;
+  const k = `${Math.round(S.tl.total / 60000)}|${WEEK.at}`;
+  if (WEEK.memo?.k !== k) {
+    const P = S.track.points, offsets = WEEK.samples.map((q) => R.timeAt(P, S.tl.t, q.d));
+    const base = new Date(); base.setHours(0, 0, 0, 0);
+    const days = [...Array(8)].map((_, i) => { const d = new Date(base); d.setDate(d.getDate() + i); return d.getTime(); });
+    WEEK.memo = { k, days: R.bestDays(WEEK.json, WEEK.samples, offsets, S.tl.total, days, { step: 3600000 }) };
+  }
+  return WEEK.memo.days;
+}
+function weekHtml() {
+  let inner;
+  if (WEEK.err) inner = `<p class="warn">${esc(WEEK.err)} <button class="linkbtn" data-act="week-retry">Reintentar</button></p>`;
+  else if (WEEK.loading || !WEEK.json) inner = '<p class="hint">Mirando los próximos días…</p>';
+  else {
+    const days = weekDays();
+    const cand = days.map((d, i) => ({ d, i })).filter((x) => !x.d.none && x.i <= 4);
+    const bestI = cand.length ? cand.reduce((b, x) => (x.d.score < b.d.score ? x : b)).i : -1;
+    const label = (d, i) => (i === 0 ? 'Hoy' : i === 1 ? 'Mañana' : dayShort(d.day));
+    inner = `<div class="weekstrip">${days.map((d, i) => (d.none
+      ? `<div class="daycard none"><b>${label(d, i)}</b><small>sin salida posible</small></div>`
+      : `<button class="daycard${i === bestI ? ' best' : ''}${startOfDay(S.start) === d.day ? ' cur' : ''}" data-act="best-apply" data-st="${d.st}">
+        <b>${label(d, i)}</b>${i === bestI ? '<em>★ Mejor día</em>' : ''}<span class="ic">${R.weatherLabel(d.code)[0] || '☀️'}</span>
+        <span class="hr">Salir a las ${hm(d.st)}</span><small>${int(d.tmin)}–${int(d.tmax)} °C</small>
+        <small>${d.headShare >= 0.1 ? `de cara ${int(d.headShare * 100)} %` : 'sin viento de cara'} · hasta ${int(d.maxWind)} km/h</small>
+        <small>${d.rain >= 10 ? `lluvia ${int(d.rain)} %` : 'sin lluvia'}</small>${d.darkMin > 15 ? `<small class="bad">⚠ ${int(d.darkMin)} min de noche</small>` : ''}<small class="muted">${d.reliability}</small></button>`)).join('')}</div>
+      <p class="hint">Cada día, con la mejor hora de salida con luz (menos viento de cara, lluvia, frío y calor). Pasados 3 o 4 días, la previsión es solo orientativa.</p>`;
+  }
+  return `<div class="weekbox"><b>Próximos días</b>${inner}</div>`;
+}
+function openBest() { BEST.open = true; BEST.sel = null; renderBest(); if (!dialog.open) dialog.showModal(); fetchWeek(); }
 function renderBest() {
   const day = startOfDay(S.start), today = startOfDay(Date.now());
   const label = day === today ? 'Hoy' : day === today + 86400000 ? 'Mañana' : dayShort(day);
@@ -327,7 +379,7 @@ function renderBest() {
       <p class="hint">Toca la gráfica para elegir otra hora.</p>`;
   }
   dialog.innerHTML = `<div class="dlg best"><h3>Mejor hora de salida <button class="linkbtn" data-act="best-close" aria-label="Cerrar">✕</button></h3>
-    <div class="daynav"><button class="btn small" data-act="best-day" data-n="-1" ${day <= today ? 'disabled' : ''} aria-label="Día anterior">‹</button><b>${label}</b>
+    ${weekHtml()}<div class="daynav"><button class="btn small" data-act="best-day" data-n="-1" ${day <= today ? 'disabled' : ''} aria-label="Día anterior">‹</button><b>${label}</b>
       <button class="btn small" data-act="best-day" data-n="1" ${day >= today + 14 * 86400000 ? 'disabled' : ''} aria-label="Día siguiente">›</button></div>${body}</div>`;
 }
 const DW = 340, DH = 180, DP = { l: 30, r: 30, t: 16, b: 22 };
@@ -393,7 +445,7 @@ async function readFile(file) {
 function openRoute(name, points, settings = null) {
   const pts = Array.isArray(points[0]) ? points : R.decimate(points, 4000);
   const id = settings?.id || `r${Date.now().toString(36)}`;
-  Object.assign(S, { id, name, raw: pts, dem: settings?.dem || null, eleSrc: 'file', demErr: '', fountains: null, fErr: '', surf: null, sErr: '', sProg: '', reversed: false, range: null, stage: 'setup', wps: [], feeding: false, custom: null, fuel: null, cnames: {}, wx: null, wxKey: '', wxErr: '', cursorD: null, tCursor: null });
+  Object.assign(S, { id, name, raw: pts, dem: settings?.dem || null, eleSrc: 'file', demErr: '', fountains: null, fErr: '', surf: null, sErr: '', sProg: '', reversed: false, range: null, stage: 'setup', wps: [], feeding: false, custom: null, fuel: null, cnames: {}, wx: null, wxKey: '', wxErr: '', cursorD: null, tCursor: null, cmp: null });
   if (settings) {
     for (const k of ['start', 'pace', 'eleSrc', 'stage', 'range', 'climbView', 'profColor', 'reversed', 'wps', 'gph', 'every', 'feeding', 'view', 'mode', 'charts', 'bgProfile', 'profAxis', 'showFont', 'showKm', 'feedOnMap', 'zoomOn', 'zoomW', 'mapFood', 'mapWps', 'mapClimbs', 'mapArrows', 'windAnim', 'open', 'feedMode', 'custom', 'fuel', 'cnames']) if (settings[k] !== undefined) S[k] = settings[k];
     migrateFuel();
@@ -436,7 +488,8 @@ function ritmoHtml() {
     <p class="hint">${p.mode === 'power' ? 'Potencias medias, no normalizadas. La de subidas se aplica desde el 3 % de pendiente. En las bajadas (desde el −3 %) se cuentan 100 W: casi no se pedalea.'
       : `La media es la de llano y sin viento: subiendo vas más lento y bajando más rápido (como mucho ${R.TERRAIN[p.terrain].vmax} km/h).`}</p>
     <p class="lbl">Paradas (min por hora)</p>
-    <div class="seg">${[0, 5, 10, 15].map((m) => `<button data-stops="${m}" class="${p.stopsPH === m ? 'on' : ''}">${m}</button>`).join('')}</div>`;
+    <div class="seg">${[0, 5, 10, 15].map((m) => `<button data-stops="${m}" class="${p.stopsPH === m ? 'on' : ''}">${m}</button>`).join('')}</div>
+    ${calNote()}`;
 }
 const arriveHtml = () => `<p class="arrive">Llegada <mark>${hm(S.start + S.tl.total)}</mark></p>
   <p class="muted">${dur(S.tl.total)} · ${km(S.track.distance)} km · ${int(S.track.gain)} m+ · ${nf1.format(S.track.distance / S.tl.moving * 3600)} km/h sin viento</p>`;
@@ -587,7 +640,7 @@ function renderSummary() {
       const order = ['HC', '1', '2', '3', '4'], parts = order.filter((k) => byCat[k]).map((k) => `${byCat[k]} de ${k === 'HC' ? 'especial' : `${k}ª`}`);
       if (byCat['']) parts.push(`${byCat['']} repecho${byCat[''] > 1 ? 's' : ''}`);
       const asc = S.climbs.reduce((a, c) => a + c.gain, 0);
-      return `<details class="fact" data-k="puertos"><summary><b>Puertos</b> ${parts.join(', ')}</summary><p>En subidas se acumulan ${int(asc)} m de los ${int(t.gain)} m de desnivel de la ruta. Toca una subida en la lista de abajo para ver su perfil kilómetro a kilómetro.</p></details>`;
+      return `<details class="fact" data-k="puertos"><summary><b>Puertos</b> ${parts.join(', ')}</summary><p>En subidas se acumulan ${int(asc)} m de los ${int(t.gain)} m de desnivel de la ruta. ${S.wallsWhy ? `No se buscan muros: ${S.wallsWhy}.` : S.walls.length ? `Hay ${S.walls.length} muro${S.walls.length > 1 ? 's' : ''} (tramos de más del 12 %), marcados en rojo en el perfil.` : 'No hay muros (tramos de más del 12 %).'} Toca una subida en la lista de abajo para ver su perfil kilómetro a kilómetro.</p></details>`;
     })()}
     <details class="fact" data-k="subida"><summary><b>Subida más dura</b> ${h ? `${climbName(h) ? `${esc(climbName(h))}, ` : ''}${km(h.length)} km al ${pct(h.avg)}` : 'ninguna'}</summary>
       <p>${h ? `Empieza en el km ${km(h.start)}, la pasas entre las ${hm(at(h.start))} y las ${hm(at(h.end))}. Sube ${int(h.gain)} m, máx. ${pct(h.max)}.` : 'No hay subidas de 40 m o más al 2,5 % o más, ni puertos largos y tendidos.'}</p></details>`;
@@ -797,6 +850,13 @@ function profileSvg({ d0 = 0, d1 = S.track.distance, zoom = false, W = PW, H = P
   let outline = '';
   for (let d = d0; d <= d1; d += step) outline += `${x(d).toFixed(1)},${y(R.pointAt(P, d).es).toFixed(1)} `;
   outline += `${x(d1).toFixed(1)},${y(R.pointAt(P, d1).es).toFixed(1)}`;
+  // muros: el perfil se pinta en rojo grueso donde hay tramos de más del 12 %
+  let wallLines = '';
+  for (const w of S.walls) {
+    if (w.end < d0 || w.start > d1) continue;
+    const pts = []; for (let d = Math.max(w.start, d0); d <= Math.min(w.end, d1); d += 10) pts.push(`${x(d).toFixed(1)},${y(R.pointAt(P, d).es).toFixed(1)}`);
+    if (pts.length > 1) wallLines += `<polyline points="${pts.join(' ')}" fill="none" stroke="#c1121f" stroke-width="${zoom ? 5 : 4}" stroke-linecap="round"/>`;
+  }
   const yTicks = []; const ys = Math.max(unit, Math.ceil((hi - lo) / 4 / unit) * unit);
   for (let e = lo; e <= hi; e += ys) yTicks.push(`<line x1="${L0}" x2="${L1}" y1="${y(e)}" y2="${y(e)}" stroke="var(--line)"/><text x="${L0 - 5}" y="${y(e) + 4}" text-anchor="end">${e}</text>`);
   const xs = span > 100000 ? 20000 : span > 40000 ? 10000 : span > 15000 ? 5000 : span > 6000 ? 1000 : 500;
@@ -860,7 +920,7 @@ function profileSvg({ d0 = 0, d1 = S.track.distance, zoom = false, W = PW, H = P
   // un rectángulo de la zona que muestra la lupa, en el perfil completo
   const zbox = !zoom && S.zoomOn && S.cursorD !== null ? (() => { const [a, b] = zoomRange(); return `<rect x="${x(a)}" y="${PAD.t}" width="${Math.max(2, x(b) - x(a))}" height="${base - PAD.t}" fill="var(--accent)" opacity=".1" stroke="var(--accent)" stroke-opacity=".5"/>`; })() : '';
   return `<svg class="profile${zoom ? ' zoomsvg' : ''}" id="${zoom ? 'zsvg' : 'psvg'}" data-d0="${d0}" data-d1="${d1}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${zoom ? 'Detalle ampliado del perfil' : 'Perfil de elevación'}">
-    ${yTicks.join('')}${zbox}${fills}<polyline points="${outline}" fill="none" stroke="var(--prof-line)" stroke-width="${zoom ? 2.2 : 1.6}"/>${pcts}${nums}${xTicks.join('')}${hl}<text x="${L1}" y="${base + 13}" text-anchor="end">${zoom ? '' : 'km'}</text>${strip}${pins}${feeds}${drops}${cur}${extra}</svg>`;
+    ${yTicks.join('')}${zbox}${fills}<polyline points="${outline}" fill="none" stroke="var(--prof-line)" stroke-width="${zoom ? 2.2 : 1.6}"/>${wallLines}${pcts}${nums}${xTicks.join('')}${hl}<text x="${L1}" y="${base + 13}" text-anchor="end">${zoom ? '' : 'km'}</text>${strip}${pins}${feeds}${drops}${cur}${extra}</svg>`;
 }
 /** Tramo de la lupa: el ancho elegido centrado en el punto marcado, sin salirse del track. */
 function zoomRange() {
@@ -1172,6 +1232,8 @@ function climbCard() {
   const what = c.kind === 'puerto' || c.gain >= 100 ? 'Puerto' : 'Repecho';
   const hard = [det.hardest1k && `Kilómetro más duro: <b>${pct(det.hardest1k.grade)}</b> (km ${km(det.hardest1k.d0)}–${km(det.hardest1k.d1)})`,
     det.hardest500 && `500 m más duros: <b>${pct(det.hardest500.grade)}</b>`, `Rampa máx.: <b>${pct(c.max)}</b> (100 m)`].filter(Boolean);
+  const inWalls = S.walls.filter((w) => w.start < c.end && w.end > c.start);
+  if (inWalls.length) hard.push(`<span class="wallnote">Muros (más del 12 %): ${inWalls.map((w) => `km ${km(w.start)} · ${nf1.format(w.avg * 100)} % · ${int(Math.round(w.length / 10) * 10)} m`).join('; ')}</span>`);
   // perfil del puerto: barras por tramo, coloreadas por pendiente y con el % encima
   const W = 640, H = 220, L = 34, Rr = 8, T = 26, B = 30;
   const lo = Math.floor((R.pointAt(P, c.start).es - 10) / 50) * 50, hi = Math.ceil((c.top + 25) / 50) * 50;
@@ -1481,6 +1543,8 @@ function renderRest() {
       <label>Nombre de la ruta en el ciclocomputador<input id="expname" maxlength="40" value="${esc(name15)}"></label>
       <label class="check"><input type="checkbox" data-exp="wps" ${S.exp.wps ? 'checked' : ''}> Tus waypoints (${S.wps.length})</label>
       <label class="check"><input type="checkbox" data-exp="climbs" ${S.exp.climbs ? 'checked' : ''}> Inicio de cada subida (${S.climbs.length})</label>
+      <label class="check"><input type="checkbox" data-exp="walls" ${S.exp.walls && !S.wallsWhy ? 'checked' : ''} ${S.wallsWhy ? 'disabled' : ''}> Avisos de muro: tramos de más del 12 % (${S.walls.length})</label>
+      ${S.wallsWhy ? `<p class="hint">Sin avisos de muro: ${esc(S.wallsWhy)}.</p>` : ''}
       <label class="check"><input type="checkbox" data-exp="tomas" ${S.exp.tomas ? 'checked' : ''} ${S.feeding ? '' : 'disabled'}> Tus avisos de avituallamiento (${tomas.length})</label>
       <label class="check"><input type="checkbox" data-exp="fuentes" ${S.exp.fuentes ? 'checked' : ''}> Fuentes de agua (${fountains().length})</label>
       <label class="check"><input type="checkbox" data-exp="times" ${S.exp.times ? 'checked' : ''}> Horas de paso previstas (para el «compañero virtual»; van con fecha de 2020 para que Garmin las acepte, el ritmo es el mismo)</label>
@@ -1488,9 +1552,20 @@ function renderRest() {
       <h3 style="margin-top:1rem">Pásasela a tu grupeta</h3>
       <p class="hint">Una ficha en imagen con el mapa del viento, el perfil con las subidas y el tiempo, lista para el grupo de WhatsApp.</p>
       <button class="btn wa" data-act="card">🖼️ Crear la ficha para compartir</button>
+      <button class="btn" data-act="chuleta" style="margin-top:.5rem">📋 Chuleta: puertos y comida para llevar</button>
       <label class="check"><input type="checkbox" data-exp="cardgpx" ${S.exp.cardgpx ? 'checked' : ''}> Adjuntar también el .gpx</label>
       <button class="linkbtn" data-act="whatsapp">Enviar solo el texto por WhatsApp</button>
-    </div></details>`;
+      <h3 style="margin-top:1rem">Enlace del plan</h3>
+      <p class="hint">Quien lo abra ve esta misma ruta con tu hora y tu ritmo, sin subir ningún archivo. No se guarda en ningún servidor: va todo dentro del enlace.</p>
+      <div class="row"><button class="btn" data-act="link-copy">🔗 Copiar enlace</button><button class="btn" data-act="link-share">Compartir enlace</button></div>
+    </div></details>
+    <details class="sec" id="sec-compare" data-sec="compare" ${S.open.compare ? 'open' : ''}><summary class="sechead"><span class="stepb">6</span><span class="sect"><b>Después de la salida</b><small>Compara lo previsto con lo que has hecho y afina tu ritmo</small></span><span class="ver">${S.open.compare ? 'Cerrar' : 'Ver'}</span></summary>
+      <p class="hint">Sube la actividad que grabó tu ciclocomputador (.fit o .gpx con horas). La app la sitúa sobre esta ruta, te dice cuánto te has desviado de lo previsto y, si quieres, ajusta tu ritmo para la próxima.</p>
+      <button class="btn" data-act="ride-pick">Subir mi salida (.fit o .gpx)</button>
+      <input type="file" id="ridefile" accept=".gpx,.fit,application/gpx+xml,application/octet-stream" hidden>
+      <div id="cmpres">${cmpHtml()}</div>
+      ${calList().length ? `<p class="hint">Tienes ${calList().length} salida${calList().length > 1 ? 's' : ''} guardada${calList().length > 1 ? 's' : ''} para calibrar. <button class="linkbtn" data-act="cal-clear">Borrar el historial</button></p>` : ''}
+    </details>`;
 }
 
 function exportGPX() {
@@ -1498,6 +1573,10 @@ function exportGPX() {
   const P = S.track.points, wps = [];
   const pt = (d) => R.pointAt(P, d);
   if (S.exp.wps) S.wps.forEach((w) => { const p = pt(w.d); wps.push({ lat: p.lat, lon: p.lon, name: w.name, desc: `${wpType(w.type)[2]} · km ${km(w.d)}`, sym: wpType(w.type)[3] }); });
+  if (S.exp.walls && !S.wallsWhy) S.walls.forEach((w) => {
+    const d = Math.max(0, w.start - 150), p = pt(d); // el aviso salta 150 m antes de que empiece
+    wps.push({ lat: p.lat, lon: p.lon, name: R.wallLabel(w), desc: `Muro del ${Math.round(w.avg * 100)} por ciento, ${Math.round(w.length)} m, empieza en el km ${km(w.start)}`, sym: 'Danger Area' });
+  });
   if (S.exp.climbs) S.climbs.forEach((c, i) => { const p = pt(c.start), nm = climbName(c); wps.push({ lat: p.lat, lon: p.lon, name: nm ? R.garminName(nm) : `Subida ${i + 1}`, desc: `${nm ? `${nm} - ` : ''}${km(c.length)} km al ${pct(c.avg)}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, ''), sym: 'Summit' }); });
   if (S.exp.tomas && S.feeding) {
     feeding().forEach((f) => {
@@ -1529,6 +1608,156 @@ function shareText() {
     lines.push(`🌡️ ${int(Math.min(...a.map((w) => w.temp)))}-${int(Math.max(...a.map((w) => w.temp)))} °C · 💨 máx. ${int(Math.max(...a.map((w) => w.wind)))} km/h · 🌧️ ${int(Math.max(...a.map((w) => w.rainProb ?? 0)))} %`);
   }
   return lines.join('\n');
+}
+
+// ---------- Después de la salida: comparar y calibrar ----------
+const K_CAL = 'ruta-calibrado';
+const calList = () => { const v = store.get(K_CAL, []); return Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []; };
+/** Tu ritmo calibrado para este terreno y modo: la mediana de las últimas 5 salidas sin grupo ni mucho viento de cara. */
+function calibrated(terrain, mode) {
+  const ok = calList().filter((x) => x.terrain === terrain && x.mode === mode && !x.group && (x.wind === null || x.wind <= 15));
+  if (!ok.length) return null;
+  const n = Math.min(5, ok.length), md = (k) => R.medianOf(ok.map((x) => x[k]).filter((v) => typeof v === 'number' && Number.isFinite(v)));
+  if (mode === 'power') { const f = md('pFlat'), c = md('pClimb'); return Number.isFinite(f) && Number.isFinite(c) ? { n, pFlat: Math.max(60, Math.min(500, Math.round(f))), pClimb: Math.max(60, Math.min(600, Math.round(c))) } : null; }
+  const k = md('kmh');
+  return Number.isFinite(k) ? { n, kmh: Math.max(10, Math.min(50, Math.round(k * 10) / 10)) } : null;
+}
+const calNote = () => {
+  const c = calibrated(S.pace.terrain, S.pace.mode);
+  if (!c) return '';
+  const txt = S.pace.mode === 'power' ? `${c.pFlat} W en llano y ${c.pClimb} W en subidas` : `${nf1.format(c.kmh)} km/h de media`;
+  return `<div class="calnote">✔ <b>Tu ritmo calibrado</b> (mediana de ${c.n} salida${c.n > 1 ? 's' : ''} en ${R.TERRAIN[S.pace.terrain].label.toLowerCase()}): ${txt}. <button class="linkbtn" data-act="cal-use">Usarlo</button></div>`;
+};
+function cmpHtml() {
+  const X = S.cmp;
+  if (!X) return '';
+  const { c, fit, head } = X, pc = c.ratio - 1, sign = (v) => `${v > 0 ? '+' : ''}${nf1.format(v)}`;
+  const p = S.pace, np = fit.pace;
+  const fitTxt = p.mode === 'power' ? `Con lo que has hecho, tus vatios serían <b>${np.pFlat} W en llano y ${np.pClimb} W en subidas</b> (ahora: ${p.pFlat} y ${p.pClimb}).`
+    : `Con lo que has hecho, tu media en llano sería de <b>${nf1.format(np.kmh)} km/h</b> (ahora: ${nf1.format(p.kmh)}).`;
+  const blocked = X.group || (head !== null && head > 15);
+  const stopsNear = [0, 5, 10, 15].reduce((b, v) => (Math.abs(v - c.stopsPH) < Math.abs(b - c.stopsPH) ? v : b), 0);
+  return `<div class="cmp">
+    <p><b>${esc(X.name)}</b> · ${dayShort(c.t0)} · ${km(c.dB - c.dA)} km reconocidos</p>
+    <div class="facts"><div><small>Previsto</small><b>${dur(c.planMoving)}</b></div><div><small>Real</small><b>${dur(c.realMoving)}</b></div><div><small>Diferencia</small><b class="${Math.abs(pc) > 0.08 ? 'bad' : ''}">${sign(pc * 100)} %</b></div></div>
+    <p class="hint">Tiempos en movimiento (sin contar paradas). Parado: <b>${dur(c.stopsMs)}</b> (${nf1.format(c.stopsPH)} min por hora).${c.watts !== null ? ` Potencia media real: <b>${int(c.watts)} W</b>.` : ''}${head !== null ? ` Viento de cara medio previsto ese día: ${int(head)} km/h.` : ''}</p>
+    ${c.warn.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
+    ${c.rows.length ? `<div class="wrap-x"><table class="wx cmptab"><thead><tr><th>Subida</th><th>Prev.</th><th>Real</th><th></th>${c.rows.some((r) => r.watts !== null) ? '<th>W</th>' : ''}</tr></thead><tbody>
+      ${c.rows.map((r) => { const cl = S.climbs[r.i]; return `<tr><td><b>${climbNo(cl)}</b> ${esc(climbName(cl) || `km ${km(cl.start)}`)}</td><td>${dur(r.planMs)}</td><td>${dur(r.realMs)}</td><td class="${Math.abs(r.pct) > 10 ? 'bad' : ''}">${sign(r.pct)} %</td>${c.rows.some((x) => x.watts !== null) ? `<td>${r.watts !== null ? int(r.watts) : ''}</td>` : ''}</tr>`; }).join('')}</tbody></table></div>` : ''}
+    <p>${fitTxt}</p>
+    <label class="check"><input type="checkbox" id="cmpgroup" ${X.group ? 'checked' : ''}> Fue en grupo (ir a rueda cambia mucho el ritmo)</label>
+    ${blocked ? `<p class="hint">${X.group ? 'Al ser en grupo' : 'Con tanto viento de cara'}, esta salida no se guardará en tu historial para calibrar; sí puedes usarla ahora.</p>` : '<p class="hint">Se guardará en tu historial: con 2 o 3 salidas, la app te ofrecerá tu ritmo calibrado.</p>'}
+    <div class="row"><button class="btn primary" data-act="cmp-apply">Usar este ritmo</button>${c.stopsPH >= 3 ? `<button class="btn" data-act="cmp-stops" data-v="${stopsNear}">Poner ${stopsNear} min/h de paradas</button>` : ''}</div>
+    <p class="hint">El viento no entra en el cálculo del tiempo: una salida con mucho viento sale más lenta de lo que eres.</p></div>`;
+}
+async function readRide(file) {
+  try {
+    const isFit = /\.fit$/i.test(file.name);
+    const ride = isFit ? R.parseRideFIT(await file.arrayBuffer()) : R.parseRideGPX(await file.text());
+    if (ride.length < 10) throw new Error(isFit ? 'el archivo no trae puntos con posición y hora' : 'el archivo no trae horas: es una ruta, no una actividad grabada');
+    const tl0 = R.timeline(S.track.points, { ...paceOpts(), stopsPerHour: 0, stopsMin: 0 });
+    const c = R.compareRide(S.track.points, tl0, ride, S.climbs);
+    const sameDay = startOfDay(c.t0) === startOfDay(S.start);
+    const a = (S.along || []).filter((w) => w.wind !== undefined);
+    const head = sameDay && a.length ? a.reduce((x, w) => x + Math.max(0, w.rel.head), 0) / a.length : null;
+    S.cmp = { c, fit: R.fitPace(S.track.points, c.dA, c.dB, c.realMoving, S.pace), head, name: file.name.replace(/\.(fit|gpx)$/i, ''), group: false };
+    S.open.compare = true; update();
+    document.getElementById('cmpres')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (e) { toast(`No se ha podido comparar: ${e.message}`, true); }
+}
+function cmpApply() {
+  const X = S.cmp; if (!X) return;
+  const np = X.fit.pace, save = !X.group && (X.head === null || X.head <= 15) && !X.c.warn.length && !X.saved;
+  if (save) {
+    X.saved = true; // si se pulsa dos veces no se duplica la salida en el historial
+    const list = calList();
+    list.push({ at: Date.now(), name: X.name, terrain: np.terrain, mode: np.mode, kmh: np.kmh ?? null, pFlat: np.pFlat ?? null, pClimb: np.pClimb ?? null, wind: X.head === null ? null : Math.round(X.head), group: false });
+    store.set(K_CAL, list.slice(-12));
+  }
+  S.pace = { ...S.pace, ...np }; retime(); update();
+  toast(save ? 'Ritmo actualizado y guardado en tu historial' : X.saved ? 'Ritmo actualizado' : 'Ritmo actualizado (no se guarda en el historial)');
+}
+
+// ---------- Chuleta (puertos y comida en una imagen estrecha) ----------
+const CHU = { blob: null, url: '' };
+async function openChuleta() {
+  dialog.innerHTML = '<div class="dlg"><h3>Chuleta <button class="linkbtn" data-act="close">✕</button></h3><p class="hint">Preparando la imagen…</p></div>';
+  if (!dialog.open) dialog.showModal();
+  try {
+    const P = S.track.points, F = fuel();
+    const puertos = R.climbFilter(S.climbs, 'medianas').map((c) => ({
+      n: climbNo(c), name: climbName(c) || `Subida ${climbNo(c)}`, km0: c.start / 1000, km1: c.end / 1000, len: c.length, avg: c.avg, gain: c.gain, t0: at(c.start), t1: at(c.end), color: catColor(c),
+      walls: S.walls.filter((w) => w.start < c.end && w.end > c.start).map((w) => `km ${km(w.start)} (${Math.round(w.avg * 100)} %)`) }));
+    const items = [];
+    if (S.feeding) for (const f of feeding()) items.push({ km: f.d, ms: S.start + f.ms, icon: [...tomaIcons(f)].slice(0, 2).join(''), title: f.items.map((it) => `${it.n > 1 ? `${it.n}× ` : ''}${it.food?.name || '?'}`).join(' + ') || 'Comer', sub: `${int(f.grams)} g de hidratos` });
+    const fts = fountains();
+    for (const f of fts) items.push({ km: f.d, ms: at(f.d), icon: '💧', title: f.name || f.kind, sub: f.off < 30 ? 'en la ruta' : `a ${int(f.off)} m de la ruta` });
+    const refills = S.feeding ? F.refills.map((r) => ({ d: R.distAtTime(P, S.tl.t, r.ms), ms: S.start + r.ms })) : [];
+    for (const r of refills) items.push({ km: r.d, ms: r.ms, icon: '🔄', title: 'Rellenar bidones', sub: `con ${(foodsById()[F.refillWith]?.name || 'agua').toLowerCase()}` });
+    if (S.feeding) { const dr = drinkObj(); if (dr.runOut !== null) { const d = R.distAtTime(P, S.tl.t, dr.runOut); items.push({ km: d, ms: S.start + dr.runOut, icon: '⚠️', title: 'Aquí se te acaba el agua', sub: 'busca dónde rellenar' }); } }
+    items.sort((a, b) => a.km - b.km);
+    const { blob } = await buildCheatSheet({
+      name: S.name, club: 'Club Ciclista Monzón', start: S.start, total: S.tl.total, track: S.track, tl: S.tl, puertos, items,
+      marks: { tomas: S.feeding ? feeding().map((f) => f.d) : [], aguas: [...fts.map((f) => f.d), ...refills.map((r) => r.d)], muros: S.walls.map((w) => [w.start, w.end]) },
+      footer: `Planificada con la app del Club Ciclista Monzón · ${new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}` });
+    if (CHU.url) URL.revokeObjectURL(CHU.url);
+    CHU.blob = blob; CHU.url = URL.createObjectURL(blob);
+    if (!dialog.open) return;
+    dialog.innerHTML = `<div class="dlg cardlg"><h3>Chuleta <button class="linkbtn" data-act="close">✕</button></h3>
+      <p class="hint">Para llevarla en el móvil, pegada al cuadro o impresa: puertos con su hora de paso y todo lo de comer y beber por kilómetro.</p>
+      <div class="cardprev"><img src="${CHU.url}" alt="Chuleta de la ruta: puertos, comida y agua"></div>
+      <button class="btn wa block" data-act="chu-share">Compartir</button>
+      <button class="btn block" data-act="chu-save">Descargar la imagen</button></div>`;
+  } catch (e) { dialog.innerHTML = `<div class="dlg"><h3>Chuleta <button class="linkbtn" data-act="close">✕</button></h3><p class="warn">No se ha podido crear la imagen (${esc(e.message)}).</p></div>`; }
+}
+const chuName = () => `chuleta-${S.name.replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-') || 'ruta'}.png`;
+async function shareChuleta() {
+  if (!CHU.blob) return;
+  const files = [new File([CHU.blob], chuName(), { type: 'image/png' })];
+  try {
+    if (navigator.canShare?.({ files })) await navigator.share({ title: `Chuleta · ${S.name}`, files });
+    else { saveBlob(chuName(), CHU.blob); toast('Este navegador no comparte imágenes: la he descargado'); }
+  } catch (err) { if (err.name !== 'AbortError') { saveBlob(chuName(), CHU.blob); toast('No se ha podido compartir: imagen descargada'); } }
+}
+
+// ---------- Enlace del plan ----------
+/** Enlace que contiene la ruta entera y tus ajustes (en el sentido de la marcha; el tramo elegido va aparte). */
+async function planLink() {
+  if (typeof CompressionStream !== 'function') throw new Error('este navegador es demasiado antiguo para crear el enlace');
+  const plan = { name: S.name.slice(0, 60), start: S.start, pace: S.pace, range: S.range, cnames: S.cnames,
+    wps: S.wps.map((w) => ({ d: Math.round(w.d), type: w.type, name: w.name })) };
+  const code = await R.encodePlan(plan, S.full.points, { max: 250 });
+  return `${location.href.split('#')[0]}#p=${code}`;
+}
+async function linkAction(share) {
+  try {
+    const url = await planLink(), kb = (url.length / 1000).toFixed(1).replace('.', ',');
+    const note = url.length > 2600 ? ` Es largo (${kb} KB): si WhatsApp lo corta, comparte mejor el .gpx.` : ` (${kb} KB)`;
+    if (share && navigator.share) { try { await navigator.share({ title: S.name, text: `Plan de ruta: ${S.name}`, url }); } catch (e) { if (e.name !== 'AbortError') throw e; } }
+    else { await navigator.clipboard.writeText(url); toast(`Enlace copiado.${note}`); }
+  } catch (e) { toast(`No se ha podido crear el enlace (${e.message})`, true); }
+}
+/** Al abrir la página con un enlace de plan (#p=…): se lee, se enseña lo que es y se pregunta antes de abrirlo. */
+let SHARED = null;
+async function sharedFromHash() {
+  const m = /^#p=(.+)$/.exec(location.hash);
+  if (!m) return;
+  try {
+    SHARED = { plan: await R.decodePlan(m[1]), code: m[1] };
+  } catch (e) { history.replaceState(null, '', location.pathname + location.search); return toast(`No se ha podido abrir el enlace: ${e.message}`, true); }
+  const pl = SHARED.plan;
+  dialog.innerHTML = `<div class="dlg"><h3>Plan compartido <button class="linkbtn" data-act="close">✕</button></h3>
+    <p><b>${esc(pl.name)}</b></p>
+    <p class="muted">${nf1.format(pl.km)} km · salida ${dayName(pl.start)} ${new Date(pl.start).toLocaleDateString('es-ES')} a las ${hm(pl.start)}${pl.wps.length ? ` · ${pl.wps.length} aviso${pl.wps.length > 1 ? 's' : ''}` : ''}</p>
+    <p class="hint">Se abrirá como una ruta nueva en este dispositivo; no cambia las que ya tienes.</p>
+    <div class="row"><button class="btn primary" data-act="shared-open">Abrir el plan</button><button class="btn" data-act="close">Ahora no</button></div></div>`;
+  dialog.showModal();
+}
+function openShared() {
+  if (!SHARED) return;
+  const pl = SHARED.plan; let h = 0; for (const ch of SHARED.code) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  dialog.close(); SHARED = null; history.replaceState(null, '', location.pathname + location.search);
+  openRoute(pl.name, pl.points, { id: `l-${h.toString(36)}`, start: pl.start, pace: pl.pace, range: pl.range, wps: pl.wps, cnames: pl.cnames, stage: 'setup' });
 }
 
 // ---------- Ficha para compartir ----------
@@ -1563,7 +1792,9 @@ async function openCard() {
       ${tiles ? '' : '<p class="hint">No se ha podido cargar el fondo del mapa (sin conexión con OpenStreetMap): la ruta sale sobre fondo liso.</p>'}
       <div class="cardprev"><img src="${CARD.url}" alt="Ficha de la ruta: mapa con el viento, perfil y tiempo"></div>
       <button class="btn wa block" data-act="card-share">Compartir${S.exp.cardgpx ? ' con el .gpx' : ''}</button>
-      <button class="btn block" data-act="card-save">Descargar la imagen</button></div>`;
+      <button class="btn block" data-act="card-save">Descargar la imagen</button>
+      <button class="btn block" data-act="chuleta">📋 Chuleta: puertos y comida para llevar</button>
+      <button class="btn block" data-act="link-share">🔗 Compartir el enlace del plan</button></div>`;
   } catch (e) {
     dialog.innerHTML = `<div class="dlg"><h3>Ficha para compartir <button class="linkbtn" data-act="close">✕</button></h3><p class="warn">No se ha podido crear la imagen (${esc(e.message)}).</p></div>`;
   }
@@ -1656,6 +1887,7 @@ document.addEventListener('click', async (e) => {
   else if (act === 'del-rec') { store.set(K_REC, store.get(K_REC, []).filter((x) => x.id !== b.dataset.id)); showRecent(); }
   else if (act === 'best') openBest();
   else if (act === 'best-close') dialog.close();
+  else if (act === 'week-retry') { WEEK.json = null; fetchWeek(); }
   else if (act === 'best-day') { S.start += +b.dataset.n * 86400000; BEST.sel = null; retime(); update(); fetchWeather(); }
   else if (act === 'best-apply') { S.start = +b.dataset.st; dialog.close(); retime(); update(); fetchWeather(); toast(`Salida a las ${hm(S.start)}`); }
   else if (act === 'go') { S.stage = 'plan'; saveLast(); render(); window.scrollTo(0, 0); }
@@ -1677,6 +1909,17 @@ document.addEventListener('click', async (e) => {
   else if (act === 'zoom-w') { S.zoomW = +b.dataset.w; saveLast(); renderProfile(); }
   else if (act === 'zoom-pan') { const w = (S.zoomW || 5) * 1000; focusAt(Math.max(0, Math.min(S.track.distance, (S.cursorD ?? 0) + +b.dataset.n * w * 0.8))); }
   else if (act === 'zoom-close') { S.zoomOn = false; saveLast(); renderProfile(); }
+  else if (act === 'ride-pick') document.getElementById('ridefile').click();
+  else if (act === 'cmp-apply') cmpApply();
+  else if (act === 'cmp-stops') { S.pace.stopsPH = +b.dataset.v; retime(); update(); toast(`Paradas: ${b.dataset.v} min por hora`); }
+  else if (act === 'cal-use') { const c = calibrated(S.pace.terrain, S.pace.mode); if (c) { if (S.pace.mode === 'power') { S.pace.pFlat = c.pFlat; S.pace.pClimb = c.pClimb; } else S.pace.kmh = c.kmh; retime(); update(); toast('Ritmo calibrado aplicado'); } }
+  else if (act === 'cal-clear') { if (confirm('¿Borrar las salidas guardadas para calibrar?')) { store.del(K_CAL); update(); } }
+  else if (act === 'chuleta') openChuleta();
+  else if (act === 'chu-share') shareChuleta();
+  else if (act === 'chu-save') { if (CHU.blob) saveBlob(chuName(), CHU.blob); }
+  else if (act === 'link-copy') linkAction(false);
+  else if (act === 'link-share') linkAction(true);
+  else if (act === 'shared-open') openShared();
   else if (act === 'climb-rename') {
     const c = S.climbs[+b.dataset.i]; if (!c) return;
     const v = prompt('Nombre de esta subida (déjalo vacío para usar el de OpenStreetMap)', climbName(c));
@@ -1750,6 +1993,8 @@ document.addEventListener('click', async (e) => {
 document.addEventListener('change', (e) => {
   const t = e.target;
   if (t.id === 'file' && t.files[0]) readFile(t.files[0]);
+  else if (t.id === 'ridefile' && t.files[0]) { readRide(t.files[0]); t.value = ''; }
+  else if (t.id === 'cmpgroup') { if (S.cmp) { S.cmp.group = t.checked; document.getElementById('cmpres').innerHTML = cmpHtml(); } }
   else if (t.id === 'start' && t.value) { S.start = new Date(t.value).getTime(); retime(); update(); fetchWeather(); }
   else if (t.dataset.pace) {
     const v = parseFloat(String(t.value).replace(',', '.'));
@@ -1805,3 +2050,5 @@ document.addEventListener('drop', (e) => { e.preventDefault(); const f = e.dataT
 
 // Si se vuelve a abrir con la última ruta a medias, se sigue en el mismo paso
 renderHome();
+sharedFromHash();
+window.addEventListener('hashchange', sharedFromHash); // enlace pegado en la misma pestaña

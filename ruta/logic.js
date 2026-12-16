@@ -664,3 +664,373 @@ export function trimOsm(elements, points) {
   }
   return out;
 }
+
+// ---------- Muros (tramos muy empinados) ----------
+/**
+ * ¿Se pueden detectar muros con esta altitud? Hace falta la del archivo (no la del modelo del terreno, que
+ * es una cuadrícula de 90 m y aplana las rampas cortas) y que no tenga mucho ruido. Devuelve '' si se puede,
+ * o el motivo en palabras.
+ */
+export function wallsUnavailable(track, eleSrc) {
+  if (!track.hasEle) return 'el archivo no trae altitud';
+  if (eleSrc === 'dem') return 'la altitud del terreno es demasiado suave para ver muros';
+  if ((track.quality?.noise ?? 0) > 3) return 'la altitud de este archivo tiene demasiado ruido para ver muros';
+  return '';
+}
+/**
+ * Muros: tramos de ≥ 100 m con una pendiente de ≥ 12 % medida en 200 m (o ≥ 14 % en 100 m), sobre la altitud
+ * limpia (sin picos ni saltos de túneles) y con solo ±30 m de suavizado. Los tramos seguidos (a menos de
+ * 100 m) se funden en uno. Devuelve [{ start, end, length, avg, max }] (distancias en m).
+ */
+export function findWalls(points, { win = 200, minLen = 100 } = {}) {
+  const n = points.length, total = points[n - 1].d;
+  if (n < 5 || total < win) return [];
+  const e = cleanElevation(points), sm = new Array(n);
+  let lo = 0, hi = 0, sum = 0;
+  for (let i = 0; i < n; i++) {
+    while (hi < n && points[hi].d <= points[i].d + 30) sum += e[hi++];
+    while (points[lo].d < points[i].d - 30) sum -= e[lo++];
+    sm[i] = sum / (hi - lo);
+  }
+  const at = (d) => { const i = indexAt(points, d); if (i === 0) return sm[0]; const a = points[i - 1], b = points[i], f = b.d === a.d ? 0 : (d - a.d) / (b.d - a.d); return sm[i - 1] + (sm[i] - sm[i - 1]) * f; };
+  const hot = [];
+  for (let d = 0; d + 100 <= total; d += 25) {
+    const g200 = d + win <= total ? (at(d + win) - at(d)) / win : 0, g100 = (at(d + 100) - at(d)) / 100;
+    if (g200 >= 0.12) hot.push([d, d + win]); else if (g100 >= 0.14) hot.push([d, d + 100]);
+  }
+  const merged = [];
+  for (const [a, b] of hot) { const l = merged[merged.length - 1]; if (l && a <= l[1] + 100) l[1] = Math.max(l[1], b); else merged.push([a, b]); }
+  return merged.map(([a0, b0]) => {
+    // la ventana de 200 m desborda el muro por los dos lados: se recorta a donde la pendiente a 50 m sigue siendo de muro
+    let a = null, b = a0, mx = 0;
+    for (let d = a0; d + 50 <= b0; d += 25) {
+      const g = (at(d + 50) - at(d)) / 50; mx = Math.max(mx, g);
+      if (g >= 0.12) { if (a === null) a = d; b = d + 50; }
+    }
+    if (a === null) { a = a0; b = b0; }
+    return { start: a, end: b, length: b - a, avg: (at(b) - at(a)) / (b - a), max: mx };
+  }).filter((w) => w.length >= minLen);
+}
+/** Aviso de un muro para el Garmin: «Muro14%300m» (≤ 15 caracteres, sin espacios por si el Edge lo corta). */
+export function wallLabel(w) {
+  const len = w.length >= 1000 ? `${(Math.round(w.length / 100) / 10).toFixed(1)}km` : `${Math.round(w.length / 50) * 50}m`;
+  return `Muro${Math.round(w.avg * 100)}%${len}`.slice(0, 15);
+}
+
+// ---------- Mejor día de los próximos 7 ----------
+/** URL de Open-Meteo para varios días seguidos: pocas variables y pocos puntos, para que la petición sea ligera. */
+export function weekUrl(samples, fromMs, days = 8) {
+  const day = (ms) => new Date(ms).toISOString().slice(0, 10);
+  const q = new URLSearchParams({
+    latitude: samples.map((s) => s.lat.toFixed(3)).join(','), longitude: samples.map((s) => s.lon.toFixed(3)).join(','),
+    hourly: 'temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m',
+    daily: 'sunrise,sunset', wind_speed_unit: 'kmh', timezone: 'GMT', timeformat: 'unixtime',
+    start_date: day(fromMs - 86400000), end_date: day(fromMs + (days + 1) * 86400000),
+  });
+  return `https://api.open-meteo.com/v1/forecast?${q}`;
+}
+/** Nota de una salida (menor = mejor): viento y lluvia como departureScore, más el frío y el calor. */
+export function dayScore(wx, darkMin, tmin, tmax) {
+  return departureScore(wx, darkMin) + 3 * Math.max(0, 4 - tmin) + 3 * Math.max(0, tmax - 30);
+}
+/** Cuánto fiarse de la previsión según los días que faltan. */
+export const reliability = (daysAhead) => (daysAhead <= 2 ? 'fiable' : daysAhead <= 4 ? 'orientativa' : 'muy orientativa');
+/**
+ * Para cada día (`dayStarts`: ms de la medianoche local de cada uno) busca la hora de salida con la mejor
+ * nota entre las 0:00 y las 24:00 (cada `step` ms, no antes de `now` + 30 min; la oscuridad ya penaliza las salidas
+ * de noche) con la previsión `json` de Open-Meteo para `samples` (puntos de la ruta con su rumbo) y `offsets`
+ * (ms desde la salida hasta cada punto). Devuelve por día { day, st, score, tmin, tmax, headShare, meanHead,
+ * maxWind, rain, code, reliability } o { day, none: true } si no hay previsión para ese día.
+ */
+export function bestDays(json, samples, offsets, total, dayStarts, { now = Date.now(), step = 1800000 } = {}) {
+  const list = Array.isArray(json) ? json : [json];
+  const h0 = list[0]?.hourly, daily = list[0]?.daily;
+  if (!h0?.time?.length) return dayStarts.map((day) => ({ day, none: true }));
+  const last = h0.time[h0.time.length - 1] * 1000, first = h0.time[0] * 1000;
+  return dayStarts.map((day, k) => {
+    const rise = daily?.sunrise?.map((t) => t * 1000).find((t) => t >= day && t < day + 86400000);
+    const set = daily?.sunset?.map((t) => t * 1000).find((t) => t >= day && t < day + 86400000);
+    let best = null;
+    for (let st = Math.max(day, Math.ceil((now + 1800000) / step) * step); st < day + 86400000; st += step) {
+      if (st < first || st + total > last) continue;
+      const wx = weatherAlong(samples, offsets.map((o) => st + o), json).filter((w) => w.wind !== undefined);
+      if (!wx.length) continue;
+      const dark = rise && set ? Math.max(0, rise - st) / 60000 + Math.max(0, st + total - set) / 60000 : 0;
+      const temps = wx.map((w) => w.temp), tmin = Math.min(...temps), tmax = Math.max(...temps);
+      const score = dayScore(wx, dark, tmin, tmax);
+      if (!best || score < best.score) best = { st, score, wx, tmin, tmax, dark };
+    }
+    if (!best) return { day, none: true };
+    const { wx } = best;
+    return { day, st: best.st, score: best.score, tmin: best.tmin, tmax: best.tmax,
+      headShare: wx.filter((w) => w.rel.kind === 'cara').length / wx.length, meanHead: wx.reduce((a, w) => a + Math.max(0, w.rel.head), 0) / wx.length,
+      darkMin: best.dark, maxWind: Math.max(...wx.map((w) => w.wind)), rain: Math.max(...wx.map((w) => w.rainProb ?? 0)), code: wx.reduce((c, w) => (w.code > c ? w.code : c), 0), reliability: reliability(k) };
+  });
+}
+
+// ---------- Enlace del plan (sin servidor) ----------
+/** Simplifica la ruta a como mucho `max` puntos (Douglas-Peucker en 3D: la altitud pesa ×3 para no perder el perfil). */
+export function simplifyRoute(points, max = 250) {
+  const n = points.length;
+  if (n <= max) return points.map((_, i) => i);
+  const lat0 = points[0].lat, kx = 111320 * Math.cos(rad(lat0)), ky = 110540;
+  const X = points.map((p) => p.lon * kx), Y = points.map((p) => p.lat * ky), Z = points.map((p) => (p.es ?? p.ele ?? 0) * 3);
+  const run = (eps) => {
+    const keep = new Uint8Array(n); keep[0] = keep[n - 1] = 1;
+    const stack = [[0, n - 1]];
+    while (stack.length) {
+      const [a, b] = stack.pop();
+      const vx = X[b] - X[a], vy = Y[b] - Y[a], vz = Z[b] - Z[a], L2 = vx * vx + vy * vy + vz * vz || 1;
+      let md = -1, mi = -1;
+      for (let i = a + 1; i < b; i++) {
+        const t = Math.max(0, Math.min(1, ((X[i] - X[a]) * vx + (Y[i] - Y[a]) * vy + (Z[i] - Z[a]) * vz) / L2));
+        const dx = X[i] - (X[a] + t * vx), dy = Y[i] - (Y[a] + t * vy), dz = Z[i] - (Z[a] + t * vz), d = dx * dx + dy * dy + dz * dz;
+        if (d > md) { md = d; mi = i; }
+      }
+      if (md > eps * eps) { keep[mi] = 1; stack.push([a, mi], [mi, b]); }
+    }
+    const idx = []; for (let i = 0; i < n; i++) if (keep[i]) idx.push(i);
+    return idx;
+  };
+  let lo = 0.5, hi = 20000, best = run(hi);
+  for (let k = 0; k < 18; k++) { const mid = Math.sqrt(lo * hi), r = run(mid); if (r.length > max) lo = mid; else { hi = mid; best = r; } }
+  return best;
+}
+const zz = (v) => (v << 1) ^ (v >> 31), unzz = (u) => (u >>> 1) ^ -(u & 1);
+function putVar(out, v) { v >>>= 0; while (v > 0x7f) { out.push((v & 0x7f) | 0x80); v >>>= 7; } out.push(v); }
+function getVar(buf, st) { let v = 0, sh = 0, b; do { if (st.p >= buf.length || sh > 28) throw new Error('enlace dañado'); b = buf[st.p++]; v |= (b & 0x7f) << sh; sh += 7; } while (b & 0x80); return v >>> 0; }
+const b64u = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64u = (str) => { const s = atob(str.replace(/-/g, '+').replace(/_/g, '/')); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
+async function pipe(bytes, stream, cap = Infinity) {
+  const rd = new Blob([bytes]).stream().pipeThrough(stream).getReader(), parts = [];
+  let size = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; size += value.length; if (size > cap) { rd.cancel(); throw new Error('enlace demasiado grande'); } parts.push(value); }
+  const out = new Uint8Array(size); let o = 0; for (const c of parts) { out.set(c, o); o += c.length; }
+  return out;
+}
+export const LINK_MAX_CHARS = 12000, LINK_INFLATED_MAX = 200000;
+/**
+ * Código del plan para ir en el enlace (#p=…): `plan` = { name, start, pace, range, wps, cnames } y `points` (la
+ * ruta entera, en el sentido de la marcha). Devuelve el texto (empieza por «z» si va comprimido, «r» si no).
+ */
+export async function encodePlan(plan, points, { max = 250 } = {}) {
+  const idx = simplifyRoute(points, max), head = new TextEncoder().encode(JSON.stringify({ v: 1, ...plan, dist: Math.round(points[points.length - 1].d) })); // dist: la ruta simplificada es más corta; sirve para reescalar el tramo y los avisos
+  const out = []; putVar(out, head.length); for (const b of head) out.push(b);
+  putVar(out, idx.length);
+  let pl = 0, po = 0, pe = 0;
+  for (const i of idx) {
+    const la = Math.round(points[i].lat * 1e5), lo = Math.round(points[i].lon * 1e5), el = Math.round(points[i].es ?? points[i].ele ?? 0);
+    putVar(out, zz(la - pl)); putVar(out, zz(lo - po)); putVar(out, zz(el - pe)); pl = la; po = lo; pe = el;
+  }
+  const raw = Uint8Array.from(out);
+  if (typeof CompressionStream === 'function') return `z${b64u(await pipe(raw, new CompressionStream('deflate-raw')))}`;
+  return `r${b64u(raw)}`;
+}
+/**
+ * Lee el código de un enlace. Todo lo que llega se comprueba y se acota (es de otra persona): como mucho 12.000
+ * caracteres, 200 KB ya descomprimido, 5.000 puntos y números en su rango. Lanza un Error con el motivo en palabras.
+ */
+export async function decodePlan(code) {
+  if (typeof code !== 'string' || code.length < 20 || code.length > LINK_MAX_CHARS || !/^[zr][A-Za-z0-9_-]+$/.test(code)) throw new Error('el enlace está cortado o no es de la app');
+  let raw;
+  try { raw = unb64u(code.slice(1)); } catch { throw new Error('el enlace está cortado o no es de la app'); }
+  if (code[0] === 'z') {
+    if (typeof DecompressionStream !== 'function') throw new Error('este navegador es demasiado antiguo para abrir el enlace (actualízalo)');
+    try { raw = await pipe(raw, new DecompressionStream('deflate-raw'), LINK_INFLATED_MAX); } catch (e) { throw new Error(/grande/.test(e.message) ? e.message : 'el enlace está dañado'); }
+  }
+  const st = { p: 0 };
+  const hl = getVar(raw, st);
+  if (hl < 2 || hl > 6000 || st.p + hl > raw.length) throw new Error('enlace dañado');
+  let head;
+  try { head = JSON.parse(new TextDecoder().decode(raw.subarray(st.p, st.p + hl))); } catch { throw new Error('enlace dañado'); }
+  st.p += hl;
+  const n = getVar(raw, st);
+  if (!head || head.v !== 1 || n < 2 || n > 5000) throw new Error('enlace dañado');
+  const pts = []; let la = 0, lo = 0, el = 0;
+  for (let i = 0; i < n; i++) {
+    la += unzz(getVar(raw, st)); lo += unzz(getVar(raw, st)); el += unzz(getVar(raw, st));
+    if (Math.abs(la) > 9000000 || Math.abs(lo) > 18000000 || el < -500 || el > 9000) throw new Error('enlace dañado');
+    pts.push([la / 1e5, lo / 1e5, el]);
+  }
+  const num = (v, a, b, d) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d);
+  const str = (v, m) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f<>]/g, '').slice(0, m) : '');
+  const pc = head.pace && typeof head.pace === 'object' ? head.pace : {};
+  const pace = { mode: pc.mode === 'power' ? 'power' : 'speed', kmh: num(pc.kmh, 10, 50, 27), pFlat: num(pc.pFlat, 60, 500, 200), pClimb: num(pc.pClimb, 60, 600, 220),
+    rider: num(pc.rider, 30, 150, 72), bike: num(pc.bike, 5, 30, 8), terrain: TERRAIN[pc.terrain] ? pc.terrain : 'road', stopsPH: [0, 5, 10, 15].includes(pc.stopsPH) ? pc.stopsPH : 0 };
+  let total = 0; for (let i = 1; i < pts.length; i++) total += haversine(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
+  if (total < 200) throw new Error('enlace dañado');
+  const sc = typeof head.dist === 'number' && head.dist >= 200 && head.dist < 3e6 ? total / head.dist : 1; // de la distancia de la ruta real a la de la simplificada
+  const range = Array.isArray(head.range) && head.range.length === 2 && head.range.every((x) => typeof x === 'number' && Number.isFinite(x)) && head.range[0] >= 0 && head.range[1] > head.range[0] && head.range[1] * sc <= total * 1.05 + 100 ? [head.range[0] * sc, Math.min(head.range[1] * sc, total)] : null;
+  const wps = (Array.isArray(head.wps) ? head.wps : []).slice(0, 40).filter((w) => w && typeof w.d === 'number' && Number.isFinite(w.d) && w.d >= 0 && w.d * sc <= total * 1.05 + 100)
+    .map((w) => ({ d: Math.min(w.d * sc, total), type: str(w.type, 12) || 'otro', name: str(w.name, 15) || 'Aviso' }));
+  const cnames = {};
+  for (const [k, v] of Object.entries(head.cnames && typeof head.cnames === 'object' ? head.cnames : {}).slice(0, 12)) if (/^-?\d{1,3}\.\d{1,6},-?\d{1,3}\.\d{1,6}$/.test(k) && typeof v === 'string') cnames[k] = str(v, 40);
+  return { name: str(head.name, 60) || 'Ruta compartida', start: num(head.start, 0, 4e12, Date.now() + 86400000), pace, range, wps, cnames, points: pts, km: total / 1000 };
+}
+
+// ---------- Comparar lo previsto con lo real ----------
+/** Actividad grabada en GPX: puntos con hora (y potencia si el archivo la trae). Los que no tienen hora se descartan. */
+export function parseRideGPX(text) {
+  const out = [], re = /<(?:\w+:)?trkpt\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?trkpt>)/g;
+  let m;
+  while ((m = re.exec(text))) {
+    const lat = parseFloat(/\blat\s*=\s*["']([^"']+)/.exec(m[1])?.[1]), lon = parseFloat(/\blon\s*=\s*["']([^"']+)/.exec(m[1])?.[1]);
+    const t = Date.parse(/<(?:\w+:)?time>\s*([^<\s]+)/.exec(m[2] || '')?.[1] ?? '');
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || !Number.isFinite(t)) continue;
+    const w = parseFloat(/<(?:\w+:)?power>\s*([^<\s]+)/i.exec(m[2] || '')?.[1]);
+    out.push({ lat, lon, t, w: Number.isFinite(w) ? w : null });
+  }
+  return out;
+}
+/**
+ * Actividad grabada en FIT: puntos «record» con posición, hora y potencia. Entiende las cabeceras de hora
+ * comprimida (Wahoo y algunos Garmin) reconstruyéndola con la última hora completa. Es aparte de parseFIT,
+ * que es del módulo compartido con Pacing y solo lee el recorrido.
+ */
+export function parseRideFIT(buf) {
+  const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  if (u8.length < 14) throw new Error('Archivo FIT demasiado corto');
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  if (String.fromCharCode(u8[8], u8[9], u8[10], u8[11]) !== '.FIT') throw new Error('No es un archivo FIT');
+  const end = Math.min(u8.length, u8[0] + dv.getUint32(4, true)), defs = {}, out = [], SEMI = 180 / 2 ** 31, EPOCH = 631065600;
+  let p = u8[0], ref = 0;
+  while (p < end) {
+    const h = u8[p++];
+    let local, isDef = false, cts = null;
+    if (h & 0x80) {
+      local = (h >> 5) & 3;
+      const off = h & 0x1f; let ts = (ref & ~0x1f) + off; if (off < (ref & 0x1f)) ts += 32;
+      cts = ts; ref = ts;
+    } else { local = h & 0x0f; isDef = !!(h & 0x40); }
+    if (isDef) {
+      const little = u8[p + 1] === 0, global = dv.getUint16(p + 2, little), n = u8[p + 4];
+      p += 5;
+      const fields = []; for (let i = 0; i < n; i++, p += 3) fields.push({ num: u8[p], size: u8[p + 1] });
+      let dev = 0; if (h & 0x20) { const nd = u8[p++]; for (let i = 0; i < nd; i++, p += 3) dev += u8[p + 1]; }
+      defs[local] = { global, little, fields, dev };
+      continue;
+    }
+    const d = defs[local];
+    if (!d) throw new Error('Archivo FIT dañado');
+    let q = p, lat = null, lon = null, w = null, ts = cts;
+    for (const f of d.fields) {
+      if (f.num === 253 && f.size === 4) { const v = dv.getUint32(q, d.little); if (v !== 0xffffffff) { ts = v; ref = v; } }
+      else if (d.global === 20 && f.num === 0 && f.size === 4) { const v = dv.getInt32(q, d.little); if (v !== 0x7fffffff) lat = v * SEMI; }
+      else if (d.global === 20 && f.num === 1 && f.size === 4) { const v = dv.getInt32(q, d.little); if (v !== 0x7fffffff) lon = v * SEMI; }
+      else if (d.global === 20 && f.num === 7 && f.size === 2) { const v = dv.getUint16(q, d.little); if (v !== 0xffff) w = v; }
+      q += f.size;
+    }
+    if (d.global === 20 && lat !== null && lon !== null && ts !== null) out.push({ lat, lon, t: (ts + EPOCH) * 1000, w });
+    p += d.fields.reduce((a, f) => a + f.size, 0) + d.dev;
+  }
+  return out;
+}
+
+/**
+ * Sitúa cada punto de la actividad sobre el recorrido planificado, SIEMPRE hacia delante: cada punto se busca
+ * solo desde un poco por detrás hasta lo que se puede haber avanzado en ese tiempo (así, en una ida y vuelta por
+ * la misma carretera, la vuelta no salta a la ida). Se descartan los puntos a más de 150 m; tras 8 seguidos
+ * fuera se busca en todo lo que queda por delante (atajos). Devuelve { pts: [{ d, t, w, lat, lon }], off, n }.
+ */
+export function matchRide(points, ride, { maxOff = 150 } = {}) {
+  const kx = 111320 * Math.cos(rad(points[0].lat)), ky = 110540, total = points[points.length - 1].d;
+  const px = points.map((q) => q.lon * kx), py = points.map((q) => q.lat * ky);
+  const pts = []; let lastD = null, lastT = 0, miss = 0, off = 0;
+  const nearest = (x, y, i0, i1) => { let bi = -1, bd = Infinity; for (let i = i0; i <= i1; i++) { const dd = (px[i] - x) ** 2 + (py[i] - y) ** 2; if (dd < bd) { bd = dd; bi = i; } } return [bi, Math.sqrt(bd)]; };
+  for (const r of ride) {
+    const x = r.lon * kx, y = r.lat * ky;
+    let bi, bd;
+    if (lastD === null) {
+      bi = -1; bd = Infinity;
+      for (let i = 0; i < points.length; i++) { const dd = Math.hypot(px[i] - x, py[i] - y); if (dd <= maxOff) { bi = i; bd = dd; break; } } // la primera vez que pasa a menos de 150 m: la salida
+    } else {
+      const dt = Math.min(120, Math.max(1, (r.t - lastT) / 1000)), a = indexAt(points, Math.max(0, lastD - 100));
+      const wide = miss >= 8;
+      const b = Math.max(a, indexAt(points, wide ? total : Math.min(total, lastD + 30 * dt + 300)));
+      [bi, bd] = nearest(x, y, a, b);
+      // en una ida y vuelta la vuelta pasa por la misma carretera: se queda con el primer punto que casa, no con el más cercano de toda la ventana
+      if (bi >= 0 && bd <= maxOff) {
+        const lim = (Math.min(maxOff, bd + 20)) ** 2;
+        for (let i = a; i <= b; i++) if ((px[i] - x) ** 2 + (py[i] - y) ** 2 <= lim) { bi = i; break; }
+      }
+    }
+    if (bi < 0 || bd > maxOff) {
+      off++; miss++;
+      if (pts.length < 3) { pts.length = 0; lastD = null; } // el «inicio» era un cruce casual con otro tramo: se vuelve a buscar la salida
+      continue;
+    }
+    miss = 0;
+    const d = lastD === null ? points[bi].d : Math.max(lastD, points[bi].d);
+    lastD = d; lastT = r.t;
+    pts.push({ d, t: r.t, w: r.w, lat: r.lat, lon: r.lon });
+  }
+  return { pts, off, n: ride.length };
+}
+const lerpAt = (ds, vs, d) => {
+  let lo = 0, hi = ds.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (ds[m] < d) lo = m + 1; else hi = m; }
+  if (lo === 0) return vs[0];
+  if (lo === ds.length) return vs[ds.length - 1];
+  const f = (d - ds[lo - 1]) / ((ds[lo] - ds[lo - 1]) || 1);
+  return vs[lo - 1] + (vs[lo] - vs[lo - 1]) * f;
+};
+/**
+ * Compara la actividad con lo previsto. `tl0`: línea de tiempos SIN paradas. Tiempo en movimiento = el que se
+ * va a más de 1 m/s (las paradas salen aparte, sea cual sea el intervalo de grabación).
+ */
+export function compareRide(points, tl0, ride, climbs = []) {
+  const m = matchRide(points, ride);
+  if (m.pts.length < 10) throw new Error('no se ha reconocido el recorrido: ¿es la misma ruta?');
+  const ds = m.pts.map((q) => q.d), ts = m.pts.map((q) => q.t), mov = [0];
+  // velocidad en una ventana de ±5 s (el «temblor» de unos metros del GPS a 1 punto por segundo, medido de punto a punto,
+  // haría pasar por parado a quien sube despacio); con huecos largos entre puntos, la del propio hueco
+  const vw = m.pts.map((q, i) => {
+    let a = i, b = i;
+    while (a > 0 && q.t - m.pts[a - 1].t <= 5000) a--;
+    while (b < m.pts.length - 1 && m.pts[b + 1].t - q.t <= 5000) b++;
+    if (a === b) { if (i > 0) a = i - 1; else if (i < m.pts.length - 1) b = i + 1; }
+    const dt = (m.pts[b].t - m.pts[a].t) / 1000;
+    return dt > 0 ? haversine(m.pts[a].lat, m.pts[a].lon, m.pts[b].lat, m.pts[b].lon) / dt : 0;
+  });
+  for (let i = 1; i < m.pts.length; i++) {
+    const dt = (m.pts[i].t - m.pts[i - 1].t) / 1000;
+    // con un hueco largo (pausa automática, café fuera de ruta) los vecinos de la ventana quedan al otro lado: manda la velocidad del hueco
+    const v = dt > 10 ? haversine(m.pts[i - 1].lat, m.pts[i - 1].lon, m.pts[i].lat, m.pts[i].lon) / dt : (vw[i] + vw[i - 1]) / 2;
+    mov.push(mov[i - 1] + (dt > 0 && v >= 1 ? dt * 1000 : 0));
+  }
+  const dA = ds[0], dB = ds[ds.length - 1], total = points[points.length - 1].d;
+  const realElapsed = ts[ts.length - 1] - ts[0], realMoving = mov[mov.length - 1];
+  const planAt = (d) => timeAt(points, tl0.t, d), planMoving = planAt(dB) - planAt(dA);
+  const stopsMs = Math.max(0, realElapsed - realMoving);
+  const watts = (a, b) => { const v = m.pts.filter((q) => q.d >= a && q.d <= b && q.w !== null).map((q) => q.w); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; };
+  const rows = climbs.map((c, i) => ({ i, c })).filter(({ c }) => c.start >= dA - 100 && c.end <= dB + 100).map(({ i, c }) => {
+    const planMs = planAt(c.end) - planAt(c.start), realMs = lerpAt(ds, mov, c.end) - lerpAt(ds, mov, c.start);
+    return { i, planMs, realMs, pct: planMs ? (realMs / planMs - 1) * 100 : 0, watts: watts(c.start, c.end) };
+  });
+  const warn = [];
+  const offFrac = m.off / m.n, coverage = (dB - dA) / total;
+  if (offFrac > 0.3) warn.push('Más de un tercio de la actividad queda lejos del recorrido planificado: puede no ser la misma ruta.');
+  if (coverage < 0.8) warn.push(`Solo se ha reconocido el ${Math.round(coverage * 100)} % del recorrido: la comparación vale para ese tramo.`);
+  return { dA, dB, coverage, offFrac, t0: ts[0], realElapsed, realMoving, planMoving, ratio: planMoving ? realMoving / planMoving : 1, stopsMs,
+    stopsPH: realElapsed ? (stopsMs / 60000) / (realElapsed / 3600000) : 0, watts: watts(dA, dB), rows, warn };
+}
+/**
+ * Ajusta el ritmo para que el tiempo en movimiento previsto entre dA y dB iguale al real. Modo velocidad: la
+ * velocidad media en llano; modo potencia: los dos vatios (llano y subida) con un factor común (no hay una
+ * única solución con los dos, así que se escalan juntos). Devuelve { pace, factor }.
+ */
+export function fitPace(points, dA, dB, targetMs, pace) {
+  const opts = (f) => (pace.mode === 'power'
+    ? { mode: 'power', pFlat: pace.pFlat * f, pClimb: pace.pClimb * f, rider: pace.rider, bike: pace.bike, terrain: pace.terrain, stopsPerHour: 0 }
+    : { mode: 'speed', flatKmh: pace.kmh * f, terrain: pace.terrain, stopsPerHour: 0 });
+  const moving = (f) => { const t = timeline(points, opts(f)).t; return timeAt(points, t, dB) - timeAt(points, t, dA); };
+  let lo = 0.4, hi = 2.5;
+  for (let k = 0; k < 40; k++) { const mid = (lo + hi) / 2; if (moving(mid) > targetMs) lo = mid; else hi = mid; }
+  const f = (lo + hi) / 2, cl = (v, a, b) => Math.max(a, Math.min(b, v)), r1 = (v) => Math.round(v * 10) / 10;
+  return { factor: f, pace: pace.mode === 'power' ? { ...pace, pFlat: Math.round(cl(pace.pFlat * f, 60, 500)), pClimb: Math.round(cl(pace.pClimb * f, 60, 600)) } : { ...pace, kmh: r1(cl(pace.kmh * f, 10, 50)) } };
+}
+/** Mediana de los últimos `n` valores válidos (para no fiarse de una sola salida). */
+export function medianOf(vals, n = 5) {
+  const v = vals.filter(Number.isFinite).slice(-n).sort((a, b) => a - b);
+  return v.length ? (v.length % 2 ? v[v.length >> 1] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2) : null;
+}
