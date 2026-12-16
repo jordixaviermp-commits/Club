@@ -190,6 +190,17 @@ test('altitud del terreno: muestras, peticiones de 100 en 100 e interpolación',
   assert.ok(Math.abs(ele[100] - t.points[100].d / 100) < 1e-6);
 });
 
+test('altitud del terreno: nunca más de 500 puntos (límite por minuto de Open-Meteo)', () => {
+  const t = perfil(150, () => 0);
+  const s = R.demSamples(t.points);
+  assert.ok(s.length <= 501, `${s.length} puntos`);
+  assert.equal(R.demUrls(s).length, Math.ceil(s.length / 100));
+  assert.equal(R.demSamples(perfil(30, () => 0).points).length, 301); // rutas cortas: uno cada 100 m
+  assert.ok(R.isMinuteLimit(429, 'Minutely API request limit exceeded. Please try again in one minute.'));
+  assert.ok(!R.isMinuteLimit(429, 'Daily API request limit exceeded.'));
+  assert.ok(!R.isMinuteLimit(400, 'Minutely'));
+});
+
 test('fuentes: consulta de Overpass y solo las que quedan a menos de 500 m', () => {
   const t = perfil(10, () => 300);
   const q = R.fountainsQuery(t.points);
