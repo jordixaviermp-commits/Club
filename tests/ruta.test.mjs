@@ -673,3 +673,45 @@ test('poblaciones: por dónde pasa la ruta, por orden de importancia y sin pisar
   // en la lupa (más ancho por km) sí caben los dos
   assert.deepEqual(R.placeTowns(all, (d) => (d - 9000) / 3000 * 700, w, { x0: 0, x1: 700 }).filter((p) => p.x >= 0 && p.x <= 700).map((p) => p.name), ['Villa', 'Pueblo']);
 });
+
+test('avituallamientos: waypoints del .gpx, km a mano y nombre de la ruta', () => {
+  const gpx = `<gpx><wpt lat="41.9" lon="0.2"><name>Avituallament 1</name><sym>Food</sym></wpt>
+    <wpt lat="41.9" lon="0.25"><name>Mirador</name></wpt><wpt lat="41.9" lon="0.30"><name><![CDATA[Ravito & eau]]></name></wpt>
+    <wpt lat="42.5" lon="0.2"><name>Avituallamiento lejos</name></wpt>
+    <trk><name>Pedal de Foc</name><trkseg>${Array.from({ length: 201 }, (_, i) => `<trkpt lat="41.9" lon="${(0.19 + i * 50 / 82900).toFixed(6)}"></trkpt>`).join('')}</trkseg></trk></gpx>`;
+  const g = R.parseGPX(gpx);
+  assert.equal(g.name, 'Pedal de Foc');
+  assert.equal(g.wpts.length, 4);
+  const t = R.buildTrack(g.points);
+  const st = R.stationsFromWpts(g.wpts, t.points);
+  assert.deepEqual(st.map((x) => x.name), ['Avituallament 1', 'Ravito & eau']); // el mirador no; el lejano tampoco
+  assert.ok(Math.abs(st[0].d - 829) < 60);
+  assert.deepEqual(R.parseKmList('42, 85,5; 131 170 999', 200000), [42000, 85500, 131000, 170000]);
+});
+
+test('avituallamientos: tomas encajadas, comer de lo que dan y rellenar agua', () => {
+  const t = perfil(120, () => 300), tl = R.timeline(t.points, { kmh: 25 }).t; // ~4 h 48 min
+  const total = tl[tl.length - 1], P = t.points;
+  const st = (km, food) => ({ d: km * 1000, ms: R.timeAt(P, tl, km * 1000), food, name: `Avit ${km}` });
+  const foods = R.FOODS_DEFAULT.filter((f) => ['gel', 'barrita', 'platano'].includes(f.id));
+  const base = R.fuelPlan(P, tl, { foods, everyMin: 30, smart: false });
+  // un avituallamiento «paso de largo» no cambia nada
+  assert.deepEqual(R.fuelPlan(P, tl, { foods, everyMin: 30, smart: false, stations: [st(50, 'no')] }).map((x) => x.ms), base.map((x) => x.ms));
+  const plan = R.fuelPlan(P, tl, { foods, everyMin: 30, smart: false, stations: [st(50, 'suyo'), st(90, 'mio')] });
+  const a = plan.find((x) => x.station === 'Avit 50'), b = plan.find((x) => x.station === 'Avit 90');
+  assert.ok(a && b);
+  assert.equal(a.ms, st(50).ms);
+  assert.deepEqual(a.items.map((x) => x.id), ['avit']); // de lo que dan: no sale de los bolsillos
+  assert.ok(a.items[0].hc >= 20);
+  assert.ok(b.items.every((x) => x.id !== 'avit') && b.items.length > 0);
+  // ninguna otra toma a menos de 10 min de un avituallamiento
+  for (const x of plan) if (!x.station) assert.ok(Math.abs(x.ms - a.ms) >= 600000 && Math.abs(x.ms - b.ms) >= 600000);
+  // con la toma cada hora, si no hay ninguna cerca se añade una
+  const sparse = R.stationTomas([{ ms: 3600000, d: 0 }], [{ ms: 3 * 3600000, d: 1, food: 'suyo' }]);
+  assert.equal(sparse.length, 2);
+  // agua: un relleno en el avituallamiento evita quedarse seco
+  const bottles = R.makeBottles(1, 600, null);
+  assert.notEqual(R.drinkPlan(total, { mlh: 500, bottles }).runOut, null);
+  const refills = [1, 2, 3, 4].map((h) => h * 3600000); // 600 ml a 500 ml/h duran 72 min: con un relleno cada hora, llega
+  assert.equal(R.drinkPlan(total, { mlh: 500, bottles: R.makeBottles(1, 600, null), refills }).runOut, null);
+});

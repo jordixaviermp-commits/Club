@@ -489,6 +489,55 @@ export function drinkPlan(total, { mlh = 500, bottles = [], refills = [], refill
 /** Bidones a partir de cuántos, de cuántos ml y con qué alimento de tipo bebida. */
 export const makeBottles = (n, ml, food) => Array.from({ length: n }, () => ({ ml, ml0: ml, hc: (food?.hc || 0) * (ml / (food?.ml || 500)), na: (food?.na || 0) * (ml / (food?.ml || 500)) }));
 
+// ---------- Avituallamientos de la carrera ----------
+/** «Alimento» de una toma que se come en el avituallamiento: no sale de lo que llevas; sus gramos van en cada toma (`hc`). */
+export const AVIT_FOOD = { id: 'avit', name: 'Del avituallamiento', abbr: 'Avit', icon: '🏁', kind: 'solido', hc: 0, na: 0, caf: 0 };
+/**
+ * Tomas encajadas en los avituallamientos donde se para a comer (`food` 'mio': lo tuyo; 'suyo': lo que dan):
+ * la toma más cercana (a menos de `winMin` min) se mueve allí; si no hay ninguna, se añade una. Las demás tomas
+ * que quedan a menos de `gapMin` min de un avituallamiento se quitan (ya se come allí).
+ * `stations`: [{ ms, d, food, name }]. Devuelve las tomas ordenadas, con `station` en las del avituallamiento.
+ */
+export function stationTomas(times, stations = [], { winMin = 15, gapMin = 10 } = {}) {
+  const out = times.map((x) => ({ ...x }));
+  for (const st of [...stations].filter((x) => x.food === 'mio' || x.food === 'suyo').sort((a, b) => a.ms - b.ms)) {
+    let k = -1, best = winMin * 60000;
+    out.forEach((x, i) => { const dt = Math.abs(x.ms - st.ms); if (!x.station && dt <= best) { best = dt; k = i; } });
+    if (k >= 0) Object.assign(out[k], { ms: st.ms, d: st.d, moved: '', station: st });
+    else out.push({ ms: st.ms, d: st.d, grams: 0, moved: '', station: st });
+  }
+  const at = out.filter((x) => x.station);
+  return out.filter((x) => x.station || !at.some((s) => Math.abs(s.ms - x.ms) < gapMin * 60000)).sort((a, b) => a.ms - b.ms);
+}
+/** ¿Parece un avituallamiento? Por el nombre, el tipo o el símbolo del waypoint (castellano, catalán, francés, inglés). */
+const AVIT_RE = /avit|vitual|ravit|refresc|abastec|\baid\b|feed|food|\bagua\b|aigua|\beau\b|water|drink|bebida|beguda/i;
+export const isAvitWpt = (w) => AVIT_RE.test(`${w?.name || ''} ${w?.type || ''} ${w?.sym || ''} ${w?.desc || ''}`);
+/**
+ * Avituallamientos de los waypoints del archivo: los que lo parecen y están a menos de `maxOff` m del track,
+ * con su km (el más cercano) y sin repetir los que caen a menos de 300 m de otro. Devuelve [{ d, name }].
+ */
+export function stationsFromWpts(wpts, points, { maxOff = 300 } = {}) {
+  const out = [];
+  for (const w of wpts || []) {
+    if (!isAvitWpt(w)) continue;
+    const d = nearestD(points, w.lat, w.lon), p = pointAt(points, d);
+    if (haversine(p.lat, p.lon, w.lat, w.lon) > maxOff || out.some((o) => Math.abs(o.d - d) < 300)) continue;
+    // como los demás waypoints, 15 letras como mucho (lo que enseña el Garmin)
+    const nm = (w.name || 'Avituallamiento').replace(/\s+/g, ' ').trim();
+    out.push({ d, name: (nm.length > 15 ? nm.replace(/avituallamiento|avituallament/i, 'Avit.') : nm).slice(0, 15).trim() });
+  }
+  return out.sort((a, b) => a.d - b.d);
+}
+/** Kilómetros escritos a mano («42, 85,5; 131 170»): en metros, dentro de la ruta, sin repetir y ordenados. */
+export function parseKmList(text, total) {
+  const out = [];
+  for (const m of String(text || '').matchAll(/\d+(?:[.,]\d+)?/g)) {
+    const d = parseFloat(m[0].replace(',', '.')) * 1000;
+    if (d >= 0 && d <= total && !out.some((x) => Math.abs(x - d) < 100)) out.push(d);
+  }
+  return out.sort((a, b) => a - b).slice(0, 30);
+}
+
 /**
  * Plan de comida por toma. Las horas salen de feedingPlan (modo inteligente o cada `everyMin`); en cada toma
  * se eligen 1 o 2 alimentos de la despensa para llegar a lo que toca hasta la siguiente toma (g/h × tiempo,
@@ -499,9 +548,9 @@ export const makeBottles = (n, ml, food) => Array.from({ length: n }, () => ({ m
  * `foods`: alimentos activos (no bebidas); `stock`: { id: unidades } si solo vale lo que se lleva (si no, sin límite).
  * Devuelve [{ ms, d, moved, items: [{ id, n }] }].
  */
-export function fuelPlan(points, t, { gph = 90, everyMin = 30, smart = true, foods = [], stock = null, drink = null, cafMax = 200, tempC = null } = {}) {
+export function fuelPlan(points, t, { gph = 90, everyMin = 30, smart = true, foods = [], stock = null, drink = null, cafMax = 200, tempC = null, stations = [] } = {}) {
   const total = t[t.length - 1];
-  const times = feedingPlan(points, t, { gph, everyMin, smart });
+  const times = stationTomas(feedingPlan(points, t, { gph, everyMin, smart }), stations);
   const at = (ms) => distAtTime(points, t, ms);
   const left = stock ? { ...stock } : null;
   const eat = foods.filter((f) => f.kind === 'gel' || f.kind === 'solido');
@@ -517,6 +566,13 @@ export function fuelPlan(points, t, { gph = 90, everyMin = 30, smart = true, foo
     const preferGel = g > 0.04 || phase >= 2 / 3;
     const items = [];
     let need = want;
+    // en un avituallamiento donde se come de lo que dan: lo que toca hasta la siguiente toma, sin tirar de lo que llevas
+    if (tm.station?.food === 'suyo') {
+      const hc = Math.max(20, Math.min(150, Math.round(want / 5) * 5));
+      items.push({ id: AVIT_FOOD.id, n: 1, hc }); eaten += hc; prev = new Set();
+      out.push({ ms: tm.ms, d: tm.d, moved: '', items, station: tm.station.name || '' });
+      return;
+    }
     const avail = (f) => (!left || (left[f.id] || 0) > 0) && f.hc > 0 && (f.kind !== 'solido' || solidOk) && (!f.caf || (phase >= 0.5 && caf + f.caf <= cafMax));
     for (let k = 0; k < 2 && need > 8; k++) {
       const cands = eat.filter((f) => avail(f) && !items.some((x) => x.id === f.id));
@@ -538,7 +594,7 @@ export function fuelPlan(points, t, { gph = 90, everyMin = 30, smart = true, foo
       if (left) left[f.id] = (left[f.id] || 0) - 1;
     }
     prev = new Set(items.map((x) => x.id));
-    out.push({ ms: tm.ms, d: tm.d, moved: tm.moved, items });
+    out.push({ ms: tm.ms, d: tm.d, moved: tm.moved, items, ...(tm.station ? { station: tm.station.name || '' } : {}) });
   });
   // sales: cada 60 min con calor, cada 90 si no; a la toma más cercana
   const salt = foods.find((f) => f.kind === 'sales');
@@ -912,7 +968,8 @@ export async function decodePlan(code) {
   const sc = typeof head.dist === 'number' && head.dist >= 200 && head.dist < 3e6 ? total / head.dist : 1; // de la distancia de la ruta real a la de la simplificada
   const range = Array.isArray(head.range) && head.range.length === 2 && head.range.every((x) => typeof x === 'number' && Number.isFinite(x)) && head.range[0] >= 0 && head.range[1] > head.range[0] && head.range[1] * sc <= total * 1.05 + 100 ? [head.range[0] * sc, Math.min(head.range[1] * sc, total)] : null;
   const wps = (Array.isArray(head.wps) ? head.wps : []).slice(0, 40).filter((w) => w && typeof w.d === 'number' && Number.isFinite(w.d) && w.d >= 0 && w.d * sc <= total * 1.05 + 100)
-    .map((w) => ({ d: Math.min(w.d * sc, total), type: str(w.type, 12) || 'otro', name: str(w.name, 15) || 'Aviso' }));
+    .map((w) => ({ d: Math.min(w.d * sc, total), type: str(w.type, 12) || 'otro', name: str(w.name, 15) || 'Aviso',
+      ...(['no', 'mio', 'suyo'].includes(w.food) ? { food: w.food } : {}), ...(w.water === false ? { water: false } : {}) }));
   const cnames = {};
   for (const [k, v] of Object.entries(head.cnames && typeof head.cnames === 'object' ? head.cnames : {}).slice(0, 12)) if (/^-?\d{1,3}\.\d{1,6},-?\d{1,3}\.\d{1,6}$/.test(k) && typeof v === 'string') cnames[k] = str(v, 40);
   return { name: str(head.name, 60) || 'Ruta compartida', start: num(head.start, 0, 4e12, Date.now() + 86400000), pace, range, wps, cnames, points: pts, km: total / 1000 };

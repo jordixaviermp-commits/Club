@@ -39,8 +39,20 @@ export function parseGPX(text) {
   };
   let points = read('trkpt');
   if (points.length < 2) points = read('rtept');
-  const name = /<(?:\w+:)?name>([\s\S]*?)<\/(?:\w+:)?name>/.exec(text)?.[1];
-  return { name: name ? decodeXml(name) : '', points };
+  // el nombre de la ruta: el primero que no sea de un waypoint suelto (si no, saldría «Avituallamiento 1»)
+  const name = /<(?:\w+:)?name>([\s\S]*?)<\/(?:\w+:)?name>/.exec(text.replace(/<(?:\w+:)?wpt\b[\s\S]*?<\/(?:\w+:)?wpt>/g, ''))?.[1];
+  // waypoints sueltos (<wpt>) con su nombre, tipo y símbolo: las carreras suelen marcar así los avituallamientos
+  const wpts = [];
+  const reW = /<(?:\w+:)?wpt\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?wpt>)/g;
+  let w;
+  while ((w = reW.exec(text)) && wpts.length < 500) {
+    const lat = parseFloat(/\blat\s*=\s*["']([^"']+)/.exec(w[1])?.[1]);
+    const lon = parseFloat(/\blon\s*=\s*["']([^"']+)/.exec(w[1])?.[1]);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) continue;
+    const tag = (t) => { const m = new RegExp(`<(?:\\w+:)?${t}>([\\s\\S]*?)<\\/(?:\\w+:)?${t}>`, 'i').exec(w[2] || ''); return m ? decodeXml(m[1].replace(/<!\[CDATA\[|\]\]>/g, '')).trim().slice(0, 80) : ''; };
+    wpts.push({ lat, lon, name: tag('name'), type: tag('type'), sym: tag('sym'), desc: tag('desc') });
+  }
+  return { name: name ? decodeXml(name) : '', points, wpts };
 }
 
 /**
