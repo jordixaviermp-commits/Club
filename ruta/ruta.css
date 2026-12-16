@@ -193,7 +193,6 @@ body.has-bar { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .climbsvg text { fill: var(--muted); font-size: 11px; }
 .climbsvg text.pc { fill: var(--text); font-size: 12px; font-weight: 700; }
 /* Kilómetros y sentido sobre el recorrido */
-.maptools a.kmbtn { font-size: 12px; font-weight: 800; letter-spacing: -.02em; }
 .kmmark { min-width: 26px; height: 20px; padding: 0 4px; border-radius: 10px; background: #fff; color: #111; border: 2px solid #1d3a4c;
   font: 800 11px/16px system-ui, sans-serif; text-align: center; box-shadow: 0 1px 3px rgb(0 0 0 / .35); cursor: pointer; }
 .kmdir { width: 16px; height: 16px; font-size: 11px; line-height: 16px; text-align: center; color: #1d3a4c; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; }
@@ -242,3 +241,28 @@ body.has-bar { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .maplayers .layersbtn .dot { position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: #d92d20; }
 .layerpanel { position: absolute; right: 0; top: 36px; z-index: 1000; background: #fff; color: #111; border-radius: 10px; box-shadow: 0 4px 14px rgb(0 0 0 / .25); padding: .6rem .8rem; width: 220px; font-size: .9rem; }
 .layerpanel label.check { min-height: 36px; color: #111; }
+/* Pantalla 2 en tarjetas: El mapa, El perfil, Fuentes */
+.card2 { background: var(--card); border-radius: 16px; box-shadow: var(--rs-shadow, 0 2px 8px rgb(0 0 0 / .08)); padding: .8rem .8rem .9rem; margin: 1rem 0; }
+.cardhead { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: .5rem; }
+.cardhead h3 { margin: 0; font-size: 1.25rem; }
+.cardhead label.sw { min-height: 0; font-size: .9rem; }
+.colorby { display: flex; flex-direction: column; gap: .25rem; margin: .2rem 0 .5rem; }
+.colorby .seg { margin: 0; }
+.colorby .seg button { padding: .55rem .2rem; font-size: .9rem; }
+.lbl { font-size: .8rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.cardfoot { display: flex; flex-wrap: wrap; gap: .5rem .7rem; align-items: center; margin-top: .6rem; }
+.cardfoot small { flex: 1 1 160px; }
+.prof-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; margin: .4rem 0; }
+.prof-tools .tg { display: flex; align-items: center; gap: .4rem; }
+.prof-tools .seg.mini { margin: 0; }
+.rangebar { background: var(--accent-2); border-left: 4px solid var(--accent); border-radius: 0 10px 10px 0; padding: .6rem .7rem; margin: .4rem 0 .6rem; }
+.rangebar .rbtext { font-size: .95rem; }
+.rbtrack { position: relative; height: 6px; border-radius: 3px; background: var(--line); margin: .5rem 0 .6rem; }
+.rbtrack i { position: absolute; top: 0; bottom: 0; background: var(--accent); border-radius: 3px; min-width: 4px; }
+.maplayers a.layersbtn { width: auto; padding: 0 10px; font-size: 13px; font-weight: 700; line-height: 30px; }
+.layerpanel { max-height: 300px; overflow-y: auto; width: 250px; }
+.layerpanel .sub { margin: 0 0 .3rem 1.7rem; }
+.layerpanel .sub.off { opacity: .45; }
+.layerpanel .lpbtns { gap: .4rem; margin-top: .5rem; }
+.layerpanel .lpbtns .btn { flex: 1; min-height: 36px; padding: .2rem .4rem; font-size: .8rem; }
+#profbox.full { border-radius: 0; margin: 0; box-shadow: none; }
