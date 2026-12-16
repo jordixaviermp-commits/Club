@@ -3,28 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Roadbook · CC Monzón</title>
+  <title>Roadbook · Planifica tu salida en bici</title>
   <meta name="description" content="Sube el track, di cuándo sales y mira el viento, el tiempo y las subidas a la hora a la que pasas por cada sitio.">
-  <meta name="theme-color" content="#284556">
-  <link rel="icon" href="../icons/ruta-192.png" type="image/png">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1a1c20" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="../icons/ruta-apple-touch.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Roadbook">
-  <link rel="stylesheet" href="../css/fuente.css">
-  <link rel="stylesheet" href="../css/app.css">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="vendor/leaflet-1.9.4/leaflet.css">
   <link rel="stylesheet" href="ruta.css">
-  <link rel="stylesheet" href="../css/ruta-estilo.css">
-  <script>if(/[?&]app=1\b/.test(location.search))document.documentElement.className+=' solo'</script>
-  <script>try{var t=localStorage.getItem('monzon-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+  <link rel="stylesheet" href="css/estilo.css">
+  <script>try{var t=localStorage.getItem('roadbook-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
   <header class="top">
-    <a class="back" href="../" aria-label="Volver a la app del club">‹</a>
-    <img class="logo" src="../icons/logo.png" alt="">
-    <h1>Roadbook</h1>
+    <h1><img class="mark" src="icons/mark.svg" alt="">Roadbook</h1>
     <button type="button" id="change" class="btn small" hidden>Cambiar de ruta</button>
   </header>
   <main id="main"><p class="loading">Cargando…</p></main>

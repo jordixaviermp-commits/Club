@@ -1,9 +1,10 @@
 // Ficha para compartir: una imagen (PNG) con la cabecera, el mapa con el viento, el perfil con las
 // subidas y las gráficas de viento, temperatura y lluvia. Se dibuja en un <canvas>, sin servidor.
-import * as R from './logic.js';
+import * as R from './logic.js'
+import { BRAND, drawMark } from './brand.js';
 
 const W = 1080, M = 48;
-const C = { ink: '#1b2a36', muted: '#5f6b76', line: '#dfe5ea', accent: '#284556', cyan: '#00a9d6', sil: '#e4e9f0',
+const C = { ink: '#17181b', muted: '#5c6068', line: '#e4e2dc', accent: '#5b3df5', cyan: '#1493c9', sil: '#e4e9f0',
   cara: '#d92d20', lateral: '#f08c2a', favor: '#16a34a', poco: '#9aa4ad', none: '#284556', orange: '#e8711a' };
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const hm = (ms) => new Date(ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
@@ -114,8 +115,8 @@ async function drawMap(ctx, d, y0, H) {
 
 // ---------- Ficha ----------
 /**
- * `d`: { name, club, start, track, tl, samples, along, climbs: [{ start, end, top, n, color }], lines: [texto…],
- *        hard: texto corto o '', footer: texto, logo: url }.
+ * `d`: { name, start, track, tl, samples, along, climbs: [{ start, end, top, n, color }], lines: [texto…],
+ *        hard: texto corto o '', footer: texto }.
  * Devuelve { blob, canvas, tiles } (tiles = teselas del mapa que se han podido cargar).
  */
 export async function buildCard(d) {
@@ -127,10 +128,9 @@ export async function buildCard(d) {
   let y = M;
 
   // cabecera
-  const logo = d.logo ? await loadImage(d.logo) : null;
-  if (logo) { ctx.save(); ctx.beginPath(); ctx.arc(M + 30, y + 30, 30, 0, 7); ctx.clip(); ctx.drawImage(logo, M, y, 60, 60); ctx.restore(); }
+  drawMark(ctx, M, y, 60); const logo = true;
   ctx.fillStyle = C.accent; ctx.font = `700 28px ${FONT}`; ctx.textAlign = 'left';
-  ctx.fillText(d.club, M + (logo ? 76 : 0), y + 28);
+  ctx.fillText(BRAND.name, M + (logo ? 76 : 0), y + 28);
   ctx.fillStyle = C.muted; ctx.font = `22px ${FONT}`; ctx.fillText('Planificación de ruta', M + (logo ? 76 : 0), y + 56);
   y += 92;
   ctx.fillStyle = C.ink; ctx.font = `800 58px ${FONT}`;
@@ -238,7 +238,7 @@ export async function buildCard(d) {
 
   // pie
   y += 26; ctx.strokeStyle = C.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(M, y); ctx.lineTo(W - M, y); ctx.stroke();
-  y += 40; ctx.font = `700 24px ${FONT}`; ctx.fillStyle = C.ink; ctx.textAlign = 'left'; ctx.fillText(`Planificada con la app del ${d.club}`, M, y);
+  y += 40; ctx.font = `700 24px ${FONT}`; ctx.fillStyle = C.ink; ctx.textAlign = 'left'; ctx.fillText(`Planificada con ${BRAND.name}`, M, y);
   ctx.font = `22px ${FONT}`; ctx.fillStyle = C.muted; ctx.textAlign = 'right'; ctx.fillText(d.footer, W - M, y);
   y += M;
 

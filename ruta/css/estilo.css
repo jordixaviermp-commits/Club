@@ -1,0 +1,24 @@
+/* Roadbook · aspecto de los componentes: tarjetas limpias, acento violeta liso y cifras grandes. Se carga después de ruta.css. */
+.step { border-top: 0; margin: 1.5rem 0 .7rem; padding-top: 0; align-items: center; gap: .65rem; }
+.step b { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: .95rem; color: var(--on-accent); background: var(--accent); }
+.step h2 { font-size: 1.05rem; letter-spacing: .03em; text-transform: uppercase; color: var(--rs-step); font-weight: 800; margin: 0; }
+.pick { border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--sh-1); padding: .9rem 1rem; }
+.pick .ic { border: 0; border-radius: 12px; background: var(--accent-2); color: var(--accent-ink); }
+.pick .ic svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pick::after { content: "›"; margin-left: auto; font-size: 1.8rem; line-height: 1; color: var(--muted); }
+.panel, .chosen, .resume { border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--sh-1); background: var(--card); }
+.chosen { border-left: 1px solid var(--line); }
+.facts { border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--sh-1); overflow: hidden; }
+.facts b { font-size: 1.2rem; font-weight: 800; color: var(--rs-num); font-variant-numeric: tabular-nums lining-nums; letter-spacing: -.015em; }
+.facts small { text-transform: uppercase; letter-spacing: .08em; font-size: .66rem; }
+.seg { border: 0; border-radius: 999px; background: var(--rs-tint); padding: 3px; gap: 3px; }
+.seg button { border: 0; border-radius: 999px; background: transparent; font-weight: 700; }
+.seg button + button { border-left: 0; }
+.seg button.on { background: var(--accent); color: var(--on-accent); }
+details.fact { border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 12px; background: var(--card); box-shadow: var(--sh-1); padding: .65rem .8rem; margin: .5rem 0; }
+details.fact[data-k="viento"] { border-left-color: var(--k-viento); } details.fact[data-k="temp"] { border-left-color: var(--k-temp); }
+details.fact[data-k="lluvia"] { border-left-color: var(--k-lluvia); } details.fact[data-k="luz"] { border-left-color: var(--k-luz); }
+details.fact[data-k="subida"] { border-left-color: var(--k-subida); }
+details.fact[data-k="viento"] summary b { color: var(--k-viento); } details.fact[data-k="temp"] summary b { color: var(--k-temp); }
+details.fact[data-k="lluvia"] summary b { color: var(--k-lluvia); } details.fact[data-k="luz"] summary b { color: #b88a00; } details.fact[data-k="subida"] summary b { color: var(--k-subida); }
+.btn.pacing-go { background: var(--accent-2); color: var(--accent-ink); border-color: transparent; box-shadow: none; }

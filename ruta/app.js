@@ -1,6 +1,7 @@
 // Planificar ruta: interfaz. Las reglas están en logic.js; el tiempo viene de Open-Meteo y el mapa de OpenStreetMap.
 import * as R from './logic.js';
 import { buildCard } from './card.js';
+import { PACING_URL } from './config.js';
 import { buildCheatSheet } from './chuleta.js';
 
 const main = document.getElementById('main');
@@ -27,7 +28,7 @@ const compass = (d) => COMPASS[Math.round(d / 22.5) % 16];
 const KIND = { cara: 'De cara', lateral: 'Lateral', favor: 'A favor', poco: 'Poco viento' };
 const localInput = (ms) => { const d = new Date(ms); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
 const defaultStart = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d.getTime(); };
-// «ruta/?fecha=AAAA-MM-DD»: desde una carrera de la app del club, la salida empieza ese día a las 9:00 (se puede cambiar)
+// «?fecha=AAAA-MM-DD»: la salida empieza ese día a las 9:00 (se puede cambiar); sirve para enlaces desde otras páginas
 const paramStart = () => { const f = new URLSearchParams(location.search).get('fecha'); if (!/^\d{4}-\d{2}-\d{2}$/.test(f || '')) return null; const t = new Date(f + 'T09:00:00').getTime(); return t > Date.now() - 3600000 ? t : null; };
 const startOfDay = (ms) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
@@ -450,10 +451,9 @@ function renderHome() {
 const APP_URL = () => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}`;
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 let INSTALL_EVT = null;
-const installRow = () => (isStandalone() ? '' : `<div class="installrow"><span>📲</span><span><b>Instala Roadbook en el móvil</b><small>Como una app más, sin pasar por la app del club.</small></span><button class="btn small" data-act="install">Instalar</button></div>`);
+const installRow = () => (isStandalone() ? '' : `<div class="installrow"><span>📲</span><span><b>Instala Roadbook en el móvil</b><small>Como una app más en tu móvil.</small></span><button class="btn small" data-act="install">Instalar</button></div>`);
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); INSTALL_EVT = e; });
 window.addEventListener('appinstalled', () => { INSTALL_EVT = null; document.querySelector('.installrow')?.remove(); toast('App instalada'); });
-if (/[?&]app=1\b/.test(location.search)) document.documentElement.classList.add('solo'); // abierta desde su icono: sin el «‹» de volver al club
 async function installApp() {
   if (INSTALL_EVT) {
     const ev = INSTALL_EVT; INSTALL_EVT = null;
@@ -569,7 +569,7 @@ function renderSetup() {
     <div class="step"><b>3</b><h2>Ritmo</h2></div>${ritmoHtml()}
     <div id="arrive">${arriveHtml()}</div>
     <button class="btn go" data-act="go">Ver la previsión</button>
-    <button class="btn block pacing-go" data-act="to-pacing">${svg('bolt')}Vatios y nutrición (Pacing)</button>
+    ${PACING_URL ? `<button class="btn block pacing-go" data-act="to-pacing">${svg('bolt')}Vatios y nutrición (Pacing)</button>` : ''}
     ${foot()}`;
 }
 
@@ -629,7 +629,7 @@ function renderTop() {
     <div class="panel">
       ${salidaHtml()}
       <details><summary>Ritmo: <b>${paceText()}</b></summary><div style="margin-top:.6rem">${ritmoHtml()}</div></details>
-      <div class="row" style="margin-top:.6rem"><button class="btn" data-act="reverse">Invertir sentido</button><button class="btn pacing-go" data-act="to-pacing">${svg('bolt')}Pacing</button></div>
+      <div class="row" style="margin-top:.6rem"><button class="btn" data-act="reverse">Invertir sentido</button>${PACING_URL ? `<button class="btn pacing-go" data-act="to-pacing">${svg('bolt')}Pacing</button>` : ''}</div>
     </div>
     <div class="seg" id="view"><button data-view="sencilla" class="${S.view === 'sencilla' ? 'on' : ''}">Sencilla</button><button data-view="completa" class="${S.view === 'completa' ? 'on' : ''}">Completa</button></div>
     <p class="hint">${S.view === 'completa' ? 'Todo: tiempo detallado, avituallamiento y exportar.' : 'Solo el resumen, el mapa y las subidas.'}</p>`;
@@ -1780,9 +1780,9 @@ async function openChuleta() {
     if (S.feeding) { const dr = drinkObj(); if (dr.runOut !== null) { const d = R.distAtTime(P, S.tl.t, dr.runOut); items.push({ km: d, ms: S.start + dr.runOut, icon: '⚠️', title: 'Aquí se te acaba el agua', sub: 'busca dónde rellenar' }); } }
     items.sort((a, b) => a.km - b.km);
     const { blob } = await buildCheatSheet({
-      name: S.name, club: 'Club Ciclista Monzón', start: S.start, total: S.tl.total, track: S.track, tl: S.tl, puertos, items,
+      name: S.name, start: S.start, total: S.tl.total, track: S.track, tl: S.tl, puertos, items,
       marks: { tomas: S.feeding ? feeding().map((f) => f.d) : [], aguas: [...fts.map((f) => f.d), ...refills.map((r) => r.d)], muros: S.walls.map((w) => [w.start, w.end]) },
-      footer: `Planificada con la app del Club Ciclista Monzón · ${new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}` });
+      footer: `Planificada con Roadbook · ${new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}` });
     if (CHU.url) URL.revokeObjectURL(CHU.url);
     CHU.blob = blob; CHU.url = URL.createObjectURL(blob);
     if (!dialog.open) return;
@@ -1863,7 +1863,7 @@ async function openCard() {
   const h = hardest();
   try {
     const { blob, tiles } = await buildCard({
-      name: S.name, club: 'Club Ciclista Monzón', logo: '../icons/logo.png', start: S.start, track: t, tl: S.tl, samples: S.samples, along: S.along, lines,
+      name: S.name, start: S.start, track: t, tl: S.tl, samples: S.samples, along: S.along, lines,
       climbs: shown().map((c) => ({ start: c.start, end: c.end, top: c.top, n: climbNo(c), color: catColor(c) })),
       hard: h ? `Subida más dura: ${km(h.length)} km al ${pct(h.avg)}` : '',
       footer: S.along ? `Previsión de Open-Meteo del ${new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` : '',
@@ -2016,9 +2016,9 @@ document.addEventListener('click', async (e) => {
   }
   else if (act === 'climb-go') { S.climbSel = +b.dataset.i; renderClimbs(); focusAt(+b.dataset.d); document.querySelector('.climbcard')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
   else if (act === 'shift') { S.start += +b.dataset.min * 60000; retime(); update(); fetchWeather(); }
-  else if (act === 'to-pacing') {   // pasa el track (ya limpio, en su sentido y solo el tramo elegido) a Pacing: vatios, tiempo y nutrición
+  else if (act === 'to-pacing' && PACING_URL) {   // pasa el track (ya limpio, en su sentido y solo el tramo elegido) a Pacing: vatios, tiempo y nutrición
     try { localStorage.setItem('pacing-route', JSON.stringify({ name: S.name || 'Mi ruta', pts: R.decimate(S.track.points, 3500) })); } catch { return toast('No se pudo pasar la ruta a Pacing'); }
-    location.href = '../pacing/?de=ruta';
+    location.href = `${PACING_URL}?de=ruta`;
   }
   else if (act === 'reverse') { S.surf = null; setTimeout(() => S.stage === 'plan' && fetchSurface(), 0); S.range = null; S.reversed = !S.reversed; S.wps = S.wps.map((w) => ({ ...w, d: S.track.distance - w.d })).sort((a, c) => a.d - c.d); fitted = true; build(); update(); fetchWeather(); toast(S.reversed ? 'Ruta en sentido contrario' : 'Ruta en su sentido original'); }
   else if (act === 'addwp') setAdding(true);

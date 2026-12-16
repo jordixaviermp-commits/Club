@@ -1,4 +1,4 @@
-/* Planificador de ruta: usa los colores y componentes de css/app.css y añade lo propio. */
+/* Roadbook · estilos propios de las pantallas (los colores salen de css/tokens.css). */
 :root {
   --head: #d92d20; --cross: #d4a20b; --tail: #16a34a;
   --g1: #4caf50; --g2: #e6c229; --g3: #f08c2a; --g4: #d9342b; --g5: #8b1a1a;
@@ -52,7 +52,7 @@ details.fact p { margin: .4rem 0 0; font-size: .9rem; color: var(--muted); }
 .wpop { font-size: .9rem; line-height: 1.5; }
 .k-cara { color: var(--head); } .k-favor { color: var(--tail); } .k-lateral { color: #b38600; }
 .cnum { width: 24px; height: 24px; border-radius: 50%; color: #fff; font-weight: 700; font-size: 13px; display: grid; place-items: center; border: 2px solid #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .4); }
-.cnum.wp { background: #284556; }
+.cnum.wp { background: #17181b; }
 .cnum.toma { background: #e6c229; color: #111; }
 .profile { width: 100%; height: auto; display: block; background: var(--card); border: 1px solid var(--line); border-radius: 12px; touch-action: pan-y; }
 .profile text { fill: var(--muted); font-size: 11px; }
@@ -125,7 +125,7 @@ label.inline input { width: auto; flex: 1; min-width: 4rem; }
 .chosen { border-left: 4px solid var(--accent); background: var(--accent-2); padding: .7rem .9rem; border-radius: 0 10px 10px 0; margin: .6rem 0; }
 .arrive { font-size: 1.1rem; font-weight: 700; margin: 1.2rem 0 .1rem; }
 .arrive mark { background: #fff27a; color: #111; padding: 0 .2rem; font-size: 1.6rem; }
-.btn.go { width: 100%; margin: 1rem 0; background: #e3f14b; border-color: #e3f14b; color: #111; font-weight: 700; min-height: 56px; font-size: 1.05rem; }
+.btn.go { width: 100%; margin: 1rem 0; font-weight: 700; min-height: 56px; font-size: 1.05rem; }
 .best .daynav { display: flex; justify-content: center; align-items: center; gap: 1rem; margin: .4rem 0 .8rem; }
 .best .tip { border-left: 4px solid #e6c229; background: var(--warn-bg); padding: .6rem .8rem; border-radius: 0 8px 8px 0; margin-bottom: .6rem; font-size: .92rem; }
 .best .tip .btn { margin-top: .5rem; }
@@ -161,7 +161,7 @@ body.noscroll { overflow: hidden; }
 .maptools a.on { background: #e3f1fd; }
 .windbadge { position: absolute; right: 10px; bottom: 26px; z-index: 500; display: flex; gap: .4rem; align-items: center; background: rgba(255,255,255,.94); color: #111;
   padding: .35rem .6rem; border-radius: 10px; box-shadow: 0 2px 8px rgb(0 0 0 / .25); font-size: .9rem; }
-.windbadge svg { width: 18px; height: 18px; fill: #1d3a4c; }
+.windbadge svg { width: 18px; height: 18px; fill: #17181b; }
 .windanim { position: absolute; inset: 0; z-index: 450; pointer-events: none; }
 .prof-head { justify-content: space-between; margin-top: 1rem; }
 .prof-tools { gap: .5rem; margin: .4rem 0; }
@@ -181,7 +181,7 @@ body.has-bar { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .bottombar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 900; display: flex; gap: .6rem; padding: .6rem 16px calc(.6rem + env(safe-area-inset-bottom));
   background: var(--card); box-shadow: 0 -4px 14px rgb(0 0 0 / .12); }
 .barbtn { flex: 1; min-height: 50px; border-radius: 10px; font: inherit; font-weight: 800; font-size: .95rem; white-space: nowrap; cursor: pointer; padding: 0 .6rem; }
-.barbtn.cc { background: #e3f14b; border: 0; color: #111; }
+.barbtn.cc { background: var(--accent); border: 0; color: var(--on-accent); }
 .barbtn.share { background: var(--card); color: var(--text); border: 1.5px solid var(--text); }
 /* Ficha de la subida elegida */
 .climbs-row .climb.sel { outline: 2.5px solid var(--accent); outline-offset: -1px; }
@@ -194,9 +194,9 @@ body.has-bar { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .climbsvg text { fill: var(--muted); font-size: 11px; }
 .climbsvg text.pc { fill: var(--text); font-size: 12px; font-weight: 700; }
 /* Kilómetros y sentido sobre el recorrido */
-.kmmark { min-width: 26px; height: 20px; padding: 0 4px; border-radius: 10px; background: #fff; color: #111; border: 2px solid #1d3a4c;
+.kmmark { min-width: 26px; height: 20px; padding: 0 4px; border-radius: 10px; background: #fff; color: #111; border: 2px solid #17181b;
   font: 800 11px/16px system-ui, sans-serif; text-align: center; box-shadow: 0 1px 3px rgb(0 0 0 / .35); cursor: pointer; }
-.kmdir { width: 16px; height: 16px; font-size: 11px; line-height: 16px; text-align: center; color: #1d3a4c; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; }
+.kmdir { width: 16px; height: 16px; font-size: 11px; line-height: 16px; text-align: center; color: #17181b; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; }
 /* Avituallamiento: despensa, plan por toma, totales y lista */
 .pantry { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .45rem; margin: .4rem 0 .6rem; }
 .pantry .food { display: flex; gap: .5rem; align-items: center; text-align: left; font: inherit; color: var(--text); background: var(--card); border: 1.5px solid var(--line); border-radius: 12px; padding: .45rem .55rem; cursor: pointer; opacity: .55; }
@@ -303,7 +303,6 @@ body.has-bar { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .tomas-det ul.tomas { max-height: 22rem; overflow-y: auto; overscroll-behavior: contain; }
 
 /* Instalar como app */
-.solo .top .back { display: none; }
 .installrow { display: flex; align-items: center; gap: .6rem; background: var(--card); border: 1px dashed var(--line); border-radius: 12px; padding: .6rem .7rem; margin: .8rem 0; }
 .installrow > span:nth-child(2) { flex: 1; display: block; }
 .installrow small { display: block; color: var(--muted); font-size: .8rem; }

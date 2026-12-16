@@ -1,17 +1,30 @@
 {
-  "name": "Roadbook · CC Monzón",
+  "name": "Roadbook",
   "short_name": "Roadbook",
-  "description": "Planifica una salida en bici: viento, tiempo, luz, subidas y avituallamiento a la hora a la que pasas por cada sitio.",
+  "description": "Planifica tu salida en bici: viento, tiempo, luz, subidas y avituallamiento a la hora a la que pasas por cada sitio.",
   "lang": "es",
   "id": "./",
-  "start_url": "./?app=1",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f3f5f4",
-  "theme_color": "#284556",
+  "background_color": "#f6f5f2",
+  "theme_color": "#ffffff",
   "icons": [
-    { "src": "../icons/ruta-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "../icons/ruta-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "../icons/ruta-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

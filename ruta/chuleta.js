@@ -1,9 +1,10 @@
 // Chuleta: una imagen estrecha (PNG) para llevar en el móvil, pegada al cuadro o impresa, con el perfil, los
 // puertos (nombre, km, longitud, pendiente, hora de paso) y lo que hay que comer y beber, ordenado por kilómetro.
-import * as R from './logic.js';
+import * as R from './logic.js'
+import { BRAND, drawMark } from './brand.js';
 
 const W = 900, M = 40;
-const C = { ink: '#1b2a36', muted: '#5f6b76', line: '#dfe5ea', accent: '#284556', sil: '#e4e9f0', red: '#c1121f', blue: '#1e88e5', band: '#f3f6f8' };
+const C = { ink: '#17181b', muted: '#5c6068', line: '#e4e2dc', accent: '#5b3df5', sil: '#e4e9f0', red: '#c1121f', blue: '#1e88e5', band: '#f3f6f8' };
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const hm = (ms) => new Date(ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 const nf1 = (v) => v.toLocaleString('es-ES', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
@@ -22,7 +23,7 @@ function wrap(ctx, text, maxW, maxLines = 3) {
 }
 
 /**
- * d: { name, club, start, total (ms), track: { points, distance, gain, minEle, maxEle }, tl,
+ * d: { name, start, total (ms), track: { points, distance, gain, minEle, maxEle }, tl,
  *      puertos: [{ n, name, km0, km1, len, avg, gain, t0, t1, color, walls: [texto] }],
  *      items: [{ km, ms, icon, title, sub }]  (comer y beber, ya ordenado),
  *      marks: { tomas: [d], aguas: [d], muros: [[d0,d1]] }, footer }
@@ -38,7 +39,7 @@ export async function buildCheatSheet(d) {
   const P = d.track.points, total = d.track.distance;
 
   // cabecera
-  ctx.fillStyle = C.accent; ctx.font = `700 22px ${FONT}`; ctx.textAlign = 'left'; ctx.fillText(`${d.club} · Chuleta`, M, y + 20);
+  ctx.fillStyle = C.accent; ctx.font = `700 22px ${FONT}`; ctx.textAlign = 'left'; drawMark(ctx, M, y, 30); ctx.fillText(`${BRAND.name} · Chuleta`, M + 42, y + 21);
   y += 30;
   ctx.fillStyle = C.ink; ctx.font = `800 44px ${FONT}`;
   for (const l of wrap(ctx, d.name, W - 2 * M, 2)) { y += 46; ctx.fillText(l, M, y); }

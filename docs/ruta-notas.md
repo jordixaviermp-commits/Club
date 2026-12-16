@@ -8,7 +8,7 @@ App estática, sin servidor, para planificar una salida en bici: se sube un .gpx
 ## Archivos
 - `ruta/app.js`: interfaz y estado (`S`). Plantillas en cadenas, eventos con `data-act` y delegación. Guarda por ruta en `localStorage`.
 - `ruta/logic.js`: funciones puras (se prueban con `node`): subidas con categoría, muros, mejor hora y mejor día, plan de comida (`fuelPlan`), enlace del plan (`encodePlan`/`decodePlan`), comparar con lo real (`compareRide`), exportar GPX.
-- `timeline`, `findClimbs` y los lectores de GPX/FIT viven en `shared/track.js` (`logic.js` solo los reexporta). `pacing/` usa ese mismo módulo: **solo cambios aditivos**, y la física se cambia en `shared/track.js`, no en `logic.js`.
+- `timeline`, `findClimbs` y los lectores de GPX/FIT viven en `ruta/lib/track.js` (`logic.js` solo los reexporta), copia de `shared/track.js`, que usa `pacing/` y debe quedar intacto salvo cambios aditivos (ver «Es independiente del club»).
 - `ruta/card.js` (ficha PNG), `ruta/chuleta.js` (imagen estrecha de puertos y comida), `ruta/ruta.css`, `ruta/ejemplo.gpx` (ruta inventada para probar), `ruta/vendor/` (Leaflet).
 - Pruebas: `tests/ruta.test.mjs`, `tests/ruta-robustez.test.mjs`, `tests/pacing.test.mjs`.
 
@@ -27,10 +27,19 @@ Open-Meteo (tiempo y altitud del terreno), Overpass/OpenStreetMap (fuentes, nomb
 5. Commits con las líneas de atribución que pide la sesión. Nunca reescribir el historial ni forzar el push.
 6. `sw.js` (versión de caché `CACHE = 'monzon-v…'`, que sube la otra sesión) no lista los archivos de `ruta/` en su `SHELL`, así que al tocar solo `ruta/` no hace falta subirla (ver «Instalarla como app propia»: no tiene SW propio). Si algún día se añade `ruta/` a esa lista, habrá que subirla en cada cambio.
 
+## Es independiente del club
+Roadbook **no depende de nada fuera de `ruta/`** y no nombra al club (lo comprueba `tests/ruta-pwa.test.mjs`). Se puede copiar la carpeta entera a otro repositorio o dominio y funciona igual.
+- Estilo propio: `ruta/css/tokens.css` (colores, tipografía del sistema, radios; claro y oscuro: grafito + violeta `#5b3df5`), `css/base.css` (reinicio, formularios, botones, diálogos), `ruta.css` (pantallas) y `css/estilo.css` (aspecto de tarjetas). Para cambiar el aspecto, empezar por `tokens.css`.
+- `ruta/lib/track.js` es una **copia** de `shared/track.js` (que sigue usando `pacing/`); una prueba exige que sean idénticas. Si se cambia la física o los lectores, cambiar `shared/track.js` y volver a copiarlo.
+- La marca se dibuja en el lienzo (`ruta/brand.js`) para la ficha y la chuleta: sin imágenes externas. El icono está en `ruta/icons/` (`mark.svg`, `icon-*.png`, `apple-touch.png`, `maskable-512.png`).
+- `ruta/config.js`: `PACING_URL` en `null` oculta los botones que llevan a Pacing. Para el repositorio de origen se puede poner `'../pacing/'`.
+- El club sigue enlazando a `ruta/` (y a `ruta/?fecha=AAAA-MM-DD`) desde `js/app.js`; esos textos no se tocan.
+- Claves de `localStorage`: las de siempre (`ruta-*`) y el tema `roadbook-theme`. Comparten origen con el resto de GitHub Pages de la cuenta, pero no chocan con nada.
+
 ## Instalarla como app propia
-- `ruta/manifest.webmanifest` (`id` y `scope` «./» = `/Club/ruta/`, `start_url` «./?app=1», nombre «Roadbook») e iconos propios `icons/ruta-*.png` (carretera cian en S con salida y meta sobre pizarra y la malla de puntos del club; no llevan el escudo, que no se toca). La app del club sigue con su manifest de la raíz: son dos apps distintas.
-- **Sin service worker propio, a propósito:** la ruta necesita conexión para la previsión, y el `sw.js` de la raíz borra en `activate` toda caché que no se llame `monzon-vNNN`, así que un SW propio con otra caché se vaciaría solo. No se promete uso sin conexión. Si algún día se quiere, hay que coordinar con quien toque `sw.js` (filtrar el borrado por prefijo).
-- Botón «Instalar» en la pantalla inicial (`installRow`, `installApp` en `app.js`): usa `beforeinstallprompt` si el navegador lo da; si no, pasos para Chrome o Safari y «Copiar el enlace». Se oculta en modo standalone. Con `?app=1` (abierta desde su icono) se oculta el «‹» de volver al club.
+- `ruta/manifest.webmanifest` (`id`, `scope` y `start_url` «./» = `/Club/ruta/`, nombre «Roadbook»). Es una app distinta de la del club, que sigue con su manifest de la raíz.
+- **Sin service worker propio, a propósito:** la ruta necesita conexión para la previsión, y el `sw.js` de la raíz borra en `activate` toda caché que no se llame `monzon-vNNN`, así que un SW propio con otra caché se vaciaría solo. No se promete uso sin conexión. Si algún día se publica en su propio dominio, se puede añadir uno.
+- Botón «Instalar» en la pantalla inicial (`installRow`, `installApp` en `app.js`): usa `beforeinstallprompt` si el navegador lo da; si no, pasos para Chrome o Safari y «Copiar el enlace». Se oculta en modo standalone.
 - Pruebas: `tests/ruta-pwa.test.mjs`.
 
 ## Decisiones y trampas
