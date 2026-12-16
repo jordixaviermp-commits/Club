@@ -33,6 +33,7 @@ Open-Meteo (tiempo y altitud del terreno), Overpass/OpenStreetMap (fuentes, nomb
 - Botón «Instalar» en la pantalla inicial (`installRow`, `installApp` en `app.js`): usa `beforeinstallprompt` si el navegador lo da; si no, pasos para Chrome o Safari y «Copiar el enlace». Se oculta en modo standalone. Con `?app=1` (abierta desde su icono) se oculta el «‹» de volver al club.
 - Pruebas: `tests/ruta-pwa.test.mjs`.
 
+## Decisiones y trampas
 - **Strava aparcado a petición del usuario:** se construyó y se revirtió. Strava solo deja conectar a la cuenta de quien registra la app hasta que la revisan. No rehacerlo salvo que se pida.
 - **.gpx con horas de paso:** se escriben con fecha del 1 de enero de 2020, porque Garmin Connect rechaza horas futuras. Solo cuenta el tiempo entre puntos.
 - **Altitud:** la del archivo (por defecto) o la del terreno (Copernicus vía Open-Meteo, 90 m, no ve puentes ni túneles). Los avisos de muro solo se calculan con la del archivo y poco ruido.
