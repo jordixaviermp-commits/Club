@@ -301,3 +301,12 @@ body.has-bar { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .pantry-ed .pe label.pe-on { flex: 0 0 auto; white-space: nowrap; flex-direction: row; align-items: center; gap: .3rem; font-size: .85rem; }
 .pantry-ed .pe .pe-del { margin-left: auto; color: #b3261e; }
 .tomas-det ul.tomas { max-height: 22rem; overflow-y: auto; overscroll-behavior: contain; }
+
+/* Instalar como app */
+.solo .top .back { display: none; }
+.installrow { display: flex; align-items: center; gap: .6rem; background: var(--card); border: 1px dashed var(--line); border-radius: 12px; padding: .6rem .7rem; margin: .8rem 0; }
+.installrow > span:nth-child(2) { flex: 1; display: block; }
+.installrow small { display: block; color: var(--muted); font-size: .8rem; }
+.wrapurl { word-break: break-all; }
+ol.steps { padding-left: 1.2rem; margin: .6rem 0; }
+ol.steps li { margin: .35rem 0; }

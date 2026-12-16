@@ -443,7 +443,30 @@ function renderHome() {
     <input type="file" id="file" accept=".gpx,.fit,application/gpx+xml,application/octet-stream" hidden>
     <button class="pick" data-act="recent"><span class="ic">${svg('hist')}</span><span><b>Recientes</b><span>Las rutas que ya has planificado en este móvil u ordenador, para repetirlas.</span></span></button>
     <p>¿Sin track a mano? <button class="linkbtn" data-act="example">Probar con una ruta de ejemplo</button></p>
+    ${installRow()}
     ${foot()}`;
+}
+// ---------- Instalar como app propia ----------
+const APP_URL = () => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}`;
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+let INSTALL_EVT = null;
+const installRow = () => (isStandalone() ? '' : `<div class="installrow"><span>📲</span><span><b>Instálala en el móvil</b><small>Como una app más, sin pasar por la app del club.</small></span><button class="btn small" data-act="install">Instalar</button></div>`);
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); INSTALL_EVT = e; });
+window.addEventListener('appinstalled', () => { INSTALL_EVT = null; document.querySelector('.installrow')?.remove(); toast('App instalada'); });
+if (/[?&]app=1\b/.test(location.search)) document.documentElement.classList.add('solo'); // abierta desde su icono: sin el «‹» de volver al club
+async function installApp() {
+  if (INSTALL_EVT) {
+    const ev = INSTALL_EVT; INSTALL_EVT = null;
+    try { ev.prompt(); await ev.userChoice; return; } catch { /* sin aviso del navegador: instrucciones */ }
+  }
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  dialog.innerHTML = `<div class="dlg"><h3>Instalar la app <button class="linkbtn" data-act="close">✕</button></h3>
+    ${ios ? `<ol class="steps"><li>Abre esta página en <b>Safari</b>.</li><li>Toca <b>Compartir</b> (el cuadrado con la flecha).</li><li>Elige <b>Añadir a pantalla de inicio</b>.</li></ol>`
+      : `<ol class="steps"><li>Abre esta página en <b>Chrome</b>.</li><li>Toca el menú <b>⋮</b> de arriba a la derecha.</li><li>Elige <b>Instalar aplicación</b> (o «Añadir a pantalla de inicio»).</li></ol>`}
+    <p class="hint">Si usas otro navegador y no aparece, prueba con Chrome (Android) o Safari (iPhone).</p>
+    <p>Enlace de la app: <b class="wrapurl">${esc(APP_URL())}</b></p>
+    <div class="row"><button class="btn primary" data-act="install-copy">Copiar el enlace</button></div></div>`;
+  if (!dialog.open) dialog.showModal();
 }
 const foot = () => `<p class="foot">Previsión: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> · Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>.
   El track y tus ajustes se guardan solo en este dispositivo. · <button class="linkbtn" data-act="cb">Colores para daltonismo: ${S.cb ? 'sí' : 'no'}</button></p>`;
@@ -1932,6 +1955,8 @@ document.addEventListener('click', async (e) => {
   if (!b) return;
   const act = b.dataset.act;
   if (act === 'file') document.getElementById('file').click();
+  else if (act === 'install') installApp();
+  else if (act === 'install-copy') { try { await navigator.clipboard.writeText(APP_URL()); toast('Enlace copiado'); } catch { toast('No se ha podido copiar', true); } }
   else if (act === 'recent') showRecent();
   else if (act === 'close') dialog.close();
   else if (act === 'example') {

@@ -25,9 +25,14 @@ Open-Meteo (tiempo y altitud del terreno), Overpass/OpenStreetMap (fuentes, nomb
 3. PR y fusión con la API REST: `gh api repos/jordixaviermp-commits/Club/pulls -f title=… -f head=… -f base=main -F body=@archivo` y `gh api -X PUT …/pulls/N/merge -f merge_method=merge` (`gh pr` no funciona aquí).
 4. Después: `git fetch && git merge --ff-only origin/main && git push`.
 5. Commits con las líneas de atribución que pide la sesión. Nunca reescribir el historial ni forzar el push.
-6. `sw.js` (versión de caché `CACHE = 'monzon-v…'`, que sube la otra sesión) no lista los archivos de `ruta/` en su `SHELL`, así que al tocar solo `ruta/` no hace falta subirla. Si algún día se añade `ruta/` a esa lista, habrá que subirla en cada cambio.
+6. `sw.js` (versión de caché `CACHE = 'monzon-v…'`, que sube la otra sesión) no lista los archivos de `ruta/` en su `SHELL`, así que al tocar solo `ruta/` no hace falta subirla (ver «Instalarla como app propia»: no tiene SW propio). Si algún día se añade `ruta/` a esa lista, habrá que subirla en cada cambio.
 
-## Decisiones y trampas
+## Instalarla como app propia
+- `ruta/manifest.webmanifest` (`id` y `scope` «./» = `/Club/ruta/`, `start_url` «./?app=1», nombre corto «Ruta») e iconos propios `icons/ruta-*.png` (los del club con una insignia «RUTA»). La app del club sigue con su manifest de la raíz: son dos apps distintas.
+- **Sin service worker propio, a propósito:** la ruta necesita conexión para la previsión, y el `sw.js` de la raíz borra en `activate` toda caché que no se llame `monzon-vNNN`, así que un SW propio con otra caché se vaciaría solo. No se promete uso sin conexión. Si algún día se quiere, hay que coordinar con quien toque `sw.js` (filtrar el borrado por prefijo).
+- Botón «Instalar» en la pantalla inicial (`installRow`, `installApp` en `app.js`): usa `beforeinstallprompt` si el navegador lo da; si no, pasos para Chrome o Safari y «Copiar el enlace». Se oculta en modo standalone. Con `?app=1` (abierta desde su icono) se oculta el «‹» de volver al club.
+- Pruebas: `tests/ruta-pwa.test.mjs`.
+
 - **Strava aparcado a petición del usuario:** se construyó y se revirtió. Strava solo deja conectar a la cuenta de quien registra la app hasta que la revisan. No rehacerlo salvo que se pida.
 - **.gpx con horas de paso:** se escriben con fecha del 1 de enero de 2020, porque Garmin Connect rechaza horas futuras. Solo cuenta el tiempo entre puntos.
 - **Altitud:** la del archivo (por defecto) o la del terreno (Copernicus vía Open-Meteo, 90 m, no ve puentes ni túneles). Los avisos de muro solo se calculan con la del archivo y poco ruido.
