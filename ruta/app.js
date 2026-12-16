@@ -307,7 +307,54 @@ function bestOfDay(day) {
   }
   return best;
 }
-function openBest() { BEST.open = true; BEST.sel = null; renderBest(); if (!dialog.open) dialog.showModal(); }
+// ---------- Mejor día de los próximos 7 ----------
+// Una sola petición ligera (12 puntos, 8 días, pocas variables) por ruta; se guarda 45 min y se vuelve a calcular sola si cambia el ritmo.
+const WEEK = { json: null, samples: null, at: 0, key: '', loading: false, err: '', memo: null };
+const weekKey = () => { const p0 = S.track.points[0]; return `${p0.lat.toFixed(3)},${p0.lon.toFixed(3)}|${Math.round(S.track.distance / 100)}|${new Date().toDateString()}`; };
+async function fetchWeek() {
+  if (WEEK.loading || !S.track) return;
+  if (WEEK.json && WEEK.key === weekKey() && Date.now() - WEEK.at < 45 * 60000) return;
+  WEEK.loading = true; WEEK.err = ''; if (BEST.open && dialog.open) renderBest();
+  try {
+    const samples = R.samplePoints(S.track.points, { max: 12, minStep: 3000 });
+    const res = await fetch(R.weekUrl(samples, startOfDay(Date.now()), 8)), json = await res.json();
+    if (!res.ok || json.error) throw new Error(json.reason || `Error ${res.status}`);
+    Object.assign(WEEK, { json, samples, at: Date.now(), key: weekKey(), memo: null });
+  } catch (e) { WEEK.err = `No se ha podido cargar la previsión de los próximos días (${e.message}).`; }
+  WEEK.loading = false; if (BEST.open && dialog.open) renderBest();
+}
+function weekDays() {
+  if (!WEEK.json) return null;
+  const k = `${Math.round(S.tl.total / 60000)}|${WEEK.at}`;
+  if (WEEK.memo?.k !== k) {
+    const P = S.track.points, offsets = WEEK.samples.map((q) => R.timeAt(P, S.tl.t, q.d));
+    const base = new Date(); base.setHours(0, 0, 0, 0);
+    const days = [...Array(8)].map((_, i) => { const d = new Date(base); d.setDate(d.getDate() + i); return d.getTime(); });
+    WEEK.memo = { k, days: R.bestDays(WEEK.json, WEEK.samples, offsets, S.tl.total, days, { step: 3600000 }) };
+  }
+  return WEEK.memo.days;
+}
+function weekHtml() {
+  let inner;
+  if (WEEK.err) inner = `<p class="warn">${esc(WEEK.err)} <button class="linkbtn" data-act="week-retry">Reintentar</button></p>`;
+  else if (WEEK.loading || !WEEK.json) inner = '<p class="hint">Mirando los próximos días…</p>';
+  else {
+    const days = weekDays();
+    const cand = days.map((d, i) => ({ d, i })).filter((x) => !x.d.none && x.i <= 4);
+    const bestI = cand.length ? cand.reduce((b, x) => (x.d.score < b.d.score ? x : b)).i : -1;
+    const label = (d, i) => (i === 0 ? 'Hoy' : i === 1 ? 'Mañana' : dayShort(d.day));
+    inner = `<div class="weekstrip">${days.map((d, i) => (d.none
+      ? `<div class="daycard none"><b>${label(d, i)}</b><small>sin salida posible</small></div>`
+      : `<button class="daycard${i === bestI ? ' best' : ''}${startOfDay(S.start) === d.day ? ' cur' : ''}" data-act="best-apply" data-st="${d.st}">
+        <b>${label(d, i)}</b>${i === bestI ? '<em>★ Mejor día</em>' : ''}<span class="ic">${R.weatherLabel(d.code)[0] || '☀️'}</span>
+        <span class="hr">Salir a las ${hm(d.st)}</span><small>${int(d.tmin)}–${int(d.tmax)} °C</small>
+        <small>${d.headShare >= 0.1 ? `de cara ${int(d.headShare * 100)} %` : 'sin viento de cara'} · hasta ${int(d.maxWind)} km/h</small>
+        <small>${d.rain >= 10 ? `lluvia ${int(d.rain)} %` : 'sin lluvia'}</small>${d.darkMin > 15 ? `<small class="bad">⚠ ${int(d.darkMin)} min de noche</small>` : ''}<small class="muted">${d.reliability}</small></button>`)).join('')}</div>
+      <p class="hint">Cada día, con la mejor hora de salida con luz (menos viento de cara, lluvia, frío y calor). Pasados 3 o 4 días, la previsión es solo orientativa.</p>`;
+  }
+  return `<div class="weekbox"><b>Próximos días</b>${inner}</div>`;
+}
+function openBest() { BEST.open = true; BEST.sel = null; renderBest(); if (!dialog.open) dialog.showModal(); fetchWeek(); }
 function renderBest() {
   const day = startOfDay(S.start), today = startOfDay(Date.now());
   const label = day === today ? 'Hoy' : day === today + 86400000 ? 'Mañana' : dayShort(day);
@@ -329,7 +376,7 @@ function renderBest() {
       <p class="hint">Toca la gráfica para elegir otra hora.</p>`;
   }
   dialog.innerHTML = `<div class="dlg best"><h3>Mejor hora de salida <button class="linkbtn" data-act="best-close" aria-label="Cerrar">✕</button></h3>
-    <div class="daynav"><button class="btn small" data-act="best-day" data-n="-1" ${day <= today ? 'disabled' : ''} aria-label="Día anterior">‹</button><b>${label}</b>
+    ${weekHtml()}<div class="daynav"><button class="btn small" data-act="best-day" data-n="-1" ${day <= today ? 'disabled' : ''} aria-label="Día anterior">‹</button><b>${label}</b>
       <button class="btn small" data-act="best-day" data-n="1" ${day >= today + 14 * 86400000 ? 'disabled' : ''} aria-label="Día siguiente">›</button></div>${body}</div>`;
 }
 const DW = 340, DH = 180, DP = { l: 30, r: 30, t: 16, b: 22 };
@@ -1673,6 +1720,7 @@ document.addEventListener('click', async (e) => {
   else if (act === 'del-rec') { store.set(K_REC, store.get(K_REC, []).filter((x) => x.id !== b.dataset.id)); showRecent(); }
   else if (act === 'best') openBest();
   else if (act === 'best-close') dialog.close();
+  else if (act === 'week-retry') { WEEK.json = null; fetchWeek(); }
   else if (act === 'best-day') { S.start += +b.dataset.n * 86400000; BEST.sel = null; retime(); update(); fetchWeather(); }
   else if (act === 'best-apply') { S.start = +b.dataset.st; dialog.close(); retime(); update(); fetchWeather(); toast(`Salida a las ${hm(S.start)}`); }
   else if (act === 'go') { S.stage = 'plan'; saveLast(); render(); window.scrollTo(0, 0); }

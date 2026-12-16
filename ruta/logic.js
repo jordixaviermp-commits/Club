@@ -711,3 +711,54 @@ export function wallLabel(w) {
   const len = w.length >= 1000 ? `${(Math.round(w.length / 100) / 10).toFixed(1)}km` : `${Math.round(w.length / 50) * 50}m`;
   return `Muro${Math.round(w.avg * 100)}%${len}`.slice(0, 15);
 }
+
+// ---------- Mejor día de los próximos 7 ----------
+/** URL de Open-Meteo para varios días seguidos: pocas variables y pocos puntos, para que la petición sea ligera. */
+export function weekUrl(samples, fromMs, days = 8) {
+  const day = (ms) => new Date(ms).toISOString().slice(0, 10);
+  const q = new URLSearchParams({
+    latitude: samples.map((s) => s.lat.toFixed(3)).join(','), longitude: samples.map((s) => s.lon.toFixed(3)).join(','),
+    hourly: 'temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m',
+    daily: 'sunrise,sunset', wind_speed_unit: 'kmh', timezone: 'GMT', timeformat: 'unixtime',
+    start_date: day(fromMs - 86400000), end_date: day(fromMs + (days + 1) * 86400000),
+  });
+  return `https://api.open-meteo.com/v1/forecast?${q}`;
+}
+/** Nota de una salida (menor = mejor): viento y lluvia como departureScore, más el frío y el calor. */
+export function dayScore(wx, darkMin, tmin, tmax) {
+  return departureScore(wx, darkMin) + 3 * Math.max(0, 4 - tmin) + 3 * Math.max(0, tmax - 30);
+}
+/** Cuánto fiarse de la previsión según los días que faltan. */
+export const reliability = (daysAhead) => (daysAhead <= 2 ? 'fiable' : daysAhead <= 4 ? 'orientativa' : 'muy orientativa');
+/**
+ * Para cada día (`dayStarts`: ms de la medianoche local de cada uno) busca la hora de salida con la mejor
+ * nota entre las 0:00 y las 24:00 (cada `step` ms, no antes de `now` + 30 min; la oscuridad ya penaliza las salidas
+ * de noche) con la previsión `json` de Open-Meteo para `samples` (puntos de la ruta con su rumbo) y `offsets`
+ * (ms desde la salida hasta cada punto). Devuelve por día { day, st, score, tmin, tmax, headShare, meanHead,
+ * maxWind, rain, code, reliability } o { day, none: true } si no hay previsión para ese día.
+ */
+export function bestDays(json, samples, offsets, total, dayStarts, { now = Date.now(), step = 1800000 } = {}) {
+  const list = Array.isArray(json) ? json : [json];
+  const h0 = list[0]?.hourly, daily = list[0]?.daily;
+  if (!h0?.time?.length) return dayStarts.map((day) => ({ day, none: true }));
+  const last = h0.time[h0.time.length - 1] * 1000, first = h0.time[0] * 1000;
+  return dayStarts.map((day, k) => {
+    const rise = daily?.sunrise?.map((t) => t * 1000).find((t) => t >= day && t < day + 86400000);
+    const set = daily?.sunset?.map((t) => t * 1000).find((t) => t >= day && t < day + 86400000);
+    let best = null;
+    for (let st = Math.max(day, Math.ceil((now + 1800000) / step) * step); st < day + 86400000; st += step) {
+      if (st < first || st + total > last) continue;
+      const wx = weatherAlong(samples, offsets.map((o) => st + o), json).filter((w) => w.wind !== undefined);
+      if (!wx.length) continue;
+      const dark = rise && set ? Math.max(0, rise - st) / 60000 + Math.max(0, st + total - set) / 60000 : 0;
+      const temps = wx.map((w) => w.temp), tmin = Math.min(...temps), tmax = Math.max(...temps);
+      const score = dayScore(wx, dark, tmin, tmax);
+      if (!best || score < best.score) best = { st, score, wx, tmin, tmax, dark };
+    }
+    if (!best) return { day, none: true };
+    const { wx } = best;
+    return { day, st: best.st, score: best.score, tmin: best.tmin, tmax: best.tmax,
+      headShare: wx.filter((w) => w.rel.kind === 'cara').length / wx.length, meanHead: wx.reduce((a, w) => a + Math.max(0, w.rel.head), 0) / wx.length,
+      darkMin: best.dark, maxWind: Math.max(...wx.map((w) => w.wind)), rain: Math.max(...wx.map((w) => w.rainProb ?? 0)), code: wx.reduce((c, w) => (w.code > c ? w.code : c), 0), reliability: reliability(k) };
+  });
+}

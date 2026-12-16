@@ -430,3 +430,34 @@ test('muros: un tramo de 300 m al 15 % sale (con altitud del archivo y limpia), 
   const ruido = R.buildTrack(perfil(10, () => 0).points.map((p, i) => ({ lat: p.lat, lon: p.lon, ele: (p.d < 4000 ? 300 : p.d < 4300 ? 300 + (p.d - 4000) * 0.15 : 345) + 2.5 * Math.sin(i * 1.7) })));
   assert.ok(R.findWalls(ruido.points).length >= 1);
 });
+
+test('mejor día: elige el día tranquilo, penaliza la lluvia y el frío, y etiqueta la fiabilidad', () => {
+  const H = 3600000, day0 = Date.UTC(2030, 0, 1), days = [0, 1, 2, 3].map((i) => day0 + i * 86400000);
+  const time = []; for (let t = day0 / 1000 - 86400; t <= day0 / 1000 + 6 * 86400; t += 3600) time.push(t);
+  const di = (t) => Math.floor((t * 1000 - day0) / 86400000);
+  // día 0: viento fuerte de cara; día 1: calma; día 2: lluvia; día 3: calma pero helada
+  const hourly = { time, temperature_2m: time.map((t) => (di(t) === 3 ? -4 : 14)), precipitation_probability: time.map((t) => (di(t) === 2 ? 80 : 0)),
+    precipitation: time.map((t) => (di(t) === 2 ? 2 : 0)), weather_code: time.map((t) => (di(t) === 2 ? 63 : 0)),
+    wind_speed_10m: time.map((t) => (di(t) === 0 ? 32 : 6)), wind_direction_10m: time.map(() => 90), wind_gusts_10m: time.map(() => 30) };
+  const daily = { time: days.map((d) => d / 1000), sunrise: days.map((d) => (d + 7 * H) / 1000), sunset: days.map((d) => (d + 18 * H) / 1000) };
+  const json = [{ hourly, daily }, { hourly, daily }];
+  const samples = [{ lat: 42, lon: 0, heading: 90 }, { lat: 42, lon: 0.1, heading: 90 }]; // vamos al este: el viento del este es de cara
+  const r = R.bestDays(json, samples, [0, 2 * H], 3 * H, days, { now: day0 - 86400000 });
+  assert.equal(r.length, 4);
+  assert.ok(r.every((x) => !x.none));
+  const best = r.reduce((b, x) => (x.score < b.score ? x : b));
+  assert.equal(best.day, days[1]);
+  assert.ok(r[0].meanHead > 25 && r[0].headShare === 1, JSON.stringify(r[0]));
+  assert.ok(r[2].rain === 80 && r[2].code === 63);
+  assert.ok(r[3].score > r[1].score + 20, 'el frío penaliza'); // -4 °C
+  // sale con luz: entre las 7:00 y las 15:00 (3 h de ruta, ocaso a las 18:00)
+  const hh = (best.st - best.day) / H; assert.ok(hh >= 6.5 && hh <= 15.5, `salida a las ${hh}`);
+  assert.deepEqual(r.map((x) => x.reliability), ['fiable', 'fiable', 'fiable', 'orientativa']);
+  assert.equal(r[1].darkMin, 0);
+  // si solo quedan horas de noche (son las 20:00), se dice cuánta noche hay
+  const noche = R.bestDays(json, samples, [0, 2 * H], 3 * H, [day0 + 86400000], { now: day0 + 86400000 + 20 * H });
+  assert.ok(noche[0].darkMin >= 150, JSON.stringify(noche[0]));
+  // sin previsión para ese día
+  assert.equal(R.bestDays(json, samples, [0, 2 * H], 3 * H, [day0 + 30 * 86400000], { now: day0 })[0].none, true);
+  assert.match(R.weekUrl(samples, day0, 8), /hourly=temperature_2m.*daily=sunrise%2Csunset/);
+});
