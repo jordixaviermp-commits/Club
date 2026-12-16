@@ -700,11 +700,16 @@ export function findWalls(points, { win = 200, minLen = 100 } = {}) {
   }
   const merged = [];
   for (const [a, b] of hot) { const l = merged[merged.length - 1]; if (l && a <= l[1] + 100) l[1] = Math.max(l[1], b); else merged.push([a, b]); }
-  return merged.filter(([a, b]) => b - a >= minLen).map(([a, b]) => {
-    let mx = 0;
-    for (let d = a; d + 50 <= b; d += 25) mx = Math.max(mx, (at(d + 50) - at(d)) / 50);
+  return merged.map(([a0, b0]) => {
+    // la ventana de 200 m desborda el muro por los dos lados: se recorta a donde la pendiente a 50 m sigue siendo de muro
+    let a = null, b = a0, mx = 0;
+    for (let d = a0; d + 50 <= b0; d += 25) {
+      const g = (at(d + 50) - at(d)) / 50; mx = Math.max(mx, g);
+      if (g >= 0.12) { if (a === null) a = d; b = d + 50; }
+    }
+    if (a === null) { a = a0; b = b0; }
     return { start: a, end: b, length: b - a, avg: (at(b) - at(a)) / (b - a), max: mx };
-  });
+  }).filter((w) => w.length >= minLen);
 }
 /** Aviso de un muro para el Garmin: «Muro14%300m» (≤ 15 caracteres, sin espacios por si el Edge lo corta). */
 export function wallLabel(w) {
@@ -809,7 +814,7 @@ export const LINK_MAX_CHARS = 12000, LINK_INFLATED_MAX = 200000;
  * ruta entera, en el sentido de la marcha). Devuelve el texto (empieza por «z» si va comprimido, «r» si no).
  */
 export async function encodePlan(plan, points, { max = 250 } = {}) {
-  const idx = simplifyRoute(points, max), head = new TextEncoder().encode(JSON.stringify({ v: 1, ...plan }));
+  const idx = simplifyRoute(points, max), head = new TextEncoder().encode(JSON.stringify({ v: 1, ...plan, dist: Math.round(points[points.length - 1].d) })); // dist: la ruta simplificada es más corta; sirve para reescalar el tramo y los avisos
   const out = []; putVar(out, head.length); for (const b of head) out.push(b);
   putVar(out, idx.length);
   let pl = 0, po = 0, pe = 0;
@@ -853,9 +858,11 @@ export async function decodePlan(code) {
   const pace = { mode: pc.mode === 'power' ? 'power' : 'speed', kmh: num(pc.kmh, 10, 50, 27), pFlat: num(pc.pFlat, 60, 500, 200), pClimb: num(pc.pClimb, 60, 600, 220),
     rider: num(pc.rider, 30, 150, 72), bike: num(pc.bike, 5, 30, 8), terrain: TERRAIN[pc.terrain] ? pc.terrain : 'road', stopsPH: [0, 5, 10, 15].includes(pc.stopsPH) ? pc.stopsPH : 0 };
   let total = 0; for (let i = 1; i < pts.length; i++) total += haversine(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
-  const range = Array.isArray(head.range) && head.range.length === 2 && head.range.every((x) => typeof x === 'number' && Number.isFinite(x)) && head.range[0] >= 0 && head.range[1] > head.range[0] && head.range[1] <= total * 1.05 + 100 ? [head.range[0], Math.min(head.range[1], total)] : null; // la ruta simplificada es un poco más corta que la real
-  const wps = (Array.isArray(head.wps) ? head.wps : []).slice(0, 40).filter((w) => w && typeof w.d === 'number' && Number.isFinite(w.d) && w.d >= 0 && w.d <= total * 1.05 + 100)
-    .map((w) => ({ d: Math.min(w.d, total), type: str(w.type, 12) || 'otro', name: str(w.name, 15) || 'Aviso' }));
+  if (total < 200) throw new Error('enlace dañado');
+  const sc = typeof head.dist === 'number' && head.dist >= 200 && head.dist < 3e6 ? total / head.dist : 1; // de la distancia de la ruta real a la de la simplificada
+  const range = Array.isArray(head.range) && head.range.length === 2 && head.range.every((x) => typeof x === 'number' && Number.isFinite(x)) && head.range[0] >= 0 && head.range[1] > head.range[0] && head.range[1] * sc <= total * 1.05 + 100 ? [head.range[0] * sc, Math.min(head.range[1] * sc, total)] : null;
+  const wps = (Array.isArray(head.wps) ? head.wps : []).slice(0, 40).filter((w) => w && typeof w.d === 'number' && Number.isFinite(w.d) && w.d >= 0 && w.d * sc <= total * 1.05 + 100)
+    .map((w) => ({ d: Math.min(w.d * sc, total), type: str(w.type, 12) || 'otro', name: str(w.name, 15) || 'Aviso' }));
   const cnames = {};
   for (const [k, v] of Object.entries(head.cnames && typeof head.cnames === 'object' ? head.cnames : {}).slice(0, 12)) if (/^-?\d{1,3}\.\d{1,6},-?\d{1,3}\.\d{1,6}$/.test(k) && typeof v === 'string') cnames[k] = str(v, 40);
   return { name: str(head.name, 60) || 'Ruta compartida', start: num(head.start, 0, 4e12, Date.now() + 86400000), pace, range, wps, cnames, points: pts, km: total / 1000 };
@@ -937,12 +944,21 @@ export function matchRide(points, ride, { maxOff = 150 } = {}) {
       bi = -1; bd = Infinity;
       for (let i = 0; i < points.length; i++) { const dd = Math.hypot(px[i] - x, py[i] - y); if (dd <= maxOff) { bi = i; bd = dd; break; } } // la primera vez que pasa a menos de 150 m: la salida
     } else {
-      const dt = Math.max(1, (r.t - lastT) / 1000), a = indexAt(points, Math.max(0, lastD - 100));
+      const dt = Math.min(120, Math.max(1, (r.t - lastT) / 1000)), a = indexAt(points, Math.max(0, lastD - 100));
       const wide = miss >= 8;
-      const b = indexAt(points, wide ? total : Math.min(total, lastD + 30 * dt + 300));
-      [bi, bd] = nearest(x, y, a, Math.max(a, b));
+      const b = Math.max(a, indexAt(points, wide ? total : Math.min(total, lastD + 30 * dt + 300)));
+      [bi, bd] = nearest(x, y, a, b);
+      // en una ida y vuelta la vuelta pasa por la misma carretera: se queda con el primer punto que casa, no con el más cercano de toda la ventana
+      if (bi >= 0 && bd <= maxOff) {
+        const lim = (Math.min(maxOff, bd + 20)) ** 2;
+        for (let i = a; i <= b; i++) if ((px[i] - x) ** 2 + (py[i] - y) ** 2 <= lim) { bi = i; break; }
+      }
     }
-    if (bi < 0 || bd > maxOff) { off++; miss++; continue; }
+    if (bi < 0 || bd > maxOff) {
+      off++; miss++;
+      if (pts.length < 3) { pts.length = 0; lastD = null; } // el «inicio» era un cruce casual con otro tramo: se vuelve a buscar la salida
+      continue;
+    }
     miss = 0;
     const d = lastD === null ? points[bi].d : Math.max(lastD, points[bi].d);
     lastD = d; lastT = r.t;
@@ -978,7 +994,9 @@ export function compareRide(points, tl0, ride, climbs = []) {
   });
   for (let i = 1; i < m.pts.length; i++) {
     const dt = (m.pts[i].t - m.pts[i - 1].t) / 1000;
-    mov.push(mov[i - 1] + (dt > 0 && (vw[i] + vw[i - 1]) / 2 >= 1 ? dt * 1000 : 0));
+    // con un hueco largo (pausa automática, café fuera de ruta) los vecinos de la ventana quedan al otro lado: manda la velocidad del hueco
+    const v = dt > 10 ? haversine(m.pts[i - 1].lat, m.pts[i - 1].lon, m.pts[i].lat, m.pts[i].lon) / dt : (vw[i] + vw[i - 1]) / 2;
+    mov.push(mov[i - 1] + (dt > 0 && v >= 1 ? dt * 1000 : 0));
   }
   const dA = ds[0], dB = ds[ds.length - 1], total = points[points.length - 1].d;
   const realElapsed = ts[ts.length - 1] - ts[0], realMoving = mov[mov.length - 1];

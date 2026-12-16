@@ -472,12 +472,13 @@ test('enlace del plan: ida y vuelta, tamaño pequeño y valores acotados', async
   const back = await R.decodePlan(code);
   assert.equal(back.name, 'Vuelta al Cinca');
   assert.ok(back.points.length <= 250 && back.points.length >= 50);
-  assert.deepEqual(back.range, [10000, 80000]);
+  // el tramo y los avisos se reescalan a la ruta simplificada (que es un pelín más corta): casi iguales, pero no idénticos
+  assert.ok(Math.abs(back.range[0] - 10000) < 100 && Math.abs(back.range[1] - 80000) < 800, `${back.range}`);
   // el final del tramo es el final de la ruta real, un poco más larga que la simplificada: no se pierde
   const full = await R.decodePlan(await R.encodePlan({ name: 'x', range: [5000, t.distance] }, t.points));
-  assert.ok(full.range && full.range[0] === 5000, 'el tramo hasta el final no llega');
+  assert.ok(full.range && Math.abs(full.range[0] - 5000) < 60 && full.range[1] > full.km * 1000 - 1, 'el tramo hasta el final no llega');
   assert.equal(back.pace.terrain, 'gravel'); assert.equal(back.pace.pFlat, 210);
-  assert.deepEqual(back.wps, [{ d: 12000, type: 'agua', name: 'Fuente' }]);
+  assert.equal(back.wps.length, 1); assert.ok(Math.abs(back.wps[0].d - 12000) < 120 && back.wps[0].name === 'Fuente');
   assert.equal(back.cnames['41.90000,0.31000'], 'Mi puerto');
   assert.ok(Math.abs(back.km - t.distance / 1000) / (t.distance / 1000) < 0.01, `${back.km} km`);
   // el perfil se conserva: la altitud máxima y mínima salen casi iguales
@@ -585,4 +586,56 @@ test('FIT de actividad: horas completas y comprimidas (con el cambio de ciclo de
   assert.deepEqual(r.map((q) => q.w), [210, 220, 230, 240]);
   assert.ok(Math.abs(r[3].lat - 41.503) < 1e-5);
   assert.throws(() => R.parseRideFIT(new Uint8Array(20)), /No es un archivo FIT/);
+});
+
+test('compararRide: una pausa sin puntos (pausa automática) cuenta como parada', () => {
+  const t = R.buildTrack(perfil(40, () => 100).points);
+  const tl0 = R.timeline(t.points, { mode: 'speed', kmh: 30, stopsPerHour: 0, stopsMin: 0 });
+  const ride = []; let tt = 0;
+  for (let d = 0; d <= t.distance; d += 8) { // 30 km/h = 8,3 m/s, un punto por segundo
+    const p = R.pointAt(t.points, d); ride.push({ lat: p.lat, lon: p.lon, t: tt * 1000, w: null }); tt++;
+    if (Math.abs(d - 20000) < 4) tt += 30 * 60; // 30 min sin grabar
+  }
+  const c = R.compareRide(t.points, tl0, ride, []);
+  assert.ok(Math.abs(c.realMoving / 60000 - 80) < 4, `en movimiento ${c.realMoving / 60000} min`);
+  assert.ok(c.stopsMs / 60000 > 25, `paradas ${c.stopsMs / 60000} min`);
+});
+
+test('matchRide: ida y vuelta con una pausa larga no salta a la vuelta', () => {
+  const half = perfil(10, () => 100).points, back = half.slice(0, -1).reverse();
+  const raw = [...half, ...back.map((p) => ({ ...p, lat: p.lat + 0.00003 }))];
+  const t = R.buildTrack(raw.map((p, i) => ({ lat: p.lat, lon: p.lon, ele: 100 })));
+  const ride = []; let tt = 0, seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - 0.5; };
+  for (let d = 0; d <= t.distance; d += 8) {
+    const p = R.pointAt(t.points, d); ride.push({ lat: p.lat + rnd() * 0.0001, lon: p.lon + rnd() * 0.0001, t: tt * 1000, w: null }); tt++;
+    if (Math.abs(d - 5000) < 4) tt += 1800;
+  }
+  const m = R.matchRide(t.points, ride);
+  assert.ok(m.off / m.n < 0.05, `${m.off} de ${m.n} fuera`);
+  assert.ok(m.pts[m.pts.length - 1].d > t.distance * 0.97, `llega a ${m.pts[m.pts.length - 1].d}`);
+});
+
+test('enlace del plan: una ruta muy sinuosa conserva el tramo y los avisos', async () => {
+  const raw = []; for (let i = 0; i < 3000; i++) raw.push({ lat: 41.9 + i * 0.00002 + 0.01 * Math.sin(i / 8), lon: 0.3 + 0.01 * Math.cos(i / 8), ele: 200 });
+  const t = R.buildTrack(raw);
+  const code = await R.encodePlan({ name: 's', range: [t.distance * 0.2, t.distance * 0.7], wps: [{ d: t.distance * 0.9, type: 'agua', name: 'a' }] }, t.points);
+  const back = await R.decodePlan(code);
+  assert.ok(back.range, 'el tramo se ha perdido');
+  assert.equal(back.wps.length, 1);
+  const f = back.km * 1000;
+  assert.ok(Math.abs(back.range[0] / f - 0.2) < 0.01 && Math.abs(back.wps[0].d / f - 0.9) < 0.01);
+});
+
+test('enlace del plan: una ruta de puntos iguales se rechaza', async () => {
+  const pts = Array.from({ length: 5 }, () => ({ lat: 41.9, lon: 0.3, d: 0, es: 100 }));
+  await assert.rejects(R.decodePlan(await R.encodePlan({ name: 'x' }, pts)));
+});
+
+test('muros: el aviso mide solo el tramo empinado', () => {
+  const pts = []; for (let d = 0; d <= 1000; d += 10) pts.push({ d, lat: 41.9 + d * 9e-6, lon: 0.3, es: 100 + (d < 400 ? 0 : d < 520 ? (d - 400) * 0.2 : 24) });
+  const t = R.buildTrack(pts.map((p) => ({ lat: p.lat, lon: p.lon, ele: p.es })));
+  const w = R.findWalls(t.points);
+  assert.equal(w.length, 1);
+  assert.ok(w[0].avg > 0.17 && w[0].length < 170, `${w[0].avg} ${w[0].length}`);
 });

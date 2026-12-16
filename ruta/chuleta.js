@@ -30,7 +30,7 @@ function wrap(ctx, text, maxW, maxLines = 3) {
  */
 export async function buildCheatSheet(d) {
   const cv = document.createElement('canvas');
-  cv.width = W; cv.height = 5200;
+  cv.width = W; cv.height = 9000;
   const ctx = cv.getContext('2d');
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, cv.height);
   ctx.textBaseline = 'alphabetic';

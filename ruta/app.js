@@ -86,6 +86,7 @@ function saveRecent(id, name, pts, dem = null) {
 
 // ---------- Cálculos ----------
 function build() {
+  S.cmp = null; // la comparación guardada apunta a subidas y distancias de la ruta anterior
   const useDem = S.eleSrc === 'dem' && S.dem && S.dem.length === S.raw.length;
   const src = S.raw.map(([lat, lon, ele], i) => ({ lat, lon, ele: useDem ? S.dem[i] : ele }));
   const pts = S.reversed ? src.reverse() : src;
@@ -314,13 +315,14 @@ const WEEK = { json: null, samples: null, at: 0, key: '', loading: false, err: '
 const weekKey = () => { const p0 = S.track.points[0]; return `${p0.lat.toFixed(3)},${p0.lon.toFixed(3)}|${Math.round(S.track.distance / 100)}|${new Date().toDateString()}`; };
 async function fetchWeek() {
   if (WEEK.loading || !S.track) return;
-  if (WEEK.json && WEEK.key === weekKey() && Date.now() - WEEK.at < 45 * 60000) return;
+  const key = weekKey();
+  if (WEEK.json && WEEK.key === key && Date.now() - WEEK.at < 45 * 60000) return;
   WEEK.loading = true; WEEK.err = ''; if (BEST.open && dialog.open) renderBest();
   try {
     const samples = R.samplePoints(S.track.points, { max: 12, minStep: 3000 });
     const res = await fetch(R.weekUrl(samples, startOfDay(Date.now()), 8)), json = await res.json();
     if (!res.ok || json.error) throw new Error(json.reason || `Error ${res.status}`);
-    Object.assign(WEEK, { json, samples, at: Date.now(), key: weekKey(), memo: null });
+    Object.assign(WEEK, { json, samples, at: Date.now(), key, memo: null }); // la clave de cuando se pidió, no la de la ruta de ahora
   } catch (e) { WEEK.err = `No se ha podido cargar la previsión de los próximos días (${e.message}).`; }
   WEEK.loading = false; if (BEST.open && dialog.open) renderBest();
 }
@@ -443,7 +445,7 @@ async function readFile(file) {
 function openRoute(name, points, settings = null) {
   const pts = Array.isArray(points[0]) ? points : R.decimate(points, 4000);
   const id = settings?.id || `r${Date.now().toString(36)}`;
-  Object.assign(S, { id, name, raw: pts, dem: settings?.dem || null, eleSrc: 'file', demErr: '', fountains: null, fErr: '', surf: null, sErr: '', sProg: '', reversed: false, range: null, stage: 'setup', wps: [], feeding: false, custom: null, fuel: null, cnames: {}, wx: null, wxKey: '', wxErr: '', cursorD: null, tCursor: null });
+  Object.assign(S, { id, name, raw: pts, dem: settings?.dem || null, eleSrc: 'file', demErr: '', fountains: null, fErr: '', surf: null, sErr: '', sProg: '', reversed: false, range: null, stage: 'setup', wps: [], feeding: false, custom: null, fuel: null, cnames: {}, wx: null, wxKey: '', wxErr: '', cursorD: null, tCursor: null, cmp: null });
   if (settings) {
     for (const k of ['start', 'pace', 'eleSrc', 'stage', 'range', 'climbView', 'profColor', 'reversed', 'wps', 'gph', 'every', 'feeding', 'view', 'mode', 'charts', 'bgProfile', 'profAxis', 'showFont', 'showKm', 'feedOnMap', 'zoomOn', 'zoomW', 'mapFood', 'mapWps', 'mapClimbs', 'mapArrows', 'windAnim', 'open', 'feedMode', 'custom', 'fuel', 'cnames']) if (settings[k] !== undefined) S[k] = settings[k];
     migrateFuel();
@@ -1610,14 +1612,15 @@ function shareText() {
 
 // ---------- Después de la salida: comparar y calibrar ----------
 const K_CAL = 'ruta-calibrado';
-const calList = () => store.get(K_CAL, []);
+const calList = () => { const v = store.get(K_CAL, []); return Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []; };
 /** Tu ritmo calibrado para este terreno y modo: la mediana de las últimas 5 salidas sin grupo ni mucho viento de cara. */
 function calibrated(terrain, mode) {
   const ok = calList().filter((x) => x.terrain === terrain && x.mode === mode && !x.group && (x.wind === null || x.wind <= 15));
   if (!ok.length) return null;
-  const n = Math.min(5, ok.length);
-  return mode === 'power' ? { n, pFlat: Math.round(R.medianOf(ok.map((x) => x.pFlat))), pClimb: Math.round(R.medianOf(ok.map((x) => x.pClimb))) }
-    : { n, kmh: Math.round(R.medianOf(ok.map((x) => x.kmh)) * 10) / 10 };
+  const n = Math.min(5, ok.length), md = (k) => R.medianOf(ok.map((x) => x[k]).filter((v) => typeof v === 'number' && Number.isFinite(v)));
+  if (mode === 'power') { const f = md('pFlat'), c = md('pClimb'); return Number.isFinite(f) && Number.isFinite(c) ? { n, pFlat: Math.max(60, Math.min(500, Math.round(f))), pClimb: Math.max(60, Math.min(600, Math.round(c))) } : null; }
+  const k = md('kmh');
+  return Number.isFinite(k) ? { n, kmh: Math.max(10, Math.min(50, Math.round(k * 10) / 10)) } : null;
 }
 const calNote = () => {
   const c = calibrated(S.pace.terrain, S.pace.mode);
@@ -1664,14 +1667,15 @@ async function readRide(file) {
 }
 function cmpApply() {
   const X = S.cmp; if (!X) return;
-  const np = X.fit.pace, save = !X.group && (X.head === null || X.head <= 15);
+  const np = X.fit.pace, save = !X.group && (X.head === null || X.head <= 15) && !X.c.warn.length && !X.saved;
   if (save) {
+    X.saved = true; // si se pulsa dos veces no se duplica la salida en el historial
     const list = calList();
     list.push({ at: Date.now(), name: X.name, terrain: np.terrain, mode: np.mode, kmh: np.kmh ?? null, pFlat: np.pFlat ?? null, pClimb: np.pClimb ?? null, wind: X.head === null ? null : Math.round(X.head), group: false });
     store.set(K_CAL, list.slice(-12));
   }
   S.pace = { ...S.pace, ...np }; retime(); update();
-  toast(save ? 'Ritmo actualizado y guardado en tu historial' : 'Ritmo actualizado (no se guarda en el historial)');
+  toast(save ? 'Ritmo actualizado y guardado en tu historial' : X.saved ? 'Ritmo actualizado' : 'Ritmo actualizado (no se guarda en el historial)');
 }
 
 // ---------- Chuleta (puertos y comida en una imagen estrecha) ----------
