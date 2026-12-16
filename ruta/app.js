@@ -1,6 +1,7 @@
 // Planificar ruta: interfaz. Las reglas están en logic.js; el tiempo viene de Open-Meteo y el mapa de OpenStreetMap.
 import * as R from './logic.js';
 import { buildCard } from './card.js';
+import { buildCheatSheet } from './chuleta.js';
 
 const main = document.getElementById('main');
 const dialog = document.getElementById('dialog');
@@ -1548,6 +1549,7 @@ function renderRest() {
       <h3 style="margin-top:1rem">Pásasela a tu grupeta</h3>
       <p class="hint">Una ficha en imagen con el mapa del viento, el perfil con las subidas y el tiempo, lista para el grupo de WhatsApp.</p>
       <button class="btn wa" data-act="card">🖼️ Crear la ficha para compartir</button>
+      <button class="btn" data-act="chuleta" style="margin-top:.5rem">📋 Chuleta: puertos y comida para llevar</button>
       <label class="check"><input type="checkbox" data-exp="cardgpx" ${S.exp.cardgpx ? 'checked' : ''}> Adjuntar también el .gpx</label>
       <button class="linkbtn" data-act="whatsapp">Enviar solo el texto por WhatsApp</button>
       <h3 style="margin-top:1rem">Enlace del plan</h3>
@@ -1596,6 +1598,48 @@ function shareText() {
     lines.push(`🌡️ ${int(Math.min(...a.map((w) => w.temp)))}-${int(Math.max(...a.map((w) => w.temp)))} °C · 💨 máx. ${int(Math.max(...a.map((w) => w.wind)))} km/h · 🌧️ ${int(Math.max(...a.map((w) => w.rainProb ?? 0)))} %`);
   }
   return lines.join('\n');
+}
+
+// ---------- Chuleta (puertos y comida en una imagen estrecha) ----------
+const CHU = { blob: null, url: '' };
+async function openChuleta() {
+  dialog.innerHTML = '<div class="dlg"><h3>Chuleta <button class="linkbtn" data-act="close">✕</button></h3><p class="hint">Preparando la imagen…</p></div>';
+  if (!dialog.open) dialog.showModal();
+  try {
+    const P = S.track.points, F = fuel();
+    const puertos = R.climbFilter(S.climbs, 'medianas').map((c) => ({
+      n: climbNo(c), name: climbName(c) || `Subida ${climbNo(c)}`, km0: c.start / 1000, km1: c.end / 1000, len: c.length, avg: c.avg, gain: c.gain, t0: at(c.start), t1: at(c.end), color: catColor(c),
+      walls: S.walls.filter((w) => w.start < c.end && w.end > c.start).map((w) => `km ${km(w.start)} (${Math.round(w.avg * 100)} %)`) }));
+    const items = [];
+    if (S.feeding) for (const f of feeding()) items.push({ km: f.d, ms: S.start + f.ms, icon: [...tomaIcons(f)].slice(0, 2).join(''), title: f.items.map((it) => `${it.n > 1 ? `${it.n}× ` : ''}${it.food?.name || '?'}`).join(' + ') || 'Comer', sub: `${int(f.grams)} g de hidratos` });
+    const fts = fountains();
+    for (const f of fts) items.push({ km: f.d, ms: at(f.d), icon: '💧', title: f.name || f.kind, sub: f.off < 30 ? 'en la ruta' : `a ${int(f.off)} m de la ruta` });
+    const refills = S.feeding ? F.refills.map((r) => ({ d: R.distAtTime(P, S.tl.t, r.ms), ms: S.start + r.ms })) : [];
+    for (const r of refills) items.push({ km: r.d, ms: r.ms, icon: '🔄', title: 'Rellenar bidones', sub: `con ${(foodsById()[F.refillWith]?.name || 'agua').toLowerCase()}` });
+    if (S.feeding) { const dr = drinkObj(); if (dr.runOut !== null) { const d = R.distAtTime(P, S.tl.t, dr.runOut); items.push({ km: d, ms: S.start + dr.runOut, icon: '⚠️', title: 'Aquí se te acaba el agua', sub: 'busca dónde rellenar' }); } }
+    items.sort((a, b) => a.km - b.km);
+    const { blob } = await buildCheatSheet({
+      name: S.name, club: 'Club Ciclista Monzón', start: S.start, total: S.tl.total, track: S.track, tl: S.tl, puertos, items,
+      marks: { tomas: S.feeding ? feeding().map((f) => f.d) : [], aguas: [...fts.map((f) => f.d), ...refills.map((r) => r.d)], muros: S.walls.map((w) => [w.start, w.end]) },
+      footer: `Planificada con la app del Club Ciclista Monzón · ${new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}` });
+    if (CHU.url) URL.revokeObjectURL(CHU.url);
+    CHU.blob = blob; CHU.url = URL.createObjectURL(blob);
+    if (!dialog.open) return;
+    dialog.innerHTML = `<div class="dlg cardlg"><h3>Chuleta <button class="linkbtn" data-act="close">✕</button></h3>
+      <p class="hint">Para llevarla en el móvil, pegada al cuadro o impresa: puertos con su hora de paso y todo lo de comer y beber por kilómetro.</p>
+      <div class="cardprev"><img src="${CHU.url}" alt="Chuleta de la ruta: puertos, comida y agua"></div>
+      <button class="btn wa block" data-act="chu-share">Compartir</button>
+      <button class="btn block" data-act="chu-save">Descargar la imagen</button></div>`;
+  } catch (e) { dialog.innerHTML = `<div class="dlg"><h3>Chuleta <button class="linkbtn" data-act="close">✕</button></h3><p class="warn">No se ha podido crear la imagen (${esc(e.message)}).</p></div>`; }
+}
+const chuName = () => `chuleta-${S.name.replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-') || 'ruta'}.png`;
+async function shareChuleta() {
+  if (!CHU.blob) return;
+  const files = [new File([CHU.blob], chuName(), { type: 'image/png' })];
+  try {
+    if (navigator.canShare?.({ files })) await navigator.share({ title: `Chuleta · ${S.name}`, files });
+    else { saveBlob(chuName(), CHU.blob); toast('Este navegador no comparte imágenes: la he descargado'); }
+  } catch (err) { if (err.name !== 'AbortError') { saveBlob(chuName(), CHU.blob); toast('No se ha podido compartir: imagen descargada'); } }
 }
 
 // ---------- Enlace del plan ----------
@@ -1671,6 +1715,7 @@ async function openCard() {
       <div class="cardprev"><img src="${CARD.url}" alt="Ficha de la ruta: mapa con el viento, perfil y tiempo"></div>
       <button class="btn wa block" data-act="card-share">Compartir${S.exp.cardgpx ? ' con el .gpx' : ''}</button>
       <button class="btn block" data-act="card-save">Descargar la imagen</button>
+      <button class="btn block" data-act="chuleta">📋 Chuleta: puertos y comida para llevar</button>
       <button class="btn block" data-act="link-share">🔗 Compartir el enlace del plan</button></div>`;
   } catch (e) {
     dialog.innerHTML = `<div class="dlg"><h3>Ficha para compartir <button class="linkbtn" data-act="close">✕</button></h3><p class="warn">No se ha podido crear la imagen (${esc(e.message)}).</p></div>`;
@@ -1786,6 +1831,9 @@ document.addEventListener('click', async (e) => {
   else if (act === 'zoom-w') { S.zoomW = +b.dataset.w; saveLast(); renderProfile(); }
   else if (act === 'zoom-pan') { const w = (S.zoomW || 5) * 1000; focusAt(Math.max(0, Math.min(S.track.distance, (S.cursorD ?? 0) + +b.dataset.n * w * 0.8))); }
   else if (act === 'zoom-close') { S.zoomOn = false; saveLast(); renderProfile(); }
+  else if (act === 'chuleta') openChuleta();
+  else if (act === 'chu-share') shareChuleta();
+  else if (act === 'chu-save') { if (CHU.blob) saveBlob(chuName(), CHU.blob); }
   else if (act === 'link-copy') linkAction(false);
   else if (act === 'link-share') linkAction(true);
   else if (act === 'shared-open') openShared();
