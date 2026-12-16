@@ -287,15 +287,22 @@ export function fountainsQuery(points, { chunk = 40000 } = {}) {
     boxes.push(`${(s - mLat).toFixed(4)},${(w - mLon).toFixed(4)},${(n + mLat).toFixed(4)},${(e + mLon).toFixed(4)}`);
   }
   const tags = ['["amenity"="drinking_water"]["access"!="private"]', '["amenity"="fountain"]["drinking_water"="yes"]',
-    '["man_made"="water_tap"]["drinking_water"!="no"]', '["natural"="spring"]["drinking_water"="yes"]', '["amenity"="water_point"]'];
+    '["man_made"="water_tap"]["drinking_water"!="no"]', '["natural"="spring"]["drinking_water"="yes"]', '["amenity"="water_point"]',
+    // y, en la misma consulta, lo que da nombre a los puertos: collados, picos y pueblos
+    '["mountain_pass"="yes"]["name"]', '["natural"="saddle"]["name"]', '["natural"="peak"]["name"]', '["place"~"^(village|hamlet|town)$"]["name"]'];
   return `[out:json][timeout:60];(\n${boxes.flatMap((b) => tags.map((t) => `node${t}(${b});`)).join('\n')}\n);out body;`;
+}
+/** ¿Es un punto de agua potable? (la consulta también trae collados, picos y pueblos para los nombres de los puertos) */
+export function isWater(t = {}) {
+  return (t.amenity === 'drinking_water' && t.access !== 'private') || (t.amenity === 'fountain' && t.drinking_water === 'yes')
+    || (t.man_made === 'water_tap' && t.drinking_water !== 'no') || (t.natural === 'spring' && t.drinking_water === 'yes') || t.amenity === 'water_point';
 }
 /** Fuentes de la respuesta de Overpass que quedan a menos de `radius` m: con su km de ruta y lo que hay que desviarse. */
 export function parseFountains(json, points, { radius = 500 } = {}) {
   const seen = new Set();
   const out = [];
   for (const el of json?.elements || []) {
-    if (el.type !== 'node' || seen.has(el.id)) continue;
+    if (el.type !== 'node' || seen.has(el.id) || !isWater(el.tags)) continue;
     seen.add(el.id);
     const d = nearestD(points, el.lat, el.lon);
     const p = pointAt(points, d);
@@ -580,4 +587,62 @@ export function fuelLabel(items, byId) {
   if ((s + tail).length > 15) s = s.slice(0, 15 - tail.length);
   // el Garmin no enseña emojis: fuera; las tildes se quitan (á → a) en vez de perder la letra
   return (s + tail).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, '').replace(/\s+/g, ' ').trim().slice(0, 15);
+}
+
+// ---------- Nombres de los puertos (OpenStreetMap) ----------
+const osmName = (t = {}) => (t['name:es'] || t.name || '').trim();
+/**
+ * Nombre de cada subida a partir de los nodos de OpenStreetMap (collados, picos y pueblos con nombre):
+ * 1) un collado o puerto (mountain_pass, natural=saddle) a ≤ 250 m del track, entre 600 m antes de la cima y
+ *    1 km después (la cima detectada puede quedar algo antes de la real); 2) un pico en ese mismo tramo a ≤ 400 m del track y con su altitud a menos de 40 m de la
+ *    de la cima (si no, es la montaña de encima, no el puerto); 3) un pueblo a ≤ 800 m del track en la mitad
+ *    alta de la subida o justo después: «Subida a <pueblo>». Prefiere el nombre en castellano.
+ * Devuelve, por subida, { name, source } o null.
+ */
+export function climbNames(elements, points, climbs) {
+  const named = (elements || []).filter((e) => e.type === 'node' && osmName(e.tags));
+  const lat0 = points[0].lat, kx = 111320 * Math.cos(rad(lat0)), ky = 110540;
+  return climbs.map((c) => {
+    // distancia al track solo en el tramo de esta subida (y 1 km más): en una ida y vuelta no se confunde con la vuelta
+    const i0 = indexAt(points, Math.max(0, c.start - 200)), i1 = indexAt(points, c.end + 1000);
+    const nodes = named.map((e) => {
+      let bd = Infinity, bi = i0;
+      for (let i = i0; i <= i1; i++) { const dd = ((points[i].lon - e.lon) * kx) ** 2 + ((points[i].lat - e.lat) * ky) ** 2; if (dd < bd) { bd = dd; bi = i; } }
+      return { ...e, d: points[bi].d, off: Math.sqrt(bd), name: osmName(e.tags) };
+    });
+    const near = (n, before, after) => n.d >= c.end - before && n.d <= c.end + after;
+    const best = (list) => list.sort((a, b) => a.off - b.off || Math.abs(a.d - c.end) - Math.abs(b.d - c.end))[0];
+    const pass = best(nodes.filter((n) => (n.tags.mountain_pass === 'yes' || n.tags.natural === 'saddle') && n.off <= 250 && near(n, 600, 1000)));
+    if (pass) return { name: pass.name, source: 'collado' };
+    const peak = best(nodes.filter((n) => n.tags.natural === 'peak' && n.off <= 400 && near(n, 600, 1000)
+      && Number.isFinite(parseFloat(n.tags.ele)) && Math.abs(parseFloat(n.tags.ele) - c.top) <= 40));
+    if (peak) return { name: peak.name, source: 'pico' };
+    const town = best(nodes.filter((n) => /^(village|hamlet|town)$/.test(n.tags.place || '') && n.off <= 800
+      && n.d >= c.start + 0.5 * (c.end - c.start) && n.d <= c.end + 1000));
+    if (town) return { name: `Subida a ${town.name}`, source: 'pueblo' };
+    return null;
+  });
+}
+/** Nombre corto para el Garmin: abrevia antes de cortar («Puerto de» → «Pto»), sin tildes, como mucho 15 caracteres. */
+export function garminName(name) {
+  const ab = [[/^Puerto de (los |las |la |el )?/i, 'Pto '], [/^Port de (la |l')?/i, 'Pt '], [/^Coll de (la |l')?/i, 'Coll '], [/^Collado de (la |el |los |las )?/i, 'Cdo '],
+    [/^Alto de (la |el |los |las )?/i, 'Alto '], [/^Subida a /i, 'A '], [/^Coll del /i, 'Coll '], [/^Puerto del /i, 'Pto '], [/^Alto del /i, 'Alto ']];
+  let s = String(name || '');
+  for (const [re, to] of ab) if (re.test(s)) { s = s.replace(re, to); break; }
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, '').replace(/\s+/g, ' ').trim().slice(0, 15).trim();
+}
+/** Posición de la cima de una subida, para guardar su nombre puesto a mano (vale en los dos sentidos y en cualquier tramo). */
+export function summitKey(points, c) {
+  const p = pointAt(points, c.end);
+  return `${p.lat.toFixed(5)},${p.lon.toFixed(5)}`;
+}
+/** Nombre puesto a mano para esta cima: el guardado a menos de `tol` m de ella (la cima se mueve un poco según el sentido). */
+export function manualName(saved, points, c, tol = 250) {
+  const p = pointAt(points, c.end);
+  let best = null, bd = Infinity;
+  for (const [k, v] of Object.entries(saved || {})) {
+    const [la, lo] = k.split(',').map(Number), d = haversine(p.lat, p.lon, la, lo);
+    if (d <= tol && d < bd) { bd = d; best = v; }
+  }
+  return best;
 }

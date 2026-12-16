@@ -61,6 +61,7 @@ const S = {
   wx: null, wxKey: '', wxErr: '', wxLoading: false,
   view: 'completa', mode: 'viento', arrowsKm: 4, wps: [], addingWp: false,
   feeding: false, gph: 90, every: 30, feedOnMap: true, feedMode: 'smart', custom: null,
+  cnames: {}, // nombres de puertos puestos a mano, por la posición de la cima
   fuel: null, // avituallamiento de la ruta: bidones, rellenos, lo que se lleva y las tomas (null = por defecto)
   exp: { wps: true, climbs: false, tomas: false, times: false, fuentes: true }, cursorD: null,
   charts: ['viento', 'temp', 'lluvia', 'humedad', 'uv'], bgProfile: true, tCursor: null,
@@ -72,7 +73,7 @@ let map = null, mapLayer = null, arrowLayer = null, kmLayer = null, cursorMarker
 function saveLast() {
   if (!S.id) return;
   store.set(K_LAST, { id: S.id, start: S.start, pace: S.pace, eleSrc: S.eleSrc, stage: S.stage, range: S.range, climbView: S.climbView, profColor: S.profColor, reversed: S.reversed, wps: S.wps,
-    gph: S.gph, every: S.every, feeding: S.feeding, view: S.view, mode: S.mode, charts: S.charts, bgProfile: S.bgProfile, profAxis: S.profAxis, showFont: S.showFont, showKm: S.showKm, windAnim: S.windAnim, open: S.open, feedMode: S.feedMode, fuel: S.fuel });
+    gph: S.gph, every: S.every, feeding: S.feeding, view: S.view, mode: S.mode, charts: S.charts, bgProfile: S.bgProfile, profAxis: S.profAxis, showFont: S.showFont, showKm: S.showKm, windAnim: S.windAnim, open: S.open, feedMode: S.feedMode, fuel: S.fuel, cnames: S.cnames });
 }
 function saveRecent(id, name, pts, dem = null) {
   let list = store.get(K_REC, []).filter((r) => r.id !== id);
@@ -198,7 +199,7 @@ async function overpass(query, timeoutMs = 75000) {
 }
 
 /** Fuentes de agua de OpenStreetMap a menos de 500 m (se guardan por ruta; «Buscar las más recientes» las vuelve a pedir). */
-const K_FONT = 'ruta-fuentes';
+const K_FONT = 'ruta-osm2'; // fuentes y, en la misma consulta, collados, picos y pueblos para nombrar los puertos
 async function fetchFountains(force = false) {
   if (S.fLoading || !S.full) return;
   const cache = store.get(K_FONT, {});
@@ -259,6 +260,16 @@ const SURF = { carretera: 'Carretera', pista: 'Pista', sendero: 'Sendero', '': '
 const SURF_COL = { std: { carretera: '#4b5563', pista: '#b5651d', sendero: '#2e7d32', '': '#c7cdd3' }, cb: { carretera: '#4b5563', pista: '#e69f00', sendero: '#56b4e9', '': '#c7cdd3' } };
 const surfColor = (c) => (S.cb ? SURF_COL.cb : SURF_COL.std)[c];
 function surfStatus() { const el = document.getElementById('surfstatus'); if (el) el.innerHTML = S.sProg ? `<em>${esc(S.sProg)}</em>` : S.sErr ? `<span class="bad">${esc(S.sErr)}</span> <button class="linkbtn" data-act="surf-reload">Reintentar</button>` : ''; }
+
+/** Nombre de una subida: el tuyo si lo has puesto, si no el de OpenStreetMap (collado, pico o pueblo), o ''. */
+let NAMES = { key: null, list: [] };
+function climbName(c) {
+  const manual = R.manualName(S.cnames, S.track.points, c);
+  if (manual) return manual;
+  if (!S.fountains) return '';
+  if (NAMES.key !== S.climbs || NAMES.at !== S.fountains.at) NAMES = { key: S.climbs, at: S.fountains.at, list: R.climbNames(S.fountains.elements, S.track.points, S.climbs) };
+  return NAMES.list[S.climbs.indexOf(c)]?.name || '';
+}
 
 const fountains = () => (S.fountains ? R.parseFountains({ elements: S.fountains.elements }, S.track.points) : []);
 
@@ -375,9 +386,9 @@ async function readFile(file) {
 function openRoute(name, points, settings = null) {
   const pts = Array.isArray(points[0]) ? points : R.decimate(points, 4000);
   const id = settings?.id || `r${Date.now().toString(36)}`;
-  Object.assign(S, { id, name, raw: pts, dem: settings?.dem || null, eleSrc: 'file', demErr: '', fountains: null, fErr: '', surf: null, sErr: '', sProg: '', reversed: false, range: null, stage: 'setup', wps: [], feeding: false, custom: null, fuel: null, wx: null, wxKey: '', wxErr: '', cursorD: null, tCursor: null });
+  Object.assign(S, { id, name, raw: pts, dem: settings?.dem || null, eleSrc: 'file', demErr: '', fountains: null, fErr: '', surf: null, sErr: '', sProg: '', reversed: false, range: null, stage: 'setup', wps: [], feeding: false, custom: null, fuel: null, cnames: {}, wx: null, wxKey: '', wxErr: '', cursorD: null, tCursor: null });
   if (settings) {
-    for (const k of ['start', 'pace', 'eleSrc', 'stage', 'range', 'climbView', 'profColor', 'reversed', 'wps', 'gph', 'every', 'feeding', 'view', 'mode', 'charts', 'bgProfile', 'profAxis', 'showFont', 'showKm', 'windAnim', 'open', 'feedMode', 'custom', 'fuel']) if (settings[k] !== undefined) S[k] = settings[k];
+    for (const k of ['start', 'pace', 'eleSrc', 'stage', 'range', 'climbView', 'profColor', 'reversed', 'wps', 'gph', 'every', 'feeding', 'view', 'mode', 'charts', 'bgProfile', 'profAxis', 'showFont', 'showKm', 'windAnim', 'open', 'feedMode', 'custom', 'fuel', 'cnames']) if (settings[k] !== undefined) S[k] = settings[k];
     migrateFuel();
     if (settings.flat && !settings.pace) S.pace = { ...S.pace, kmh: settings.flat }; // ajustes guardados por la versión anterior
     if (S.start < Date.now() - 3600000) { const d = new Date(S.start); const n = new Date(defaultStart()); n.setHours(d.getHours(), d.getMinutes()); S.start = n.getTime(); }
@@ -572,7 +583,7 @@ function renderSummary() {
       const asc = S.climbs.reduce((a, c) => a + c.gain, 0);
       return `<details class="fact" data-k="puertos"><summary><b>Puertos</b> ${parts.join(', ')}</summary><p>En subidas se acumulan ${int(asc)} m de los ${int(t.gain)} m de desnivel de la ruta. Toca una subida en la lista de abajo para ver su perfil kilómetro a kilómetro.</p></details>`;
     })()}
-    <details class="fact" data-k="subida"><summary><b>Subida más dura</b> ${h ? `${km(h.length)} km al ${pct(h.avg)}` : 'ninguna'}</summary>
+    <details class="fact" data-k="subida"><summary><b>Subida más dura</b> ${h ? `${climbName(h) ? `${esc(climbName(h))}, ` : ''}${km(h.length)} km al ${pct(h.avg)}` : 'ninguna'}</summary>
       <p>${h ? `Empieza en el km ${km(h.start)}, la pasas entre las ${hm(at(h.start))} y las ${hm(at(h.end))}. Sube ${int(h.gain)} m, máx. ${pct(h.max)}.` : 'No hay subidas de 40 m o más al 2,5 % o más, ni puertos largos y tendidos.'}</p></details>`;
 }
 
@@ -700,7 +711,7 @@ function drawMap() {
   shown().forEach((c) => {
     const p = R.pointAt(P, c.start), k = catOf(c);
     L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', iconSize: [24, 24], html: `<div class="cnum" style="background:${catColor(c)};color:${catInk(c)}">${climbNo(c)}</div>` }) })
-      .bindPopup(`<b>Subida ${climbNo(c)}</b> · ${R.catLabel(k)}<br>km ${km(c.start)} · ${km(c.length)} km al ${pct(c.avg)}<br>${hm(at(c.start))} → ${hm(at(c.end))}`).addTo(mapLayer);
+      .bindPopup(`<b>${climbName(c) ? `${esc(climbName(c))} (${climbNo(c)})` : `Subida ${climbNo(c)}`}</b> · ${R.catLabel(k)}<br>km ${km(c.start)} · ${km(c.length)} km al ${pct(c.avg)}<br>${hm(at(c.start))} → ${hm(at(c.end))}`).addTo(mapLayer);
   });
   S.wps.forEach((w, i) => {
     const p = R.pointAt(P, w.d);
@@ -1016,7 +1027,7 @@ function renderClimbs() {
       La categoría sale de longitud × pendiente media, como en Strava: 4ª desde 8.000 (p. ej. 2 km al 4 %), 3ª desde 16.000, 2ª desde 32.000, 1ª desde 64.000 y especial desde 80.000.</p></details>
     ${list.length ? `<div class="climbs-row">${list.map((c) => {
       const w = wxAt(c.end), i = S.climbs.indexOf(c);
-      return `<button class="climb${i === S.climbSel ? ' sel' : ''}" data-act="climb-go" data-i="${i}" data-d="${c.start}"><span class="n" style="background:${catColor(c)};color:${catInk(c)}">${climbNo(c)}</span><span><b>km ${km(c.start)}</b>
+      return `<button class="climb${i === S.climbSel ? ' sel' : ''}" data-act="climb-go" data-i="${i}" data-d="${c.start}"><span class="n" style="background:${catColor(c)};color:${catInk(c)}">${climbNo(c)}</span><span>${climbName(c) ? `<b class="cname">${esc(climbName(c))}</b>` : ''}<b>km ${km(c.start)}</b>
         <small>${km(c.length)} km · ${pct(c.avg)} · ${int(c.gain)} m</small><small>${hm(at(c.start))} → ${hm(at(c.end))}${w && w.wind !== undefined ? ` · ${int(w.temp)} °C` : ''}</small></span></button>`;
     }).join('')}</div>${climbCard()}` : '<p class="hint">Ninguna con este filtro.</p>'}`;
 }
@@ -1046,7 +1057,7 @@ function climbCard() {
   let lastX = -99;
   const kms = det.splits.map((s) => { const xx = x(s.d0); if (xx - lastX < 34 || x(c.end) - xx < 40) return ''; lastX = xx; return `<text x="${xx}" y="${H - B + 14}" text-anchor="middle">${km(s.d0)}</text>`; }).join('') + `<text x="${x(c.end)}" y="${H - B + 14}" text-anchor="end">${km(c.end)}</text>`;
   return `<div class="climbcard">
-    <div class="cc-head"><span class="n" style="background:${catColor(c)};color:${catInk(c)}">${climbNo(c)}</span><div><b>${what} ${k ? `de ${R.catLabel(k).toLowerCase()}` : 'sin categoría'}</b>
+    <div class="cc-head"><span class="n" style="background:${catColor(c)};color:${catInk(c)}">${climbNo(c)}</span><div>${climbName(c) ? `<b class="ccname">${esc(climbName(c))}</b>` : ''}<b>${what} ${k ? `de ${R.catLabel(k).toLowerCase()}` : 'sin categoría'}</b> <button class="linkbtn small" data-act="climb-rename" data-i="${S.climbs.indexOf(c)}">${climbName(c) ? 'Cambiar nombre' : 'Ponerle nombre'}</button>
       <small>km ${km(c.start)} → ${km(c.end)} · ${km(c.length)} km al ${pct(c.avg)} · ${int(c.gain)} m · cima a ${int(c.top)} m</small>
       <small>Pasas de ${hm(at(c.start))} a ${hm(at(c.end))} (${dur(at(c.end) - at(c.start))})</small></div></div>
     <p class="cc-hard">${hard.join(' · ')}</p>
@@ -1354,7 +1365,7 @@ function exportGPX() {
   const P = S.track.points, wps = [];
   const pt = (d) => R.pointAt(P, d);
   if (S.exp.wps) S.wps.forEach((w) => { const p = pt(w.d); wps.push({ lat: p.lat, lon: p.lon, name: w.name, desc: `${wpType(w.type)[2]} · km ${km(w.d)}`, sym: wpType(w.type)[3] }); });
-  if (S.exp.climbs) S.climbs.forEach((c, i) => { const p = pt(c.start); wps.push({ lat: p.lat, lon: p.lon, name: `Subida ${i + 1}`.slice(0, 15), desc: `${km(c.length)} km al ${pct(c.avg)}`, sym: 'Summit' }); });
+  if (S.exp.climbs) S.climbs.forEach((c, i) => { const p = pt(c.start), nm = climbName(c); wps.push({ lat: p.lat, lon: p.lon, name: nm ? R.garminName(nm) : `Subida ${i + 1}`, desc: `${nm ? `${nm} - ` : ''}${km(c.length)} km al ${pct(c.avg)}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, ''), sym: 'Summit' }); });
   if (S.exp.tomas && S.feeding) {
     feeding().forEach((f) => {
       const p = pt(f.d), onlyDrink = f.items.length && f.items.every((it) => it.food?.kind === 'bebida');
@@ -1529,6 +1540,15 @@ document.addEventListener('click', async (e) => {
   else if (act === 'wp-here') { map?.closePopup(); wpDialog(+b.dataset.d); }
   else if (act === 'map-font') { e.preventDefault(); S.showFont = !S.showFont; b.classList.toggle('on', S.showFont); const c = document.getElementById('showfont'); if (c) c.checked = S.showFont; saveLast(); drawMap(); renderProfile(); }
   else if (act === 'map-me') { e.preventDefault(); map.locate({ enableHighAccuracy: true, timeout: 10000 }); }
+  else if (act === 'climb-rename') {
+    const c = S.climbs[+b.dataset.i]; if (!c) return;
+    const v = prompt('Nombre de esta subida (déjalo vacío para usar el de OpenStreetMap)', climbName(c));
+    if (v === null) return;
+    const key = R.summitKey(S.track.points, c);
+    for (const k of Object.keys(S.cnames)) if (R.manualName({ [k]: 1 }, S.track.points, c)) delete S.cnames[k];
+    if (v.trim()) S.cnames[key] = v.trim().slice(0, 40);
+    saveLast(); update();
+  }
   else if (act === 'climb-go') { S.climbSel = +b.dataset.i; renderClimbs(); focusAt(+b.dataset.d); document.querySelector('.climbcard')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
   else if (act === 'shift') { S.start += +b.dataset.min * 60000; retime(); update(); fetchWeather(); }
   else if (act === 'to-pacing') {   // pasa el track (ya limpio, en su sentido y solo el tramo elegido) a Pacing: vatios, tiempo y nutrición

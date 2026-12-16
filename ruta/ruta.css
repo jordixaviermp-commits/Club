@@ -224,3 +224,6 @@ body.has-bar { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .pantry-ed .pe b { flex: 1 1 60%; }
 .pantry-ed .pe label { flex: 1 1 26%; display: flex; flex-direction: column; font-size: .72rem; gap: .15rem; }
 .pantry-ed .pe label input { width: 100%; min-width: 0; }
+/* Nombre de los puertos */
+.climb .cname { display: block; font-size: .8rem; color: var(--accent); line-height: 1.15; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.climbcard .ccname { display: block; font-size: 1.15rem; margin-bottom: .1rem; }

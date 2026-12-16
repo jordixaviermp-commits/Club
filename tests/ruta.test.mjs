@@ -359,3 +359,43 @@ test('aviso de la toma para Garmin: sin emojis, corto y con los gramos', () => {
   assert.equal(R.fuelLabel([{ id: 'barrita', n: 1 }, { id: 'gel', n: 1 }, { id: 'datil', n: 1 }], byId), 'Barr+Gel+1 97g');
   assert.equal(R.fuelLabel([{ id: 'x', n: 1, food: { abbr: 'Mío🍕', hc: 10 } }], byId), 'Mio 10g');
 });
+
+test('nombres de puertos: collado en la cima, pico encima del puerto (no), pueblo arriba sí y abajo no, nombre en castellano', () => {
+  // ruta hacia el este: llano 0-5 km, subida 5-10 km (100 → 500 m), bajada 10-15 km
+  const t = perfil(15, (k) => (k < 5 ? 100 : k < 10 ? 100 + (k - 5) * 80 : 500 - (k - 10) * 80));
+  const climbs = R.findClimbs(t.points);
+  const c = climbs.find((x) => x.gain > 300);
+  const lon = (km) => 0.19 + (km * 1000) / 82900, top = c.end / 1000;
+  const node = (id, km, dLat, tags) => ({ type: 'node', id, lat: 41.9 + dLat, lon: lon(km), tags });
+  // pico a 300 m del track pero 200 m más alto que la cima: es la montaña de encima
+  let n = R.climbNames([node(1, top, 0.0027, { natural: 'peak', name: 'Tossal Gros', ele: '700' })], t.points, [c]);
+  assert.equal(n[0], null);
+  // pueblo abajo (al pie de la subida): no
+  n = R.climbNames([node(2, 5.2, 0.001, { place: 'village', name: 'Baix' })], t.points, [c]);
+  assert.equal(n[0], null);
+  // pueblo arriba: «Subida a»
+  n = R.climbNames([node(3, top - 0.4, 0.002, { place: 'hamlet', name: 'Dalt' })], t.points, [c]);
+  assert.equal(n[0].name, 'Subida a Dalt');
+  // collado en la cima, con nombre en castellano: gana a todo
+  n = R.climbNames([node(3, top - 0.4, 0.002, { place: 'hamlet', name: 'Dalt' }), node(4, top + 0.1, 0.001, { mountain_pass: 'yes', name: 'Coll de la Creu', 'name:es': 'Collado de la Cruz' })], t.points, [c]);
+  assert.deepEqual(n[0], { name: 'Collado de la Cruz', source: 'collado' });
+  // pico a la altura de la cima: sí
+  n = R.climbNames([node(5, top, 0.0015, { natural: 'peak', name: 'Alto de la Muela', ele: '510' })], t.points, [c]);
+  assert.equal(n[0].name, 'Alto de la Muela');
+  assert.deepEqual(R.climbNames([], t.points, [c]), [null]);
+  // los nodos de nombres no cuentan como fuentes
+  assert.equal(R.parseFountains({ elements: [node(6, top, 0, { natural: 'peak', name: 'X', ele: '500' })] }, t.points).length, 0);
+});
+
+test('nombre de puerto para el Garmin y clave de la cima igual en los dos sentidos', () => {
+  assert.equal(R.garminName('Puerto de Monrepós'), 'Pto Monrepos');
+  assert.equal(R.garminName('Coll de la Creu de Perves'), 'Coll Creu de Pe');
+  assert.equal(R.garminName('Subida a Alquézar'), 'A Alquezar');
+  const t = perfil(15, (k) => (k < 5 ? 100 : k < 10 ? 100 + (k - 5) * 80 : 500 - (k - 10) * 80));
+  const c = R.findClimbs(t.points).find((x) => x.gain > 300);
+  const back = R.buildTrack([...t.points].reverse().map((p) => ({ lat: p.lat, lon: p.lon, ele: p.ele })));
+  const cb = R.findClimbs(back.points).find((x) => x.gain > 300);
+  const saved = { [R.summitKey(t.points, c)]: 'Mi puerto' };
+  assert.equal(R.manualName(saved, back.points, cb), 'Mi puerto');
+  assert.equal(R.manualName(saved, t.points, R.findClimbs(t.points)[0].gain < 300 ? R.findClimbs(t.points)[0] : { end: 0 }), null);
+});
