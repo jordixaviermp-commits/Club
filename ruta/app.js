@@ -158,9 +158,16 @@ async function fetchDem() {
     const pts = S.raw.map(([lat, lon], i) => { if (i) d += R.haversine(S.raw[i - 1][0], S.raw[i - 1][1], lat, lon); return { lat, lon, d }; });
     const samples = R.demSamples(pts);
     const elevs = [];
+    let waited = false;
     for (const url of R.demUrls(samples)) {
-      const res = await fetch(url);
-      const j = await res.json();
+      let res = await fetch(url), j = await res.json().catch(() => ({}));
+      // pasado el límite por minuto de Open-Meteo: se espera un minuto y se reintenta una sola vez
+      if (!waited && R.isMinuteLimit(res.status, j.reason)) {
+        waited = true; S.demWait = true; update();
+        await new Promise((ok) => setTimeout(ok, 61000));
+        S.demWait = false; update();
+        res = await fetch(url); j = await res.json().catch(() => ({}));
+      }
       if (!res.ok || !Array.isArray(j.elevation)) throw new Error(j.reason || `Error ${res.status}`);
       elevs.push(...j.elevation);
     }
@@ -170,7 +177,7 @@ async function fetchDem() {
     S.demErr = `No se ha podido cargar la altitud del terreno (${e.message}).`;
     if (S.track?.hasEle) S.eleSrc = 'file';
   }
-  S.demLoading = false;
+  S.demLoading = false; S.demWait = false;
   build(); update(); fetchWeather();
 }
 
@@ -496,7 +503,8 @@ const arriveHtml = () => `<p class="arrive">Llegada <mark>${hm(S.start + S.tl.to
 function eleHtml() {
   const q = S.full?.quality || {};
   const noisy = S.eleSrc === 'file' && q.noise >= 4;
-  const note = S.demLoading ? 'Cargando la altitud del terreno…'
+  const note = S.demWait ? 'Open-Meteo pide esperar: en un minuto se vuelve a pedir la altitud del terreno…'
+    : S.demLoading ? 'Cargando la altitud del terreno…'
     : S.eleSrc === 'dem' ? 'Modelo del terreno Copernicus (90 m): uniforme para cualquier track, pero no ve puentes ni túneles (se corrigen solos los saltos de ida y vuelta).'
     : !S.track.hasEle ? 'El archivo no trae altitud.'
     : `La que trae el archivo${q.noise ? ` (ruido ±${nf1.format(q.noise)} m${q.repaired ? `, ${q.repaired} salto${q.repaired > 1 ? 's' : ''} de túnel o puente arreglado${q.repaired > 1 ? 's' : ''}` : ''})` : ''}.`;

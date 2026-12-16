@@ -239,8 +239,12 @@ export function nearestD(points, lat, lon) {
 }
 
 // ---------- Altitud del modelo del terreno (Open-Meteo, Copernicus DEM 90 m) ----------
-/** Puntos donde pedir la altitud del terreno: uno cada `step` m (como mucho `max`). */
-export function demSamples(points, { step = 100, max = 1500 } = {}) {
+/**
+ * Puntos donde pedir la altitud del terreno: uno cada `step` m (como mucho `max`).
+ * Open-Meteo cuenta cada punto como una llamada y el plan gratuito admite 600 por minuto (que también
+ * gasta la previsión), así que no se piden más de 500: hasta 50 km, uno cada 100 m; más allá, más espaciados.
+ */
+export function demSamples(points, { step = 100, max = 500 } = {}) {
   const total = points[points.length - 1].d;
   const st = Math.max(step, total / (max - 1));
   const out = [];
@@ -256,6 +260,10 @@ export function demUrls(samples) {
     urls.push(`https://api.open-meteo.com/v1/elevation?latitude=${part.map((p) => p.lat.toFixed(5)).join(',')}&longitude=${part.map((p) => p.lon.toFixed(5)).join(',')}`);
   }
   return urls;
+}
+/** ¿Es el error de Open-Meteo por pasarse del límite de llamadas por minuto? */
+export function isMinuteLimit(status, reason) {
+  return status === 429 && /minutely/i.test(reason || '');
 }
 /** Altitud del terreno en cada punto del track, interpolando entre las muestras. */
 export function applyDem(points, samples, elevs) {
