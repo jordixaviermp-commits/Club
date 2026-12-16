@@ -1314,7 +1314,7 @@ const tomaIcons = (f) => f.items.filter((it) => it.food).map((it) => it.food.ico
 function own() { const F = fuel(); if (!F.tomas) F.tomas = feeding().map((f) => ({ ms: f.ms, items: f.items.map((it) => ({ id: it.id, n: it.n, food: it.food })) })); return F.tomas; }
 /** Si hay tomas propias, pregunta antes de rehacer el plan. */
 /** Un alimento propio desaparece: la bebida y el relleno vuelven a los de siempre y se olvidan sus unidades. */
-function dropFood(id) { const F = fuel(); if (F.drink === id) F.drink = 'isot'; if (F.refillWith === id) F.refillWith = 'agua'; delete F.stock[id]; }
+function dropFood(id) { const F = fuel(); if (F.drink === id) F.drink = 'isot'; if (F.refillWith === id) F.refillWith = 'agua'; if (F.stock) delete F.stock[id]; }
 const keepOwn = () => !fuel().tomas || confirm('Esto rehace el plan automático y pierdes los cambios que has hecho en las tomas. ¿Seguir?');
 
 // ---------- Gráficas del tiempo en la ruta ----------
@@ -1444,7 +1444,7 @@ function fuelHtml(tomas) {
       ? `<div class="pantry">${eatable.filter((f) => f.on).map((f) => `<div class="food on"><span class="fi">${f.icon}</span><span><b>${esc(f.name)}</b><small>${f.hc ? `${f.hc} g HC` : f.kind === 'sales' ? `${f.na} mg sodio` : f.caf ? `${f.caf} mg cafeína` : 'sin cantidad'}</small></span><button class="food-x" data-act="pantry-toggle" data-id="${esc(f.id)}" aria-label="Quitar ${esc(f.name)} de la despensa">✕</button></div>`).join('')}</div>
         <p class="hint">Solo salen los que llevas. El plan los reparte por ti. Con «Elegir y editar» añades, cambias nombres y gramos, o quitas alimentos.</p>`
       : '<p class="warn-inline">No has elegido ningún alimento: el plan solo repartirá la bebida. Pulsa «Elegir y editar» para escoger lo que llevas.</p>'}
-    ${eatable.some((f) => f.on && !f.hc && f.kind !== 'sales' && f.kind !== 'cafeina') ? '<p class="warn-inline">Hay alimentos sin gramos: no suman a tu nutrición. Ponlos en «Editar alimentos y gramos».</p>' : ''}
+    ${eatable.some((f) => f.on && !f.hc && f.kind !== 'sales' && f.kind !== 'cafeina') ? '<p class="warn-inline">Hay alimentos sin gramos: no suman a tu nutrición. Ponlos en «Elegir y editar».</p>' : ''}
     <label class="check"><input type="checkbox" id="onlystock" ${F.onlyStock ? 'checked' : ''}> Planificar solo con las unidades que llevo</label>
     ${F.onlyStock ? `<div class="stock">${eatable.filter((f) => f.on).map((f) => `<div class="carry"><b>${f.icon} ${esc(f.name)}</b><span class="stepper"><button class="icon-btn" data-act="stock" data-id="${esc(f.id)}" data-n="-1">−</button><b>${F.stock[f.id] || 0}</b><button class="icon-btn" data-act="stock" data-id="${esc(f.id)}" data-n="1">+</button></span></div>`).join('')}</div>` : ''}
 
@@ -1477,8 +1477,9 @@ function fuelHtml(tomas) {
       ${tot.caf > cafMax() ? `<p class="warn-inline">Más de ${int(cafMax())} mg de cafeína: mucho para una sola salida.</p>` : ''}
     </div>
     <label class="check"><input type="checkbox" id="feedmap" ${S.feedOnMap ? 'checked' : ''}> Ver las tomas en el perfil (en el mapa, con el botón de capas)</label>
+    <details class="fuentes-det tomas-det" data-sec="tomas" ${S.open.tomas ? 'open' : ''}><summary><span class="when-closed">Ver las ${tomas.length} toma${tomas.length === 1 ? '' : 's'}, una por una</span><span class="when-open">Ocultar las tomas</span></summary>
     <ul class="mini-list tomas">${tomas.map((f, i) => `<li class="tappable"><button class="sv-item tomarow" data-act="toma-open" data-i="${i}">
-      <span class="ti">${tomaIcons(f)}</span><span class="tt"><b>${hm(S.start + f.ms)} · km ${km(f.d)}</b><small>${f.items.map((it) => `${it.n > 1 ? `${it.n}× ` : ''}${esc(it.food?.name || '?')}`).join(' + ') || 'Nada'}</small><small class="muted">Aviso: «${esc(tomaLabel(f))}»${f.moved ? ` · movida para no caer en ${f.moved === 'bajada' ? 'la bajada' : 'la rampa'}` : ''}</small></span><b class="tg">${int(f.grams)} g</b></button></li>`).join('')}</ul>
+      <span class="ti">${tomaIcons(f)}</span><span class="tt"><b>${hm(S.start + f.ms)} · km ${km(f.d)}</b><small>${f.items.map((it) => `${it.n > 1 ? `${it.n}× ` : ''}${esc(it.food?.name || '?')}`).join(' + ') || 'Nada'}</small><small class="muted">Aviso: «${esc(tomaLabel(f))}»${f.moved ? ` · movida para no caer en ${f.moved === 'bajada' ? 'la bajada' : 'la rampa'}` : ''}</small></span><b class="tg">${int(f.grams)} g</b></button></li>`).join('')}</ul></details>
     <button class="btn" data-act="toma-add">+ Añadir una toma</button>
 
     <h3>Lista para llevar</h3>
@@ -1486,7 +1487,7 @@ function fuelHtml(tomas) {
       <li><span>${byId[F.drink]?.icon || '💧'}</span><b>${F.bottlesN}×</b> bidón de ${F.bottleMl} ml con ${esc((byId[F.drink]?.name || 'agua').toLowerCase())}</li>
       ${F.refills.length ? `<li><span>💧</span>${F.refills.length} relleno${F.refills.length > 1 ? 's' : ''} con ${esc((byId[F.refillWith]?.name || 'agua').toLowerCase())}</li>` : ''}</ul>
     <button class="btn small" data-act="pack-copy">Copiar la lista</button>
-    <p class="hint">Guía orientativa: los gramos son los habituales de cada alimento; cámbialos por los de tu marca en «Editar alimentos y gramos». El sodio y lo que bebes varían mucho de una persona a otra.</p>
+    <p class="hint">Guía orientativa: los gramos son los habituales de cada alimento; cámbialos por los de tu marca en «Elegir y editar». El sodio y lo que bebes varían mucho de una persona a otra.</p>
     <button class="linkbtn" data-act="feed-off">Quitar el avituallamiento</button>`;
 }
 /** Panel para cambiar una toma: hora, alimentos (+/−), añadir alimento o quitarla. */
@@ -2037,7 +2038,7 @@ document.addEventListener('change', (e) => {
   }
   else if (t.dataset.pf && t.dataset.k === 'name') {
     const id = t.dataset.pf, v = t.value.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 30), own = id.startsWith('mio-');
-    if (!v) { t.value = foodsById()[id]?.name || ''; if (!own) savePantry((sv) => { if (sv.edits?.[id]) delete sv.edits[id].name; }); update(); return; } // vacío: vuelve al nombre de antes (o al de fábrica)
+    if (!v) { if (!own) savePantry((sv) => { if (sv.edits?.[id]) delete sv.edits[id].name; }); t.value = foodsById()[id]?.name || ''; update(); return; } // vacío: vuelve al nombre de antes (o al de fábrica)
     savePantry((sv) => { if (own) { const f = (sv.own || []).find((x) => x.id === id); if (f) { f.name = v; f.abbr = v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]/g, '').slice(0, 6) || 'Mio'; } } else { sv.edits = sv.edits || {}; sv.edits[id] = { ...(sv.edits[id] || {}), name: v }; } });
     update();
   }

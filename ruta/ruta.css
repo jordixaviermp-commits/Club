@@ -299,3 +299,4 @@ body.has-bar { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .pantry-ed .pe .pe-name { flex: 1 1 45%; min-width: 0; font: inherit; font-weight: 700; padding: .3rem .4rem; }
 .pantry-ed .pe label.pe-on { flex: 0 0 auto; white-space: nowrap; flex-direction: row; align-items: center; gap: .3rem; font-size: .85rem; }
 .pantry-ed .pe .pe-del { margin-left: auto; color: #b3261e; }
+.tomas-det ul.tomas { max-height: 22rem; overflow-y: auto; overscroll-behavior: contain; }
