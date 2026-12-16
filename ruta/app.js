@@ -450,7 +450,7 @@ function renderHome() {
 const APP_URL = () => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}`;
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 let INSTALL_EVT = null;
-const installRow = () => (isStandalone() ? '' : `<div class="installrow"><span>📲</span><span><b>Instálala en el móvil</b><small>Como una app más, sin pasar por la app del club.</small></span><button class="btn small" data-act="install">Instalar</button></div>`);
+const installRow = () => (isStandalone() ? '' : `<div class="installrow"><span>📲</span><span><b>Instala Roadbook en el móvil</b><small>Como una app más, sin pasar por la app del club.</small></span><button class="btn small" data-act="install">Instalar</button></div>`);
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); INSTALL_EVT = e; });
 window.addEventListener('appinstalled', () => { INSTALL_EVT = null; document.querySelector('.installrow')?.remove(); toast('App instalada'); });
 if (/[?&]app=1\b/.test(location.search)) document.documentElement.classList.add('solo'); // abierta desde su icono: sin el «‹» de volver al club
@@ -460,7 +460,7 @@ async function installApp() {
     try { ev.prompt(); await ev.userChoice; return; } catch { /* sin aviso del navegador: instrucciones */ }
   }
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  dialog.innerHTML = `<div class="dlg"><h3>Instalar la app <button class="linkbtn" data-act="close">✕</button></h3>
+  dialog.innerHTML = `<div class="dlg"><h3>Instalar Roadbook <button class="linkbtn" data-act="close">✕</button></h3>
     ${ios ? `<ol class="steps"><li>Abre esta página en <b>Safari</b>.</li><li>Toca <b>Compartir</b> (el cuadrado con la flecha).</li><li>Elige <b>Añadir a pantalla de inicio</b>.</li></ol>`
       : `<ol class="steps"><li>Abre esta página en <b>Chrome</b>.</li><li>Toca el menú <b>⋮</b> de arriba a la derecha.</li><li>Elige <b>Instalar aplicación</b> (o «Añadir a pantalla de inicio»).</li></ol>`}
     <p class="hint">Si usas otro navegador y no aparece, prueba con Chrome (Android) o Safari (iPhone).</p>

@@ -11,7 +11,7 @@ test('ruta: el manifest permite instalarla como app propia', () => {
   assert.equal(m.scope, './');
   assert.equal(m.id, './');
   assert.ok(m.start_url.startsWith('./'), m.start_url);
-  assert.notEqual(m.short_name, 'CC Monzón'); // distinta de la app del club en la pantalla de inicio
+  assert.equal(m.short_name, 'Roadbook'); // distinta de la app del club en la pantalla de inicio
   const sizes = m.icons.map((i) => i.sizes);
   assert.ok(sizes.includes('192x192') && sizes.includes('512x512'));
   assert.ok(m.icons.some((i) => i.purpose === 'maskable'));
@@ -22,7 +22,7 @@ test('ruta: la página enlaza el manifest y los iconos propios', () => {
   const h = read('ruta/index.html');
   assert.match(h, /<link rel="manifest" href="manifest\.webmanifest">/);
   assert.match(h, /apple-touch-icon" href="\.\.\/icons\/ruta-apple-touch\.png"/);
-  assert.match(h, /apple-mobile-web-app-title" content="Ruta"/);
+  assert.match(h, /apple-mobile-web-app-title" content="Roadbook"/);
   assert.ok(existsSync(new URL('icons/ruta-apple-touch.png', root)));
 });
 
