@@ -283,3 +283,20 @@ body.has-bar { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .cmp { background: var(--card); border-radius: 14px; box-shadow: var(--rs-shadow, 0 2px 8px rgb(0 0 0 / .08)); padding: .7rem .8rem; margin: .8rem 0; }
 .cmptab td, .cmptab th { padding: .35rem .3rem; }
 .calnote { background: #effaf2; color: #111; border-left: 4px solid #16a34a; border-radius: 0 10px 10px 0; padding: .5rem .7rem; margin: .6rem 0; font-size: .9rem; }
+
+/* Fuentes: lista plegable y con altura limitada */
+.fuentes-det { margin: .3rem 0 .5rem; }
+.fuentes-det > summary { list-style: none; cursor: pointer; display: inline-block; font-weight: 700; color: var(--accent); padding: .35rem .1rem; min-height: 44px; line-height: 2; }
+.fuentes-det > summary::-webkit-details-marker { display: none; }
+.fuentes-det .when-open, .fuentes-det[open] .when-closed { display: none; }
+.fuentes-det[open] .when-open { display: inline; }
+.fuentes-det ul.fuentes { max-height: 16rem; overflow-y: auto; overscroll-behavior: contain; }
+
+/* Despensa: solo lo que llevas, y editor con nombre, «lo llevo» y borrar */
+.pantry .food { position: relative; padding-right: 1.9rem; opacity: 1; cursor: default; }
+.pantry .food .food-x { position: absolute; top: 2px; right: 2px; width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
+.pantry .food .food-x:hover { background: var(--line); color: var(--text); }
+.pantry-ed .pe .pe-name { flex: 1 1 45%; min-width: 0; font: inherit; font-weight: 700; padding: .3rem .4rem; }
+.pantry-ed .pe label.pe-on { flex: 0 0 auto; white-space: nowrap; flex-direction: row; align-items: center; gap: .3rem; font-size: .85rem; }
+.pantry-ed .pe .pe-del { margin-left: auto; color: #b3261e; }
+.tomas-det ul.tomas { max-height: 22rem; overflow-y: auto; overscroll-behavior: contain; }
