@@ -215,8 +215,8 @@ async function overpass(query, timeoutMs = 75000) {
 }
 
 /** Fuentes de agua de OpenStreetMap a menos de 500 m (se guardan por ruta; «Buscar las más recientes» las vuelve a pedir). */
-const K_FONT = 'ruta-osm2'; // fuentes y, en la misma consulta, collados, picos y pueblos para nombrar los puertos
-store.del('ruta-fuentes'); // la caché anterior (solo fuentes) ya no se usa
+const K_FONT = 'ruta-osm3'; // fuentes y, en la misma consulta, collados, picos y poblaciones (puertos y perfil)
+store.del('ruta-fuentes'); store.del('ruta-osm2'); // cachés anteriores: sin ciudades ni habitantes
 async function fetchFountains(force = false) {
   if (S.fLoading || !S.full) return;
   const cache = store.get(K_FONT, {});
@@ -290,6 +290,13 @@ function climbName(c) {
 }
 
 const fountains = () => (S.fountains ? R.parseFountains({ elements: S.fountains.elements }, S.track.points) : []);
+/** Poblaciones por las que pasa la ruta (de la misma consulta de OpenStreetMap), por orden de importancia. */
+let TOWNS = { key: null, at: null, list: [] };
+function towns() {
+  if (!S.fountains) return [];
+  if (TOWNS.key !== S.track || TOWNS.at !== S.fountains.at) TOWNS = { key: S.track, at: S.fountains.at, list: R.townsAlong(S.fountains.elements, S.track.points) };
+  return TOWNS.list;
+}
 
 /** Salida y puesta del sol del día de salida (en el primer punto), si la previsión las trae. */
 function sunTimes(startMs = S.start) {
@@ -910,6 +917,13 @@ function profileSvg({ d0 = 0, d1 = S.track.distance, zoom = false, W = PW, H = P
   const feeds = S.feeding && S.feedOnMap ? feeding().map((fd, i) => (inR(fd.d) ? `<g class="ptoma" data-act="toma-open" data-i="${i}"><circle cx="${x(fd.d)}" cy="${base - 10}" r="9" fill="#fff4c2" stroke="#e6b300" stroke-width="1.5"/><text x="${x(fd.d)}" y="${base - 5.5}" text-anchor="middle" style="font-size:11px">${[...tomaIcons(fd)][0]}</text></g>` : '')).join('') : '';
   const drops = (S.showFont ? fountains() : []).filter((fo) => inR(fo.d)).map((fo) => `<text x="${x(fo.d)}" y="${base - 2}" text-anchor="middle" style="font-size:13px">💧</text>`).join('');
   const pins = zoom ? S.wps.filter((w) => inR(w.d)).map((w) => `<text x="${x(w.d)}" y="${PAD.t + 14}" text-anchor="middle" style="font-size:13px">${wpType(w.type)[1]}</text><line x1="${x(w.d)}" x2="${x(w.d)}" y1="${PAD.t + 18}" y2="${base}" stroke="var(--accent)" stroke-dasharray="2 3"/>`).join('') : '';
+  // poblaciones arriba, para orientarse: de la más a la menos importante, mientras quepan sin pisarse
+  // (en el perfil entero sin aldeas; en la lupa, todas)
+  const tw = towns().filter((tn) => inR(tn.d) && (zoom || tn.place !== 'hamlet'));
+  const townLbl = R.placeTowns(tw, x, (n) => n.length * 6.3 + 4, { x0: L0, x1: L1 }).map((tn) => {
+    const ty = PAD.t + 11, ey = y(R.pointAt(P, tn.d).es);
+    return `<g class="town"><line x1="${tn.x.toFixed(1)}" x2="${tn.x.toFixed(1)}" y1="${ty + 4}" y2="${ey.toFixed(1)}" stroke="var(--muted)" stroke-dasharray="1.5 2.5" opacity=".8"/><text x="${tn.cx.toFixed(1)}" y="${ty}" text-anchor="middle">${esc(tn.name)}</text></g>`;
+  }).join('');
   let cur = '';
   if (S.cursorD !== null && inR(S.cursorD)) {
     const cy = y(R.pointAt(P, S.cursorD).es);
@@ -928,7 +942,7 @@ function profileSvg({ d0 = 0, d1 = S.track.distance, zoom = false, W = PW, H = P
   // un rectángulo de la zona que muestra la lupa, en el perfil completo
   const zbox = !zoom && S.zoomOn && S.cursorD !== null ? (() => { const [a, b] = zoomRange(); return `<rect x="${x(a)}" y="${PAD.t}" width="${Math.max(2, x(b) - x(a))}" height="${base - PAD.t}" fill="var(--accent)" opacity=".1" stroke="var(--accent)" stroke-opacity=".5"/>`; })() : '';
   return `<svg class="profile${zoom ? ' zoomsvg' : ''}" id="${zoom ? 'zsvg' : 'psvg'}" data-d0="${d0}" data-d1="${d1}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${zoom ? 'Detalle ampliado del perfil' : 'Perfil de elevación'}">
-    ${yTicks.join('')}${zbox}${fills}<polyline points="${outline}" fill="none" stroke="var(--prof-line)" stroke-width="${zoom ? 2.2 : 1.6}"/>${wallLines}${pcts}${nums}${xTicks.join('')}${hl}<text x="${L1}" y="${base + 13}" text-anchor="end">${zoom ? '' : 'km'}</text>${strip}${pins}${feeds}${drops}${cur}${extra}</svg>`;
+    ${yTicks.join('')}${zbox}${fills}<polyline points="${outline}" fill="none" stroke="var(--prof-line)" stroke-width="${zoom ? 2.2 : 1.6}"/>${wallLines}${townLbl}${pcts}${nums}${xTicks.join('')}${hl}<text x="${L1}" y="${base + 13}" text-anchor="end">${zoom ? '' : 'km'}</text>${strip}${pins}${feeds}${drops}${cur}${extra}</svg>`;
 }
 /** Tramo de la lupa: el ancho elegido centrado en el punto marcado, sin salirse del track. */
 function zoomRange() {

@@ -422,7 +422,7 @@ test('caché de OpenStreetMap: solo agua cercana y nombres cercanos, con las eti
   const r = R.trimOsm(els, t.points);
   assert.deepEqual(r.map((e) => e.id), [1, 3]);
   assert.deepEqual(r[0].tags, { amenity: 'drinking_water' });
-  assert.deepEqual(r[1].tags, { name: 'Cerca', place: 'village' });
+  assert.deepEqual(r[1].tags, { name: 'Cerca', place: 'village', population: '100' });
 });
 
 test('muros: un tramo de 300 m al 15 % sale (con altitud del archivo y limpia), 8 % no, y el DEM los descarta', () => {
@@ -649,4 +649,27 @@ test('muros: el aviso mide solo el tramo empinado', () => {
   const w = R.findWalls(t.points);
   assert.equal(w.length, 1);
   assert.ok(w[0].avg > 0.17 && w[0].length < 170, `${w[0].avg} ${w[0].length}`);
+});
+
+test('poblaciones: por dónde pasa la ruta, por orden de importancia y sin pisarse en el perfil', () => {
+  const t = perfil(20, () => 300); // de oeste a este por la latitud 41.9, 20 km
+  const lonAt = (m) => 0.19 + m / 82900;
+  const node = (id, name, place, m, extra = {}) => ({ type: 'node', id, lat: 41.9 + 0.002, lon: lonAt(m), tags: { name, place, ...extra } });
+  const els = [node(1, 'Aldea', 'hamlet', 2000), node(2, 'Villa', 'town', 10000, { population: '17.000' }), node(3, 'Pueblo', 'village', 10500, { population: '800' }),
+    node(4, 'Grande', 'village', 15000, { population: '1500' }), { type: 'node', id: 5, lat: 42.1, lon: lonAt(5000), tags: { name: 'Lejos', place: 'town' } },
+    { type: 'node', id: 6, lat: 41.9, lon: lonAt(6000), tags: { name: 'Fuente', amenity: 'drinking_water' } }];
+  const all = R.townsAlong(els, t.points);
+  assert.deepEqual(all.map((x) => x.name), ['Villa', 'Grande', 'Pueblo', 'Aldea']); // «Lejos» queda a 22 km
+  assert.ok(Math.abs(all[0].d - 10000) < 60);
+  assert.equal(all[0].pop, 17000);
+  assert.deepEqual(R.townsAlong(els, t.points, { types: ['city', 'town', 'village'] }).map((x) => x.name), ['Villa', 'Grande', 'Pueblo']);
+  // ida y vuelta: el mismo pueblo sale en las dos pasadas
+  const ida = Array.from({ length: 201 }, (_, i) => ({ lat: 41.9, lon: lonAt(i * 50), ele: 300 }));
+  const iv = R.buildTrack([...ida, ...ida.slice(0, -1).reverse()]);
+  assert.deepEqual(R.townsAlong([node(2, 'Villa', 'town', 5000)], iv.points).map((x) => Math.round(x.d / 1000)), [5, 15]);
+  // en el perfil: «Pueblo» (a 500 m de «Villa») no cabe y se queda fuera; los demás, por orden de km
+  const x = (d) => d / 20000 * 700, w = (n) => n.length * 6.5;
+  assert.deepEqual(R.placeTowns(all, x, w, { x0: 0, x1: 700 }).map((p) => p.name), ['Aldea', 'Villa', 'Grande']);
+  // en la lupa (más ancho por km) sí caben los dos
+  assert.deepEqual(R.placeTowns(all, (d) => (d - 9000) / 3000 * 700, w, { x0: 0, x1: 700 }).filter((p) => p.x >= 0 && p.x <= 700).map((p) => p.name), ['Villa', 'Pueblo']);
 });

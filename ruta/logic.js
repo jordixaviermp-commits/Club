@@ -298,7 +298,7 @@ export function fountainsQuery(points, { chunk = 40000 } = {}) {
     '["man_made"="water_tap"]["drinking_water"!="no"]', '["natural"="spring"]["drinking_water"="yes"]', '["amenity"="water_point"]',
     // y, en la misma consulta, lo que da nombre a los puertos: collados, picos y pueblos
     '["mountain_pass"="yes"]["name"]', '["natural"="saddle"]["name"]', '["natural"="peak"]["name"]',
-    '["place"="village"]["name"]', '["place"="hamlet"]["name"]', '["place"="town"]["name"]'];
+    '["place"="village"]["name"]', '["place"="hamlet"]["name"]', '["place"="town"]["name"]', '["place"="city"]["name"]'];
   return `[out:json][timeout:60];(\n${boxes.flatMap((b) => tags.map((t) => `node${t}(${b});`)).join('\n')}\n);out body;`;
 }
 /** ¿Es un punto de agua potable? (la consulta también trae collados, picos y pueblos para los nombres de los puertos) */
@@ -632,6 +632,48 @@ export function climbNames(elements, points, climbs) {
     return null;
   });
 }
+// ---------- Poblaciones por las que pasa la ruta (para orientarse en el perfil) ----------
+const PLACE_RANK = { city: 4, town: 3, village: 2, hamlet: 1 };
+/**
+ * Poblaciones (de los nodos de OpenStreetMap ya descargados) por las que la ruta pasa a menos de `radius` m,
+ * con el punto de la ruta más cercano. Si la ruta pasa dos veces (ida y vuelta), sale dos veces. Ordenadas de
+ * más a menos importante: ciudad, villa, pueblo, aldea y, dentro de cada tipo, por habitantes si los hay.
+ */
+export function townsAlong(elements, points, { radius = 1000, types = ['city', 'town', 'village', 'hamlet'] } = {}) {
+  const lat0 = points[0].lat, kx = 111320 * Math.cos(rad(lat0)), ky = 110540, r2 = radius * radius;
+  const seen = new Set(), out = [];
+  for (const e of elements || []) {
+    const place = e?.tags?.place, name = osmName(e?.tags);
+    if (e?.type !== 'node' || !name || !types.includes(place) || seen.has(e.id)) continue;
+    seen.add(e.id);
+    const pop = parseInt(String(e.tags.population || '').replace(/[.\s]/g, ''), 10);
+    // tramos seguidos de la ruta a menos de `radius`: uno por cada pasada, con su punto más cercano
+    let best = null;
+    const flush = () => { if (best) out.push({ name, place, pop: Number.isFinite(pop) ? pop : 0, d: best.d, off: Math.sqrt(best.dd) }); best = null; };
+    let lastIn = -Infinity;
+    for (let i = 0; i < points.length; i++) {
+      const p = points[i], dd = ((p.lon - e.lon) * kx) ** 2 + ((p.lat - e.lat) * ky) ** 2;
+      if (dd > r2) { if (best && p.d - lastIn > 2000) flush(); continue; }
+      lastIn = p.d;
+      if (!best || dd < best.dd) best = { d: p.d, dd };
+    }
+    flush();
+  }
+  return out.sort((a, b) => PLACE_RANK[b.place] - PLACE_RANK[a.place] || b.pop - a.pop || a.off - b.off);
+}
+/**
+ * Cuáles caben en el perfil sin pisarse: se colocan de más a menos importante y solo si su etiqueta (de ancho
+ * `width(nombre)`) no se solapa con otra ya puesta. `x(d)` da la posición en pantalla. Devuelve [{ ...pueblo, x }].
+ */
+export function placeTowns(towns, x, width, { gap = 6, x0 = -Infinity, x1 = Infinity } = {}) {
+  const put = [];
+  for (const t of towns) {
+    const w = width(t.name), cx = Math.min(x1 - w / 2, Math.max(x0 + w / 2, x(t.d)));
+    if (put.some((o) => Math.abs(o.cx - cx) < (o.w + w) / 2 + gap)) continue;
+    put.push({ ...t, x: x(t.d), cx, w });
+  }
+  return put.sort((a, b) => a.d - b.d);
+}
 /** Nombre corto para el Garmin: abrevia antes de cortar («Puerto de» → «Pto»), sin tildes, como mucho 15 caracteres. */
 export function garminName(name) {
   const ab = [[/^Puerto de (los |las |la |el )?/i, 'Pto '], [/^Port de (la |l')?/i, 'Pt '], [/^Coll de (la |l')?/i, 'Coll '], [/^Collado de (la |el |los |las )?/i, 'Cdo '],
@@ -658,7 +700,7 @@ export function manualName(saved, points, c, tol = 250) {
 
 /** Lo que vale la pena guardar de la respuesta: agua a ≤ 600 m y nodos con nombre a ≤ 1,2 km del track, con las etiquetas justas. */
 export function trimOsm(elements, points) {
-  const keep = ['name', 'name:es', 'ele', 'natural', 'mountain_pass', 'place', 'amenity', 'drinking_water', 'man_made', 'access', 'seasonal', 'disused', 'name:ca'];
+  const keep = ['name', 'name:es', 'ele', 'natural', 'mountain_pass', 'place', 'amenity', 'drinking_water', 'man_made', 'access', 'seasonal', 'disused', 'name:ca', 'population'];
   const out = [];
   for (const e of elements || []) {
     if (e.type !== 'node' || !e.tags) continue;

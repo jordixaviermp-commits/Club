@@ -134,6 +134,7 @@ label.inline input { width: auto; flex: 1; min-width: 4rem; }
 .seg.mini { margin: 0; }
 .seg.mini button { padding: .35rem .7rem; font-size: .85rem; }
 .seg.tabs3 button { font-size: .85rem; padding: .55rem .25rem; line-height: 1.2; }
+.profile .town text { fill: var(--text); font-weight: 600; paint-order: stroke; stroke: var(--card); stroke-width: 3px; stroke-linejoin: round; }
 .profile text.hr { font-size: 12px; font-weight: 600; fill: var(--text); }
 .profile text.drag { font-size: 13px; font-weight: 700; fill: var(--text); }
 .profile .handle { cursor: ew-resize; touch-action: none; }
