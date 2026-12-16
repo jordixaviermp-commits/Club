@@ -1,10 +1,10 @@
 // Chuleta: una imagen estrecha (PNG) para llevar en el móvil, pegada al cuadro o impresa, con el perfil, los
 // puertos (nombre, km, longitud, pendiente, hora de paso) y lo que hay que comer y beber, ordenado por kilómetro.
-import * as R from './logic.js'
+import * as R from './logic.js';
 import { BRAND, drawMark } from './brand.js';
 
 const W = 900, M = 40;
-const C = { ink: '#17181b', muted: '#5c6068', line: '#e4e2dc', accent: '#5b3df5', sil: '#e4e9f0', red: '#c1121f', blue: '#1e88e5', band: '#f3f6f8' };
+const C = { ink: '#17181b', muted: '#5c6068', line: '#e4e2dc', accent: '#5b3df5', sil: '#e7e5df', red: '#c1121f', blue: '#1e88e5', band: '#f3f2ee' };
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const hm = (ms) => new Date(ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 const nf1 = (v) => v.toLocaleString('es-ES', { maximumFractionDigits: 1, minimumFractionDigits: 1 });

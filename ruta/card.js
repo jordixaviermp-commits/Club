@@ -1,11 +1,11 @@
 // Ficha para compartir: una imagen (PNG) con la cabecera, el mapa con el viento, el perfil con las
 // subidas y las gráficas de viento, temperatura y lluvia. Se dibuja en un <canvas>, sin servidor.
-import * as R from './logic.js'
+import * as R from './logic.js';
 import { BRAND, drawMark } from './brand.js';
 
 const W = 1080, M = 48;
-const C = { ink: '#17181b', muted: '#5c6068', line: '#e4e2dc', accent: '#5b3df5', cyan: '#1493c9', sil: '#e4e9f0',
-  cara: '#d92d20', lateral: '#f08c2a', favor: '#16a34a', poco: '#9aa4ad', none: '#284556', orange: '#e8711a' };
+const C = { ink: '#17181b', muted: '#5c6068', line: '#e4e2dc', accent: '#5b3df5', cyan: '#1493c9', sil: '#e7e5df',
+  cara: '#d92d20', lateral: '#f08c2a', favor: '#16a34a', poco: '#9aa4ad', none: '#5c6068', orange: '#e8711a' };
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const hm = (ms) => new Date(ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 const kindColor = (w) => (w && w.wind !== undefined ? C[w.rel.kind] : C.none);
@@ -128,10 +128,10 @@ export async function buildCard(d) {
   let y = M;
 
   // cabecera
-  drawMark(ctx, M, y, 60); const logo = true;
+  drawMark(ctx, M, y, 60);
   ctx.fillStyle = C.accent; ctx.font = `700 28px ${FONT}`; ctx.textAlign = 'left';
-  ctx.fillText(BRAND.name, M + (logo ? 76 : 0), y + 28);
-  ctx.fillStyle = C.muted; ctx.font = `22px ${FONT}`; ctx.fillText('Planificación de ruta', M + (logo ? 76 : 0), y + 56);
+  ctx.fillText(BRAND.name, M + 76, y + 28);
+  ctx.fillStyle = C.muted; ctx.font = `22px ${FONT}`; ctx.fillText('Planificación de ruta', M + 76, y + 56);
   y += 92;
   ctx.fillStyle = C.ink; ctx.font = `800 58px ${FONT}`;
   for (const l of wrap(ctx, d.name, W - 2 * M, 2)) { y += 58; ctx.fillText(l, M, y); y += 8; }
