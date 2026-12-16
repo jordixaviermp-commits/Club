@@ -279,3 +279,7 @@ body.has-bar { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .daycard .hr { font-weight: 800; }
 .daycard small { font-size: .74rem; line-height: 1.25; color: var(--muted); }
 .daycard.best small { color: #4b5563; }
+/* Después de la salida */
+.cmp { background: var(--card); border-radius: 14px; box-shadow: var(--rs-shadow, 0 2px 8px rgb(0 0 0 / .08)); padding: .7rem .8rem; margin: .8rem 0; }
+.cmptab td, .cmptab th { padding: .35rem .3rem; }
+.calnote { background: #effaf2; color: #111; border-left: 4px solid #16a34a; border-radius: 0 10px 10px 0; padding: .5rem .7rem; margin: .6rem 0; font-size: .9rem; }

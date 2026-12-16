@@ -486,7 +486,8 @@ function ritmoHtml() {
     <p class="hint">${p.mode === 'power' ? 'Potencias medias, no normalizadas. La de subidas se aplica desde el 3 % de pendiente. En las bajadas (desde el −3 %) se cuentan 100 W: casi no se pedalea.'
       : `La media es la de llano y sin viento: subiendo vas más lento y bajando más rápido (como mucho ${R.TERRAIN[p.terrain].vmax} km/h).`}</p>
     <p class="lbl">Paradas (min por hora)</p>
-    <div class="seg">${[0, 5, 10, 15].map((m) => `<button data-stops="${m}" class="${p.stopsPH === m ? 'on' : ''}">${m}</button>`).join('')}</div>`;
+    <div class="seg">${[0, 5, 10, 15].map((m) => `<button data-stops="${m}" class="${p.stopsPH === m ? 'on' : ''}">${m}</button>`).join('')}</div>
+    ${calNote()}`;
 }
 const arriveHtml = () => `<p class="arrive">Llegada <mark>${hm(S.start + S.tl.total)}</mark></p>
   <p class="muted">${dur(S.tl.total)} · ${km(S.track.distance)} km · ${int(S.track.gain)} m+ · ${nf1.format(S.track.distance / S.tl.moving * 3600)} km/h sin viento</p>`;
@@ -1555,7 +1556,14 @@ function renderRest() {
       <h3 style="margin-top:1rem">Enlace del plan</h3>
       <p class="hint">Quien lo abra ve esta misma ruta con tu hora y tu ritmo, sin subir ningún archivo. No se guarda en ningún servidor: va todo dentro del enlace.</p>
       <div class="row"><button class="btn" data-act="link-copy">🔗 Copiar enlace</button><button class="btn" data-act="link-share">Compartir enlace</button></div>
-    </div></details>`;
+    </div></details>
+    <details class="sec" id="sec-compare" data-sec="compare" ${S.open.compare ? 'open' : ''}><summary class="sechead"><span class="stepb">6</span><span class="sect"><b>Después de la salida</b><small>Compara lo previsto con lo que has hecho y afina tu ritmo</small></span><span class="ver">${S.open.compare ? 'Cerrar' : 'Ver'}</span></summary>
+      <p class="hint">Sube la actividad que grabó tu ciclocomputador (.fit o .gpx con horas). La app la sitúa sobre esta ruta, te dice cuánto te has desviado de lo previsto y, si quieres, ajusta tu ritmo para la próxima.</p>
+      <button class="btn" data-act="ride-pick">Subir mi salida (.fit o .gpx)</button>
+      <input type="file" id="ridefile" accept=".gpx,.fit,application/gpx+xml,application/octet-stream" hidden>
+      <div id="cmpres">${cmpHtml()}</div>
+      ${calList().length ? `<p class="hint">Tienes ${calList().length} salida${calList().length > 1 ? 's' : ''} guardada${calList().length > 1 ? 's' : ''} para calibrar. <button class="linkbtn" data-act="cal-clear">Borrar el historial</button></p>` : ''}
+    </details>`;
 }
 
 function exportGPX() {
@@ -1598,6 +1606,72 @@ function shareText() {
     lines.push(`🌡️ ${int(Math.min(...a.map((w) => w.temp)))}-${int(Math.max(...a.map((w) => w.temp)))} °C · 💨 máx. ${int(Math.max(...a.map((w) => w.wind)))} km/h · 🌧️ ${int(Math.max(...a.map((w) => w.rainProb ?? 0)))} %`);
   }
   return lines.join('\n');
+}
+
+// ---------- Después de la salida: comparar y calibrar ----------
+const K_CAL = 'ruta-calibrado';
+const calList = () => store.get(K_CAL, []);
+/** Tu ritmo calibrado para este terreno y modo: la mediana de las últimas 5 salidas sin grupo ni mucho viento de cara. */
+function calibrated(terrain, mode) {
+  const ok = calList().filter((x) => x.terrain === terrain && x.mode === mode && !x.group && (x.wind === null || x.wind <= 15));
+  if (!ok.length) return null;
+  const n = Math.min(5, ok.length);
+  return mode === 'power' ? { n, pFlat: Math.round(R.medianOf(ok.map((x) => x.pFlat))), pClimb: Math.round(R.medianOf(ok.map((x) => x.pClimb))) }
+    : { n, kmh: Math.round(R.medianOf(ok.map((x) => x.kmh)) * 10) / 10 };
+}
+const calNote = () => {
+  const c = calibrated(S.pace.terrain, S.pace.mode);
+  if (!c) return '';
+  const txt = S.pace.mode === 'power' ? `${c.pFlat} W en llano y ${c.pClimb} W en subidas` : `${nf1.format(c.kmh)} km/h de media`;
+  return `<div class="calnote">✔ <b>Tu ritmo calibrado</b> (mediana de ${c.n} salida${c.n > 1 ? 's' : ''} en ${R.TERRAIN[S.pace.terrain].label.toLowerCase()}): ${txt}. <button class="linkbtn" data-act="cal-use">Usarlo</button></div>`;
+};
+function cmpHtml() {
+  const X = S.cmp;
+  if (!X) return '';
+  const { c, fit, head } = X, pc = c.ratio - 1, sign = (v) => `${v > 0 ? '+' : ''}${nf1.format(v)}`;
+  const p = S.pace, np = fit.pace;
+  const fitTxt = p.mode === 'power' ? `Con lo que has hecho, tus vatios serían <b>${np.pFlat} W en llano y ${np.pClimb} W en subidas</b> (ahora: ${p.pFlat} y ${p.pClimb}).`
+    : `Con lo que has hecho, tu media en llano sería de <b>${nf1.format(np.kmh)} km/h</b> (ahora: ${nf1.format(p.kmh)}).`;
+  const blocked = X.group || (head !== null && head > 15);
+  const stopsNear = [0, 5, 10, 15].reduce((b, v) => (Math.abs(v - c.stopsPH) < Math.abs(b - c.stopsPH) ? v : b), 0);
+  return `<div class="cmp">
+    <p><b>${esc(X.name)}</b> · ${dayShort(c.t0)} · ${km(c.dB - c.dA)} km reconocidos</p>
+    <div class="facts"><div><small>Previsto</small><b>${dur(c.planMoving)}</b></div><div><small>Real</small><b>${dur(c.realMoving)}</b></div><div><small>Diferencia</small><b class="${Math.abs(pc) > 0.08 ? 'bad' : ''}">${sign(pc * 100)} %</b></div></div>
+    <p class="hint">Tiempos en movimiento (sin contar paradas). Parado: <b>${dur(c.stopsMs)}</b> (${nf1.format(c.stopsPH)} min por hora).${c.watts !== null ? ` Potencia media real: <b>${int(c.watts)} W</b>.` : ''}${head !== null ? ` Viento de cara medio previsto ese día: ${int(head)} km/h.` : ''}</p>
+    ${c.warn.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
+    ${c.rows.length ? `<div class="wrap-x"><table class="wx cmptab"><thead><tr><th>Subida</th><th>Prev.</th><th>Real</th><th></th>${c.rows.some((r) => r.watts !== null) ? '<th>W</th>' : ''}</tr></thead><tbody>
+      ${c.rows.map((r) => { const cl = S.climbs[r.i]; return `<tr><td><b>${climbNo(cl)}</b> ${esc(climbName(cl) || `km ${km(cl.start)}`)}</td><td>${dur(r.planMs)}</td><td>${dur(r.realMs)}</td><td class="${Math.abs(r.pct) > 10 ? 'bad' : ''}">${sign(r.pct)} %</td>${c.rows.some((x) => x.watts !== null) ? `<td>${r.watts !== null ? int(r.watts) : ''}</td>` : ''}</tr>`; }).join('')}</tbody></table></div>` : ''}
+    <p>${fitTxt}</p>
+    <label class="check"><input type="checkbox" id="cmpgroup" ${X.group ? 'checked' : ''}> Fue en grupo (ir a rueda cambia mucho el ritmo)</label>
+    ${blocked ? `<p class="hint">${X.group ? 'Al ser en grupo' : 'Con tanto viento de cara'}, esta salida no se guardará en tu historial para calibrar; sí puedes usarla ahora.</p>` : '<p class="hint">Se guardará en tu historial: con 2 o 3 salidas, la app te ofrecerá tu ritmo calibrado.</p>'}
+    <div class="row"><button class="btn primary" data-act="cmp-apply">Usar este ritmo</button>${c.stopsPH >= 3 ? `<button class="btn" data-act="cmp-stops" data-v="${stopsNear}">Poner ${stopsNear} min/h de paradas</button>` : ''}</div>
+    <p class="hint">El viento no entra en el cálculo del tiempo: una salida con mucho viento sale más lenta de lo que eres.</p></div>`;
+}
+async function readRide(file) {
+  try {
+    const isFit = /\.fit$/i.test(file.name);
+    const ride = isFit ? R.parseRideFIT(await file.arrayBuffer()) : R.parseRideGPX(await file.text());
+    if (ride.length < 10) throw new Error(isFit ? 'el archivo no trae puntos con posición y hora' : 'el archivo no trae horas: es una ruta, no una actividad grabada');
+    const tl0 = R.timeline(S.track.points, { ...paceOpts(), stopsPerHour: 0, stopsMin: 0 });
+    const c = R.compareRide(S.track.points, tl0, ride, S.climbs);
+    const sameDay = startOfDay(c.t0) === startOfDay(S.start);
+    const a = (S.along || []).filter((w) => w.wind !== undefined);
+    const head = sameDay && a.length ? a.reduce((x, w) => x + Math.max(0, w.rel.head), 0) / a.length : null;
+    S.cmp = { c, fit: R.fitPace(S.track.points, c.dA, c.dB, c.realMoving, S.pace), head, name: file.name.replace(/\.(fit|gpx)$/i, ''), group: false };
+    S.open.compare = true; update();
+    document.getElementById('cmpres')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (e) { toast(`No se ha podido comparar: ${e.message}`, true); }
+}
+function cmpApply() {
+  const X = S.cmp; if (!X) return;
+  const np = X.fit.pace, save = !X.group && (X.head === null || X.head <= 15);
+  if (save) {
+    const list = calList();
+    list.push({ at: Date.now(), name: X.name, terrain: np.terrain, mode: np.mode, kmh: np.kmh ?? null, pFlat: np.pFlat ?? null, pClimb: np.pClimb ?? null, wind: X.head === null ? null : Math.round(X.head), group: false });
+    store.set(K_CAL, list.slice(-12));
+  }
+  S.pace = { ...S.pace, ...np }; retime(); update();
+  toast(save ? 'Ritmo actualizado y guardado en tu historial' : 'Ritmo actualizado (no se guarda en el historial)');
 }
 
 // ---------- Chuleta (puertos y comida en una imagen estrecha) ----------
@@ -1831,6 +1905,11 @@ document.addEventListener('click', async (e) => {
   else if (act === 'zoom-w') { S.zoomW = +b.dataset.w; saveLast(); renderProfile(); }
   else if (act === 'zoom-pan') { const w = (S.zoomW || 5) * 1000; focusAt(Math.max(0, Math.min(S.track.distance, (S.cursorD ?? 0) + +b.dataset.n * w * 0.8))); }
   else if (act === 'zoom-close') { S.zoomOn = false; saveLast(); renderProfile(); }
+  else if (act === 'ride-pick') document.getElementById('ridefile').click();
+  else if (act === 'cmp-apply') cmpApply();
+  else if (act === 'cmp-stops') { S.pace.stopsPH = +b.dataset.v; retime(); update(); toast(`Paradas: ${b.dataset.v} min por hora`); }
+  else if (act === 'cal-use') { const c = calibrated(S.pace.terrain, S.pace.mode); if (c) { if (S.pace.mode === 'power') { S.pace.pFlat = c.pFlat; S.pace.pClimb = c.pClimb; } else S.pace.kmh = c.kmh; retime(); update(); toast('Ritmo calibrado aplicado'); } }
+  else if (act === 'cal-clear') { if (confirm('¿Borrar las salidas guardadas para calibrar?')) { store.del(K_CAL); update(); } }
   else if (act === 'chuleta') openChuleta();
   else if (act === 'chu-share') shareChuleta();
   else if (act === 'chu-save') { if (CHU.blob) saveBlob(chuName(), CHU.blob); }
@@ -1910,6 +1989,8 @@ document.addEventListener('click', async (e) => {
 document.addEventListener('change', (e) => {
   const t = e.target;
   if (t.id === 'file' && t.files[0]) readFile(t.files[0]);
+  else if (t.id === 'ridefile' && t.files[0]) { readRide(t.files[0]); t.value = ''; }
+  else if (t.id === 'cmpgroup') { if (S.cmp) { S.cmp.group = t.checked; document.getElementById('cmpres').innerHTML = cmpHtml(); } }
   else if (t.id === 'start' && t.value) { S.start = new Date(t.value).getTime(); retime(); update(); fetchWeather(); }
   else if (t.dataset.pace) {
     const v = parseFloat(String(t.value).replace(',', '.'));

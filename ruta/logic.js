@@ -860,3 +860,159 @@ export async function decodePlan(code) {
   for (const [k, v] of Object.entries(head.cnames && typeof head.cnames === 'object' ? head.cnames : {}).slice(0, 12)) if (/^-?\d{1,3}\.\d{1,6},-?\d{1,3}\.\d{1,6}$/.test(k) && typeof v === 'string') cnames[k] = str(v, 40);
   return { name: str(head.name, 60) || 'Ruta compartida', start: num(head.start, 0, 4e12, Date.now() + 86400000), pace, range, wps, cnames, points: pts, km: total / 1000 };
 }
+
+// ---------- Comparar lo previsto con lo real ----------
+/** Actividad grabada en GPX: puntos con hora (y potencia si el archivo la trae). Los que no tienen hora se descartan. */
+export function parseRideGPX(text) {
+  const out = [], re = /<(?:\w+:)?trkpt\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?trkpt>)/g;
+  let m;
+  while ((m = re.exec(text))) {
+    const lat = parseFloat(/\blat\s*=\s*["']([^"']+)/.exec(m[1])?.[1]), lon = parseFloat(/\blon\s*=\s*["']([^"']+)/.exec(m[1])?.[1]);
+    const t = Date.parse(/<(?:\w+:)?time>\s*([^<\s]+)/.exec(m[2] || '')?.[1] ?? '');
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || !Number.isFinite(t)) continue;
+    const w = parseFloat(/<(?:\w+:)?power>\s*([^<\s]+)/i.exec(m[2] || '')?.[1]);
+    out.push({ lat, lon, t, w: Number.isFinite(w) ? w : null });
+  }
+  return out;
+}
+/**
+ * Actividad grabada en FIT: puntos «record» con posición, hora y potencia. Entiende las cabeceras de hora
+ * comprimida (Wahoo y algunos Garmin) reconstruyéndola con la última hora completa. Es aparte de parseFIT,
+ * que es del módulo compartido con Pacing y solo lee el recorrido.
+ */
+export function parseRideFIT(buf) {
+  const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  if (u8.length < 14) throw new Error('Archivo FIT demasiado corto');
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  if (String.fromCharCode(u8[8], u8[9], u8[10], u8[11]) !== '.FIT') throw new Error('No es un archivo FIT');
+  const end = Math.min(u8.length, u8[0] + dv.getUint32(4, true)), defs = {}, out = [], SEMI = 180 / 2 ** 31, EPOCH = 631065600;
+  let p = u8[0], ref = 0;
+  while (p < end) {
+    const h = u8[p++];
+    let local, isDef = false, cts = null;
+    if (h & 0x80) {
+      local = (h >> 5) & 3;
+      const off = h & 0x1f; let ts = (ref & ~0x1f) + off; if (off < (ref & 0x1f)) ts += 32;
+      cts = ts; ref = ts;
+    } else { local = h & 0x0f; isDef = !!(h & 0x40); }
+    if (isDef) {
+      const little = u8[p + 1] === 0, global = dv.getUint16(p + 2, little), n = u8[p + 4];
+      p += 5;
+      const fields = []; for (let i = 0; i < n; i++, p += 3) fields.push({ num: u8[p], size: u8[p + 1] });
+      let dev = 0; if (h & 0x20) { const nd = u8[p++]; for (let i = 0; i < nd; i++, p += 3) dev += u8[p + 1]; }
+      defs[local] = { global, little, fields, dev };
+      continue;
+    }
+    const d = defs[local];
+    if (!d) throw new Error('Archivo FIT dañado');
+    let q = p, lat = null, lon = null, w = null, ts = cts;
+    for (const f of d.fields) {
+      if (f.num === 253 && f.size === 4) { const v = dv.getUint32(q, d.little); if (v !== 0xffffffff) { ts = v; ref = v; } }
+      else if (d.global === 20 && f.num === 0 && f.size === 4) { const v = dv.getInt32(q, d.little); if (v !== 0x7fffffff) lat = v * SEMI; }
+      else if (d.global === 20 && f.num === 1 && f.size === 4) { const v = dv.getInt32(q, d.little); if (v !== 0x7fffffff) lon = v * SEMI; }
+      else if (d.global === 20 && f.num === 7 && f.size === 2) { const v = dv.getUint16(q, d.little); if (v !== 0xffff) w = v; }
+      q += f.size;
+    }
+    if (d.global === 20 && lat !== null && lon !== null && ts !== null) out.push({ lat, lon, t: (ts + EPOCH) * 1000, w });
+    p += d.fields.reduce((a, f) => a + f.size, 0) + d.dev;
+  }
+  return out;
+}
+
+/**
+ * Sitúa cada punto de la actividad sobre el recorrido planificado, SIEMPRE hacia delante: cada punto se busca
+ * solo desde un poco por detrás hasta lo que se puede haber avanzado en ese tiempo (así, en una ida y vuelta por
+ * la misma carretera, la vuelta no salta a la ida). Se descartan los puntos a más de 150 m; tras 8 seguidos
+ * fuera se busca en todo lo que queda por delante (atajos). Devuelve { pts: [{ d, t, w, lat, lon }], off, n }.
+ */
+export function matchRide(points, ride, { maxOff = 150 } = {}) {
+  const kx = 111320 * Math.cos(rad(points[0].lat)), ky = 110540, total = points[points.length - 1].d;
+  const px = points.map((q) => q.lon * kx), py = points.map((q) => q.lat * ky);
+  const pts = []; let lastD = null, lastT = 0, miss = 0, off = 0;
+  const nearest = (x, y, i0, i1) => { let bi = -1, bd = Infinity; for (let i = i0; i <= i1; i++) { const dd = (px[i] - x) ** 2 + (py[i] - y) ** 2; if (dd < bd) { bd = dd; bi = i; } } return [bi, Math.sqrt(bd)]; };
+  for (const r of ride) {
+    const x = r.lon * kx, y = r.lat * ky;
+    let bi, bd;
+    if (lastD === null) {
+      bi = -1; bd = Infinity;
+      for (let i = 0; i < points.length; i++) { const dd = Math.hypot(px[i] - x, py[i] - y); if (dd <= maxOff) { bi = i; bd = dd; break; } } // la primera vez que pasa a menos de 150 m: la salida
+    } else {
+      const dt = Math.max(1, (r.t - lastT) / 1000), a = indexAt(points, Math.max(0, lastD - 100));
+      const wide = miss >= 8;
+      const b = indexAt(points, wide ? total : Math.min(total, lastD + 30 * dt + 300));
+      [bi, bd] = nearest(x, y, a, Math.max(a, b));
+    }
+    if (bi < 0 || bd > maxOff) { off++; miss++; continue; }
+    miss = 0;
+    const d = lastD === null ? points[bi].d : Math.max(lastD, points[bi].d);
+    lastD = d; lastT = r.t;
+    pts.push({ d, t: r.t, w: r.w, lat: r.lat, lon: r.lon });
+  }
+  return { pts, off, n: ride.length };
+}
+const lerpAt = (ds, vs, d) => {
+  let lo = 0, hi = ds.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (ds[m] < d) lo = m + 1; else hi = m; }
+  if (lo === 0) return vs[0];
+  if (lo === ds.length) return vs[ds.length - 1];
+  const f = (d - ds[lo - 1]) / ((ds[lo] - ds[lo - 1]) || 1);
+  return vs[lo - 1] + (vs[lo] - vs[lo - 1]) * f;
+};
+/**
+ * Compara la actividad con lo previsto. `tl0`: línea de tiempos SIN paradas. Tiempo en movimiento = el que se
+ * va a más de 1 m/s (las paradas salen aparte, sea cual sea el intervalo de grabación).
+ */
+export function compareRide(points, tl0, ride, climbs = []) {
+  const m = matchRide(points, ride);
+  if (m.pts.length < 10) throw new Error('no se ha reconocido el recorrido: ¿es la misma ruta?');
+  const ds = m.pts.map((q) => q.d), ts = m.pts.map((q) => q.t), mov = [0];
+  // velocidad en una ventana de ±5 s (el «temblor» de unos metros del GPS a 1 punto por segundo, medido de punto a punto,
+  // haría pasar por parado a quien sube despacio); con huecos largos entre puntos, la del propio hueco
+  const vw = m.pts.map((q, i) => {
+    let a = i, b = i;
+    while (a > 0 && q.t - m.pts[a - 1].t <= 5000) a--;
+    while (b < m.pts.length - 1 && m.pts[b + 1].t - q.t <= 5000) b++;
+    if (a === b) { if (i > 0) a = i - 1; else if (i < m.pts.length - 1) b = i + 1; }
+    const dt = (m.pts[b].t - m.pts[a].t) / 1000;
+    return dt > 0 ? haversine(m.pts[a].lat, m.pts[a].lon, m.pts[b].lat, m.pts[b].lon) / dt : 0;
+  });
+  for (let i = 1; i < m.pts.length; i++) {
+    const dt = (m.pts[i].t - m.pts[i - 1].t) / 1000;
+    mov.push(mov[i - 1] + (dt > 0 && (vw[i] + vw[i - 1]) / 2 >= 1 ? dt * 1000 : 0));
+  }
+  const dA = ds[0], dB = ds[ds.length - 1], total = points[points.length - 1].d;
+  const realElapsed = ts[ts.length - 1] - ts[0], realMoving = mov[mov.length - 1];
+  const planAt = (d) => timeAt(points, tl0.t, d), planMoving = planAt(dB) - planAt(dA);
+  const stopsMs = Math.max(0, realElapsed - realMoving);
+  const watts = (a, b) => { const v = m.pts.filter((q) => q.d >= a && q.d <= b && q.w !== null).map((q) => q.w); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; };
+  const rows = climbs.map((c, i) => ({ i, c })).filter(({ c }) => c.start >= dA - 100 && c.end <= dB + 100).map(({ i, c }) => {
+    const planMs = planAt(c.end) - planAt(c.start), realMs = lerpAt(ds, mov, c.end) - lerpAt(ds, mov, c.start);
+    return { i, planMs, realMs, pct: planMs ? (realMs / planMs - 1) * 100 : 0, watts: watts(c.start, c.end) };
+  });
+  const warn = [];
+  const offFrac = m.off / m.n, coverage = (dB - dA) / total;
+  if (offFrac > 0.3) warn.push('Más de un tercio de la actividad queda lejos del recorrido planificado: puede no ser la misma ruta.');
+  if (coverage < 0.8) warn.push(`Solo se ha reconocido el ${Math.round(coverage * 100)} % del recorrido: la comparación vale para ese tramo.`);
+  return { dA, dB, coverage, offFrac, t0: ts[0], realElapsed, realMoving, planMoving, ratio: planMoving ? realMoving / planMoving : 1, stopsMs,
+    stopsPH: realElapsed ? (stopsMs / 60000) / (realElapsed / 3600000) : 0, watts: watts(dA, dB), rows, warn };
+}
+/**
+ * Ajusta el ritmo para que el tiempo en movimiento previsto entre dA y dB iguale al real. Modo velocidad: la
+ * velocidad media en llano; modo potencia: los dos vatios (llano y subida) con un factor común (no hay una
+ * única solución con los dos, así que se escalan juntos). Devuelve { pace, factor }.
+ */
+export function fitPace(points, dA, dB, targetMs, pace) {
+  const opts = (f) => (pace.mode === 'power'
+    ? { mode: 'power', pFlat: pace.pFlat * f, pClimb: pace.pClimb * f, rider: pace.rider, bike: pace.bike, terrain: pace.terrain, stopsPerHour: 0 }
+    : { mode: 'speed', flatKmh: pace.kmh * f, terrain: pace.terrain, stopsPerHour: 0 });
+  const moving = (f) => { const t = timeline(points, opts(f)).t; return timeAt(points, t, dB) - timeAt(points, t, dA); };
+  let lo = 0.4, hi = 2.5;
+  for (let k = 0; k < 40; k++) { const mid = (lo + hi) / 2; if (moving(mid) > targetMs) lo = mid; else hi = mid; }
+  const f = (lo + hi) / 2, cl = (v, a, b) => Math.max(a, Math.min(b, v)), r1 = (v) => Math.round(v * 10) / 10;
+  return { factor: f, pace: pace.mode === 'power' ? { ...pace, pFlat: Math.round(cl(pace.pFlat * f, 60, 500)), pClimb: Math.round(cl(pace.pClimb * f, 60, 600)) } : { ...pace, kmh: r1(cl(pace.kmh * f, 10, 50)) } };
+}
+/** Mediana de los últimos `n` valores válidos (para no fiarse de una sola salida). */
+export function medianOf(vals, n = 5) {
+  const v = vals.filter(Number.isFinite).slice(-n).sort((a, b) => a - b);
+  return v.length ? (v.length % 2 ? v[v.length >> 1] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2) : null;
+}
