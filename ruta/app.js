@@ -61,10 +61,12 @@ const S = {
   wx: null, wxKey: '', wxErr: '', wxLoading: false,
   view: 'completa', mode: 'viento', arrowsKm: 4, wps: [], addingWp: false,
   feeding: false, gph: 90, every: 30, feedOnMap: true, feedMode: 'smart', custom: null,
+  cnames: {}, // nombres de puertos puestos a mano, por la posición de la cima
   fuel: null, // avituallamiento de la ruta: bidones, rellenos, lo que se lleva y las tomas (null = por defecto)
   exp: { wps: true, climbs: false, tomas: false, times: false, fuentes: true }, cursorD: null,
   charts: ['viento', 'temp', 'lluvia', 'humedad', 'uv'], bgProfile: true, tCursor: null,
-  profAxis: 'km', showFont: true, showKm: false, windAnim: false, open: {}, cb: (() => { try { return localStorage.getItem('ruta-daltonismo') === '1'; } catch { return false; } })(),
+  profAxis: 'km', showFont: true, showKm: false, zoomOn: false, zoomW: 5, zoomLock: null,
+  mapFood: true, mapWps: true, mapClimbs: true, mapArrows: true, windAnim: false, open: {}, cb: (() => { try { return localStorage.getItem('ruta-daltonismo') === '1'; } catch { return false; } })(),
 };
 let meMarker = null;
 let map = null, mapLayer = null, arrowLayer = null, kmLayer = null, cursorMarker = null, fitted = false;
@@ -72,7 +74,7 @@ let map = null, mapLayer = null, arrowLayer = null, kmLayer = null, cursorMarker
 function saveLast() {
   if (!S.id) return;
   store.set(K_LAST, { id: S.id, start: S.start, pace: S.pace, eleSrc: S.eleSrc, stage: S.stage, range: S.range, climbView: S.climbView, profColor: S.profColor, reversed: S.reversed, wps: S.wps,
-    gph: S.gph, every: S.every, feeding: S.feeding, view: S.view, mode: S.mode, charts: S.charts, bgProfile: S.bgProfile, profAxis: S.profAxis, showFont: S.showFont, showKm: S.showKm, windAnim: S.windAnim, open: S.open, feedMode: S.feedMode, fuel: S.fuel });
+    gph: S.gph, every: S.every, feeding: S.feeding, view: S.view, mode: S.mode, charts: S.charts, bgProfile: S.bgProfile, profAxis: S.profAxis, showFont: S.showFont, showKm: S.showKm, feedOnMap: S.feedOnMap, zoomOn: S.zoomOn, zoomW: S.zoomW, mapFood: S.mapFood, mapWps: S.mapWps, mapClimbs: S.mapClimbs, mapArrows: S.mapArrows, windAnim: S.windAnim, open: S.open, feedMode: S.feedMode, fuel: S.fuel, cnames: S.cnames });
 }
 function saveRecent(id, name, pts, dem = null) {
   let list = store.get(K_REC, []).filter((r) => r.id !== id);
@@ -198,7 +200,8 @@ async function overpass(query, timeoutMs = 75000) {
 }
 
 /** Fuentes de agua de OpenStreetMap a menos de 500 m (se guardan por ruta; «Buscar las más recientes» las vuelve a pedir). */
-const K_FONT = 'ruta-fuentes';
+const K_FONT = 'ruta-osm2'; // fuentes y, en la misma consulta, collados, picos y pueblos para nombrar los puertos
+store.del('ruta-fuentes'); // la caché anterior (solo fuentes) ya no se usa
 async function fetchFountains(force = false) {
   if (S.fLoading || !S.full) return;
   const cache = store.get(K_FONT, {});
@@ -207,12 +210,13 @@ async function fetchFountains(force = false) {
   const { json, error } = await overpass(R.fountainsQuery(S.full.points));
   S.fLoading = false;
   if (!json) { S.fErr = `No se han podido buscar las fuentes en OpenStreetMap. ${error}.`; return renderFountains(); }
-  const elements = (json.elements || []).map((e) => ({ type: 'node', id: e.id, lat: e.lat, lon: e.lon, tags: e.tags }));
+  // solo se guarda lo que sirve (agua a ≤ 600 m y nombres a ≤ 1,2 km del track, con las etiquetas justas): así no se llena el móvil
+  const elements = R.trimOsm(json.elements || [], S.full.points);
   S.fountains = { at: Date.now(), elements };
   const all = { ...cache, [S.id]: S.fountains };
   const keys = Object.keys(all);
-  while (keys.length > 15) delete all[keys.shift()];
-  store.set(K_FONT, all);
+  while (keys.length > 10) delete all[keys.shift()];
+  while (keys.length && !store.set(K_FONT, all)) delete all[keys.shift()];
   update();
 }
 /** Firme de la ruta (carretera, pista, sendero) desde OpenStreetMap, por trozos de ~30 km; se guarda por ruta y sentido. */
@@ -259,6 +263,16 @@ const SURF = { carretera: 'Carretera', pista: 'Pista', sendero: 'Sendero', '': '
 const SURF_COL = { std: { carretera: '#4b5563', pista: '#b5651d', sendero: '#2e7d32', '': '#c7cdd3' }, cb: { carretera: '#4b5563', pista: '#e69f00', sendero: '#56b4e9', '': '#c7cdd3' } };
 const surfColor = (c) => (S.cb ? SURF_COL.cb : SURF_COL.std)[c];
 function surfStatus() { const el = document.getElementById('surfstatus'); if (el) el.innerHTML = S.sProg ? `<em>${esc(S.sProg)}</em>` : S.sErr ? `<span class="bad">${esc(S.sErr)}</span> <button class="linkbtn" data-act="surf-reload">Reintentar</button>` : ''; }
+
+/** Nombre de una subida: el tuyo si lo has puesto, si no el de OpenStreetMap (collado, pico o pueblo), o ''. */
+let NAMES = { key: null, list: [] };
+function climbName(c) {
+  const manual = R.manualName(S.cnames, S.track.points, c);
+  if (manual) return manual;
+  if (!S.fountains) return '';
+  if (NAMES.key !== S.climbs || NAMES.at !== S.fountains.at) NAMES = { key: S.climbs, at: S.fountains.at, list: R.climbNames(S.fountains.elements, S.track.points, S.climbs) };
+  return NAMES.list[S.climbs.indexOf(c)]?.name || '';
+}
 
 const fountains = () => (S.fountains ? R.parseFountains({ elements: S.fountains.elements }, S.track.points) : []);
 
@@ -375,9 +389,9 @@ async function readFile(file) {
 function openRoute(name, points, settings = null) {
   const pts = Array.isArray(points[0]) ? points : R.decimate(points, 4000);
   const id = settings?.id || `r${Date.now().toString(36)}`;
-  Object.assign(S, { id, name, raw: pts, dem: settings?.dem || null, eleSrc: 'file', demErr: '', fountains: null, fErr: '', surf: null, sErr: '', sProg: '', reversed: false, range: null, stage: 'setup', wps: [], feeding: false, custom: null, fuel: null, wx: null, wxKey: '', wxErr: '', cursorD: null, tCursor: null });
+  Object.assign(S, { id, name, raw: pts, dem: settings?.dem || null, eleSrc: 'file', demErr: '', fountains: null, fErr: '', surf: null, sErr: '', sProg: '', reversed: false, range: null, stage: 'setup', wps: [], feeding: false, custom: null, fuel: null, cnames: {}, wx: null, wxKey: '', wxErr: '', cursorD: null, tCursor: null });
   if (settings) {
-    for (const k of ['start', 'pace', 'eleSrc', 'stage', 'range', 'climbView', 'profColor', 'reversed', 'wps', 'gph', 'every', 'feeding', 'view', 'mode', 'charts', 'bgProfile', 'profAxis', 'showFont', 'showKm', 'windAnim', 'open', 'feedMode', 'custom', 'fuel']) if (settings[k] !== undefined) S[k] = settings[k];
+    for (const k of ['start', 'pace', 'eleSrc', 'stage', 'range', 'climbView', 'profColor', 'reversed', 'wps', 'gph', 'every', 'feeding', 'view', 'mode', 'charts', 'bgProfile', 'profAxis', 'showFont', 'showKm', 'feedOnMap', 'zoomOn', 'zoomW', 'mapFood', 'mapWps', 'mapClimbs', 'mapArrows', 'windAnim', 'open', 'feedMode', 'custom', 'fuel', 'cnames']) if (settings[k] !== undefined) S[k] = settings[k];
     migrateFuel();
     if (settings.flat && !settings.pace) S.pace = { ...S.pace, kmh: settings.flat }; // ajustes guardados por la versión anterior
     if (S.start < Date.now() - 3600000) { const d = new Date(S.start); const n = new Date(defaultStart()); n.setHours(d.getHours(), d.getMinutes()); S.start = n.getTime(); }
@@ -479,7 +493,8 @@ function renderPlan() {
       <div class="seg mini" id="profcolor"></div></div>
     <p id="pinfo" class="readout">Toca el perfil para ver la hora, el tiempo y el viento en ese punto.</p>
     <div id="profile"></div>
-    <p class="hint">Arrastra los tiradores de los extremos del perfil para planificar solo un tramo.</p>
+    <div id="pzoom"></div>
+    <p class="hint">Toca el perfil para ver ese tramo ampliado. Arrastra los tiradores de los extremos para planificar solo un tramo.</p>
     </div>
     <div id="climbs"></div>
     <details class="more mapopts" ${S.open.mapopts ? 'open' : ''} data-sec="mapopts"><summary>Opciones del mapa</summary>
@@ -572,7 +587,7 @@ function renderSummary() {
       const asc = S.climbs.reduce((a, c) => a + c.gain, 0);
       return `<details class="fact" data-k="puertos"><summary><b>Puertos</b> ${parts.join(', ')}</summary><p>En subidas se acumulan ${int(asc)} m de los ${int(t.gain)} m de desnivel de la ruta. Toca una subida en la lista de abajo para ver su perfil kilómetro a kilómetro.</p></details>`;
     })()}
-    <details class="fact" data-k="subida"><summary><b>Subida más dura</b> ${h ? `${km(h.length)} km al ${pct(h.avg)}` : 'ninguna'}</summary>
+    <details class="fact" data-k="subida"><summary><b>Subida más dura</b> ${h ? `${climbName(h) ? `${esc(climbName(h))}, ` : ''}${km(h.length)} km al ${pct(h.avg)}` : 'ninguna'}</summary>
       <p>${h ? `Empieza en el km ${km(h.start)}, la pasas entre las ${hm(at(h.start))} y las ${hm(at(h.end))}. Sube ${int(h.gain)} m, máx. ${pct(h.max)}.` : 'No hay subidas de 40 m o más al 2,5 % o más, ni puertos largos y tendidos.'}</p></details>`;
 }
 
@@ -588,13 +603,22 @@ function initMap() {
   const Tools = L.Control.extend({ options: { position: 'topleft' }, onAdd() {
     const box = L.DomUtil.create('div', 'leaflet-bar maptools');
     box.innerHTML = `<a href="#" role="button" data-act="map-full" title="Pantalla completa" aria-label="Mapa a pantalla completa">⛶</a>
-      <a href="#" role="button" data-act="map-font" title="Fuentes" aria-label="Mostrar u ocultar las fuentes" class="${S.showFont ? 'on' : ''}">💧</a>
       <a href="#" role="button" data-act="map-me" title="Dónde estoy" aria-label="Dónde estoy">⌖</a>
       <a href="#" role="button" data-act="map-km" title="Kilómetros y sentido" aria-label="Mostrar u ocultar los kilómetros y el sentido de la ruta" class="kmbtn ${S.showKm ? 'on' : ''}">km</a>`;
     L.DomEvent.disableClickPropagation(box);
     return box;
   } });
   new Tools().addTo(map);
+  // «Capas»: quitar o poner lo que se dibuja encima del recorrido
+  const Layers = L.Control.extend({ options: { position: 'topright' }, onAdd() {
+    const box = L.DomUtil.create('div', 'leaflet-bar maplayers');
+    box.innerHTML = `<a href="#" role="button" data-act="layers" title="Capas" aria-label="Qué se ve en el mapa" class="layersbtn">▤<i class="dot" hidden></i></a><div class="layerpanel" id="layerpanel" hidden></div>`;
+    L.DomEvent.disableClickPropagation(box); L.DomEvent.disableScrollPropagation(box);
+    return box;
+  } });
+  new Layers().addTo(map);
+  layersUi();
+  map.on('click', () => { const lp = document.getElementById('layerpanel'); if (lp) lp.hidden = true; });
   map.on('locationfound', (e) => {
     meMarker?.remove();
     meMarker = L.circleMarker(e.latlng, { radius: 8, color: '#fff', weight: 3, fillColor: '#1e88e5', fillOpacity: 1 }).bindTooltip('Estás aquí').addTo(map);
@@ -697,17 +721,17 @@ function drawMap() {
   }
   drawArrows();
   drawKm();
-  shown().forEach((c) => {
+  if (S.mapClimbs) shown().forEach((c) => {
     const p = R.pointAt(P, c.start), k = catOf(c);
     L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', iconSize: [24, 24], html: `<div class="cnum" style="background:${catColor(c)};color:${catInk(c)}">${climbNo(c)}</div>` }) })
-      .bindPopup(`<b>Subida ${climbNo(c)}</b> · ${R.catLabel(k)}<br>km ${km(c.start)} · ${km(c.length)} km al ${pct(c.avg)}<br>${hm(at(c.start))} → ${hm(at(c.end))}`).addTo(mapLayer);
+      .bindPopup(`<b>${climbName(c) ? `${esc(climbName(c))} (${climbNo(c)})` : `Subida ${climbNo(c)}`}</b> · ${R.catLabel(k)}<br>km ${km(c.start)} · ${km(c.length)} km al ${pct(c.avg)}<br>${hm(at(c.start))} → ${hm(at(c.end))}`).addTo(mapLayer);
   });
-  S.wps.forEach((w, i) => {
+  if (S.mapWps || S.addingWp) S.wps.forEach((w, i) => {
     const p = R.pointAt(P, w.d);
     L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', iconSize: [24, 24], html: `<div class="cnum wp">${wpType(w.type)[1]}</div>` }) })
       .bindPopup(`<b>${esc(w.name)}</b><br>km ${km(w.d)} · ${hm(at(w.d))}<br><button class="linkbtn" data-act="del-wp" data-i="${i}">Quitar</button>`).addTo(mapLayer);
   });
-  if (S.feeding && S.feedOnMap) feeding().forEach((f, i) => {
+  if (S.feeding && S.mapFood) feeding().forEach((f, i) => {
     const p = R.pointAt(P, f.d);
     L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', iconSize: [28, 28], html: `<div class="cnum toma">${tomaIcons(f).slice(0, 4)}</div>` }) })
       .bindPopup(`<b>Toma ${i + 1} · ${hm(S.start + f.ms)}</b><br>${f.items.map((it) => `${it.n > 1 ? `${it.n}× ` : ''}${esc(it.food?.name || '?')}`).join(' + ')}<br>km ${km(f.d)} · ${int(f.grams)} g<br><button class="linkbtn" data-act="toma-open" data-i="${i}">Cambiar</button>`).addTo(mapLayer);
@@ -734,78 +758,144 @@ const catInk = (c) => (S.cb ? (['', '4'].includes(catOf(c)) ? '#111' : '#fff') :
 const frac = (d) => (S.profAxis === 'horas' ? R.timeAt(S.track.points, S.tl.t, d) / (S.tl.total || 1) : d / S.track.distance);
 const unfrac = (f) => (S.profAxis === 'horas' ? R.distAtTime(S.track.points, S.tl.t, f * S.tl.total) : f * S.track.distance);
 const px = (d) => PAD.l + frac(d) * (PW - PAD.l - PAD.r);
-function renderProfile() {
-  const t = S.track, P = t.points, total = t.distance;
-  const lo = Math.floor((t.minEle - 20) / 50) * 50, hi = Math.ceil((t.maxEle + 20) / 50) * 50;
-  const x = px;
-  const y = (e) => PAD.t + (1 - (e - lo) / (hi - lo || 1)) * (PH - PAD.t - PAD.b);
-  const base = PH - PAD.b;
-  const step = Math.max(60, total / 360);
-  const area = (d1, d2, fill) => {
-    const pts = [`${x(d1).toFixed(1)},${base}`];
-    for (let d = d1; d < d2; d += step) pts.push(`${x(d).toFixed(1)},${y(R.pointAt(P, d).es).toFixed(1)}`);
-    pts.push(`${x(d2).toFixed(1)},${y(R.pointAt(P, d2).es).toFixed(1)}`, `${x(d2).toFixed(1)},${base}`);
+/**
+ * Dibujo del perfil entre d0 y d1 (todo el track, o el tramo de la lupa). `zoom`: vista ampliada, con su
+ * propia escala de altitud, el % cada 500 m y sin tiradores ni horas arriba.
+ */
+function profileSvg({ d0 = 0, d1 = S.track.distance, zoom = false, W = PW, H = PH } = {}) {
+  const t = S.track, P = t.points, total = t.distance, span = d1 - d0 || 1;
+  let mn = Infinity, mx = -Infinity;
+  for (let d = d0; d <= d1; d += Math.max(20, span / 400)) { const e = R.pointAt(P, d).es; if (e < mn) mn = e; if (e > mx) mx = e; }
+  const unit = zoom ? (mx - mn > 200 ? 50 : 20) : 50;
+  const lo = Math.floor((mn - (zoom ? 10 : 20)) / unit) * unit, hi = Math.ceil((mx + (zoom ? 25 : 20)) / unit) * unit;
+  const L0 = PAD.l, L1 = W - PAD.r;
+  const t0 = R.timeAt(P, S.tl.t, d0), t1 = R.timeAt(P, S.tl.t, d1);
+  const f = (d) => (S.profAxis === 'horas' ? (R.timeAt(P, S.tl.t, d) - t0) / ((t1 - t0) || 1) : (d - d0) / span);
+  const x = (d) => L0 + f(d) * (L1 - L0);
+  const y = (e) => PAD.t + (1 - (e - lo) / (hi - lo || 1)) * (H - PAD.t - PAD.b);
+  const base = H - PAD.b, inR = (d) => d >= d0 - 1 && d <= d1 + 1;
+  const step = Math.max(zoom ? 15 : 60, span / 360);
+  const area = (a, b, fill) => {
+    a = Math.max(a, d0); b = Math.min(b, d1); if (b <= a) return '';
+    const pts = [`${x(a).toFixed(1)},${base}`];
+    for (let d = a; d < b; d += step) pts.push(`${x(d).toFixed(1)},${y(R.pointAt(P, d).es).toFixed(1)}`);
+    pts.push(`${x(b).toFixed(1)},${y(R.pointAt(P, b).es).toFixed(1)}`, `${x(b).toFixed(1)},${base}`);
     return `<polygon points="${pts.join(' ')}" fill="${fill}"/>`;
   };
   let fills = '';
-  if (S.profColor === 'pendiente') {
-    for (let d = 0; d < total; d += step * 2) {
-      const d2 = Math.min(total, d + step * 2), g = (R.pointAt(P, d2).es - R.pointAt(P, d).es) / (d2 - d || 1);
-      fills += area(d, d2, R.gradeColor(g));
+  if (S.profColor === 'pendiente' || zoom) {
+    const seg = zoom ? (span > 6000 ? 250 : 100) : step * 2;
+    for (let d = d0; d < d1; d += seg) {
+      const e2 = Math.min(d1, d + seg), g = (R.pointAt(P, e2).es - R.pointAt(P, d).es) / (e2 - d || 1);
+      fills += area(d, e2, zoom && S.profColor !== 'pendiente' ? (shown().some((c) => d >= c.start && d < c.end) ? R.gradeColor(g) : 'var(--prof-base)') : R.gradeColor(g));
     }
   } else {
-    fills = area(0, total, 'var(--prof-base)') + shown().map((c) => area(c.start, c.end, catColor(c))).join('');
+    fills = area(d0, d1, 'var(--prof-base)') + shown().map((c) => area(c.start, c.end, catColor(c))).join('');
   }
   let outline = '';
-  for (let d = 0; d <= total; d += step) outline += `${x(d).toFixed(1)},${y(R.pointAt(P, d).es).toFixed(1)} `;
-  const yTicks = []; const ys = Math.max(50, Math.ceil((hi - lo) / 4 / 50) * 50);
-  for (let e = lo; e <= hi; e += ys) yTicks.push(`<line x1="${PAD.l}" x2="${PW - PAD.r}" y1="${y(e)}" y2="${y(e)}" stroke="var(--line)"/><text x="${PAD.l - 5}" y="${y(e) + 4}" text-anchor="end">${e}</text>`);
-  const xs = total > 100000 ? 20000 : total > 40000 ? 10000 : 5000;
-  const xTicks = []; for (let d = 0; d <= total; d += xs) xTicks.push(`<text x="${x(d)}" y="${base + 13}" text-anchor="middle">${d / 1000}</text>`);
-  // horas de paso arriba: salida, horas en punto con sitio y llegada
-  const tAt = (ms) => R.distAtTime(P, S.tl.t, ms);
-  const hours = [[0, hm(S.start), 'start']];
-  for (let h = Math.ceil(S.start / 3600000) * 3600000; h < S.start + S.tl.total; h += 3600000) {
-    const xx = x(tAt(h - S.start));
-    if (xx - x(0) > 50 && x(total) - xx > 50) hours.push([tAt(h - S.start), hm(h), 'middle']);
+  for (let d = d0; d <= d1; d += step) outline += `${x(d).toFixed(1)},${y(R.pointAt(P, d).es).toFixed(1)} `;
+  outline += `${x(d1).toFixed(1)},${y(R.pointAt(P, d1).es).toFixed(1)}`;
+  const yTicks = []; const ys = Math.max(unit, Math.ceil((hi - lo) / 4 / unit) * unit);
+  for (let e = lo; e <= hi; e += ys) yTicks.push(`<line x1="${L0}" x2="${L1}" y1="${y(e)}" y2="${y(e)}" stroke="var(--line)"/><text x="${L0 - 5}" y="${y(e) + 4}" text-anchor="end">${e}</text>`);
+  const xs = span > 100000 ? 20000 : span > 40000 ? 10000 : span > 15000 ? 5000 : span > 6000 ? 1000 : 500;
+  const xTicks = []; for (let d = Math.ceil(d0 / xs) * xs; d <= d1; d += xs) xTicks.push(`<text x="${x(d)}" y="${base + 13}" text-anchor="middle">${xs < 1000 ? km(d) : d / 1000}</text>`);
+  let hl = '';
+  if (!zoom) {
+    // horas de paso arriba: salida, horas en punto con sitio y llegada
+    const tAt = (ms) => R.distAtTime(P, S.tl.t, ms);
+    const hours = [[0, hm(S.start), 'start']];
+    for (let h = Math.ceil(S.start / 3600000) * 3600000; h < S.start + S.tl.total; h += 3600000) {
+      const xx = x(tAt(h - S.start));
+      if (xx - x(0) > 50 && x(total) - xx > 50) hours.push([tAt(h - S.start), hm(h), 'middle']);
+    }
+    hours.push([total, hm(S.start + S.tl.total), 'end']);
+    hl = hours.map(([d, l, a]) => `<text x="${x(d)}" y="${PAD.t - 10}" text-anchor="${a}" class="hr">${l}</text>`).join('');
+  } else {
+    hl = `<text x="${L0}" y="${PAD.t - 10}" class="hr">${hm(at(d0))}</text><text x="${L1}" y="${PAD.t - 10}" text-anchor="end" class="hr">${hm(at(d1))}</text>`;
   }
-  hours.push([total, hm(S.start + S.tl.total), 'end']);
-  const hl = hours.map(([d, l, a]) => `<text x="${x(d)}" y="${PAD.t - 10}" text-anchor="${a}" class="hr">${l}</text>`).join('');
-  const nums = shown().map((c) => `<text x="${(x(c.start) + x(c.end)) / 2}" y="${y(c.top) - 6}" text-anchor="middle" style="font-weight:700;fill:var(--text)">${climbNo(c)}</text>`).join('');
+  const nums = shown().filter((c) => c.end > d0 && c.start < d1).map((c) => {
+    const mid = (Math.max(c.start, d0) + Math.min(c.end, d1)) / 2, nm = zoom ? climbName(c) : '';
+    return `<text x="${x(mid)}" y="${y(Math.min(c.top, R.pointAt(P, Math.min(c.end, d1)).es + 30)) - 6}" text-anchor="middle" style="font-weight:700;fill:var(--text)">${climbNo(c)}${nm ? ` · ${esc(nm)}` : ''}</text>`;
+  }).join('');
+  // en la lupa: el % de cada tramo de 500 m (o de 250 m si es muy corta)
+  let pcts = '';
+  if (zoom) {
+    const seg = span > 6000 ? 1000 : span > 2500 ? 500 : 250;
+    for (let d = Math.floor(d0 / seg) * seg; d < d1; d += seg) {
+      const a = Math.max(d, d0), b = Math.min(d + seg, d1);
+      if (b - a < seg * 0.5) continue;
+      const g = (R.pointAt(P, b).es - R.pointAt(P, a).es) / (b - a);
+      pcts += `<text x="${(x(a) + x(b)) / 2}" y="${Math.min(y(R.pointAt(P, a).es), y(R.pointAt(P, b).es)) - 5}" text-anchor="middle" class="pc">${nf1.format(g * 100)}</text>`;
+    }
+  }
   let strip = '';
   if (S.mode === 'superficie') {
-    for (const g of surfSegs()) strip += `<rect x="${x(g.d0)}" y="${base + 20}" width="${x(g.d1) - x(g.d0) + .5}" height="9" fill="${surfColor(g.cls)}"/>`;
-    strip += `<text x="${PAD.l - 5}" y="${base + 28}" text-anchor="end">Firme</text>`;
+    for (const g of surfSegs()) if (g.d1 > d0 && g.d0 < d1) strip += `<rect x="${x(Math.max(g.d0, d0))}" y="${base + 20}" width="${x(Math.min(g.d1, d1)) - x(Math.max(g.d0, d0)) + .5}" height="9" fill="${surfColor(g.cls)}"/>`;
+    strip += `<text x="${L0 - 5}" y="${base + 28}" text-anchor="end">Firme</text>`;
   } else if (S.along) {
     const cuts = S.samples.map((s) => s.d);
-    for (let k = 0; k < cuts.length - 1; k++) strip += `<rect x="${x(cuts[k])}" y="${base + 20}" width="${x(cuts[k + 1]) - x(cuts[k]) + .5}" height="9" fill="${segColor(S.along[k])}"/>`;
-    strip += `<text x="${PAD.l - 5}" y="${base + 28}" text-anchor="end">${S.mode === 'temp' ? 'Temp.' : S.mode === 'rachas' ? 'Rachas' : 'Viento'}</text>`;
+    for (let k = 0; k < cuts.length - 1; k++) if (cuts[k + 1] > d0 && cuts[k] < d1) strip += `<rect x="${x(Math.max(cuts[k], d0))}" y="${base + 20}" width="${x(Math.min(cuts[k + 1], d1)) - x(Math.max(cuts[k], d0)) + .5}" height="9" fill="${segColor(S.along[k])}"/>`;
+    strip += `<text x="${L0 - 5}" y="${base + 28}" text-anchor="end">${S.mode === 'temp' ? 'Temp.' : S.mode === 'rachas' ? 'Rachas' : 'Viento'}</text>`;
   }
-  const feeds = S.feeding && S.feedOnMap ? feeding().map((f, i) => `<g class="ptoma" data-act="toma-open" data-i="${i}"><circle cx="${x(f.d)}" cy="${base - 10}" r="9" fill="#fff4c2" stroke="#e6b300" stroke-width="1.5"/><text x="${x(f.d)}" y="${base - 5.5}" text-anchor="middle" style="font-size:11px">${[...tomaIcons(f)][0]}</text></g>`).join('') : '';
-  const drops = (S.showFont ? fountains() : []).map((f) => `<text x="${x(f.d)}" y="${base - 2}" text-anchor="middle" style="font-size:13px">💧</text>`).join('');
+  const feeds = S.feeding && S.feedOnMap ? feeding().map((fd, i) => (inR(fd.d) ? `<g class="ptoma" data-act="toma-open" data-i="${i}"><circle cx="${x(fd.d)}" cy="${base - 10}" r="9" fill="#fff4c2" stroke="#e6b300" stroke-width="1.5"/><text x="${x(fd.d)}" y="${base - 5.5}" text-anchor="middle" style="font-size:11px">${[...tomaIcons(fd)][0]}</text></g>` : '')).join('') : '';
+  const drops = (S.showFont ? fountains() : []).filter((fo) => inR(fo.d)).map((fo) => `<text x="${x(fo.d)}" y="${base - 2}" text-anchor="middle" style="font-size:13px">💧</text>`).join('');
+  const pins = zoom ? S.wps.filter((w) => inR(w.d)).map((w) => `<text x="${x(w.d)}" y="${PAD.t + 14}" text-anchor="middle" style="font-size:13px">${wpType(w.type)[1]}</text><line x1="${x(w.d)}" x2="${x(w.d)}" y1="${PAD.t + 18}" y2="${base}" stroke="var(--accent)" stroke-dasharray="2 3"/>`).join('') : '';
   let cur = '';
-  if (S.cursorD !== null && S.cursorD <= total) {
+  if (S.cursorD !== null && inR(S.cursorD)) {
     const cy = y(R.pointAt(P, S.cursorD).es);
     cur = `<line x1="${x(S.cursorD)}" x2="${x(S.cursorD)}" y1="${PAD.t}" y2="${base}" stroke="var(--text)" stroke-dasharray="3 3"/><circle cx="${x(S.cursorD)}" cy="${cy}" r="5" fill="var(--accent)" stroke="#fff" stroke-width="2"/>`;
   }
-  // tiradores para planificar solo un tramo
-  const da = DRAG.side === 'a' && DRAG.d !== null ? DRAG.d : 0, db = DRAG.side === 'b' && DRAG.d !== null ? DRAG.d : total;
-  const dim = `${da > 0 ? `<rect x="${PAD.l}" y="${PAD.t}" width="${x(da) - PAD.l}" height="${base - PAD.t}" fill="var(--bg)" opacity=".7"/>` : ''}${db < total ? `<rect x="${x(db)}" y="${PAD.t}" width="${x(total) - x(db)}" height="${base - PAD.t}" fill="var(--bg)" opacity=".7"/>` : ''}`;
-  const handle = (side, d) => `<g data-handle="${side}" class="handle"><rect x="${x(d) - 18}" y="${PAD.t}" width="36" height="${base - PAD.t}" fill="transparent"/>
-    <line x1="${x(d)}" x2="${x(d)}" y1="${PAD.t}" y2="${base}" stroke="var(--text)" stroke-width="2"/><rect x="${x(d) - 7}" y="${(PAD.t + base) / 2 - 22}" width="14" height="44" rx="7" fill="var(--card)" stroke="var(--text)" stroke-width="2"/></g>`;
-  const dragLbl = DRAG.side && DRAG.d !== null ? `<text x="${x(DRAG.d)}" y="${PAD.t + 14}" text-anchor="${DRAG.side === 'a' ? 'start' : 'end'}" class="drag">km ${km(DRAG.d)}</text>` : '';
-  document.getElementById('profile').innerHTML = `<svg class="profile" id="psvg" viewBox="0 0 ${PW} ${PH}" role="img" aria-label="Perfil de elevación">
-    ${yTicks.join('')}${fills}<polyline points="${outline}" fill="none" stroke="var(--prof-line)" stroke-width="1.6"/>${nums}${xTicks.join('')}${hl}<text x="${PW - PAD.r}" y="${base + 13}" text-anchor="end">km</text>${strip}${feeds}${drops}${cur}${dim}${handle('a', da)}${handle('b', db)}${dragLbl}</svg>
+  let extra = '';
+  if (!zoom) {
+    // tiradores para planificar solo un tramo
+    const da = DRAG.side === 'a' && DRAG.d !== null ? DRAG.d : 0, db = DRAG.side === 'b' && DRAG.d !== null ? DRAG.d : total;
+    const dim = `${da > 0 ? `<rect x="${L0}" y="${PAD.t}" width="${x(da) - L0}" height="${base - PAD.t}" fill="var(--bg)" opacity=".7"/>` : ''}${db < total ? `<rect x="${x(db)}" y="${PAD.t}" width="${x(total) - x(db)}" height="${base - PAD.t}" fill="var(--bg)" opacity=".7"/>` : ''}`;
+    const handle = (side, d) => `<g data-handle="${side}" class="handle"><rect x="${x(d) - 18}" y="${PAD.t}" width="36" height="${base - PAD.t}" fill="transparent"/>
+      <line x1="${x(d)}" x2="${x(d)}" y1="${PAD.t}" y2="${base}" stroke="var(--text)" stroke-width="2"/><rect x="${x(d) - 7}" y="${(PAD.t + base) / 2 - 22}" width="14" height="44" rx="7" fill="var(--card)" stroke="var(--text)" stroke-width="2"/></g>`;
+    const dragLbl = DRAG.side && DRAG.d !== null ? `<text x="${x(DRAG.d)}" y="${PAD.t + 14}" text-anchor="${DRAG.side === 'a' ? 'start' : 'end'}" class="drag">km ${km(DRAG.d)}</text>` : '';
+    extra = `${dim}${handle('a', da)}${handle('b', db)}${dragLbl}`;
+  }
+  // un rectángulo de la zona que muestra la lupa, en el perfil completo
+  const zbox = !zoom && S.zoomOn && S.cursorD !== null ? (() => { const [a, b] = zoomRange(); return `<rect x="${x(a)}" y="${PAD.t}" width="${Math.max(2, x(b) - x(a))}" height="${base - PAD.t}" fill="var(--accent)" opacity=".1" stroke="var(--accent)" stroke-opacity=".5"/>`; })() : '';
+  return `<svg class="profile${zoom ? ' zoomsvg' : ''}" id="${zoom ? 'zsvg' : 'psvg'}" data-d0="${d0}" data-d1="${d1}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${zoom ? 'Detalle ampliado del perfil' : 'Perfil de elevación'}">
+    ${yTicks.join('')}${zbox}${fills}<polyline points="${outline}" fill="none" stroke="var(--prof-line)" stroke-width="${zoom ? 2.2 : 1.6}"/>${pcts}${nums}${xTicks.join('')}${hl}<text x="${L1}" y="${base + 13}" text-anchor="end">${zoom ? '' : 'km'}</text>${strip}${pins}${feeds}${drops}${cur}${extra}</svg>`;
+}
+/** Tramo de la lupa: el ancho elegido centrado en el punto marcado, sin salirse del track. */
+function zoomRange() {
+  if (S.zoomLock) return S.zoomLock;
+  const total = S.track.distance, w = Math.min(total, (S.zoomW || 5) * 1000), c = S.cursorD ?? 0;
+  const a = Math.max(0, Math.min(total - w, c - w / 2));
+  return [a, a + w];
+}
+function renderProfile() {
+  document.getElementById('profile').innerHTML = `${profileSvg()}
     ${S.profColor === 'pendiente'
       ? '<div class="legend"><b>Pendiente</b><span><i style="background:var(--g1)"></i>&lt; 3 % y bajadas</span><span><i style="background:var(--g2)"></i>3-6 %</span><span><i style="background:var(--g3)"></i>6-9 %</span><span><i style="background:var(--g4)"></i>9-12 %</span><span><i style="background:var(--g5)"></i>&gt; 12 %</span></div>'
       : catLegend()}
     ${S.mode === 'superficie' ? `<div class="legend"><b>Firme</b>${['carretera', 'pista', 'sendero', ''].map((k) => sw(surfColor(k), SURF[k])).join('')}</div>` : `<div class="legend"><b>Viento</b>${sw(pal().cara, 'De cara')}${sw(pal().lateral, 'Lateral')}${sw(pal().poco, 'Poco viento')}${sw(pal().favor, 'Favorable')}</div>`}`;
   const pc = document.getElementById('profcolor');
   if (pc) pc.innerHTML = [['subidas', 'Subidas'], ['pendiente', 'Pendiente']].map(([k, l]) => `<button data-profcolor="${k}" class="${S.profColor === k ? 'on' : ''}">${l}</button>`).join('');
+  renderZoom();
+}
+/** Lupa: el detalle ampliado de la zona tocada en el perfil. */
+function renderZoom() {
+  const el = document.getElementById('pzoom');
+  if (!el) return;
+  if (!S.zoomOn || S.cursorD === null) { el.innerHTML = ''; return; }
+  const [a, b] = zoomRange();
+  el.innerHTML = `<div class="zoombox">
+    <div class="zhead"><b>Detalle · km ${km(a)} a ${km(b)}</b>
+      <span class="ztools"><button class="btn small" data-act="zoom-pan" data-n="-1" aria-label="Más atrás">‹</button>
+        ${[2, 5, 10].map((w) => `<button class="btn small${(S.zoomW || 5) === w ? ' on' : ''}" data-act="zoom-w" data-w="${w}">${w} km</button>`).join('')}
+        <button class="btn small" data-act="zoom-pan" data-n="1" aria-label="Más adelante">›</button>
+        <button class="btn small" data-act="zoom-close" aria-label="Cerrar la lupa">✕</button></span></div>
+    ${profileSvg({ d0: a, d1: b, zoom: true, H: 300 })}
+    <div class="row"><button class="btn small" data-act="wp-here" data-d="${S.cursorD}">+ Waypoint en el km ${km(S.cursorD)}</button>
+      <span class="hint">Los números son el % de cada tramo. Toca o arrastra para moverte.</span></div></div>`;
 }
 // ---------- Animación del viento (partículas que se mueven con el viento previsto) ----------
 const ANIM = { canvas: null, raf: 0, parts: [], field: [] };
-function windAnimToggle() { if (S.windAnim && S.along && map?._loaded) windAnimStart(); else windAnimStop(); }
+function windAnimToggle() { if (S.windAnim && S.mapArrows && S.along && map?._loaded) windAnimStart(); else windAnimStop(); }
 function windAnimStop() { cancelAnimationFrame(ANIM.raf); ANIM.raf = 0; ANIM.canvas?.remove(); ANIM.canvas = null; ANIM.parts = []; }
 function windCanvasReset() {
   if (!ANIM.canvas || !map?._loaded) return;
@@ -886,8 +976,22 @@ function setRange(r) {
 function profilePick(ev) {
   const svg = document.getElementById('psvg');
   if (!svg) return;
+  if (!S.zoomOn) { S.zoomOn = true; saveLast(); }
   focusAt(dFromEvent(ev));
 }
+/** Tocar o arrastrar en la lupa: mueve el punto dentro de su tramo (agrupando los redibujados en un fotograma). */
+let zoomRaf = 0;
+function zoomPick(ev) {
+  const svg = ev.target.closest('#zsvg'); if (!svg) return;
+  const r = svg.getBoundingClientRect(), d0 = +svg.dataset.d0, d1 = +svg.dataset.d1;
+  const fx = Math.max(0, Math.min(1, (((ev.clientX - r.left) / r.width) * PW - PAD.l) / (PW - PAD.l - PAD.r)));
+  const P = S.track.points;
+  const d = S.profAxis === 'horas' ? R.distAtTime(P, S.tl.t, R.timeAt(P, S.tl.t, d0) + fx * (R.timeAt(P, S.tl.t, d1) - R.timeAt(P, S.tl.t, d0))) : d0 + fx * (d1 - d0);
+  cancelAnimationFrame(zoomRaf);
+  zoomRaf = requestAnimationFrame(() => focusAtKeepZoom(d, d0, d1));
+}
+/** Como focusAt, pero sin mover la ventana de la lupa (para que no «persiga» al dedo). */
+function focusAtKeepZoom(d, d0, d1) { S.zoomLock = [d0, d1]; focusAt(d); S.zoomLock = null; }
 /**
  * Flechas del viento: una cada «Flechas cada» km como mucho, y nunca más juntas que su tamaño en
  * pantalla (al alejar el mapa se omiten; al acercarlo salen más). Tocar una abre su viento y marca
@@ -898,6 +1002,16 @@ function profilePick(ev) {
  * separación se adapta al zoom (1, 2, 5, 10, 20 o 50 km) para que no se pisen. Tocar uno marca ese
  * punto en el perfil y deja añadir un waypoint justo ahí.
  */
+/** Panel de capas del mapa y el punto en el botón cuando hay alguna apagada. */
+const LAYERS = [['mapArrows', 'Flechas de viento'], ['showKm', 'Kilómetros y sentido'], ['showFont', 'Fuentes'], ['mapFood', 'Tomas de comida'], ['mapWps', 'Tus waypoints'], ['mapClimbs', 'Números de las subidas']];
+function layersUi() {
+  const lp = document.getElementById('layerpanel');
+  if (lp) lp.innerHTML = `<b>En el mapa</b>${LAYERS.map(([k, l]) => `<label class="check"><input type="checkbox" data-layer="${k}" ${S[k] ? 'checked' : ''}> ${l}</label>`).join('')}`;
+  const dot = document.querySelector('.layersbtn .dot');
+  if (dot) dot.hidden = LAYERS.every(([k]) => S[k]);
+  document.querySelector('[data-act=map-km]')?.classList.toggle('on', S.showKm);
+}
+
 function drawKm() {
   if (!kmLayer) return;
   kmLayer.clearLayers();
@@ -933,7 +1047,7 @@ function drawKm() {
 function drawArrows() {
   if (!arrowLayer) return;
   arrowLayer.clearLayers();
-  if (!S.along || !S.track || !map?._loaded) return;
+  if (!S.along || !S.track || !map?._loaded || !S.mapArrows) return;
   const P = S.track.points, placed = [];
   for (let d = S.arrowsKm * 500; d < S.track.distance; d += S.arrowsKm * 1000) {
     const p = R.pointAt(P, d), w = wxAt(d);
@@ -1016,7 +1130,7 @@ function renderClimbs() {
       La categoría sale de longitud × pendiente media, como en Strava: 4ª desde 8.000 (p. ej. 2 km al 4 %), 3ª desde 16.000, 2ª desde 32.000, 1ª desde 64.000 y especial desde 80.000.</p></details>
     ${list.length ? `<div class="climbs-row">${list.map((c) => {
       const w = wxAt(c.end), i = S.climbs.indexOf(c);
-      return `<button class="climb${i === S.climbSel ? ' sel' : ''}" data-act="climb-go" data-i="${i}" data-d="${c.start}"><span class="n" style="background:${catColor(c)};color:${catInk(c)}">${climbNo(c)}</span><span><b>km ${km(c.start)}</b>
+      return `<button class="climb${i === S.climbSel ? ' sel' : ''}" data-act="climb-go" data-i="${i}" data-d="${c.start}"><span class="n" style="background:${catColor(c)};color:${catInk(c)}">${climbNo(c)}</span><span>${climbName(c) ? `<b class="cname">${esc(climbName(c))}</b>` : ''}<b>km ${km(c.start)}</b>
         <small>${km(c.length)} km · ${pct(c.avg)} · ${int(c.gain)} m</small><small>${hm(at(c.start))} → ${hm(at(c.end))}${w && w.wind !== undefined ? ` · ${int(w.temp)} °C` : ''}</small></span></button>`;
     }).join('')}</div>${climbCard()}` : '<p class="hint">Ninguna con este filtro.</p>'}`;
 }
@@ -1046,7 +1160,7 @@ function climbCard() {
   let lastX = -99;
   const kms = det.splits.map((s) => { const xx = x(s.d0); if (xx - lastX < 34 || x(c.end) - xx < 40) return ''; lastX = xx; return `<text x="${xx}" y="${H - B + 14}" text-anchor="middle">${km(s.d0)}</text>`; }).join('') + `<text x="${x(c.end)}" y="${H - B + 14}" text-anchor="end">${km(c.end)}</text>`;
   return `<div class="climbcard">
-    <div class="cc-head"><span class="n" style="background:${catColor(c)};color:${catInk(c)}">${climbNo(c)}</span><div><b>${what} ${k ? `de ${R.catLabel(k).toLowerCase()}` : 'sin categoría'}</b>
+    <div class="cc-head"><span class="n" style="background:${catColor(c)};color:${catInk(c)}">${climbNo(c)}</span><div>${climbName(c) ? `<b class="ccname">${esc(climbName(c))}</b>` : ''}<b>${what} ${k ? `de ${R.catLabel(k).toLowerCase()}` : 'sin categoría'}</b> <button class="linkbtn small" data-act="climb-rename" data-i="${S.climbs.indexOf(c)}">${climbName(c) ? 'Cambiar nombre' : 'Ponerle nombre'}</button>
       <small>km ${km(c.start)} → ${km(c.end)} · ${km(c.length)} km al ${pct(c.avg)} · ${int(c.gain)} m · cima a ${int(c.top)} m</small>
       <small>Pasas de ${hm(at(c.start))} a ${hm(at(c.end))} (${dur(at(c.end) - at(c.start))})</small></div></div>
     <p class="cc-hard">${hard.join(' · ')}</p>
@@ -1265,7 +1379,7 @@ function fuelHtml(tomas) {
       ${tot.low.length ? `<p class="warn-inline">Te quedas corto en la hora ${tot.low.map((h) => `${h + 1}ª`).join(', ')} (menos del 80 % de lo previsto).</p>` : ''}
       ${tot.caf > cafMax() ? `<p class="warn-inline">Más de ${int(cafMax())} mg de cafeína: mucho para una sola salida.</p>` : ''}
     </div>
-    <label class="check"><input type="checkbox" id="feedmap" ${S.feedOnMap ? 'checked' : ''}> Ver las tomas en el mapa y en el perfil</label>
+    <label class="check"><input type="checkbox" id="feedmap" ${S.feedOnMap ? 'checked' : ''}> Ver las tomas en el perfil (en el mapa, con el botón de capas)</label>
     <ul class="mini-list tomas">${tomas.map((f, i) => `<li class="tappable"><button class="sv-item tomarow" data-act="toma-open" data-i="${i}">
       <span class="ti">${tomaIcons(f)}</span><span class="tt"><b>${hm(S.start + f.ms)} · km ${km(f.d)}</b><small>${f.items.map((it) => `${it.n > 1 ? `${it.n}× ` : ''}${esc(it.food?.name || '?')}`).join(' + ') || 'Nada'}</small><small class="muted">Aviso: «${esc(tomaLabel(f))}»${f.moved ? ` · movida para no caer en ${f.moved === 'bajada' ? 'la bajada' : 'la rampa'}` : ''}</small></span><b class="tg">${int(f.grams)} g</b></button></li>`).join('')}</ul>
     <button class="btn" data-act="toma-add">+ Añadir una toma</button>
@@ -1354,7 +1468,7 @@ function exportGPX() {
   const P = S.track.points, wps = [];
   const pt = (d) => R.pointAt(P, d);
   if (S.exp.wps) S.wps.forEach((w) => { const p = pt(w.d); wps.push({ lat: p.lat, lon: p.lon, name: w.name, desc: `${wpType(w.type)[2]} · km ${km(w.d)}`, sym: wpType(w.type)[3] }); });
-  if (S.exp.climbs) S.climbs.forEach((c, i) => { const p = pt(c.start); wps.push({ lat: p.lat, lon: p.lon, name: `Subida ${i + 1}`.slice(0, 15), desc: `${km(c.length)} km al ${pct(c.avg)}`, sym: 'Summit' }); });
+  if (S.exp.climbs) S.climbs.forEach((c, i) => { const p = pt(c.start), nm = climbName(c); wps.push({ lat: p.lat, lon: p.lon, name: nm ? R.garminName(nm) : `Subida ${i + 1}`, desc: `${nm ? `${nm} - ` : ''}${km(c.length)} km al ${pct(c.avg)}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, ''), sym: 'Summit' }); });
   if (S.exp.tomas && S.feeding) {
     feeding().forEach((f) => {
       const p = pt(f.d), onlyDrink = f.items.length && f.items.every((it) => it.food?.kind === 'bebida');
@@ -1525,10 +1639,23 @@ document.addEventListener('click', async (e) => {
   else if (act === 'prof-axis') { S.profAxis = S.profAxis === 'km' ? 'horas' : 'km'; b.textContent = S.profAxis === 'km' ? 'Ver por horas' : 'Ver por km'; saveLast(); renderProfile(); }
   else if (act === 'prof-full') toggleProfFull();
   else if (act === 'map-full') { e.preventDefault(); document.getElementById('mapwrap').classList.toggle('full'); document.body.classList.toggle('noscroll'); setTimeout(() => map.invalidateSize(), 50); }
-  else if (act === 'map-km') { e.preventDefault(); S.showKm = !S.showKm; b.classList.toggle('on', S.showKm); saveLast(); drawKm(); if (S.showKm) toast('Toca un kilómetro para verlo en el perfil o poner un waypoint'); }
+  else if (act === 'map-km') { e.preventDefault(); S.showKm = !S.showKm; b.classList.toggle('on', S.showKm); saveLast(); drawKm(); layersUi(); if (S.showKm) toast('Toca un kilómetro para verlo en el perfil o poner un waypoint'); }
   else if (act === 'wp-here') { map?.closePopup(); wpDialog(+b.dataset.d); }
   else if (act === 'map-font') { e.preventDefault(); S.showFont = !S.showFont; b.classList.toggle('on', S.showFont); const c = document.getElementById('showfont'); if (c) c.checked = S.showFont; saveLast(); drawMap(); renderProfile(); }
   else if (act === 'map-me') { e.preventDefault(); map.locate({ enableHighAccuracy: true, timeout: 10000 }); }
+  else if (act === 'layers') { e.preventDefault(); const lp = document.getElementById('layerpanel'); if (lp) { lp.hidden = !lp.hidden; layersUi(); } }
+  else if (act === 'zoom-w') { S.zoomW = +b.dataset.w; saveLast(); renderProfile(); }
+  else if (act === 'zoom-pan') { const w = (S.zoomW || 5) * 1000; focusAt(Math.max(0, Math.min(S.track.distance, (S.cursorD ?? 0) + +b.dataset.n * w * 0.8))); }
+  else if (act === 'zoom-close') { S.zoomOn = false; saveLast(); renderProfile(); }
+  else if (act === 'climb-rename') {
+    const c = S.climbs[+b.dataset.i]; if (!c) return;
+    const v = prompt('Nombre de esta subida (déjalo vacío para usar el de OpenStreetMap)', climbName(c));
+    if (v === null) return;
+    const key = R.summitKey(S.track.points, c);
+    for (const k of Object.keys(S.cnames)) if (R.manualName({ [k]: 1 }, S.track.points, c)) delete S.cnames[k];
+    if (v.trim()) S.cnames[key] = v.trim().slice(0, 40);
+    saveLast(); update();
+  }
   else if (act === 'climb-go') { S.climbSel = +b.dataset.i; renderClimbs(); focusAt(+b.dataset.d); document.querySelector('.climbcard')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
   else if (act === 'shift') { S.start += +b.dataset.min * 60000; retime(); update(); fetchWeather(); }
   else if (act === 'to-pacing') {   // pasa el track (ya limpio, en su sentido y solo el tramo elegido) a Pacing: vatios, tiempo y nutrición
@@ -1617,10 +1744,15 @@ document.addEventListener('change', (e) => {
     savePantry((sv) => { if (id.startsWith('mio-')) { const f = (sv.own || []).find((x) => x.id === id); if (f) f[k] = v; } else { sv.edits = sv.edits || {}; sv.edits[id] = { ...(sv.edits[id] || {}), [k]: v }; } });
     update();
   }
-  else if (t.id === 'feedmap') { S.feedOnMap = t.checked; drawMap(); }
+  else if (t.id === 'feedmap') { S.feedOnMap = t.checked; saveLast(); renderProfile(); }
   else if (t.dataset.exp) S.exp[t.dataset.exp] = t.checked;
-  else if (t.id === 'showfont') { S.showFont = t.checked; document.querySelector('[data-act=map-font]')?.classList.toggle('on', S.showFont); saveLast(); drawMap(); renderProfile(); }
-  else if (t.id === 'windanim') { S.windAnim = t.checked; saveLast(); windAnimToggle(); }
+  else if (t.dataset.layer) {
+    const k = t.dataset.layer; S[k] = t.checked; saveLast(); layersUi();
+    if (k === 'mapArrows' && !t.checked && S.windAnim) { S.windAnim = false; windAnimStop(); const wa = document.getElementById('windanim'); if (wa) wa.checked = false; }
+    drawMap(); if (k === 'showFont') { renderProfile(); const c = document.getElementById('showfont'); if (c) c.checked = S.showFont; }
+  }
+  else if (t.id === 'showfont') { S.showFont = t.checked; layersUi(); document.querySelector('[data-act=map-font]')?.classList.toggle('on', S.showFont); saveLast(); drawMap(); renderProfile(); }
+  else if (t.id === 'windanim') { S.windAnim = t.checked; if (t.checked && !S.mapArrows) { S.mapArrows = true; layersUi(); drawArrows(); } saveLast(); windAnimToggle(); }
   else if (t.id === 'bgprof') { S.bgProfile = t.checked; saveLast(); renderCharts(); }
   else if (t.dataset.chart !== undefined) { S.charts[+t.dataset.chart] = t.value; saveLast(); renderCharts(); }
   else if (t.id === 'chart-add' && t.value) { S.charts.push(t.value); saveLast(); renderCharts(); }
@@ -1631,12 +1763,12 @@ document.addEventListener('input', (e) => {
 document.addEventListener('pointerdown', (e) => {
   const hd = e.target.closest('[data-handle]');
   if (hd) { e.preventDefault(); DRAG.side = hd.dataset.handle; DRAG.d = null; hd.setPointerCapture?.(e.pointerId); return; }
-  if (e.target.closest('#psvg')) profilePick(e); else if (e.target.closest('.wchart')) chartPick(e); else if (e.target.closest('#daychart')) dayPick(e);
+  if (e.target.closest('#zsvg')) zoomPick(e); else if (e.target.closest('#psvg')) profilePick(e); else if (e.target.closest('.wchart')) chartPick(e); else if (e.target.closest('#daychart')) dayPick(e);
 });
 document.addEventListener('pointermove', (e) => {
   if (DRAG.side) { e.preventDefault(); return handleMove(e); }
   if (!e.buttons) return;
-  if (e.target.closest('#psvg')) profilePick(e); else if (e.target.closest('.wchart')) chartPick(e); else if (e.target.closest('#daychart')) dayPick(e);
+  if (e.target.closest('#zsvg')) zoomPick(e); else if (e.target.closest('#psvg')) profilePick(e); else if (e.target.closest('.wchart')) chartPick(e); else if (e.target.closest('#daychart')) dayPick(e);
 });
 document.addEventListener('pointerup', () => { if (DRAG.side) handleUp(); });
 document.addEventListener('pointercancel', () => { DRAG.side = null; renderProfile(); });
