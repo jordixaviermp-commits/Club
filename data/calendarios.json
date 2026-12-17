@@ -1,24 +1,11 @@
 {
- "updated_at": "2026-12-14T06:16:34.540Z",
+ "updated_at": "2026-12-17T11:03:11.011Z",
  "sources": {
   "FCC": "https://www.ciclisme.cat/calendari/tot",
   "FAC": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
  },
  "errors": [],
  "races": [
-  {
-   "source": "FAC",
-   "date": "2026-12-13",
-   "name": "IX CX Utebo",
-   "place": "Utebo",
-   "province": "Zaragoza",
-   "country": "España",
-   "modality": "Ciclocross",
-   "discipline": "CicloCross",
-   "kind": "Competición",
-   "info": "COPA ARAGONESA CX · UTEBO C.C. · Cadete, Cadete fem., Elit...",
-   "url": "https://aragonciclismo.com/index.php/smartweb/inscripciones/prueba/36886-IX-CX-UTEBO"
-  },
   {
    "source": "FAC",
    "date": "2026-12-19",
@@ -81,7 +68,7 @@
    "modality": "Ciclocross",
    "discipline": "Ciclocròs · CX",
    "kind": "Competición",
-   "info": "Copa Catalana Ciclocròs",
+   "info": "Copa Catalana Ciclocròs · Campionat de Catalunya",
    "url": "https://www.ciclisme.cat/cursa/ciclocros/cx-ciutat-de-balaguer-campionat-de-catalunya"
   },
   {
@@ -94,7 +81,7 @@
    "modality": "Ciclocross",
    "discipline": "Ciclocròs · Promoció",
    "kind": "Competición",
-   "info": "Copa Catalana Ciclocròs",
+   "info": "Copa Catalana Ciclocròs · Campionat de Catalunya",
    "url": "https://www.ciclisme.cat/cursa/ciclocros/cx-ciutat-de-balaguer-promocio-campionat-de-catalunya"
   },
   {
