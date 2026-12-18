@@ -6289,9 +6289,9 @@ function viewContracts() {
         if (!m.total) return '';
         return `<section class="card stack"><h2>✍️ Contratos firmados <small class="muted">· ${m.firmados} de ${m.total}</small></h2>
           <p class="hint">Cada corredor cuelga su copia firmada en <b>Contrato › Mi contrato firmado</b> y aparece aquí solo. Los corredores con tipo de contrato asignado cuentan todos, también los de «renovación sin licencia».</p>
-          ${m.firmados ? `<button class="btn primary" data-act="sg-zip">⬇️ Descargar los ${m.firmados} contratos firmados (ZIP)</button>` : ''}
+          ${m.firmados ? `<button class="btn primary" data-act="sg-zip">⬇️ Descargar ${m.firmados === 1 ? 'el contrato firmado' : `los ${m.firmados} contratos firmados`} (ZIP)</button>` : ''}
           <ul class="mini-list">${m.rows.map((x) => `<li><div><b>${esc(x.runner.name)}</b><small class="muted">${x.doc ? `Temporada ${x.doc.year} · subido el ${esc(new Date(x.doc.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }))}` : 'Aún no ha subido el suyo'}</small></div>
-            ${x.doc ? `<button class="btn small" data-act="doc-open" data-id="${x.doc.id}">Ver</button>` : '<em class="cz-st warn">Sin firmar</em>'}</li>`).join('')}</ul></section>`; })()}
+            <span class="med-r">${x.doc ? `<button class="btn small" data-act="doc-open" data-id="${x.doc.id}">Ver</button>` : '<em class="cz-st warn">Sin firmar</em>'}<label class="btn ghost small file" title="Subir el contrato firmado de ${esc(x.runner.name)}">📎 ${x.doc ? 'Sustituir' : 'Subir'}<input type="file" accept="application/pdf,image/*" data-file="adm-up" data-kind="sg" data-runner="${x.runner.id}" hidden></label></span></li>`).join('')}</ul></section>`; })()}
       ${(() => { // contratos antiguos subidos uno a uno a cada corredor (ficha → Subir documentos)
         const old = oldContractDocs(S.docs), rest = (S.docs || []).length - old.length;
         if (!old.length) return '';
@@ -6314,10 +6314,10 @@ function viewMedicals() {
   const pill = { ok: ['ok', 'Al día'], last: ['warn', 'Último año'], expired: ['bad', 'Caducada'], none: ['none', 'Sin fecha'] };
   const row = (x) => { const p = pill[x.status.state];
     return `<li><div><b>${esc(x.runner.name)}</b><small class="muted">${x.status.done ? `Revisión ${x.status.done} · hasta ${x.status.until}` : 'Sin fecha anotada'}</small></div>
-      <span class="med-r"><span class="med-pill ${p[0]}">${p[1]}</span>${x.doc ? `<button class="btn small" data-act="doc-open" data-id="${x.doc.id}">Ver certificado</button>` : '<em class="cz-st warn">Sin certificado</em>'}</span></li>`; };
+      <span class="med-r"><span class="med-pill ${p[0]}">${p[1]}</span>${x.doc ? `<button class="btn small" data-act="doc-open" data-id="${x.doc.id}">Ver certificado</button>` : '<em class="cz-st warn">Sin certificado</em>'}<label class="btn ghost small file" title="Subir el certificado de ${esc(x.runner.name)}">📎 ${x.doc ? 'Sustituir' : 'Subir'}<input type="file" accept="application/pdf,image/*" data-file="adm-up" data-kind="med" data-runner="${x.runner.id}" hidden></label></span></li>`; };
   const body = `<p class="hint">Aquí están juntas las revisiones médicas de quienes necesitan licencia (${m.total}). Cada corredor cuelga su certificado en <b>Contrato › Revisión médica</b> y aparece aquí solo.${m.sinLicencia ? ` Los ${m.sinLicencia} de «renovación sin licencia» no la necesitan y no salen.` : ''}</p>
     <section class="card stack"><h2>${m.conCertificado} de ${m.total} certificados subidos${m.porRenovar ? ` <small class="muted">· ${m.porRenovar} por renovar</small>` : ''}</h2>
-      ${m.conCertificado ? `<button class="btn primary" data-act="med-zip">⬇️ Descargar los ${m.conCertificado} certificados (ZIP)</button><p class="hint">Un archivo por corredor, con su nombre, listo para adjuntar en cada licencia. Son datos de salud: no los reenvíes ni los guardes fuera de donde haga falta.</p>` : '<p class="empty small">Todavía nadie ha colgado su certificado.</p>'}
+      ${m.conCertificado ? `<button class="btn primary" data-act="med-zip">⬇️ Descargar ${m.conCertificado === 1 ? 'el certificado' : `los ${m.conCertificado} certificados`} (ZIP)</button><p class="hint">Un archivo por corredor, con su nombre, listo para adjuntar en cada licencia. Son datos de salud: no los reenvíes ni los guardes fuera de donde haga falta.</p>` : '<p class="empty small">Todavía nadie ha colgado su certificado.</p>'}
       <ul class="mini-list">${m.rows.map(row).join('')}</ul></section>`;
   return frame('Revisiones médicas', body, { back: '#/corredores' });
 }
@@ -7698,6 +7698,22 @@ const forms = {
 };
 
 const fileHandlers = {
+  /** La dirección sube el certificado o el contrato firmado de un corredor (cuando se lo pasa a ella): pregunta el año y hace lo mismo que cuando lo sube él. */
+  async 'adm-up'(file, el) {
+    const r = runnerById(el.dataset.runner), medical = el.dataset.kind === 'med';
+    if (!r) return;
+    if (!/^(application\/pdf|image\/)/.test(file.type)) return toast('Sube un PDF o una foto (JPG, PNG o WEBP).', true);
+    const now = new Date().getFullYear();
+    const years = medical ? [now, now - 1] : (new Date().getMonth() >= 8 ? [now + 1, now] : [now, now + 1]);
+    const year = await choose(medical ? 'Año de la revisión' : 'Temporada del contrato', `${medical ? 'Certificado' : 'Contrato firmado'} de <b>${esc(r.name)}</b>. Si ya tiene uno, se sustituye${medical ? '' : ' el de esa temporada'}.`, years.map((y, i) => ({ label: String(y), value: y, kind: i ? '' : 'primary' })));
+    if (!year) return;
+    const ok = await run(async () => {
+      const { b64, mime } = await fileToB64(file);
+      await (medical ? api.adminUploadMedical : api.adminUploadContract)(r.id, year, file.name, mime, b64);
+      await reload(); return true;
+    }, medical ? 'Certificado guardado' : 'Contrato firmado guardado');
+    if (ok) render();
+  },
   async 'sg-up'(file) {
     if (S.preview) return toast('Vista previa: aquí no se puede cambiar nada.', true);
     if (!/^(application\/pdf|image\/)/.test(file.type)) return toast('Sube un PDF o una foto (JPG, PNG o WEBP).', true);
@@ -7974,7 +7990,7 @@ $app.addEventListener('change', async (ev) => {
     if (p && f) p.textContent = `Elegido: ${f.name} (${fmtSize(f.size)})`;
   } else if (t.dataset.file && t.files?.[0]) {
     const file = t.files[0]; t.value = '';
-    await fileHandlers[t.dataset.file](file);
+    await fileHandlers[t.dataset.file](file, t);
   }
 });
 
