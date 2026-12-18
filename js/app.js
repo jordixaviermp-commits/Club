@@ -2833,7 +2833,7 @@ function adminRegList(card = adminCard) {
     ${past.length ? `<h2 class="section past-head">🏁 Ya disputadas (${past.length})</h2>${past.map(card).join('')}` : ''}`;
 }
 
-// ---------- Carreras de las federaciones (leídas cada semana por GitHub) ----------
+// ---------- Carreras de las federaciones (leídas cada día por GitHub) ----------
 
 const FED_DATA_URLS = [
   // el archivo del repositorio está siempre al día; la copia publicada con la app, de respaldo
