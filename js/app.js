@@ -332,6 +332,7 @@ async function reload() {
   S.data = await api.loadAll();
   try { S.stageAll = S.session?.isAdmin ? await api.adminStageData() : null; } catch { S.stageAll = null; }   // null = falta el SQL de resultados por etapa
   try { S.docs = await api.listDocuments(); } catch { S.docs = null; } // null = falta el SQL de contratos
+  S.docsAt = Date.now();
   try { S.tpls = await api.listContractTemplates(); } catch { S.tpls = null; } // null = falta el SQL de contratos por tipo
 }
 
@@ -5804,6 +5805,7 @@ function myDocsCard() {
 
 /** Ficha del corredor (dirección): todo lo suyo en una pantalla. */
 function viewRunnerCard(id) {
+  refreshDocsSoon();
   const r = runnerById(id);
   if (!r) return frame('Corredor', '<p class="empty">Este corredor no existe.</p>', { back: '#/corredores' });
   const years = availableYears(S.data.races);
@@ -6267,6 +6269,7 @@ function viewSeasonReport() {
 
 /** Contratos por tipo: se sube uno de cada y cada corredor ve el de su tipo (el que se le asignó en su ficha). */
 function viewContracts() {
+  refreshDocsSoon();
   const runners = S.data.runners;
   const body = S.tpls === null
     ? `<p class="card warn">Falta activar los contratos por tipo: ejecuta en Supabase el SQL <code>supabase/cambios/2026-11-13-contratos-tipo.sql</code>.</p>`
@@ -6307,9 +6310,22 @@ function viewContracts() {
   return frame('Contratos', body, { back: '#/corredores' });
 }
 
+/** Los documentos que cuelgan los corredores (certificados, contratos firmados) llegan cuando la dirección ya tiene la app abierta: al entrar en una pantalla que los usa, se vuelven a pedir si han pasado más de 20 s, y se repinta si hay algo nuevo. */
+function refreshDocsSoon() {
+  if (!S.session?.isAdmin || S.docs === null || Date.now() - (S.docsAt || 0) < 20000) return;
+  S.docsAt = Date.now();
+  api.listDocuments().then((docs) => {
+    const sig = (l) => (l || []).map((d) => d.id).join(',');
+    if (sig(docs) === sig(S.docs)) return;
+    S.docs = docs;
+    if (!S.draft && !document.getElementById('dialog')?.open && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || '') && ['medicas', 'contratos', 'corredor', 'corredores'].includes(parseRoute().view)) render();
+  }).catch(() => { /* sin conexión: se queda con lo que había */ });
+}
+
 /** Equipo › Campañas › «Revisiones médicas»: los certificados que han colgado los corredores, todos juntos para tramitar las licencias. */
 function viewMedicals() {
   if (S.docs === null) return frame('Revisiones médicas', `<p class="card warn">Falta activar los documentos: ejecuta en Supabase el SQL <code>supabase/cambios/2026-11-13-contratos-tipo.sql</code>.</p>`, { back: '#/corredores' });
+  refreshDocsSoon();
   const year = new Date().getFullYear(), m = medicalCampaign(S.data.runners, S.docs || [], year);
   const pill = { ok: ['ok', 'Al día'], last: ['warn', 'Último año'], expired: ['bad', 'Caducada'], none: ['none', 'Sin fecha'] };
   const row = (x) => { const p = pill[x.status.state];
@@ -6356,6 +6372,7 @@ function rosterStrip({ r, b, rs, med, sr }, year) {
 
 /** Equipo › «Campañas del año»: lo que se usa una vez al año (contratos y ropa), a un toque pero sin ocupar la Plantilla. */
 function campaignsFold() {
+  refreshDocsSoon();
   const noC = S.data.runners.filter((r) => !CONTRACTS.some((c) => c.id === r.contract)).length, rd = ropaDue();
   const link = (href, icon, title, sub, st) => `<a class="rs-link" href="${href}">${ico(icon)}<span><b>${esc(title)}</b><small>${sub}</small></span>${st}${ico('go')}</a>`;
   const em = (ok, t) => `<em class="cz-st ${ok ? 'ok' : 'warn'}">${esc(t)}</em>`;
