@@ -353,7 +353,7 @@ set role anon;
 -- carrera suspendida: cuenta para el mínimo, no para el bono ni para poner resultado
 reset role;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
-insert into registrations (id, name, date, end_date, suspended) values ('20000000-0000-0000-0000-000000000070', 'Suspendida Test', current_date + 15, current_date + 16, true);
+insert into registrations (id, name, date, end_date, suspended) values ('20000000-0000-0000-0000-000000000070', 'Suspendida Test', make_date(extract(year from current_date)::int, 12, 31), make_date(extract(year from current_date)::int, 12, 31) + 1, true);   -- el último día del año: así cae siempre en el año en curso (con current_date + 15 la prueba fallaba a partir del 17 de diciembre)
 insert into registration_entries (registration_id, runner_id) values ('20000000-0000-0000-0000-000000000070', '10000000-0000-0000-0000-000000000004');
 set role anon;
 select pg_temp.check((runner_view('DDDDDDDDDD')->'bonus'->>'suspended')::int = 2, 'suspendida: sus días se cuentan aparte');
@@ -598,6 +598,33 @@ select pg_temp.expect_fail($q$select runner_upload_contract('ZZZZZZZZZZ', extrac
 select pg_temp.expect_fail($q$select runner_upload_contract('BBBBBBBBBB', extract(year from now())::int + 2, 'c.pdf', 'application/pdf', 'aGk=')$q$, 'año fuera de rango');
 select pg_temp.expect_fail($q$select runner_upload_contract('BBBBBBBBBB', extract(year from now())::int, 'c.exe', 'application/x-msdownload', 'aGk=')$q$, 'solo PDF o imágenes (firmado)');
 reset role;
+-- la dirección sube el certificado y el contrato firmado de un corredor (Carla, que no tenía ninguno)
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select admin_upload_medical('10000000-0000-0000-0000-000000000003', extract(year from now())::int - 1, 'cert-carla.pdf', 'application/pdf', encode('%PDF-1.4 carla medica'::bytea, 'base64')) as cm1 \gset
+select pg_temp.check((select count(*) from runner_documents where runner_id = '10000000-0000-0000-0000-000000000003' and title = 'Revisión médica') = 1, 'la dirección sube el certificado de un corredor');
+select admin_upload_medical('10000000-0000-0000-0000-000000000003', extract(year from now())::int, 'cert-carla2.pdf', 'application/pdf', encode('%PDF-1.4 carla medica 2'::bytea, 'base64'));
+select pg_temp.check((select count(*) from runner_documents where runner_id = '10000000-0000-0000-0000-000000000003' and title = 'Revisión médica') = 1, 'sustituye al anterior: sigue habiendo uno solo');
+select pg_temp.check((select medical_year from runners where code = 'CCCCCCCCCC') = extract(year from now())::int, 'sube el año de la revisión');
+select admin_upload_medical('10000000-0000-0000-0000-000000000003', extract(year from now())::int - 1, 'viejo.pdf', 'application/pdf', 'aGk=');
+select pg_temp.check((select medical_year from runners where code = 'CCCCCCCCCC') = extract(year from now())::int, 'uno más antiguo no baja el año');
+select admin_upload_contract('10000000-0000-0000-0000-000000000003', extract(year from now())::int + 1, 'firmado-carla.pdf', 'application/pdf', encode('%PDF-1.4 carla firmado'::bytea, 'base64'));
+select admin_upload_contract('10000000-0000-0000-0000-000000000003', extract(year from now())::int + 1, 'firmado-carla2.pdf', 'application/pdf', encode('%PDF-1.4 carla firmado 2'::bytea, 'base64'));
+select pg_temp.check((select count(*) from runner_documents where runner_id = '10000000-0000-0000-0000-000000000003' and title = 'Contrato firmado') = 1, 'el firmado de la dirección sustituye al de su temporada');
+select pg_temp.expect_fail($q$select admin_upload_medical('10000000-0000-0000-0000-0000000000ff', extract(year from now())::int, 'x.pdf', 'application/pdf', 'aGk=')$q$, 'corredor que no existe');
+select pg_temp.expect_fail($q$select admin_upload_medical('10000000-0000-0000-0000-000000000003', extract(year from now())::int, 'x.exe', 'application/x-msdownload', 'aGk=')$q$, 'la dirección también: solo PDF o imágenes');
+select pg_temp.expect_fail($q$select upload_medical_internal('10000000-0000-0000-0000-000000000003', extract(year from now())::int, 'x.pdf', 'application/pdf', 'aGk=', 'x')$q$, 'la interna no se llama desde fuera');
+reset role;
+select pg_temp.check((select count(*) from change_log where summary = 'subió el certificado de revisión médica de Carla Test' and actor = 'Dirección') >= 1, 'queda en el historial como dirección');
+set role anon;
+select pg_temp.expect_fail($q$select admin_upload_medical('10000000-0000-0000-0000-000000000003', extract(year from now())::int, 'x.pdf', 'application/pdf', 'aGk=')$q$, 'anon no usa la de la dirección');
+select pg_temp.expect_fail($q$select admin_upload_contract('10000000-0000-0000-0000-000000000003', extract(year from now())::int, 'x.pdf', 'application/pdf', 'aGk=')$q$, 'anon tampoco el firmado');
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000ee', false);
+select pg_temp.expect_fail($q$select admin_upload_medical('10000000-0000-0000-0000-000000000003', extract(year from now())::int, 'x.pdf', 'application/pdf', 'aGk=')$q$, 'un usuario que no es dirección no la usa');
+reset role;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);   -- como estaba: los bloques siguientes cuentan con ella
 -- tiempo de carrera
 reset role;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);

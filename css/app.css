@@ -4277,3 +4277,4 @@ a.rc-pub.l.no.tappable { color: var(--warn, #b45309); border-color: color-mix(in
 /* Mi contrato firmado (corredor): bloque dentro de «Mi contrato y documentos» */
 .sg-doc { border-top: 1px solid var(--line); padding-top: .7rem; margin-top: .8rem; }
 .sg-h { margin: 0; font-size: var(--fs-3); }
+.med-r .btn.file { display: inline-flex; flex-direction: row; align-items: center; gap: .3rem; white-space: nowrap; padding: .3rem .7rem; min-height: 0; }

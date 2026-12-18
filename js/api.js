@@ -315,6 +315,8 @@ export function supabaseApi(url, key) {
     async runnerNews(code) { return ok(await sb.rpc('runner_news', { p_code: code })); },
     async runnerDocuments(code) { return ok(await sb.rpc('runner_documents_list', { p_code: code })); },
     async runnerGetDocument(code, id) { return ok(await sb.rpc('runner_get_document', { p_code: code, p_id: id })); },
+    async adminUploadMedical(runnerId, year, filename, mime, b64) { return ok(await sb.rpc('admin_upload_medical', { p_runner: runnerId, p_year: year, p_filename: filename, p_mime: mime, p_b64: b64 })); },
+    async adminUploadContract(runnerId, year, filename, mime, b64) { return ok(await sb.rpc('admin_upload_contract', { p_runner: runnerId, p_year: year, p_filename: filename, p_mime: mime, p_b64: b64 })); },
     async runnerUploadContract(code, year, filename, mime, b64) { return ok(await sb.rpc('runner_upload_contract', { p_code: code, p_year: year, p_filename: filename, p_mime: mime, p_b64: b64 })); },
     async runnerUploadMedical(code, year, filename, mime, b64) { return ok(await sb.rpc('runner_upload_medical', { p_code: code, p_year: year, p_filename: filename, p_mime: mime, p_b64: b64 })); },
     async runnerReport(code, kind, id, position, category, podiumType, timeSeconds, generalPosition, dnf = false) {
@@ -482,6 +484,14 @@ export function demoApi(storage = globalThis.localStorage) {
   let admin = false;
   try { admin = storage.getItem(DEMO_KEY + '-admin') === '1'; } catch { /* nada */ }
   const requireAdmin = () => { if (!admin) throw new Error('solo_direccion'); };
+  const storeOwnDoc = (me, title, year, filename, mime, b64) => {
+    if (!me) throw new Error('no_existe');
+    const d = load(); const medical = title === 'Revisión médica';
+    d.documents = (d.documents || []).filter((x) => !(x.runner_id === me.id && x.title === title && (medical || x.year === year)));
+    const doc = { id: uuid(), runner_id: me.id, year, title, filename, mime, size: Math.round(b64.length * 0.75), created_at: new Date().toISOString(), b64 };
+    if (medical && !(me.medical_year >= year)) me.medical_year = year;
+    d.documents.push(doc); save(); return doc.id;
+  };
   /** Mi ropa en la demostración: catálogo de partida (el mismo que crea el SQL) y pedidos. */
   const clothing = () => {
     const d = load();
@@ -637,17 +647,11 @@ export function demoApi(storage = globalThis.localStorage) {
       if (!x) throw new Error('no_existe'); return { filename: x.filename, mime: x.mime, b64: x.b64 };
     },
     async runnerDocuments(code) { const me = byCode(code); return clone((load().documents || []).filter((x) => x.runner_id === me.id).map(({ b64, runner_id, ...m }) => m)); },
-    async runnerUploadContract(code, year, filename, mime, b64) {
-      const me = byCode(code); const d = load(); d.documents = (d.documents || []).filter((x) => !(x.runner_id === me.id && x.title === 'Contrato firmado' && x.year === year));
-      const doc = { id: uuid(), runner_id: me.id, year, title: 'Contrato firmado', filename, mime, size: Math.round(b64.length * 0.75), created_at: new Date().toISOString(), b64 };
-      d.documents.push(doc); save(); return doc.id;
-    },
-    async runnerUploadMedical(code, year, filename, mime, b64) {
-      const me = byCode(code); const d = load(); d.documents = (d.documents || []).filter((x) => !(x.runner_id === me.id && x.title === 'Revisión médica'));
-      const doc = { id: uuid(), runner_id: me.id, year, title: 'Revisión médica', filename, mime, size: Math.round(b64.length * 0.75), created_at: new Date().toISOString(), b64 };
-      if (!(me.medical_year >= year)) me.medical_year = year;
-      d.documents.push(doc); save(); return doc.id;
-    },
+    // Subida del corredor o de la dirección: misma lógica que la base (el certificado sustituye al anterior y sube el año; el firmado sustituye al de su temporada).
+    async runnerUploadContract(code, year, filename, mime, b64) { return storeOwnDoc(byCode(code), 'Contrato firmado', year, filename, mime, b64); },
+    async runnerUploadMedical(code, year, filename, mime, b64) { return storeOwnDoc(byCode(code), 'Revisión médica', year, filename, mime, b64); },
+    async adminUploadContract(runnerId, year, filename, mime, b64) { requireAdmin(); return storeOwnDoc(load().runners.find((r) => r.id === runnerId), 'Contrato firmado', year, filename, mime, b64); },
+    async adminUploadMedical(runnerId, year, filename, mime, b64) { requireAdmin(); return storeOwnDoc(load().runners.find((r) => r.id === runnerId), 'Revisión médica', year, filename, mime, b64); },
     async runnerGetDocument(code, id) {
       const me = byCode(code); const x = (load().documents || []).find((y) => y.id === id && y.runner_id === me.id);
       if (!x) throw new Error('no_es_tuya'); return { filename: x.filename, mime: x.mime, b64: x.b64 };
