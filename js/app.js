@@ -582,8 +582,6 @@ const adminScreens = () => [
   ['🕘', 'Historial de cambios', '#/historial', 'historial cambios quien modifico'],
   ['🏁', 'Federaciones y ligas', '#/federaciones', 'federaciones ligas calendario fcc fac catalana aragonesa'],
   ['⚕️', 'En caso de accidente', '#/accidente', 'accidente seguro poliza telefono gerosalud divina rc responsabilidad civil'],
-  ['🗺️', 'Planificar ruta (viento y tiempo)', 'ruta/', 'ruta planificar track gpx fit viento tiempo lluvia subidas avituallamiento garmin salida'],
-  ['⚡', 'Pacing y planificar ruta: viento, tiempo, vatios y nutrición', 'ruta/', 'pacing vatios ftp potencia nutricion hidratos ritmo marcha tramos objetivo estrategia'],
 ];
 const runnerScreens = () => [
   ['🏠', 'Carreras', runnerHref(''), 'carreras proximas apuntarme buscar crear nueva calendario'],
@@ -595,8 +593,6 @@ const runnerScreens = () => [
   ['📊', 'Equipo', runnerHref('equipo'), 'equipo ranking estadistica categorias km tiempo podios'],
   ['📣', 'Noticias del club', runnerHref('noticias'), 'noticias avisos comunicados quedada'],
   ['⚕️', 'En caso de accidente', '#/accidente', 'accidente seguro poliza telefono federacion'],
-  ['🗺️', 'Planificar ruta (viento y tiempo)', 'ruta/', 'ruta planificar track gpx fit viento tiempo lluvia subidas avituallamiento garmin salida'],
-  ['⚡', 'Pacing y planificar ruta: viento, tiempo, vatios y nutrición', 'ruta/', 'pacing vatios ftp potencia nutricion hidratos ritmo marcha tramos objetivo estrategia'],
 ];
 /** Todas las palabras escritas tienen que aparecer (sin importar mayúsculas ni tildes). */
 const gsHit = (q, ...fields) => { const t = normalize(q).split(' ').filter(Boolean); const h = normalize(fields.filter(Boolean).join(' ')); return t.length > 0 && t.every((w) => h.includes(w)); };
@@ -2204,7 +2200,6 @@ function runnerRegCard(g, opts = {}) {
     // orden: valorar, pagar, hotel, coche, editar y al final lo ocasional (web, anular)
     const nir = !!(opts.notes && mine && S.notes && !S.preview && open && !g.suspended), joinedOn = !!(mine && open && !g.suspended);
     const joinedT = joinedOn ? `<button type="button" class="btn joined-btn rc-joined" data-act="r-joined" data-id="${g.id}" aria-label="Estás inscrito${mine.category ? ' en ' + esc(mine.category) : ''}: cambiar categoría o borrarme">${ico('check')}<span>Inscrito</span></button>` : '';
-    const pacingT = joinedOn ? `<a class="rc-tool" href="ruta/?fecha=${esc(g.date)}" aria-label="Pacing y ruta de esta carrera: viento, tiempo, vatios y nutrición" title="Pacing y planificar ruta"><span class="rc-tl">⚡ Pacing</span></a>` : '';
     const icsT = joinedOn ? `<button type="button" class="rc-tool" data-act="r-ics" data-id="${g.id}" aria-label="Añadir al calendario del móvil" title="Añadir al calendario del móvil">${ico('calplus')}</button>` : '';
     const noteT = nir ? `<button type="button" class="rc-tool${noteOf(g) ? ' has-note' : ''}${noteOf(g) && panelOpen(g, 'nota') ? ' on' : ''}" data-act="${noteOf(g) ? 'rc-panel' : 'note-edit'}" data-p="nota" data-id="${g.id}" title="${noteOf(g) ? 'Editar mis notas' : 'Añadir una nota personal'}" aria-label="${noteOf(g) ? 'Editar mis notas' : 'Añadir una nota personal'}">${ico('book')}</button>` : '';
     const starT = open && !mine && !g.suspended && !S.preview ? starBtn(g, 'w-add-reg', ['id', g.id]) : '';
@@ -2217,7 +2212,7 @@ function runnerRegCard(g, opts = {}) {
       ? `<button type="button" class="rc-tool rc-susp" data-act="r-suspend" data-id="${g.id}" data-v="0" aria-label="Se vuelve a celebrar" title="Se vuelve a celebrar">${ico('check')}</button>`
       : `<button type="button" class="rc-tool susp rc-susp" data-act="r-suspend" data-id="${g.id}" data-v="1" aria-label="Anular: marcar como suspendida" title="Anular: marcar como suspendida">${ico('ban')}</button>`) : '';
     // dos grupos: los habituales (valorar, pagar, hotel, coche, editar) y los ocasionales (web, anular, más pequeños); si caben juntos van en una línea y si no el segundo baja entero
-    const g1 = `${starT}${joinedT}${payT}${carTool(g, !!mine)}${hotelT}`, g2 = `${webT}${pacingT}${icsT}${noteT}${suspT}`;
+    const g1 = `${starT}${joinedT}${payT}${carTool(g, !!mine)}${hotelT}`, g2 = `${webT}${icsT}${noteT}${suspT}`;
     // si no estoy inscrito, hay pocos botones (valorar, web, editar, anular): todos en una sola línea y del mismo tamaño
     const tools = !mine ? `<div class="rc-tools"><div class="rc-tg rc-tg1 rc-solo">${starT}${webT}${editT}${suspT}</div></div>`
       : `<div class="rc-tools"><div class="rc-tg rc-tg1">${g1}${editT ? `<span class="rc-edit-end">${editT}</span>` : ''}</div>${g2.trim() ? `<div class="rc-tg rc-tg2">${g2}</div>` : ''}</div>`;
@@ -2326,9 +2321,6 @@ function teamPulse(d, part = 'all') {   // part: 'all' (todo en una tarjeta) · 
   return `<section class="card team-act" id="sec-moves">${top}${last}${restBtn(true)}</section>`;
 }
 
-/** Tarjeta «Planificar ruta» (herramienta ruta/): va en Carreras, justo bajo el buscador. */
-const rutaCard = () => `<a class="card ruta-card" href="ruta/">${ico('route', 'ruta-ic')}<span class="ruta-txt"><b>Planificar ruta <span class="new-tag">NUEVO</span></b><small class="muted">Sube tu track y mira viento, tiempo y subidas</small></span><span class="mrow-go" aria-hidden="true">${ico('go')}</span></a>`;
-
 /** La próxima carrera del equipo, bien resaltada: que se vea la semana en la que compite el club aunque quien mira no participe. Solo salen las carreras donde hay alguien del club apuntado. */
 /** Las próximas carreras de la tarjeta de arriba: todas las que caen en los 7 días siguientes (contando desde hoy, o desde la primera carrera si hasta entonces no hay ninguna), incluidas las que ya han empezado. No se corta por semanas de calendario: una carrera a 3 días sale aunque sea de la semana que viene. */
 function proxWeek(list, today) {
@@ -2398,7 +2390,7 @@ function viewRunnerHome() {
     ${normalize(S.q.runner || '').length >= 2 ? '' : nextRacesBanner(d, regs)}
     <div id="search-results">${runnerSearchResults(S.q.runner)}</div>
     ${body}</div>`,
-  { rtab: '', head: S.preview ? null : `<a class="hdr-pacing" href="ruta/" aria-label="Pacing y planificar ruta: viento, tiempo, vatios y nutrición" title="Pacing y planificar ruta"><i aria-hidden="true">⚡</i>Pacing${ico('go', 'hp-go')}</a>` });
+  { rtab: '' });
 }
 
 const FIELD_LABELS = { province: 'provincia', km: 'distancia', subtype: 'formato', elevation: 'desnivel', price: 'precio' };

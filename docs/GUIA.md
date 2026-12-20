@@ -6,6 +6,8 @@ No hace falta saber programar. Son unos 30 minutos, una sola vez. **Todo es grat
 
 ---
 
+**Desde la versión 453:** Pacing y el planificador de rutas se han retirado por completo de Club. Las menciones a ambas herramientas en el historial de versiones describen funcionalidades antiguas.
+
 ## Paso 1 · Publicar la app (GitHub Pages)
 
 La app son archivos que GitHub sirve gratis como página web. Esos archivos no contienen datos de los corredores.
@@ -635,3 +637,5 @@ Si algún día te paso una versión nueva de este archivo, se repite este mismo 
 - Contrato › Mi contrato y documentos › **Mi contrato firmado**: el corredor cuelga su contrato firmado (PDF o foto) por temporada, lo ve y lo sustituye; la muestra de la dirección sigue ahí. En Equipo › Contratos hay una sección **Contratos firmados** (X de N) con «Ver» y descarga en ZIP, y el enlace de Campañas avisa de cuántos faltan por firmar. Los firmados no entran en «Contratos antiguos» y no se pueden borrar desde ahí.
 - Equipo › Revisiones médicas y Contratos › Contratos firmados: cada fila tiene **Subir / Sustituir** para que la dirección suba, en nombre del corredor, su certificado médico o su contrato firmado cuando se lo pasa a ella (pregunta el año al elegir el archivo). Hace lo mismo que cuando lo sube él: el certificado sustituye al anterior y sube el año de la revisión (nunca lo baja); el firmado sustituye al de su temporada. Queda en el historial como «Dirección».
 - Carreras de las federaciones: el lector de las webs de la Federació Catalana y la Aragonesa pasa a ejecutarse **cada día** (antes lunes y jueves), así las carreras nuevas salen en la app en un día como máximo.
+
+- **v453**: retirada de Pacing y del planificador de rutas, incluidos motores, mapas, estilos y todos sus accesos. El encabezado de Carreras vuelve a mostrar el saludo. La gestión de carreras y desplazamientos del equipo no cambia. No requiere SQL.
