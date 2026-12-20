@@ -822,6 +822,17 @@ select pg_temp.check((select last_seen from runners where code = :'crcode') < no
 -- por valorar: personal de cada corredor, con validación y límite
 select id as wid2 from runners where code = :'crcode2' \gset
 set role anon;
+-- La fecha estimada sigue siendo privada y el circuito se conserva cuando se confirma.
+begin;
+select runner_watch_save(:'crcode', null, jsonb_build_object('name', 'XCO Liga Futura', 'date', (current_date + 95)::text, 'modality', 'BTT',
+  'circuit', 'Copa BTT', 'notes','📅 Fecha por confirmar')) as watch_id \gset
+reset role;
+select pg_temp.check(not exists (select 1 from registrations where name = 'XCO Liga Futura'), 'por valorar: no publicar fechas estimadas');
+set role anon;
+select runner_watch_save(:'crcode', :'watch_id', jsonb_build_object('name','XCO Liga Futura','date',(current_date + 95)::text,'modality','BTT','circuit','Copa BTT'));
+reset role;
+select pg_temp.check(exists (select 1 from registrations where name = 'XCO Liga Futura' and race_type = 'circuito' and circuit = 'Copa BTT'), 'por valorar: conserva el circuito al confirmar la fecha');
+rollback;
 select runner_watch_save(:'crcode', null, jsonb_build_object('name', 'Gran Fondo Monzón', 'date', (current_date + 40)::text, 'modality', 'Carretera', 'url', 'https://ejemplo.org/gf',
   'price', '28.5', 'deadline', (current_date + 20)::text, 'km', '120', 'notes', 'Subida larga')) as wid \gset
 select pg_temp.check((select count(*) from jsonb_array_elements(runner_watch_list(:'crcode')) e where e->>'name' = 'Gran Fondo Monzón' and (e->>'price')::numeric = 28.5) = 1, 'por valorar: se guarda y se lista con sus datos');
@@ -1461,9 +1472,15 @@ set role anon;
 select runner_answer_pair('codigo-valorador-dos-02', :'key', :'v_uno', false);
 select pg_temp.check((select runner_pairs('codigo-valorador-uno-01')->0->>'status' = 'rechazada' and jsonb_array_length(runner_stage_results('codigo-valorador-dos-02')) = 0), 'pareja club: al rechazar no se copia nada y el otro lo ve');
 reset role;
+-- Un móvil antiguo no puede sustituir por otra etapa la que ya tiene un resultado.
+select pg_temp.expect_fail($q$select stages_apply('reg', '30000000-0000-0000-0000-0000000000e5', stages_clean(jsonb_build_array(jsonb_build_object('name', 'B', 'date', (current_date + 1)::text), jsonb_build_object('name', 'A', 'date', (current_date - 1)::text)), current_date - 1, current_date + 2))$q$, 'etapas: se bloquea el reemplazo ambiguo con un resultado existente');
+-- Actualizar una ficha antigua conserva los resultados y asigna los identificadores.
+select stages_apply('reg', id, stages_clean(stage_info, date, end_date)) from registrations where id = '30000000-0000-0000-0000-0000000000e5';
+select stage_info->0->>'sid' as first_sid from registrations where id = '30000000-0000-0000-0000-0000000000e5' \gset
 -- las etapas se guardan siempre por orden de día
-select stages_apply('reg', '30000000-0000-0000-0000-0000000000e5', stages_clean(jsonb_build_array(jsonb_build_object('name', 'B', 'date', (current_date + 1)::text), jsonb_build_object('name', 'A', 'date', (current_date - 1)::text)), current_date - 1, current_date + 2));
+select stages_apply('reg', '30000000-0000-0000-0000-0000000000e5', stages_clean(jsonb_build_array(jsonb_build_object('name', 'B', 'date', (current_date + 1)::text), jsonb_build_object('sid', :'first_sid', 'name', 'A', 'date', (current_date - 1)::text)), current_date - 1, current_date + 2));
 select pg_temp.check((select stage_info->0->>'name' = 'A' and stage_info->1->>'name' = 'B' from registrations where id = '30000000-0000-0000-0000-0000000000e5'), 'etapas: se guardan ordenadas por día');
+select pg_temp.check(exists (select 1 from stage_results where race_key = :'key' and stage = 1 and position = 3), 'etapas: cambiar el nombre con su identificador conserva el resultado');
 -- relevos: el resultado de un miembro del equipo se copia a los demás (sin pisar un resultado distinto ya puesto)
 insert into registrations (id, name, date) values ('ee000000-0000-0000-0000-0000000000b1', 'Carrera Relevos A', current_date - 2), ('ee000000-0000-0000-0000-0000000000b2', 'Carrera Relevos B', current_date - 2);
 insert into registration_entries (registration_id, runner_id, category)
