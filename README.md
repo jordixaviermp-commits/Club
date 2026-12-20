@@ -17,7 +17,6 @@ App web instalable en el móvil para que la dirección del club gestione inscrip
 | `supabase/schema.sql` | Tablas, seguridad (RLS) y funciones. Se puede volver a ejecutar |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Instalación como app y apertura sin conexión |
 | `scripts/calendarios.mjs`, `data/calendarios.json` | Lector de los calendarios de las federaciones catalana y aragonesa y su resultado (lo actualiza `.github/workflows/calendarios.yml`) |
-| `ruta/` | Planificar ruta: sube un .gpx/.fit y mira viento, tiempo, luz y subidas a tu hora de paso, avituallamiento y exportar .gpx con waypoints. Previsión de Open-Meteo (sin clave), mapa de OpenStreetMap con Leaflet. Todo en el navegador; `scripts/ruta-ejemplo.mjs` genera la ruta de ejemplo |
 | `.github/workflows/keepalive.yml` | Consulta dos veces por semana para que Supabase gratuito no se pause |
 | `docs/vigilancia.md` | Vigilancia diaria: una tarea programada de Claude revisa cada mañana crónicas, historias, claves y resultados y avisa al móvil si algo falla |
 

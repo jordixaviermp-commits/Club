@@ -8,7 +8,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 
 css = open(sys.argv[1], encoding='utf-8').read()
 src = ''
-for f in glob.glob(ROOT + '/js/*.js') + glob.glob(ROOT + '/*.html') + [ROOT + '/sw.js'] + glob.glob(ROOT + '/ruta/*') + glob.glob(ROOT + '/pacing/*'):
+for f in glob.glob(ROOT + '/js/*.js') + glob.glob(ROOT + '/*.html') + [ROOT + '/sw.js']:
     if os.path.isfile(f):
         src += open(f, encoding='utf-8', errors='ignore').read() + '\n'
 dyn = set(re.findall(r'([A-Za-z0-9_-]+)\$\{', src)) | set(re.findall(r"['\"]([A-Za-z0-9_-]+)['\"]\s*\+", src)) | set(re.findall(r'\+\s*[\'"]([A-Za-z0-9_-]+)[\'"]', src))
