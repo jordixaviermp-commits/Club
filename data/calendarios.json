@@ -1,24 +1,11 @@
 {
- "updated_at": "2026-12-19T10:12:41.604Z",
+ "updated_at": "2026-12-20T10:16:54.082Z",
  "sources": {
   "FCC": "https://www.ciclisme.cat/calendari/tot",
   "FAC": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
  },
  "errors": [],
  "races": [
-  {
-   "source": "FCC",
-   "date": "2026-12-19",
-   "name": "Lliga Catalana Hivern Pc Baix Ebre Tortosa",
-   "place": "Tortosa",
-   "province": "Tarragona",
-   "country": "España",
-   "modality": "Pista",
-   "discipline": "Pista · Pistard",
-   "kind": "Competición",
-   "info": "LLIGA PISTA 2026 - 2027",
-   "url": "https://www.ciclisme.cat/cursa/pista/lliga-catalana-hivern-pc-baix-ebre-tortosa-0"
-  },
   {
    "source": "FCC",
    "date": "2026-12-20",
