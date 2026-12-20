@@ -4263,3 +4263,28 @@ a.rc-pub.l.no.tappable { color: var(--warn, #b45309); border-color: color-mix(in
 .sg-doc { border-top: 1px solid var(--line); padding-top: .7rem; margin-top: .8rem; }
 .sg-h { margin: 0; font-size: var(--fs-3); }
 .med-r .btn.file { display: inline-flex; flex-direction: row; align-items: center; gap: .3rem; white-space: nowrap; padding: .3rem .7rem; min-height: 0; }
+
+/* Corredor: la acción inmediata y los datos de viaje se leen sin abrir desplegables. */
+.mt2 .nx-hero { margin-bottom: .65rem; }
+.mt2 .nx-chip.race-jump { background: white; color: #154962; font-weight: 700; text-decoration: none; }
+.mt2 .nx-chip.race-jump, .mt2 button.nx-chip.todo { min-height: 44px; }
+.mt2 .runner-next { display: flex; align-items: center; justify-content: space-between; gap: .55rem; width: 100%; padding: .65rem .8rem; margin-bottom: .7rem; border: 0; border-radius: 12px; background: var(--accent-2); color: var(--accent); font: inherit; text-decoration: none; text-align: left; cursor: pointer; }
+.mt2 .runner-next span { min-width: 0; }
+.mt2 .runner-next small { display: block; font-size: var(--fs-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mt2 .runner-next .ico { flex: none; }
+.race-brief { border-top: 3px solid var(--brand-cyan); overflow-wrap: anywhere; }
+.race-brief h2 { font-size: var(--fs-2); color: var(--tag-text); text-transform: uppercase; letter-spacing: .06em; margin: 0 0 .3rem; }
+.race-brief h3 { margin: 0; font-size: var(--fs-6); }
+.race-brief dl { margin: .55rem 0 .75rem; font-size: var(--fs-3); }
+.race-brief dl div { display: grid; grid-template-columns: 5.6rem minmax(0,1fr); gap: .3rem; padding: .45rem 0; }
+.race-brief dl div + div { border-top: 1px solid var(--line); }
+.race-brief dt { display: flex; gap: .35rem; color: var(--muted); }
+.race-brief dt .ico { width: 1.05rem; height: 1.05rem; flex: none; }
+.race-brief dd { margin: 0; font-weight: 600; }
+.race-brief a.btn { width: 100%; min-height: 44px; white-space: normal; }
+.finish-choice { display: flex; flex-wrap: wrap; gap: .45rem; }
+.finish-choice label, .finish-choice button.btn { display: flex; align-items: center; justify-content: center; gap: .35rem; flex: 1 1 auto; font-size: var(--fs-3); cursor: pointer; margin: 0; padding: .5rem; border-radius: var(--r-sm); border: 1px solid var(--line); min-height: 44px; }
+.finish-choice label:has(input:checked) { background: var(--accent-2); color: var(--accent); border-color: var(--accent); }
+.finish-choice input[type=radio] { width: 1rem; height: 1rem; min-height: 0; margin: 0; accent-color: var(--accent); }
+.rc-tg1:not(.rc-solo) { flex-wrap: wrap; }
+.rc-tg1 .btn.joined-btn.rc-joined { min-width: 6rem; white-space: normal; line-height: 1.12; }

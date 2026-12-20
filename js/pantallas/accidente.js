@@ -1,5 +1,6 @@
 // En caso de accidente: qué hacer, a quién llamar y los documentos de cada seguro (federación). Una pantalla = un módulo.
 import { S, esc, runnerHref, download, store, FED_KEY, copyText, render, frame } from '../core.js';
+import { VERSION } from '../version.js';
 import { FEDERACIONES, ORDEN_FEDERACIONES } from '../seguros.js';
 
 // ---------- En caso de accidente ----------
@@ -16,7 +17,9 @@ function accidentDocs(fed) {
   const docs = [...(fed.imagen ? [{ etiqueta: '🖼️ Imagen resumen', href: fed.imagen }] : []), ...(fed.accidente.pdfs || []), ...(fed.rc.pdfs || [])];
   if (!docs.length) return '';
   return `<section class="card sos-card"><h2>📥 Documentos para descargar</h2>
-    <p class="hint">Descárgalos con cobertura y los tendrás en el móvil por si los necesitas sin ella.</p>${pdfLinks(docs)}</section>`;
+    <p class="hint">Puedes guardar una copia en tu móvil.</p>
+    <p class="hint" role="status" data-saved-docs>Comprobando disponibilidad sin conexión…</p>
+    <div data-document-list>${pdfLinks(docs)}</div></section>`;
 }
 
 /** Imagen resumen de la federación elegida (se genera con scripts/imagenes-seguros.mjs). */
@@ -57,8 +60,24 @@ function accidentRc(rc) {
   </section>`;
 }
 
+// Leer la caché de esta versión sin crearla (su existencia indica una actualización).
+export async function checkSavedDocuments(root) {
+  const status = root.querySelector('[data-saved-docs]');
+  if (!status) return;
+  const links = [...root.querySelectorAll('[data-document-list] a[download]')];
+  try {
+    const found = await Promise.all(links.map((link) => caches.match(link.href, { cacheName: 'monzon-' + VERSION })));
+    const n = found.filter(Boolean).length;
+    status.textContent = n === links.length ? 'Todos los documentos están disponibles sin conexión en la app.'
+      : `${n} de ${links.length} disponibles sin conexión. Descarga los que falten con cobertura.`;
+    links.forEach((link, i) => { if (!found[i]) link.append(' · Necesita conexión'); });
+  } catch {
+    status.textContent = 'Para usarlos sin conexión, descárgalos antes de salir.';
+  }
+}
+
 export function viewAccident() {
-  const back = S.session?.isAdmin ? '#/inscripciones' : runnerHref('mi');
+  const back = S.session?.isAdmin ? '#/inscripciones' : S.code ? runnerHref('mi') : '#/';
   const fed = FEDERACIONES[S.fedSeguro];
   const chips = `<p class="hint sos-pick">Mi licencia es de la federación:</p>
     <div class="modbar fedbar" role="group" aria-label="Federación de tu licencia">${ORDEN_FEDERACIONES.map((id) =>

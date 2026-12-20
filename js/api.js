@@ -1,12 +1,12 @@
 // Acceso a datos. Dos versiones con la misma interfaz:
 //  - Supabase (real), cuando config.js tiene URL y clave.
 //  - Demostración, guardada solo en este navegador, para probar la app sin montar nada.
-import { streakCount, newCode, todayISO, pastLimit, numDays, yearOf, SUBTYPES, parseKm, normalize, parseElev, parsePrice, cleanStages, stageTotals } from './logic.js';
+import { hasResult, hasReport, circuitKey, uniqueCircuits, postKeyOf, watchTbc, streakCount, newCode, todayISO, pastLimit, numDays, yearOf, SUBTYPES, parseKm, normalize, parseElev, parsePrice, cleanStages, stageTotals } from './logic.js';
 
 /** Demo: «corrige» una crónica ordenando espacios y poniendo mayúscula y punto (la corrección real la hace Claude desde la base de datos). */
 const demoPolish = (t) => { const x = String(t).trim().replace(/\s+/g, ' '); return x.charAt(0).toUpperCase() + x.slice(1) + (/[.!?]$/.test(x) ? '' : '.'); };
 const TABLES = ['runners', 'registrations', 'registration_entries', 'races', 'results', 'settings', 'circuit_podiums', 'announcements', 'announcement_replies', 'correction_requests', 'social_posts', 'chronicles', 'media_mentions'];
-const OPTIONAL = new Set(['settings', 'circuit_podiums', 'announcements', 'announcement_replies', 'correction_requests', 'social_posts', 'chronicles', 'media_mentions']); // tablas que pueden faltar si aún no se ha ejecutado su SQL
+const OPTIONAL = new Set(['circuit_podiums', 'announcements', 'announcement_replies', 'correction_requests', 'social_posts', 'chronicles', 'media_mentions']); // tablas que pueden faltar si aún no se ha ejecutado su SQL
 
 /** Mensajes de error comprensibles. */
 export function friendlyError(e) {
@@ -29,8 +29,13 @@ export function friendlyError(e) {
   if (/otros_apuntados/.test(msg)) return 'No puedes borrarla: hay más compañeros apuntados. Pídeselo a la dirección del club.';
   if (/plus_confirmado/.test(msg)) return 'La dirección ya ha confirmado este plus, así que no se puede retirar. Si hay un error, díselo a la dirección.';
   if (/PGRST202|Could not find/i.test(msg) && /runner_(update|delete)_race/.test(msg)) return 'Para editar carreras ya pasadas a resultados falta activarlo en la base de datos. Avisa a la dirección.';
+  if (/vuelta_en_curso/.test(msg)) return 'La vuelta sigue en curso. Anota el resultado de la etapa y guarda la general el último día.';
+  if (/etapas_con_resultados/.test(msg)) return 'Hay resultados guardados en esas etapas. Conserva cada etapa con resultados y vuelve a intentarlo.';
   if (/etapa_futura/.test(msg)) return 'Esa etapa todavía no se ha corrido.';
   if (/no_es_tuya/.test(msg)) return 'Solo puedes borrar las carreras que has añadido tú.';
+  if (/conflicto_reserva/.test(msg)) return 'Ya hay un plan de alojamiento para la nueva fecha. Revisa las dos reservas antes de modificar la carrera.';
+  if (/circuito_repetido/.test(msg)) return 'Ya hay un podio de esa liga para este corredor y temporada. Revisa la solicitud o la clasificación guardada.';
+  if (/vuelta_en_curso/.test(msg)) return 'Espera al último día de la vuelta para pasarla a resultados.';
   if (/ya_existe/.test(msg)) return 'Ya existe: otra carrera con ese nombre ese día, un circuito ya comunicado o una petición tuya pendiente.';
   if (/sin_cambios/.test(msg)) return 'Eso es lo mismo que ya pusiste: cambia el puesto, la categoría o el tipo de podio.';
   if (/nombre_no_valido/.test(msg)) return 'Pon un nombre de carrera de al menos 3 letras.';
@@ -57,6 +62,10 @@ export function friendlyError(e) {
   if (/km_no_validos|runner_watch_km_check/.test(msg)) return 'La distancia tiene que estar entre 0 y 1000 km.';
   if (/demasiadas_guardadas/.test(msg)) return 'Ya tienes 60 carreras guardadas. Descarta alguna para poder guardar más.';
   if (/no_encontrada/.test(msg)) return 'Esa carrera guardada ya no existe.';
+  if (/catalogo_modificado/.test(msg)) return 'Han cambiado las condiciones del pedido. Revisa la campaña, las tallas y el precio antes de confirmar de nuevo.';
+  if (/cierre_modificado/.test(msg)) return 'El cierre ha cambiado en otra sesión. Actualiza antes de continuar.';
+  if (/cierre_incompleto/.test(msg)) return 'No se han leído todos los datos. El cierre no se ha guardado. Vuelve a intentarlo con conexión.';
+  if (/PGRST202|Could not find/i.test(msg) && /admin_save_closing/.test(msg)) return 'Falta actualizar la base de datos para guardar el cierre.';
   if (/pedido_cerrado/.test(msg)) return 'El pedido de ropa ya está cerrado. Si necesitas algo, díselo a la dirección del club.';
   if (/pedido_pagado/.test(msg)) return 'Tu pedido ya está pagado, así que no se puede cambiar. Si necesitas algo, díselo a la dirección.';
   if (/incluidas_de_mas/.test(msg)) return 'Has pedido más prendas incluidas de las que te tocan por contrato. Pide el resto como extra.';
@@ -77,9 +86,69 @@ export function friendlyError(e) {
 /** Web de una carrera lista para guardar: añade https:// si falta; null si está vacía; '!' si no es una dirección válida. */
 export const cleanWeb = (u) => { let t = String(u ?? '').trim(); if (!t) return null; if (!/^https?:\/\//i.test(t)) t = 'https://' + t; return /^https?:\/\/[^\s]+\.[^\s]+$/i.test(t) && t.length <= 500 ? t : '!'; };
 const normName = (s) => normalize(String(s || '')).replace(/[^a-z0-9]/g, '');
-/** (demo) Pone las etapas en una carrera o inscripción y recalcula los totales, igual que la base de datos. */
-function applyStages(t, stages, isRace = false) {
+// Misma preferencia que runner_view y runner_team: los puestos manuales de
+// Dirección prevalecen; si faltan, se usan los declarados etapa a etapa.
+export function mergeStageResults(races, rows = []) {
+  const byKey = new Map();
+  for (const x of rows) {
+    const k = (x.race_key || x.key) + '|' + x.runner_id;
+    if (!byKey.has(k)) byKey.set(k, new Map());
+    byKey.get(k).set(x.stage, x);
+  }
+  for (const race of races) {
+    if (!race.stage_info?.length) continue;
+    const k = postKeyOf(race);
+    if (!race.stages?.length) race.stages = race.stage_info.map((x) => x.name);
+    for (const res of race.results || []) {
+      const byStage = byKey.get(k + '|' + res.runner_id);
+      if (!byStage) continue;
+      const series = (field) => race.stage_info.map((_, i) => byStage.get(i + 1)?.[field] ?? null);
+      res.stage_positions ??= series('position');
+      res.stage_times = series('time_seconds');
+      res.stage_general = series('general_position');
+    }
+  }
+  return races;
+}
+
+// En la demo se mantienen las mismas referencias que en follow_stage_results.
+// Una edición ambigua se cancela antes de tocar los datos guardados.
+function moveStages(d, t, changes) {
+  if (!t.date) return;
+  const before = postKeyOf(t), after = postKeyOf({ ...t, ...changes });
+  const rows = (d.stage_results || []).filter((x) => x.key === before);
+  if (before !== after && (d.stage_results || []).some((x) => x.key === after)) throw new Error('etapas_con_resultados');
+  if (Object.hasOwn(changes, 'stage_info') && t.stage_info?.length) {
+    const next = changes.stage_info || [], used = new Set(), mapping = new Map();
+    const results = d.results.filter((x) => x.race_id === t.id && x.stage_positions);
+    t.stage_info.forEach((prev, i) => {
+      if (!rows.some((x) => x.stage === i + 1) && !results.some((x) => x.stage_positions[i] != null)) return;
+      let matches = prev.sid ? next.filter((x) => x.sid === prev.sid) : [];
+      if (!matches.length) matches = next.filter((x) => x.name === prev.name && x.date === prev.date);
+      if (matches.length !== 1 || used.has(matches[0]) || matches[0].date > todayISO()) throw new Error('etapas_con_resultados');
+      used.add(matches[0]); mapping.set(i + 1, next.indexOf(matches[0]) + 1);
+    });
+    if (rows.some((x) => !mapping.has(x.stage))) throw new Error('etapas_con_resultados');
+    for (const row of rows) row.stage = mapping.get(row.stage);
+    for (const res of results) {
+      const dest = next.map(() => null);
+      for (const [from, to] of mapping) dest[to - 1] = res.stage_positions[from - 1] ?? null;
+      res.stage_positions = dest;
+    }
+  }
+  for (const row of rows) row.key = after;
+}
+
+function demoStagePositions(d, race, runner) {
+  if (!race.stage_info?.length) return null;
+  const rows = (d.stage_results || []).filter((x) => x.runner_id === runner && x.key === postKeyOf(race));
+  return rows.length ? race.stage_info.map((_, i) => rows.find((x) => x.stage === i + 1)?.position ?? null) : null;
+}
+
+function applyStages(d, t, stages, isRace = false) {
   const clean = cleanStages(stages, t.date, t.end_date), tot = stageTotals(clean);
+  for (const x of clean || []) x.sid ??= uuid();
+  moveStages(d, t, { stage_info: clean });
   t.stage_info = clean;
   if (clean) { if (tot.km) t.km = tot.km; if (tot.elevation) t.elevation = tot.elevation; if (isRace) t.stages = clean.map((x) => x.name); }
 }
@@ -125,7 +194,7 @@ export function supabaseApi(url, key) {
     }
   };
   const rawAll = async () => Object.fromEntries(await Promise.all(TABLES.map(async (t) => {
-    try { return [t, await all(t)]; } catch (e) { if (OPTIONAL.has(t)) return [t, t === 'settings' ? [] : null]; throw e; } // antes de actualizar el SQL
+    try { return [t, await all(t)]; } catch (e) { if (OPTIONAL.has(t)) return [t, null]; throw e; } // antes de actualizar el SQL
   })));
 
   return {
@@ -151,6 +220,9 @@ export function supabaseApi(url, key) {
     async saveMediaPhoto(id, data) { if (data) { ok(await sb.from('media_photos').upsert({ mention_id: id, data })); ok(await sb.from('media_mentions').update({ has_photo: true }).eq('id', id)); } else { ok(await sb.from('media_photos').delete().eq('mention_id', id)); ok(await sb.from('media_mentions').update({ has_photo: false }).eq('id', id)); } },
     async getMediaPhoto(id) { const r = await sb.from('media_photos').select('data').eq('mention_id', id).maybeSingle(); return r.error ? null : r.data?.data || null; },
     async listMediaPhotos(ids) { if (!ids.length) return {}; const r = await sb.from('media_photos').select('mention_id,data').in('mention_id', ids); return r.error ? {} : Object.fromEntries((r.data || []).map((x) => [x.mention_id, x.data])); },
+    async saveClosing(year, entries, expected) {
+      ok(await sb.rpc('admin_save_closing', { p_year: year, p_entries: entries, p_expected: expected }));
+    },
     async saveSetting(key, value) { ok(await sb.from('settings').upsert({ key, value })); },
     async listDocuments() {
       return ok(await sb.from('runner_documents').select('id,runner_id,year,title,filename,mime,size,created_at').order('year', { ascending: false }));
@@ -176,7 +248,7 @@ export function supabaseApi(url, key) {
       const id = ok(await sb.rpc('save_registration', { p_reg: reg, p_entries: entries }));
       await sb.from('registrations').update(typeFields(reg)).eq('id', id);
       await sb.from('registrations').update(detailFields(reg)).eq('id', id); // se ignora si aún falta su SQL
-      await sb.from('registrations').update({ suspended: !!reg.suspended }).eq('id', id); // se ignora si aún falta su SQL
+      if (reg.suspended !== undefined) ok(await sb.from('registrations').update({ suspended: !!reg.suspended }).eq('id', id));
       if (reg.elevation !== undefined || reg.price !== undefined) await sb.from('registrations').update({ elevation: parseElev(reg.elevation), price: parsePrice(reg.price) }).eq('id', id); // se ignora si aún falta su SQL
       if (reg.url !== undefined) await sb.from('registrations').update({ url: cleanWeb(reg.url) === '!' ? null : cleanWeb(reg.url) }).eq('id', id); // la web (si falta su SQL, se ignora)
       return id;
@@ -188,8 +260,8 @@ export function supabaseApi(url, key) {
       const pod = position && position <= 3 ? (podiumType || 'suelta') : null, gen = position ? (generalPosition || null) : null;
       // el puesto general solo se envía si la dirección lo ha cambiado (undefined = no tocarlo): así sigue funcionando antes de activar el cambio en la base
       const touchGen = generalPosition !== undefined || !position;
-      if (kind === 'reg') ok(await sb.from('registration_entries').update({ self_position: position || null, self_podium_type: pod, self_time_seconds: position ? (timeSeconds || null) : null, self_reported_at: position ? new Date().toISOString() : null, ...(touchGen ? { self_general_position: gen } : {}) }).eq('registration_id', id).eq('runner_id', runnerId));
-      else ok(await sb.from('results').update({ position: position || null, podium_type: pod || 'suelta', time_seconds: position ? (timeSeconds || null) : null, ...(touchGen ? { general_position: gen } : {}) }).eq('race_id', id).eq('runner_id', runnerId));
+      if (kind === 'reg') ok(await sb.from('registration_entries').update({ self_position: position || null, self_dnf: false, self_podium_type: pod, self_time_seconds: position ? (timeSeconds || null) : null, self_reported_at: position ? new Date().toISOString() : null, ...(touchGen ? { self_general_position: gen } : {}) }).eq('registration_id', id).eq('runner_id', runnerId));
+      else ok(await sb.from('results').update({ position: position || null, dnf: false, podium_type: pod || 'suelta', time_seconds: position ? (timeSeconds || null) : null, ...(touchGen ? { general_position: gen } : {}) }).eq('race_id', id).eq('runner_id', runnerId));
     },
 
     async saveRace(race, results) {
@@ -266,7 +338,10 @@ export function supabaseApi(url, key) {
     async runnerMyKit(code) { try { return ok(await sb.rpc('runner_my_kit', { p_code: code })) || null; } catch { return null; } },
     // Mi ropa (pedidos de ropa de club y de equipo). null = falta el SQL «mi-ropa»
     async runnerClothing(code) { try { return ok(await sb.rpc('runner_clothing', { p_code: code })); } catch (e) { if (/enlace_no_valido/.test(String(e?.message))) throw e; return null; } },
-    async runnerClothingSave(code, line, lines, note) { ok(await sb.rpc('runner_clothing_save', { p_code: code, p_line: line, p_lines: lines, p_note: note || null })); },
+    async runnerClothingSave(code, line, lines, note, quote) {
+      if (!quote) throw new Error('catalogo_modificado');
+      ok(await sb.rpc('runner_clothing_save', { p_code: code, p_line: line, p_lines: { ...quote, lines }, p_note: note || null }));
+    },
     async adminClothing() {
       try {
         const [lines, items, orders, orderLines] = await Promise.all(['clothing_lines', 'clothing_items', 'clothing_orders', 'clothing_order_lines'].map((t) => all(t)));
@@ -332,7 +407,6 @@ export function supabaseApi(url, key) {
     async runnerUpdate(code, id, reg) { ok(await sb.rpc('runner_update_registration', { p_code: code, p_id: id, p_reg: reg })); },
     async runnerDelete(code, id) { ok(await sb.rpc('runner_delete_registration', { p_code: code, p_id: id })); },
     /** Cualquier corredor marca (o reabre) una carrera como suspendida por la organización. */
-    async runnerSetSuspended(code, id, suspended) { ok(await sb.rpc('runner_set_suspended', { p_code: code, p_id: id, p_suspended: !!suspended })); },
     async runnerUpdateRace(code, id, race) { ok(await sb.rpc('runner_update_race', { p_code: code, p_id: id, p_race: race })); },
     async runnerDeleteRace(code, id) { ok(await sb.rpc('runner_delete_race', { p_code: code, p_id: id })); },
     async runnerCreate(code, reg, category) { return ok(await sb.rpc('runner_create_registration', { p_code: code, p_reg: reg, p_category: category || null })); },
@@ -377,6 +451,7 @@ export function supabaseApi(url, key) {
     async runnerSetStageResult(code, kind, id, stage, position, general, time) { ok(await sb.rpc('runner_set_stage_result', { p_code: code, p_kind: kind, p_id: id, p_stage: stage, p_position: position, p_general: general, p_time: time })); },
     /** Dirección: los resultados por etapa y las parejas de todos (null si aún falta el SQL). */
     async adminSetStageResult(key, runnerId, stage, position, general, time) {
+      if (position != null && general != null && general < position) throw new Error('puesto_general_no_valido');
       if (position == null && general == null && time == null) ok(await sb.from('stage_results').delete().eq('race_key', key).eq('runner_id', runnerId).eq('stage', stage));
       else ok(await sb.from('stage_results').upsert({ race_key: key, runner_id: runnerId, stage, position, general_position: general, time_seconds: time, updated_at: new Date().toISOString() }, { onConflict: 'race_key,runner_id,stage' }));
     },
@@ -516,27 +591,63 @@ export function demoApi(storage = globalThis.localStorage) {
   };
   const persistClothing = (c) => { const d = load(); d.clothing_lines = c.lines; d.clothing_items = c.items; d.clothing_orders = c.orders; d.clothing_order_lines = c.orderLines; save(); };
   const clothingIncluded = (i, contract) => Number({ nuevo: i.incl_nuevo, renovacion: i.incl_renovacion, renovacion_sin_licencia: i.incl_sin_licencia }[contract]) || 0;
+  // Como los triggers del servidor: una baja separa el pago de la participación
+  // y avisa a los ocupantes. Al volver se recupera el pago, nunca la plaza.
+  function withdrawCar(d, reg, driver) {
+    const offer = (d.car_offers || []).find((x) => x.registration_id === reg && x.driver_id === driver);
+    if (!offer) return;
+    const riders = new Set((d.car_riders || []).filter((x) => x.offer_id === offer.id).map((x) => x.runner_id));
+    for (const e of d.registration_entries) if (e.registration_id === reg && riders.has(e.runner_id)) e.car_cancelled = true;
+    d.car_riders = (d.car_riders || []).filter((x) => x.offer_id !== offer.id);
+    d.car_offers = d.car_offers.filter((x) => x !== offer);
+  }
+  function archiveEntry(d, e) {
+    const reg = e.registration_id, rid = e.runner_id;
+    withdrawCar(d, reg, rid);
+    d.car_riders = (d.car_riders || []).filter((x) => x.registration_id !== reg || x.runner_id !== rid);
+    if (!e.paid_at) return;
+    const g = d.registrations.find((x) => x.id === reg);
+    if (g) (d.payment_archive ||= []).push({ registration_id: reg, runner_id: rid, name: g.name, date: g.date, paid_at: e.paid_at, paid_amount: e.paid_amount ?? null });
+  }
+  function restoreEntry(d, reg, rid) {
+    const i = (d.payment_archive || []).findIndex((e) => e.registration_id === reg && e.runner_id === rid);
+    if (i < 0) return {};
+    const [e] = d.payment_archive.splice(i, 1);
+    return { paid_at: e.paid_at, paid_amount: e.paid_amount };
+  }
+  function moveHotel(d, g, next) {
+    if (!g.date) return;
+    const old = g.date + '|' + normalize(g.name), key = next.date + '|' + normalize(next.name);
+    if (old === key) return;
+    const plans = (d.race_plan || []).filter((x) => x.key === old);
+    if (plans.some((p) => d.race_plan.some((q) => q.runner_id === p.runner_id && q.key === key))) throw new Error('conflicto_reserva');
+    for (const p of plans) {
+      if (p.hotel && g.date !== next.date) p.rescheduled_from ||= g.date;
+      Object.assign(p, { key, name: next.name, date: next.date });
+    }
+  }
   /** Apunta una línea en el historial de la demostración. */
   const logc = (actor, action, summary) => {
     const d = load(); d.change_log = d.change_log || [];
     d.change_log.push({ id: uuid(), at: new Date().toISOString(), actor, entity: 'race', action, summary });
     d.change_log = d.change_log.slice(-300);
   };
-  /** Pasa solas a resultados las inscripciones disputadas hace más de una semana con algún puesto puesto por un inscrito. */
+  /** Pasa a resultados tras una semana, solo cuando todos los inscritos han respondido. */
   const autoPromote = () => {
     const d = load(); const t = new Date(); t.setDate(t.getDate() - 7); const limit = todayISO(t); let n = 0;
     for (const g of [...d.registrations]) {
       if (g.suspended || (g.end_date || g.date) >= limit) continue;
-      const ents = d.registration_entries.filter((e) => e.registration_id === g.id && (e.self_position || e.self_dnf));
-      if (!ents.length) continue;
+      const ents = d.registration_entries.filter((e) => e.registration_id === g.id);
+      if (!ents.length || !ents.every(hasReport)) continue;
       const { created_at, ...rest } = g;
-      const race = { ...rest, id: uuid(), created_at: new Date().toISOString() };
+      const race = { ...rest, ...(g.stage_info ? { stages: g.stage_info.map((x) => x.name) } : {}), id: uuid(), created_at: new Date().toISOString() };
       d.races.push(race);
       for (const e of ents) {
         const rn = d.runners.find((r) => r.id === e.runner_id);
         d.results.push({ id: uuid(), race_id: race.id, runner_id: e.runner_id, runner_name: rn?.name || '?', category: e.category || null, position: e.self_position || null, dnf: !!e.self_dnf,
           podium_type: e.self_position <= 3 ? (e.self_podium_type || 'suelta') : 'suelta', time_seconds: e.self_time_seconds || null, general_position: e.self_general_position || null, self_reported: true });
       }
+      for (const e of ents) archiveEntry(d, e);
       d.registrations = d.registrations.filter((x) => x.id !== g.id);
       d.registration_entries = d.registration_entries.filter((e) => e.registration_id !== g.id);
       logc('Sistema', 'auto_resultados', `pasó sola a resultados: ${g.name} (${g.date})`); n++;
@@ -546,11 +657,12 @@ export function demoApi(storage = globalThis.localStorage) {
   };
   /** Lo guardado en «Por valorar» se crea también en Carreras (sin inscritos ni dueño) para que otros la encuentren y no se duplique. */
   const publishWatch = (d, r, runnerId) => {
-    if (r.date < todayISO()) return;
+    if (r.date < todayISO() || watchTbc(r)) return;
     const have = d.registrations.find((g) => g.date === r.date && normName(g.name) === normName(r.name));
+    if (have?.candidate && r.circuit && !have.circuit) Object.assign(have, { race_type: 'circuito', circuit: r.circuit });
     if (have) { if (r.url && !have.url) { have.url = r.url; have.url_by = runnerId; } if (have.elevation == null && r.elevation) have.elevation = r.elevation; if (have.price == null && r.price != null) have.price = r.price; return; }   // ya existe: si no tenía web y este corredor la conoce, queda para todos
     d.registrations.push({ id: uuid(), name: r.name, date: r.date, end_date: r.end_date, place: r.place, province: r.province, country: r.country || 'España', modality: r.modality, subtype: r.subtype, km: r.km,
-      notes: null, created_at: new Date().toISOString(), created_by: null, candidate: true, url: r.url || null, url_by: r.url ? runnerId : null, elevation: r.elevation || null, price: r.price ?? null });
+      notes: null, created_at: new Date().toISOString(), created_by: null, candidate: true, ...(r.circuit ? { race_type: 'circuito', circuit: r.circuit } : {}), url: r.url || null, url_by: r.url ? runnerId : null, elevation: r.elevation || null, price: r.price ?? null });
   };
   /** Quita las candidatas sin inscritos que ya nadie valora o que ya pasaron. */
   const cleanCandidates = (d) => {
@@ -656,6 +768,24 @@ export function demoApi(storage = globalThis.localStorage) {
       const me = byCode(code); const x = (load().documents || []).find((y) => y.id === id && y.runner_id === me.id);
       if (!x) throw new Error('no_es_tuya'); return { filename: x.filename, mime: x.mime, b64: x.b64 };
     },
+    async saveClosing(year, entries, expected) {
+      requireAdmin();
+      const d = load(), settings = d.settings || [];
+      const current = (key) => ({ ...(settings.find((x) => x.key === key)?.value || {}) });
+      const balances = current('bonus_cierre'), meta = current('bonus_cierre_meta');
+      if (year < 2027 || JSON.stringify(balances[year] ?? null) !== JSON.stringify(expected)) throw new Error('cierre_modificado');
+      if (entries === null) {
+        if (!meta[year] || !expected) throw new Error('cierre_modificado');
+        delete balances[year]; delete meta[year];
+      } else {
+        if (expected || !Object.keys(entries).length) throw new Error('cierre_modificado');
+        balances[year] = clone(entries); meta[year] = { at: todayISO() };
+      }
+      const updated = settings.filter((x) => !['bonus_cierre', 'bonus_cierre_meta'].includes(x.key))
+        .concat([{ key: 'bonus_cierre', value: balances }, { key: 'bonus_cierre_meta', value: meta }]);
+      storage.setItem(DEMO_KEY, JSON.stringify({ ...d, settings: updated }));
+      d.settings = updated;
+    },
     async saveSetting(key, value) {
       requireAdmin(); const d = load(); d.settings = (d.settings || []).filter((x) => x.key !== key).concat([{ key, value: clone(value) }]); save();
     },
@@ -663,6 +793,8 @@ export function demoApi(storage = globalThis.localStorage) {
     async deleteRunner(id, anonymize) {
       requireAdmin(); const d = load();
       for (const r of d.results) if (r.runner_id === id) { r.runner_id = null; if (anonymize) r.runner_name = 'Corredor eliminado'; }
+      for (const e of d.registration_entries.filter((x) => x.runner_id === id)) archiveEntry(d, e);
+      d.payment_archive = (d.payment_archive || []).filter((e) => e.runner_id !== id);
       d.registration_entries = d.registration_entries.filter((e) => e.runner_id !== id);
       d.runners = d.runners.filter((r) => r.id !== id);
       save();
@@ -672,14 +804,18 @@ export function demoApi(storage = globalThis.localStorage) {
       requireAdmin(); const d = load();
       let g = reg.id && d.registrations.find((x) => x.id === reg.id);
       if (!g) { g = { id: uuid(), created_at: new Date().toISOString() }; d.registrations.push(g); }
+      moveHotel(d, g, reg);
+      moveStages(d, g, fields(reg));
       Object.assign(g, fields(reg));
       const prev = new Map(d.registration_entries.filter((e) => e.registration_id === g.id).map((e) => [e.runner_id, e]));
+      for (const e of prev.values()) if (!entries.some((x) => x.runner_id === e.runner_id)) archiveEntry(d, e);
       d.registration_entries = d.registration_entries.filter((e) => e.registration_id !== g.id) // como la base de datos: se conserva el resultado propio
-        .concat(entries.map((e) => ({ ...(prev.get(e.runner_id) || { created_at: null }), registration_id: g.id, runner_id: e.runner_id, category: e.category || null })));
+        .concat(entries.map((e) => ({ ...(prev.get(e.runner_id) || { created_at: null, ...restoreEntry(d, g.id, e.runner_id) }), registration_id: g.id, runner_id: e.runner_id, category: e.category || null })));
       save(); return g.id;
     },
     async deleteRegistration(id) {
       requireAdmin(); const d = load();
+      for (const e of d.registration_entries.filter((x) => x.registration_id === id)) archiveEntry(d, e);
       d.registrations = d.registrations.filter((g) => g.id !== id);
       d.registration_entries = d.registration_entries.filter((e) => e.registration_id !== id);
       save();
@@ -688,15 +824,16 @@ export function demoApi(storage = globalThis.localStorage) {
       requireAdmin(); const d = load();
       const pod = position && position <= 3 ? (podiumType || 'suelta') : null, gen = position ? (generalPosition || null) : null;
       if (kind === 'reg') { const e = d.registration_entries.find((x) => x.registration_id === id && x.runner_id === runnerId); if (!e) throw new Error('no_existe');
-        Object.assign(e, { self_position: position || null, self_podium_type: pod, self_time_seconds: position ? (timeSeconds || null) : null, self_general_position: gen }); }
+        Object.assign(e, { self_position: position || null, self_dnf: false, self_podium_type: pod, self_time_seconds: position ? (timeSeconds || null) : null, self_general_position: gen }); }
       else { const r = d.results.find((x) => x.race_id === id && x.runner_id === runnerId); if (!r) throw new Error('no_existe');
-        Object.assign(r, { position: position || null, podium_type: pod || 'suelta', time_seconds: position ? (timeSeconds || null) : null, general_position: gen }); }
+        Object.assign(r, { position: position || null, dnf: false, podium_type: pod || 'suelta', time_seconds: position ? (timeSeconds || null) : null, general_position: gen }); }
       save();
     },
     async promoteRegistration(id) {
       requireAdmin(); const d = load();
       const g = d.registrations.find((x) => x.id === id);
       if (g?.suspended) throw new Error('carrera_suspendida');
+      if (g?.end_date > todayISO() && d.registration_entries.some((e) => e.registration_id === id)) throw new Error('vuelta_en_curso');
       const race = { ...g, id: uuid(), ...(g.stage_info ? { stages: g.stage_info.map((x) => x.name) } : {}) };
       d.races.push(race);
       for (const e of d.registration_entries.filter((x) => x.registration_id === id)) {
@@ -714,6 +851,7 @@ export function demoApi(storage = globalThis.localStorage) {
       if (new Set(ids).size !== ids.length) throw new Error('duplicate key');
       let r = race.id && d.races.find((x) => x.id === race.id);
       if (!r) { r = { id: uuid(), created_at: new Date().toISOString() }; d.races.push(r); }
+      moveStages(d, r, fields(race));
       Object.assign(r, fields(race));
       d.results = d.results.filter((x) => x.race_id !== r.id).concat(results.map((x) => ({
         id: uuid(), race_id: r.id, runner_id: x.runner_id || null, runner_name: x.runner_name, category: x.category || null,
@@ -821,10 +959,10 @@ export function demoApi(storage = globalThis.localStorage) {
       if (accept) {
         const pod = c.new_position <= 3 ? (c.new_podium_type || 'suelta') : null; let n = 0;
         if (c.kind === 'reg') { const e = d.registration_entries.find((x) => x.registration_id === c.target_id && x.runner_id === c.runner_id);
-          if (e) { Object.assign(e, { self_position: c.new_position, self_podium_type: pod }); if (c.new_category) e.category = c.new_category; n = 1; } }
+          if (e) { Object.assign(e, { self_position: c.new_position, self_dnf: false, self_podium_type: pod }); if (c.new_category) e.category = c.new_category; n = 1; } }
         if (!n) { const race = c.kind === 'race' ? d.races.find((r) => r.id === c.target_id) : d.races.find((r) => r.name === c.race_name && r.date === c.race_date);
           const x = race && d.results.find((r) => r.race_id === race.id && r.runner_id === c.runner_id);
-          if (x) { Object.assign(x, { position: c.new_position, podium_type: pod || 'suelta', self_reported: true }); if (c.new_category) x.category = c.new_category; n = 1; } }
+          if (x) { Object.assign(x, { position: c.new_position, dnf: false, podium_type: pod || 'suelta', self_reported: true }); if (c.new_category) x.category = c.new_category; n = 1; } }
         if (!n) throw new Error('no_existe');
       }
       Object.assign(c, { status: accept ? 'aceptada' : 'rechazada', reply: String(reply || '').trim().slice(0, 300) || null, resolved_at: new Date().toISOString() });
@@ -833,6 +971,7 @@ export function demoApi(storage = globalThis.localStorage) {
     },
     async saveCircuitPodium(row) {
       requireAdmin(); const d = load(); d.circuit_podiums = d.circuit_podiums || [];
+      if (d.circuit_podiums.some((c) => c.runner_id === row.runner_id && c.year === row.year && circuitKey(c.circuit) === circuitKey(row.circuit))) throw new Error('circuito_repetido');
       d.circuit_podiums.push({ id: uuid(), status: 'confirmado', by_runner: false, scope: 'categoria', created_at: new Date().toISOString(), ...row }); save();
     },
     async confirmCircuitPodium(id) { requireAdmin(); const c = (load().circuit_podiums || []).find((x) => x.id === id); if (c) c.status = 'confirmado'; save(); },
@@ -851,13 +990,15 @@ export function demoApi(storage = globalThis.localStorage) {
       const me = byCode(code); autoPromote(); const d = load();
       return clone({
         me: { id: me.id, name: me.name, category: me.category, medical_year: me.medical_year ?? null }, today: todayISO(),
+        payment_history: (d.payment_archive || []).filter((a) => a.runner_id === me.id)
+          .map(({ name, date, paid_at, paid_amount }) => ({ name, date, paid_on: paid_at.slice(0, 10), paid_amount })).sort((a, b) => b.date.localeCompare(a.date)),
         my_results: d.results.filter((x) => x.runner_id === me.id).map((x) => {
           const r = d.races.find((y) => y.id === x.race_id);
           return r && { race_id: r.id, name: r.name, date: r.date, end_date: r.end_date || null, place: r.place, province: r.province,
-            country: r.country, modality: r.modality, stages: r.stages || null, race_type: r.race_type || 'suelta', circuit: r.circuit || null, subtype: r.subtype || null, km: r.km ?? null, elevation: r.elevation ?? null, price: r.price ?? null, lat: r.lat ?? null, lon: r.lon ?? null, geo_key: r.geo_key ?? null,
+            country: r.country, modality: r.modality, stages: r.stages || null, stage_info: r.stage_info || null, race_type: r.race_type || 'suelta', circuit: r.circuit || null, subtype: r.subtype || null, km: r.km ?? null, elevation: r.elevation ?? null, price: r.price ?? null, lat: r.lat ?? null, lon: r.lon ?? null, geo_key: r.geo_key ?? null,
             notes: r.notes || null, mine_created: r.created_by === me.id, others: d.results.filter((y) => y.race_id === r.id && y.runner_id !== me.id).length,
             category: x.category, position: x.position,
-            podium_type: x.podium_type, stage_positions: x.stage_positions || null, time_seconds: x.time_seconds || null, general_position: x.general_position || null, self_reported: !!x.self_reported, dnf: !!x.dnf };
+            podium_type: x.podium_type, stage_positions: x.stage_positions || demoStagePositions(d, r, x.runner_id), time_seconds: x.time_seconds || null, general_position: x.general_position || null, self_reported: !!x.self_reported, dnf: !!x.dnf };
         }).filter(Boolean).sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name)),
         bonus_closed: (() => { const c = (d.settings || []).find((x) => x.key === 'bonus_cierre')?.value?.[new Date().getFullYear()]; // igual que runner_view
           return c ? (c[me.id] || { saldo: 0 }) : null; })(),
@@ -870,10 +1011,10 @@ export function demoApi(storage = globalThis.localStorage) {
           const days = (x) => numDays(x.date, x.end_date);
           const { nuevos = [], ...pub } = cfg || {};
           return {
-            extra: (d.circuit_podiums || []).filter((c) => c.runner_id === me.id && c.year === year && c.status === 'confirmado').length * (cfg?.circuitExtra ?? 4),
+            extra: uniqueCircuits((d.circuit_podiums || []).filter((c) => c.runner_id === me.id && c.year === year && c.status === 'confirmado')).length * (cfg?.circuitExtra ?? 4),
             year, config: cfg ? pub : null, contract: me.contract || null,
             nuevo: me.contract === 'nuevo' || (!me.contract && nuevos.includes(me.id)),
-            done: d.results.filter((x) => x.runner_id === me.id).map((x) => d.races.find((r) => r.id === x.race_id))
+            done: d.results.filter((x) => x.runner_id === me.id && hasResult(x)).map((x) => d.races.find((r) => r.id === x.race_id))
               .filter((r) => r && yearOf(r.date) === year).reduce((n, r) => n + days(r), 0)
               + d.registration_entries.filter((e) => e.runner_id === me.id && (e.self_position || e.self_dnf)).map((e) => d.registrations.find((g) => g.id === e.registration_id))
                 .filter((g) => g && !g.suspended && yearOf(g.date) === year).reduce((n, g) => n + days(g), 0),
@@ -889,7 +1030,7 @@ export function demoApi(storage = globalThis.localStorage) {
             return e ? { position: e.self_position || null, dnf: !!e.self_dnf, podium_type: e.self_podium_type, time_seconds: e.self_time_seconds || null, general_position: e.self_general_position || null } : null; })(),
           entries: d.registration_entries.filter((e) => e.registration_id === g.id).map((e) => {
             const rn = d.runners.find((r) => r.id === e.runner_id);
-            return { runner_id: e.runner_id, name: rn?.name, category: e.category, paid: !!e.paid_at, paid_amount: e.runner_id === me.id ? (e.paid_amount ?? null) : null,
+            return { runner_id: e.runner_id, name: rn?.name, category: e.category, car_cancelled: e.runner_id === me.id && !!e.car_cancelled, paid: !!e.paid_at, paid_amount: e.runner_id === me.id ? (e.paid_amount ?? null) : null,
               paid_on: e.runner_id === me.id && e.paid_at ? String(e.paid_at).slice(0, 10) : null, joined_on: e.runner_id === me.id && e.created_at ? String(e.created_at).slice(0, 10) : null };
           }).sort((a, b) => a.name.localeCompare(b.name)),
         })),
@@ -910,6 +1051,7 @@ export function demoApi(storage = globalThis.localStorage) {
         const g = d.registrations.find((x) => x.id === id);
         if (g?.suspended) throw new Error('carrera_suspendida');
         if (!e || !g || g.date > todayISO()) throw new Error('no_es_tuya');
+        if (g.end_date > todayISO()) throw new Error('vuelta_en_curso');
         const old = e.self_position;
         Object.assign(e, { self_position: position, self_dnf: !!dnf, self_podium_type: pod, self_time_seconds: timeSeconds || null, self_general_position: generalPosition || null, self_reported_at: new Date().toISOString() });
         if (category) e.category = category;
@@ -917,6 +1059,7 @@ export function demoApi(storage = globalThis.localStorage) {
       } else {
         const r = d.results.find((x) => x.race_id === id && x.runner_id === me.id);
         if (!r) throw new Error('no_es_tuya');
+        if (d.races.find((x) => x.id === id)?.end_date > todayISO()) throw new Error('vuelta_en_curso');
         const old = r.position;
         Object.assign(r, { position, dnf: !!dnf, podium_type: pod || 'suelta', time_seconds: timeSeconds || null, general_position: generalPosition || null, self_reported: true });
         if (category) r.category = category;
@@ -937,11 +1080,6 @@ export function demoApi(storage = globalThis.localStorage) {
         } }
       save();
     },
-    async runnerSetSuspended(code, id, suspended) {
-      byCode(code); const d = load(); const g = d.registrations.find((x) => x.id === id);
-      if (!g) throw new Error('no_existe');
-      g.suspended = !!suspended; save();
-    },
     async runnerUpdate(code, id, reg) {
       const me = byCode(code); const d = load();
       const g = d.registrations.find((x) => x.id === id);
@@ -950,13 +1088,16 @@ export function demoApi(storage = globalThis.localStorage) {
       if (name.length < 3) throw new Error('nombre_no_valido');
       if (!reg.date) throw new Error('fecha_no_valida');
       if (d.registrations.some((x) => x.id !== id && x.date === reg.date && x.name.toLowerCase() === name.toLowerCase())) throw new Error('ya_existe');
-      Object.assign(g, fields({ ...reg, name })); logc(me.name, 'update', `cambió la inscripción ${name}`); save();
+      moveStages(d, g, fields({ ...reg, name }));
+      moveHotel(d, g, { name, date: reg.date });
+      Object.assign(g, fields({ ...reg, name, suspended: g.suspended })); logc(me.name, 'update', `cambió la inscripción ${name}`); save();
     },
     async runnerDelete(code, id) {
       const me = byCode(code); const d = load();
       if (!d.registrations.some((x) => x.id === id && x.created_by === me.id)) throw new Error('no_es_tuya');
       if (d.registration_entries.some((e) => e.registration_id === id && e.runner_id !== me.id)) throw new Error('otros_apuntados');
       if (d.registration_entries.some((e) => e.registration_id === id && (e.self_position || e.self_dnf))) throw new Error('con_resultados');
+      for (const e of d.registration_entries.filter((x) => x.registration_id === id)) archiveEntry(d, e);
       d.registrations = d.registrations.filter((x) => x.id !== id);
       d.registration_entries = d.registration_entries.filter((e) => e.registration_id !== id); save();
     },
@@ -969,6 +1110,7 @@ export function demoApi(storage = globalThis.localStorage) {
       if (!race.date || race.date < pastLimit() || race.date > todayISO()) throw new Error('fecha_no_valida');
       if (race.end_date && (race.end_date < race.date || numDays(race.date, race.end_date) > 31)) throw new Error('fecha_no_valida');
       if (d.races.some((x) => x.id !== id && x.date === race.date && x.name.toLowerCase() === name.toLowerCase())) throw new Error('ya_existe');
+      moveStages(d, r, fields({ ...race, name }));
       Object.assign(r, fields({ ...race, name }));
       logc(me.name, 'update', `cambió la carrera ${name}`); save();
     },
@@ -1006,7 +1148,7 @@ export function demoApi(storage = globalThis.localStorage) {
       const price = data.price === '' || data.price == null ? null : Number(data.price);
       if (price != null && !(price >= 0 && price <= 10000)) throw new Error('precio_no_valido');
       const km = parseKm(data.km);
-      const row = { name, date: data.date, end_date: data.end_date && data.end_date !== data.date ? data.end_date : null, place: String(data.place || '').trim() || null, province: String(data.province || '').trim() || null,
+      const row = { name, circuit: String(data.circuit || '').trim().slice(0, 120) || null, date: data.date, end_date: data.end_date && data.end_date !== data.date ? data.end_date : null, place: String(data.place || '').trim() || null, province: String(data.province || '').trim() || null,
         country: String(data.country || '').trim() || null, modality: data.modality || 'Carretera', subtype: data.subtype || null, km, url: String(data.url || '').trim() || null, price, deadline: data.deadline || null,
         notes: String(data.notes || '').trim().slice(0, 500) || null, elevation: parseElev(data.elevation) };
       if (!id) {
@@ -1023,7 +1165,7 @@ export function demoApi(storage = globalThis.localStorage) {
       return d.runners.map((r) => {
         const items = [
           ...d.results.filter((x) => x.runner_id === r.id).map((x) => { const rc = d.races.find((y) => y.id === x.race_id); return rc && { date: rc.end_date || rc.date, complete: !!x.position && done.has(key(rc.date, rc.name)) }; }),
-          ...d.registration_entries.filter((e) => e.runner_id === r.id).map((e) => { const g = d.registrations.find((y) => y.id === e.registration_id); return g && g.date < today && !g.suspended && { date: g.end_date || g.date, complete: !!e.self_position && done.has(key(g.date, g.name)) }; }),
+          ...d.registration_entries.filter((e) => e.runner_id === r.id).map((e) => { const g = d.registrations.find((y) => y.id === e.registration_id); return g && (g.end_date || g.date) < today && !g.suspended && { date: g.end_date || g.date, complete: !!e.self_position && done.has(key(g.date, g.name)) }; }),
         ].filter(Boolean);
         return { id: r.id, name: r.name, streak: streakCount(items, today) };
       }).filter((x) => x.streak > 0).sort((a, b) => b.streak - a.streak || a.name.localeCompare(b.name, 'es'));
@@ -1044,7 +1186,7 @@ export function demoApi(storage = globalThis.localStorage) {
     async runnerCars(code) {
       byCode(code); const d = load(), today = todayISO();
       const ins = (reg, rid) => d.registration_entries.some((e) => e.registration_id === reg && e.runner_id === rid);   // como en la base de datos: si se borra de la carrera, su coche o su plaza desaparecen
-      return clone((d.car_offers || []).filter((o) => ins(o.registration_id, o.driver_id) && (d.registrations.find((g) => g.id === o.registration_id)?.date || '0') >= today).map((o) => ({
+      return clone((d.car_offers || []).filter((o) => ins(o.registration_id, o.driver_id) && d.registrations.some((g) => g.id === o.registration_id && (g.end_date || g.date) >= today)).map((o) => ({
         id: o.id, reg: o.registration_id, driver_id: o.driver_id, driver: d.runners.find((r) => r.id === o.driver_id)?.name || '?', seats: o.seats, from: o.from_place || null, depart: o.depart || null, note: o.note || null,
         riders: (d.car_riders || []).filter((x) => x.offer_id === o.id && ins(x.registration_id, x.runner_id)).map((x) => ({ id: x.runner_id, name: d.runners.find((r) => r.id === x.runner_id)?.name || '?' })).sort((a, b) => a.name.localeCompare(b.name, 'es')) })));
     },
@@ -1052,19 +1194,18 @@ export function demoApi(storage = globalThis.localStorage) {
       const me = byCode(code), d = load(); d.car_offers = d.car_offers || []; d.car_riders = d.car_riders || [];
       const g = d.registrations.find((x) => x.id === reg);
       if (!d.registration_entries.some((e) => e.registration_id === reg && e.runner_id === me.id)) throw new Error('no_inscrito');
-      if (!g || g.suspended || g.date < todayISO()) throw new Error('carrera_cerrada');
+      if (!g || g.suspended || (g.end_date || g.date) < todayISO()) throw new Error('carrera_cerrada');
       if (!Number.isInteger(seats) || seats < 1 || seats > 8) throw new Error('datos_no_validos');
       let o = d.car_offers.find((x) => x.registration_id === reg && x.driver_id === me.id);
       if (o && d.car_riders.filter((x) => x.offer_id === o.id).length > seats) throw new Error('plazas_ocupadas');
       d.car_riders = d.car_riders.filter((x) => !(x.registration_id === reg && x.runner_id === me.id));
+      d.registration_entries.find((e) => e.registration_id === reg && e.runner_id === me.id).car_cancelled = false;
       const f = { seats, from_place: String(from || '').trim().slice(0, 60) || null, depart: String(depart || '').trim().slice(0, 30) || null, note: String(note || '').trim().slice(0, 80) || null };
       if (o) Object.assign(o, f); else d.car_offers.push({ id: uuid(), registration_id: reg, driver_id: me.id, created_at: new Date().toISOString(), ...f });
       save();
     },
     async runnerCarDelete(code, reg) {
-      const me = byCode(code), d = load(); d.car_offers = d.car_offers || []; d.car_riders = d.car_riders || [];
-      const o = d.car_offers.find((x) => x.registration_id === reg && x.driver_id === me.id);
-      if (o) { d.car_riders = d.car_riders.filter((x) => x.offer_id !== o.id); d.car_offers = d.car_offers.filter((x) => x.id !== o.id); save(); }
+      withdrawCar(load(), reg, byCode(code).id); save();
     },
     async runnerCarJoin(code, offer) {
       const me = byCode(code), d = load(); d.car_offers = d.car_offers || []; d.car_riders = d.car_riders || [];
@@ -1072,9 +1213,10 @@ export function demoApi(storage = globalThis.localStorage) {
       if (o.driver_id === me.id || d.car_offers.some((x) => x.registration_id === o.registration_id && x.driver_id === me.id)) throw new Error('ya_conduces');
       if (!d.registration_entries.some((e) => e.registration_id === o.registration_id && e.runner_id === me.id)) throw new Error('no_inscrito');
       const g = d.registrations.find((x) => x.id === o.registration_id);
-      if (!g || g.suspended || g.date < todayISO()) throw new Error('carrera_cerrada');
+      if (!g || g.suspended || (g.end_date || g.date) < todayISO()) throw new Error('carrera_cerrada');
       if (d.car_riders.filter((x) => x.offer_id === offer && x.runner_id !== me.id).length >= o.seats) throw new Error('coche_lleno');
       d.car_riders = d.car_riders.filter((x) => !(x.registration_id === o.registration_id && x.runner_id === me.id));
+      d.registration_entries.find((e) => e.registration_id === o.registration_id && e.runner_id === me.id).car_cancelled = false;
       d.car_riders.push({ offer_id: offer, registration_id: o.registration_id, runner_id: me.id, created_at: new Date().toISOString() });
       save();
     },
@@ -1116,9 +1258,13 @@ export function demoApi(storage = globalThis.localStorage) {
           lines: c.orderLines.filter((l) => l.order_id === o.id).map((l) => ({ item: l.item_id, size: l.size, qty: l.qty, included: l.included, unit_price: l.unit_price })) })),
       });
     },
-    async runnerClothingSave(code, line, lines, note) {
+    async runnerClothingSave(code, line, lines, note, quote) {
       const me = byCode(code), c = clothing(), l = c.lines.find((x) => x.line === line);
       if (!l) throw new Error('datos_no_validos');
+      if (!quote || quote.campaign !== l.campaign || quote.contract !== (me.contract || null) || lines.some(({ item }) => {
+        const it = c.items.find((i) => i.id === item && i.line === line && i.active);
+        return !it || quote.prices?.[item] !== Number(it.price);
+      })) throw new Error('catalogo_modificado');
       if (!l.is_open || (l.deadline && l.deadline < todayISO())) throw new Error('pedido_cerrado');
       let o = c.orders.find((x) => x.runner_id === me.id && x.line === line && x.campaign === l.campaign);
       if (o?.paid) throw new Error('pedido_pagado');
@@ -1194,7 +1340,7 @@ export function demoApi(storage = globalThis.localStorage) {
       const me = byCode(code), d = load(), name = (id) => (d.runners.find((r) => r.id === id) || {}).name;
       const per = (x) => (x.price_pp != null ? x.price_pp : x.price != null ? Math.round((x.price / (1 + (x.shared || []).length)) * 100) / 100 : null);
       const own = (d.race_plan || []).filter((x) => x.runner_id === me.id).map(({ runner_id, ...r }) => ({ ...r, shared: (r.shared || []).map((id) => ({ id, name: name(id) })) }));
-      const tagged = (d.race_plan || []).filter((x) => x.hotel && (x.shared || []).includes(me.id)).map((x) => ({ key: x.key, name: x.name, date: x.date, hotel: true, hotel_name: x.hotel_name, hotel_town: x.hotel_town || null, booked_on: x.booked_on, check_in: x.check_in, check_out: x.check_out,
+      const tagged = (d.race_plan || []).filter((x) => x.hotel && (x.shared || []).includes(me.id)).map((x) => ({ key: x.key, name: x.name, date: x.date, rescheduled_from: x.rescheduled_from, hotel: true, hotel_name: x.hotel_name, hotel_town: x.hotel_town || null, booked_on: x.booked_on, check_in: x.check_in, check_out: x.check_out,
         rooms: x.rooms, price: per(x), platform: x.platform, free_cancel: x.free_cancel, cancel_until: x.cancel_until, shared_by: { id: x.runner_id, name: name(x.runner_id) } }));
       return [...own, ...tagged].sort((a, b) => String(a.date).localeCompare(String(b.date)));
     },
@@ -1247,9 +1393,9 @@ export function demoApi(storage = globalThis.localStorage) {
       return clone({
         runners: d.runners.map((r) => ({ id: r.id, name: r.name })).sort((a, b) => a.name.localeCompare(b.name)),
         races: d.races.map((r) => ({ id: r.id, name: r.name, date: r.date, end_date: r.end_date || null, place: r.place, province: r.province,
-          country: r.country, modality: r.modality, stages: r.stages || null, race_type: r.race_type || 'suelta', circuit: r.circuit || null, subtype: r.subtype || null, km: r.km ?? null, elevation: r.elevation ?? null, price: r.price ?? null, lat: r.lat ?? null, lon: r.lon ?? null, geo_key: r.geo_key ?? null,
+          country: r.country, modality: r.modality, stages: r.stages || null, stage_info: r.stage_info || null, race_type: r.race_type || 'suelta', circuit: r.circuit || null, subtype: r.subtype || null, km: r.km ?? null, elevation: r.elevation ?? null, price: r.price ?? null, lat: r.lat ?? null, lon: r.lon ?? null, geo_key: r.geo_key ?? null,
           results: d.results.filter((x) => x.race_id === r.id).map((x) => ({ runner_id: x.runner_id, runner_name: x.runner_name,
-            category: x.category, position: x.position, podium_type: x.podium_type, stage_positions: x.stage_positions || null, time_seconds: x.time_seconds || null, general_position: x.general_position || null })) })),
+            category: x.category, position: x.position, podium_type: x.podium_type, stage_positions: x.stage_positions || demoStagePositions(d, r, x.runner_id), time_seconds: x.time_seconds || null, general_position: x.general_position || null })) })),
       });
     },
     async runnerTeamMoves(code) {
@@ -1277,8 +1423,9 @@ export function demoApi(storage = globalThis.localStorage) {
       if (reg.url && cleanWeb(reg.url) !== '!' && !g.url) { g.url = cleanWeb(reg.url); g.url_by = me.id; }
       if (g.elevation == null && parseElev(reg.elevation)) g.elevation = parseElev(reg.elevation);
       if (g.price == null && parsePrice(reg.price) != null) g.price = parsePrice(reg.price);
-      d.registration_entries = d.registration_entries.filter((e) => !(e.registration_id === g.id && e.runner_id === me.id));
-      d.registration_entries.push({ registration_id: g.id, runner_id: me.id, category: category || null, created_at: new Date().toISOString() });
+      const existing = d.registration_entries.find((e) => e.registration_id === g.id && e.runner_id === me.id);
+      if (existing) existing.category = category || null;
+      else d.registration_entries.push({ ...restoreEntry(d, g.id, me.id), registration_id: g.id, runner_id: me.id, category: category || null, created_at: new Date().toISOString() });
       g.candidate = false;
       if (g.created_by === me.id) logc(me.name, 'insert', `creó la inscripción ${g.name} (${g.date})`);
       save(); return g.id;
@@ -1287,7 +1434,7 @@ export function demoApi(storage = globalThis.localStorage) {
       const me = byCode(code); openReg(regId); const d = load();
       const prev = d.registration_entries.find((e) => e.registration_id === regId && e.runner_id === me.id); // como la base de datos: solo cambia la categoría
       d.registration_entries = d.registration_entries.filter((e) => !(e.registration_id === regId && e.runner_id === me.id));
-      d.registration_entries.push({ ...(prev || { created_at: new Date().toISOString() }), registration_id: regId, runner_id: me.id, category: category || null });
+      d.registration_entries.push({ ...(prev || { created_at: new Date().toISOString(), ...restoreEntry(d, regId, me.id) }), registration_id: regId, runner_id: me.id, category: category || null });
       const gj = d.registrations.find((x) => x.id === regId); if (gj) gj.candidate = false;
       save();
     },
@@ -1302,7 +1449,7 @@ export function demoApi(storage = globalThis.localStorage) {
     async runnerJoinRace(code, raceId, category) {
       const me = byCode(code); const d = load();
       const race = d.races.find((x) => x.id === raceId);
-      if (!race || race.date > todayISO() || race.date < pastLimit()) throw new Error('inscripcion_cerrada');
+      if (!race || (race.end_date || race.date) > todayISO() || race.date < pastLimit()) throw new Error('inscripcion_cerrada');
       if (!d.results.some((x) => x.race_id === raceId && x.runner_id === me.id)) {
         d.results.push({ id: uuid(), race_id: raceId, runner_id: me.id, runner_name: me.name, category: category || null, position: null, podium_type: 'suelta' });
         logc(me.name, 'la_hizo', `se añadió a ${race.name} (la hizo)`);
@@ -1313,7 +1460,7 @@ export function demoApi(storage = globalThis.localStorage) {
       const me = byCode(code), d = load(), t = kind === 'reg' ? d.registrations.find((x) => x.id === id) : d.races.find((x) => x.id === id);
       if (!t) throw new Error('no_existe');
       if (kind === 'race' && !(d.results || []).some((x) => x.race_id === id && x.runner_id === me.id)) throw new Error('no_es_tuya');
-      applyStages(t, stages, kind === 'race'); save();
+      applyStages(d, t, stages, kind === 'race'); save();
     },
     async runnerSetStageResult(code, kind, id, stage, position, general, time) {
       const me = byCode(code), d = load(), t = kind === 'reg' ? d.registrations.find((x) => x.id === id) : d.races.find((x) => x.id === id);
@@ -1323,6 +1470,7 @@ export function demoApi(storage = globalThis.localStorage) {
       const st = t.stage_info?.[stage - 1];
       if (!st) throw new Error('datos_no_validos');
       if (st.date > todayISO()) throw new Error('etapa_futura');
+      if (position != null && general != null && general < position) throw new Error('puesto_general_no_valido');
       if ((position != null && (position < 1 || position > 9999)) || (general != null && (general < 1 || general > 9999)) || (time != null && (time < 1 || time > 86400))) throw new Error('datos_no_validos');
       const key = `${t.date}|${normalize(t.name)}`; d.stage_results = (d.stage_results || []).filter((x) => !(x.key === key && x.runner_id === me.id && x.stage === stage));
       if (position != null || general != null || time != null) d.stage_results.push({ key, runner_id: me.id, stage, position: position ?? null, general: general ?? null, time: time ?? null });
@@ -1365,6 +1513,7 @@ export function demoApi(storage = globalThis.localStorage) {
       });
     },
     async adminSetStageResult(key, runnerId, stage, position, general, time) {
+      if (position != null && general != null && general < position) throw new Error('puesto_general_no_valido');
       requireAdmin(); const d = load(); d.stage_results = (d.stage_results || []).filter((x) => !(x.key === key && x.runner_id === runnerId && x.stage === stage));
       if (position != null || general != null || time != null) d.stage_results.push({ key, runner_id: runnerId, stage, position, general, time });
       save();
@@ -1392,7 +1541,7 @@ export function demoApi(storage = globalThis.localStorage) {
     },
     async adminSetStages(kind, id, stages) {
       requireAdmin(); const d = load(), t = kind === 'reg' ? d.registrations.find((x) => x.id === id) : d.races.find((x) => x.id === id);
-      if (!t) throw new Error('no_existe'); applyStages(t, stages, kind === 'race'); save();
+      if (!t) throw new Error('no_existe'); applyStages(d, t, stages, kind === 'race'); save();
     },
     async runnerSetDetails(code, id, subtype, km) {
       byCode(code); const g = load().registrations.find((x) => x.id === id);
@@ -1409,7 +1558,7 @@ export function demoApi(storage = globalThis.localStorage) {
       const name = String(circuit || '').replace(/\s+/g, ' ').trim();
       if (name.length < 3) throw new Error('nombre_no_valido');
       if (![1, 2, 3].includes(position)) throw new Error('puesto_no_valido');
-      if (d.circuit_podiums.some((c) => c.runner_id === me.id && c.year === year && c.circuit.toLowerCase() === name.toLowerCase())) throw new Error('ya_existe');
+      if (d.circuit_podiums.some((c) => c.runner_id === me.id && c.year === year && circuitKey(c.circuit) === circuitKey(name))) throw new Error('ya_existe');
       const row = { id: uuid(), runner_id: me.id, year, circuit: name, position, scope: scope || 'categoria', status: 'pendiente', by_runner: true, created_at: new Date().toISOString() };
       d.circuit_podiums.push(row); save(); return row.id;
     },
@@ -1421,14 +1570,11 @@ export function demoApi(storage = globalThis.localStorage) {
     async runnerLeave(code, regId) {
       const me = byCode(code); const g = openReg(regId); const d = load();
       if (g.date < todayISO() && d.registration_entries.some((e) => e.registration_id === regId && e.runner_id === me.id && (e.self_position || e.self_dnf))) throw new Error('inscripcion_cerrada');
-      d.registration_entries = d.registration_entries.filter((e) => !(e.registration_id === regId && e.runner_id === me.id));
-      // si quien se borra la creó y ya no queda nadie apuntado, la carrera se borra entera (como en el servidor) y queda anotado
-      if (g.created_by === me.id && !d.registration_entries.some((e) => e.registration_id === regId)) {
-        d.registrations = d.registrations.filter((x) => x.id !== regId);
-        d.change_log = d.change_log || [];
-        d.change_log.push({ id: uuid(), at: new Date().toISOString(), actor: me.name, entity: 'registration', entity_id: regId, action: 'baja', summary: `se borró de ${g.name} (${g.date})` },
-          { id: uuid(), at: new Date().toISOString(), actor: me.name, entity: 'registration', entity_id: regId, action: 'delete', summary: `borró la inscripción ${g.name} (${g.date})` });
-      }
+      const entry = d.registration_entries.find((e) => e.registration_id === regId && e.runner_id === me.id);
+      if (!entry) return;
+      archiveEntry(d, entry);
+      d.registration_entries = d.registration_entries.filter((e) => e !== entry);
+      (d.change_log ||= []).push({ id: uuid(), at: new Date().toISOString(), actor: me.name, entity: 'registration', entity_id: regId, action: 'baja', summary: `se borró de ${g.name} (${g.date})` });
       save();
     },
   };

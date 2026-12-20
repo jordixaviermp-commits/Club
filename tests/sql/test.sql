@@ -103,8 +103,8 @@ select pg_temp.check((select stages from races where id = :'multi') is null, 'si
 -- bonos
 insert into settings values ('bonus', jsonb_build_object(extract(year from current_date)::int::text,
   '{"tiers":[{"races":12,"amount":150}],"minimum":12,"penalty":{"renovado":100,"nuevo":175},"nuevos":["10000000-0000-0000-0000-000000000002"]}'::jsonb));
-select save_race(jsonb_build_object('name','Bono 3 días','date', current_date - 1, 'end_date', current_date + 1),
-  '[{"runner_id":"10000000-0000-0000-0000-000000000002","runner_name":"Anna Puig"}]');
+select save_race(jsonb_build_object('name','Bono 3 días','date', current_date - 3, 'end_date', current_date - 1),
+  '[{"runner_id":"10000000-0000-0000-0000-000000000002","runner_name":"Anna Puig","position":8}]');
 reset role;
 set role anon;
 select pg_temp.check((runner_view('BBBBBBBBBB')->'bonus'->>'done')::int >= 3, 'bono: carrera de 3 días cuenta 3');
@@ -300,6 +300,8 @@ select runner_cancel_circuit('CCCCCCCCCC', :'cp2');
 reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select pg_temp.expect_fail($q$insert into circuit_podiums (runner_id, year, circuit, position, status)
+ select runner_id, year, 'COPA ARAGON-XCM', 3, 'confirmado' from circuit_podiums$q$, 'circuito: Dirección no duplica una solicitud pendiente ni con otro formato');
 update circuit_podiums set status = 'confirmado' where id = :'cp';
 select pg_temp.check((select count(*) from circuit_podiums) = 1, 'circuito: la dirección lo ve y el retirado ya no está');
 select promote_registration(:'cop') as copr \gset
@@ -421,12 +423,19 @@ insert into registration_entries (registration_id, runner_id) values
   ('20000000-0000-0000-0000-000000000080', '10000000-0000-0000-0000-000000000003'),
   ('20000000-0000-0000-0000-000000000082', '10000000-0000-0000-0000-000000000003');
 update registration_entries set self_time_seconds = 3725 where registration_id = '20000000-0000-0000-0000-000000000080' and runner_id = '10000000-0000-0000-0000-000000000004';
+update registration_entries set paid_amount = 25, paid_at = now() where registration_id = '20000000-0000-0000-0000-000000000080' and self_position is null;
+select auto_promote_registrations();
+select pg_temp.check((select count(*) from registration_entries where registration_id = '20000000-0000-0000-0000-000000000080') = 2 and
+  exists (select 1 from registration_entries where registration_id = '20000000-0000-0000-0000-000000000080' and paid_amount = 25 and self_position is null)
+  and not exists (select 1 from races where name = 'Auto Uno'), 'auto: con pendientes mantiene la inscripción completa y el pago');
+-- El segundo confirma que no salió. A partir de aquí la inscripción sí está completa.
+delete from registration_entries where registration_id = '20000000-0000-0000-0000-000000000080' and self_position is null;
 truncate change_log;
 set role anon;
 select runner_view('DDDDDDDDDD') is not null as vio \gset
 reset role;
 select pg_temp.check((select count(*) from races where name = 'Auto Uno') = 1 and not exists (select 1 from registrations where name = 'Auto Uno'), 'auto: con puesto puesto y una semana pasada, pasa sola a resultados');
-select pg_temp.check((select count(*) from results x join races r on r.id = x.race_id where r.name = 'Auto Uno') = 1, 'auto: solo entra quien puso su puesto');
+select pg_temp.check((select count(*) from results x join races r on r.id = x.race_id where r.name = 'Auto Uno') = 1, 'auto: solo entra quien participó');
 select pg_temp.check((select x.position from results x join races r on r.id = x.race_id where r.name = 'Auto Uno') = 2 and (select x.podium_type from results x join races r on r.id = x.race_id where r.name = 'Auto Uno') = 'campeonato', 'auto: con su puesto y tipo de podio');
 select pg_temp.check((select x.time_seconds from results x join races r on r.id = x.race_id where r.name = 'Auto Uno') = 3725, 'tiempo: el paso automático copia el tiempo del corredor');
 select pg_temp.check(exists (select 1 from registrations where name = 'Auto Reciente'), 'auto: no antes de una semana');
@@ -997,20 +1006,22 @@ reset role;
 delete from ig_snapshots where kind = 'period' and key in ('2026-09-01_2026-09-30', '2026-10-01_2026-10-31');
 set role anon;
 
--- cualquier corredor marca (y reabre) una carrera como suspendida
+-- Solo Dirección cambia una suspensión para todo el equipo.
 reset role;
 insert into registrations (id, name, date) values ('20000000-0000-0000-0000-0000000000a7', 'Suspendible Ajena', current_date + 4);
 set role anon;
-select runner_set_suspended('codigo-valorador-dos-02', '20000000-0000-0000-0000-0000000000a7', true);
+select pg_temp.expect_fail($q$select runner_set_suspended('codigo-valorador-dos-02', '20000000-0000-0000-0000-0000000000a7', true)$q$, 'suspender: un enlace de corredor no puede');
 reset role;
-select pg_temp.check((select suspended from registrations where id = '20000000-0000-0000-0000-0000000000a7'), 'suspender: cualquier corredor la marca como suspendida');
-set role anon;
-select runner_set_suspended('codigo-valorador-uno-01', '20000000-0000-0000-0000-0000000000a7', false);
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+update registrations set suspended = true where id = '20000000-0000-0000-0000-0000000000a7';
+select pg_temp.check(exists (select 1 from registrations where id = '20000000-0000-0000-0000-0000000000a7' and suspended), 'suspender: dirección sí puede');
+select set_config('request.jwt.claim.sub', '', false);
 reset role;
-select pg_temp.check(not (select suspended from registrations where id = '20000000-0000-0000-0000-0000000000a7'), 'suspender: otro corredor la reabre');
 set role anon;
-select pg_temp.expect_fail($q$select runner_set_suspended('codigo-falso', '20000000-0000-0000-0000-0000000000a7', true)$q$, 'suspender: enlace falso no puede');
-select pg_temp.expect_fail($q$select runner_set_suspended('codigo-valorador-dos-02', '20000000-0000-0000-0000-0000000000ff', true)$q$, 'suspender: carrera inexistente');
+select pg_temp.expect_fail($q$select runner_set_suspended('codigo-valorador-uno-01', '20000000-0000-0000-0000-0000000000a7', false)$q$, 'suspender: un enlace de corredor no puede reabrir');
+reset role;
+update registrations set suspended = false where id = '20000000-0000-0000-0000-0000000000a7';
 -- turnos: el corredor ve solo su escamot; la dirección lo fija; valores raros se rechazan
 reset role;
 update runners set shift_group = 'E4' where code = 'codigo-valorador-dos-02';
@@ -1070,6 +1081,7 @@ select pg_temp.check((select count(*) = 0 from jsonb_array_elements(runner_cars(
 select runner_car_delete('CARPERE00001', '20000000-0000-0000-0000-0000000000c1');
 select pg_temp.check((select count(*) = 1 from jsonb_array_elements(runner_cars('CARANNA00001'))), 'coche: quitarlo lo borra');
 reset role;
+select pg_temp.check(exists (select 1 from registration_entries where runner_id = '10000000-0000-0000-0000-0000000000c7' and car_cancelled), 'coche: aviso individual al perder la plaza');
 select pg_temp.check((select count(*) = 0 from car_riders where runner_id = '10000000-0000-0000-0000-0000000000c7'), 'coche: sus pasajeros se quedan sin plaza');
 delete from registration_entries where registration_id = '20000000-0000-0000-0000-0000000000c1' and runner_id = '10000000-0000-0000-0000-0000000000c5';
 select pg_temp.check((select count(*) = 0 from car_offers), 'coche: si el conductor se borra de la carrera, su coche desaparece');
@@ -1382,6 +1394,19 @@ select pg_temp.check((select jsonb_array_length(runner_stage_results('codigo-val
 select runner_set_stage_result('codigo-valorador-uno-01', 'reg', '30000000-0000-0000-0000-0000000000e5', 2, null, null, null);
 select pg_temp.check((select jsonb_array_length(runner_stage_results('codigo-valorador-uno-01')) = 1), 'etapa: sin puesto ni tiempo se borra');
 reset role;
+-- La general no debe adelantar la vuelta. Una edición mueve los registros por identidad de etapa.
+begin;
+set role anon;
+select pg_temp.expect_fail($q$select runner_report_result('codigo-valorador-uno-01', 'reg', '30000000-0000-0000-0000-0000000000e5', 8, 'M40', 'general')$q$, 'etapa: espera al último día para el resultado final');
+select pg_temp.expect_fail($q$select runner_set_stage_result('codigo-valorador-uno-01', 'reg', '30000000-0000-0000-0000-0000000000e5', 1, 25, 2, 7200)$q$, 'etapa: el puesto en la general no puede ser menor que el de categoría');
+reset role;
+update registrations set name = 'Mixtas corregida' where id = '30000000-0000-0000-0000-0000000000e5';
+select runner_set_stages('codigo-valorador-uno-01', 'reg', '30000000-0000-0000-0000-0000000000e5',
+  jsonb_build_array(jsonb_build_object('name','Prólogo','date',current_date-1)) || stage_info)
+  from registrations where id = '30000000-0000-0000-0000-0000000000e5';
+select pg_temp.check(exists (select 1 from stage_results where race_key = (current_date-1)::text || '|mixtas corregida' and stage=2 and position=3), 'etapa: renombrar o añadir prólogo no cambia el puesto ni lo desplaza a otra etapa');
+select pg_temp.expect_fail($q$select runner_set_stages('codigo-valorador-uno-01', 'reg', '30000000-0000-0000-0000-0000000000e5', '[]')$q$, 'etapa: impide quitar etapas con resultados');
+rollback;
 -- llegan a las estadísticas con la carrera ya en resultados, y no se pierden si se vuelven a crear sus resultados
 select id as v_et3 from races where name = 'Etapas Pasada' \gset
 set role anon;
@@ -1582,14 +1607,24 @@ select pg_temp.check(not exists (select 1 from runner_plan_share), 'compartido: 
 set role anon;
 select pg_temp.expect_fail($q$select count(*) from runner_plan_share$q$, 'compartido: el anónimo no lee la tabla');
 reset role;
--- ===== Baja de quien creó la carrera: si no queda nadie, se borra entera (y queda anotado) =====
+-- Baja del último inscrito, historial privado de pagos y reinscripción
 reset role;
 set role anon;
 select runner_create_registration('BBBBBBBBBB', jsonb_build_object('name','Carrera Solitaria','date', current_date + 20, 'modality','BTT'), 'Élite') as solit \gset
+select runner_set_paid('BBBBBBBBBB', :'solit', true, 25.15, current_date - 1);
 select runner_leave('BBBBBBBBBB', :'solit');
+select pg_temp.check(runner_view('BBBBBBBBBB')->'payment_history' @> '[{"name":"Carrera Solitaria","paid_amount":25.15}]', 'baja: se conserva el pago');
+select pg_temp.check(not (runner_view('codigo-valorador-uno-01')->'payment_history' @> '[{"name":"Carrera Solitaria"}]'), 'baja: el archivo es privado');
+select pg_temp.expect_fail('select * from runner_payment_archive', 'archivo: anon sin acceso directo');
 reset role;
-select pg_temp.check(not exists (select 1 from registrations where id = :'solit'), 'baja del creador sin más apuntados: la carrera se borra');
-select pg_temp.check(exists (select 1 from change_log where entity = 'registration' and action = 'baja' and summary like 'se borró de Carrera Solitaria%') and exists (select 1 from change_log where entity = 'registration' and action = 'delete' and summary like 'borró la inscripción Carrera Solitaria%'), 'y queda anotado en Movimientos (la baja y el borrado)');
+select pg_temp.check(exists (select 1 from registrations where id = :'solit'), 'baja del creador sin más apuntados: se mantiene la carrera');
+select pg_temp.check(exists (select 1 from change_log where entity = 'registration' and action = 'baja' and summary like 'se borró de Carrera Solitaria%'), 'movimientos: queda anotada la baja');
+set role anon;
+select runner_join('BBBBBBBBBB', :'solit', 'Élite');
+reset role;
+select pg_temp.check(exists (select 1 from registration_entries where registration_id = :'solit' and paid_amount = 25.15 and paid_at::date = current_date - 1), 'pago recuperado al volver');
+delete from registrations where id = :'solit';
+select pg_temp.check(exists (select 1 from runner_payment_archive where registration_id = :'solit' and paid_amount = 25.15), 'archivo: también al quitar la inscripción completa');
 set role anon;
 select runner_create_registration('BBBBBBBBBB', jsonb_build_object('name','Carrera Compartida','date', current_date + 21, 'modality','BTT'), 'Élite') as compart \gset
 select runner_join('codigo-valorador-uno-01', :'compart', 'Élite');
@@ -1601,6 +1636,37 @@ reset role;
 select pg_temp.check(exists (select 1 from registrations where id = :'compart'), 'baja del creador con más apuntados: la carrera se queda');
 set role anon;
 reset role;
+-- Cierre de temporada: guardar y reabrir modifica solo el año seleccionado.
+set role anon;
+select pg_temp.expect_fail($q$select admin_save_closing(2027, '{"a":{"total":80,"pagado":105}}', null)$q$, 'cierre: anónimo rechazado');
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+select pg_temp.expect_fail($q$select admin_save_closing(2027, '{"a":{"total":80,"pagado":105}}', null)$q$, 'cierre: solo dirección');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+insert into settings (key, value) values ('bonus_cierre', '{"2026":{"a":{"saldo":50}}}');
+select admin_save_closing(2027, '{"a":{"total":80,"pagado":105}}', null);
+select pg_temp.check((select value ? '2027' and value ? '2026' from settings where key = 'bonus_cierre'), 'cierre: respeta años anteriores');
+select pg_temp.check((select value->'2027' ? 'at' from settings where key = 'bonus_cierre_meta'), 'cierre: conserva fecha');
+select pg_temp.expect_fail($q$select admin_save_closing(2027, '{"a":{"total":0,"pagado":0}}', null)$q$, 'cierre: no sobrescribir al repetir');
+select pg_temp.expect_fail($q$select admin_save_closing(2027, null, '{"a":{"total":0,"pagado":0}}')$q$, 'cierre: no reabrir sobre datos desactualizados');
+select admin_save_closing(2027, null, '{"a":{"total":80,"pagado":105}}');
+select pg_temp.check((select value = '{"2026":{"a":{"saldo":50}}}'::jsonb from settings where key = 'bonus_cierre'), 'reapertura: conserva el anterior');
+select pg_temp.check((select value = '{}'::jsonb from settings where key = 'bonus_cierre_meta'), 'reapertura: elimina la fecha');
+delete from settings where key in ('bonus_cierre','bonus_cierre_meta');
+reset role;
+
+-- El nuevo día de carrera no altera las fechas de la reserva ni rompe el vínculo compartido.
+select to_char(current_date + 21, 'YYYY-MM-DD') || '|carrera compartida' as hotel_key \gset
+set role anon;
+select runner_plan_save('BBBBBBBBBB', :'hotel_key', 'Carrera Compartida', current_date + 21, null, true, 'Hotel A', null, current_date + 20, current_date + 21, 1, 120, null, null, null, null);
+reset role;
+insert into runner_plan_share (owner_id, race_key, runner_id)
+  select a.id, :'hotel_key', b.id from runners a, runners b where a.code = 'BBBBBBBBBB' and b.code = 'codigo-valorador-uno-01';
+update registrations set date = current_date + 28 where id = :'compart';
+select pg_temp.check(exists (select 1 from runner_race_plan p join runner_plan_share s on p.runner_id = s.owner_id and p.race_key = s.race_key
+  where p.race_date = current_date + 28 and p.rescheduled_from = current_date + 21 and p.check_in = current_date + 20), 'hotel: mantiene la reserva y acompañantes, avisa de aplazamiento');
+delete from runner_race_plan where race_name = 'Carrera Compartida';
 -- ===== Mi ropa: pedidos de ropa de club y de equipo =====
 update runners set contract = 'nuevo' where code = 'codigo-valorador-uno-01';
 update runners set contract = 'renovacion_sin_licencia' where code = 'BBBBBBBBBB';
@@ -1614,7 +1680,13 @@ select pg_temp.check((select (x->>'included')::int = 0 from jsonb_array_elements
 select (select x->>'id' from jsonb_array_elements(runner_clothing('codigo-valorador-uno-01')->'items') x where x->>'name' = 'Maillot') as it_mai,
        (select x->>'id' from jsonb_array_elements(runner_clothing('codigo-valorador-uno-01')->'items') x where x->>'name' = 'Camiseta del sponsor') as it_spo,
        (select x->>'id' from jsonb_array_elements(runner_clothing('codigo-valorador-uno-01')->'items') x where x->>'name' = 'Anorak Urban V marino') as it_ano \gset
-select runner_clothing_save('codigo-valorador-uno-01', 'calle', jsonb_build_array(jsonb_build_object('item', :'it_ano', 'size', 'L', 'qty', 1), jsonb_build_object('item', :'it_ano', 'size', 'M', 'qty', 2)), 'para mi hijo la M');
+select pg_temp.expect_fail($q$select runner_clothing_save('codigo-valorador-uno-01', 'calle', '{"campaign":"anterior","contract":"nuevo","lines":[]}',null)$q$, 'ropa: no anular en otra campaña');
+select pg_temp.expect_fail(format('select runner_clothing_save(%L,%L,%L,null)', 'codigo-valorador-uno-01', 'calle',
+    jsonb_build_object('campaign','2026-27','contract','nuevo','prices',jsonb_build_object(:'it_ano',29),
+      'lines',jsonb_build_array(jsonb_build_object('item', :'it_ano', 'size','M','qty',1)))), 'ropa: rechaza el precio antiguo');
+select runner_clothing_save('codigo-valorador-uno-01', 'calle',
+  jsonb_build_object('campaign','2026-27','contract','nuevo','prices',jsonb_build_object(:'it_ano',35),
+    'lines',jsonb_build_array(jsonb_build_object('item', :'it_ano', 'size', 'L', 'qty', 1), jsonb_build_object('item', :'it_ano', 'size', 'M', 'qty', 2))), 'para mi hijo la M');
 select runner_clothing_save('codigo-valorador-uno-01', 'equipo', jsonb_build_array(jsonb_build_object('item', :'it_mai', 'size', 'M', 'qty', 1, 'included', true), jsonb_build_object('item', :'it_mai', 'size', 'L', 'qty', 1, 'included', true),
   jsonb_build_object('item', :'it_mai', 'size', 'M', 'qty', 1, 'included', false)), null);
 reset role;

@@ -3,7 +3,7 @@
 import { S, esc, icon, ico, runnerHref, parseRoute, go, toast, confirmAction, download, run, api, render, frame, previewBanner, ui } from '../core.js';
 import { todayISO, formatDate } from '../logic.js';
 import { ENLACES_CONTRATO } from '../enlaces.js';
-import { feeFor, ROPA_LINES, ROPA_GROUPS, ROPA_ICON, CONTRACT_LABEL, CONTRACT_FEE, DEFAULT_SIZES, draftFromOrder, linesFromDraft, draftProblem, orderTotals, clothingSheet, sheetWorkbook, parseSizes, round2 } from '../ropa.js';
+import { clothingQuote, refreshClothingDraft, feeFor, ROPA_LINES, ROPA_GROUPS, ROPA_ICON, CONTRACT_LABEL, CONTRACT_FEE, DEFAULT_SIZES, draftFromOrder, linesFromDraft, draftProblem, orderTotals, clothingSheet, sheetWorkbook, parseSizes, round2 } from '../ropa.js';
 import { makeXlsx } from '../xlsx.js';
 
 // Lo que sigue en app.js (se enchufa al arrancar):
@@ -87,6 +87,7 @@ export async function loadClothing(force = false) {
   let data; try { data = await api.runnerClothing(code); } catch { data = null; }
   if (cloCode() !== code) return;   // mientras tanto se cambió de persona
   S.clo = data;
+  S.cloReview = null;
   S.cloDraft = {};
   if (S.clo) for (const [line] of ROPA_LINES) S.cloDraft[line] = ropaDraft(line);
   if (['contrato', 'ropa', 'mi'].includes(S.session?.isAdmin ? parseRoute().id : parseRoute().view)) render();
@@ -233,12 +234,13 @@ function ropaLineBody(line) {
   };
   const lines = linesFromDraft(d), t = orderTotals(lines, items), byId = new Map(items.map((i) => [i.id, i]));
   const summary = `<section class="card mr-total">
-    <h3>Resumen</h3>
+    <h3>Resumen · campaña ${esc(L.campaign)}</h3>
+    ${S.cloReview === line ? '<p class="card warn" role="alert">La dirección ha cambiado las condiciones. Hemos conservado las tallas disponibles. Revisa el pedido y vuelve a confirmar si estás de acuerdo.</p>' : ''}
     ${lines.length ? ropaRowsHtml(lines, items, (l) => byId.get(l.item)?.price || 0) : '<p class="muted">Aún no has elegido nada.</p>'}
     ${ropaAmountsHtml(feeFor(S.clo.contract, line, lines), t.amount)}
     ${feeFor(S.clo.contract, line, lines) + t.amount > 0 ? payBox(line, L.campaign) : ''}
     <label class="flabel-l">Observaciones <small class="muted">(opcional)</small><textarea data-mr-note="${line}" rows="2" maxlength="300" placeholder="Ej.: la M es para mi hijo…">${esc(d.note)}</textarea></label>
-    <button class="btn primary block big-save" data-act="mr-save" data-line="${line}">${order ? 'Guardar cambios' : 'Enviar pedido'} de ${esc(L.title.toLowerCase())}</button>
+    <button class="btn primary block big-save" data-act="mr-save" data-line="${line}">${S.cloReview === line ? `Confirmar ${esc(L.campaign)} · ${eur2(t.amount + feeFor(S.clo.contract, line, lines))} · pedido` : order ? 'Guardar cambios' : 'Enviar pedido'} de ${esc(L.title.toLowerCase())}</button>
     ${order ? `<button class="btn danger ghost block" data-act="mr-cancel" data-line="${line}">Anular mi pedido</button>` : ''}
     <p class="hint">${L.deadline ? `Puedes cambiarlo hasta el ${esc(formatDate(L.deadline, false))}` : 'Puedes cambiarlo mientras el pedido esté abierto'} y no esté pagado.</p></section>`;
   const body = !items.length ? '<p class="empty">Todavía no hay prendas en este pedido. Cuando la dirección las ponga, saldrán aquí.</p>'
@@ -328,6 +330,32 @@ function askForm(title, inner, okLabel = 'Guardar', extra = '') {
   });
 }
 
+// El servidor comprueba la campaña y los precios en la misma transacción del pedido.
+async function saveClothing(line, lines, note, message) {
+  const code = S.code, catalog = S.clo, draft = S.cloDraft[line];
+  return run(async () => {
+    try {
+      await api.runnerClothingSave(code, line, lines, note, clothingQuote(catalog, line, lines));
+    } catch (e) {
+      if (!/catalogo_modificado/.test(e?.message) || code !== S.code) throw e;
+      const fresh = await api.runnerClothing(code);
+      if (code !== S.code || !fresh) throw e;
+      S.clo = fresh;
+      S.cloDraft = {};
+      for (const [k] of ROPA_LINES) S.cloDraft[k] = ropaDraft(k);
+      if (lines.length) {
+        S.cloDraft[line] = refreshClothingDraft(fresh.items.filter((i) => i.line === line), draft);
+        S.cloReview = line;
+      }
+      render();
+      throw e;
+    }
+    if (code !== S.code) return false;
+    toast(message);
+    return true;
+  });
+}
+
 // Acciones (data-act) de esta pantalla: app.js las suma a su tabla.
 export const actions = {
   // ---- Mi ropa (corredor) ----
@@ -345,13 +373,14 @@ export const actions = {
     const line = el.dataset.line, d = S.cloDraft[line], items = S.clo.items.filter((i) => i.line === line);
     const p = draftProblem(items, d); if (p) { toast(p, true); return; }
     const had = S.clo.orders.some((o) => o.line === line);
-    const okd = await run(async () => { await api.runnerClothingSave(S.code, line, linesFromDraft(d), d.note.trim()); return true; }, had ? 'Cambios guardados' : 'Pedido enviado. ¡Gracias!');
+    const okd = await saveClothing(line, linesFromDraft(d), d.note.trim(), had ? 'Cambios guardados' : 'Pedido enviado. ¡Gracias!');
     if (okd) { await loadKit(); await loadClothing(true); window.scrollTo(0, 0); }
   },
   async 'mr-cancel'(el) {
     const line = el.dataset.line;
     if (!await confirmAction('Anular mi pedido', `Se borrará tu pedido de <b>${esc(ropaLineTitle(line).toLowerCase())}</b>. Podrás hacer otro mientras esté abierto.`, 'Anular pedido')) return;
-    const okd = await run(async () => { await api.runnerClothingSave(S.code, line, [], null); return true; }, 'Pedido anulado');
+    if (cloStale()) { await loadClothing(true); return; }
+    const okd = await saveClothing(line, [], null, 'Pedido anulado');
     if (okd) await loadClothing(true);
   },
   // ---- Mi ropa (dirección) ----

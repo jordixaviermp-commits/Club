@@ -162,9 +162,9 @@ test('bonos por carreras', () => {
   assert.deepEqual(bonusConfigFor({}, 2026).tiers, DEFAULT_BONUS.tiers);
   // las carreras por etapas cuentan un día cada una; las inscripciones dan la previsión
   const rows = yearBonuses(2026,
-    [{ date: '2026-03-01', results: [{ runner_id: 'a' }, { runner_id: 'b' }] },
-     { date: '2026-06-12', end_date: '2026-06-14', results: [{ runner_id: 'a' }] },
-     { date: '2025-06-12', results: [{ runner_id: 'a' }] }],
+    [{ date: '2026-03-01', results: [{ runner_id: 'a', position: 9 }, { runner_id: 'b', position: 8 }] },
+     { date: '2026-06-12', end_date: '2026-06-14', results: [{ runner_id: 'a', position: 9 }] },
+     { date: '2025-06-12', results: [{ runner_id: 'a', position: 9 }] }],
     [{ date: '2026-09-01', entries: [{ runner_id: 'b' }] }],
     [{ id: 'a', name: 'Anna' }, { id: 'b', name: 'Biel' }, { id: 'c', name: 'Carla' }],
     { ...DEFAULT_BONUS, nuevos: ['c'] });
@@ -252,7 +252,7 @@ test('bono: las carreras extra por podio de circuito suben el tramo pero no cuen
   const b = bonusStatus(10, cfg, 'nuevo', 4); // 14 para el bono, pero solo 10 corridas
   assert.equal(b.reachesMinimum, false); assert.equal(b.penalty, 175); assert.equal(b.missingToMinimum, 2);
   const runners = [{ id: 'a', name: 'Ana', contract: 'renovacion' }, { id: 'b', name: 'Bea', contract: 'renovacion' }];
-  const races = Array.from({ length: 13 }, (_, i) => ({ date: `2026-03-${String(i + 1).padStart(2, '0')}`, results: [{ runner_id: 'a' }, { runner_id: 'b' }] }));
+  const races = Array.from({ length: 13 }, (_, i) => ({ date: `2026-03-${String(i + 1).padStart(2, '0')}`, results: [{ runner_id: 'a', position: 9 }, { runner_id: 'b', position: 8 }] }));
   const pods = [{ runner_id: 'a', year: 2026, status: 'confirmado', circuit: 'Copa' }, { runner_id: 'b', year: 2026, status: 'pendiente', circuit: 'Copa' },
     { runner_id: 'b', year: 2025, status: 'confirmado', circuit: 'Copa' }];
   const rows = yearBonuses(2026, races, [], runners, cfg, pods);
