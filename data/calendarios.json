@@ -1,89 +1,11 @@
 {
- "updated_at": "2026-12-20T10:16:54.082Z",
+ "updated_at": "2026-12-21T12:06:11.945Z",
  "sources": {
   "FCC": "https://www.ciclisme.cat/calendari/tot",
   "FAC": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
  },
  "errors": [],
  "races": [
-  {
-   "source": "FCC",
-   "date": "2026-12-20",
-   "name": "CX Ciutat de Balaguer - Campionat de Catalunya",
-   "place": "Balaguer",
-   "province": "Lleida",
-   "country": "España",
-   "modality": "Ciclocross",
-   "discipline": "Ciclocròs · CX",
-   "kind": "Competición",
-   "info": "Copa Catalana Ciclocròs · Campionat de Catalunya",
-   "url": "https://www.ciclisme.cat/cursa/ciclocros/cx-ciutat-de-balaguer-campionat-de-catalunya"
-  },
-  {
-   "source": "FCC",
-   "date": "2026-12-20",
-   "name": "CX Ciutat de Balaguer - Promoció - Campionat de Catalunya",
-   "place": "Balaguer",
-   "province": "Lleida",
-   "country": "España",
-   "modality": "Ciclocross",
-   "discipline": "Ciclocròs · Promoció",
-   "kind": "Competición",
-   "info": "Copa Catalana Ciclocròs · Campionat de Catalunya",
-   "url": "https://www.ciclisme.cat/cursa/ciclocros/cx-ciutat-de-balaguer-promocio-campionat-de-catalunya"
-  },
-  {
-   "source": "FCC",
-   "date": "2026-12-20",
-   "name": "Social Rem-Ide Enduro",
-   "place": "Santa Coloma de Farners",
-   "province": "Girona",
-   "country": "España",
-   "modality": "Otra",
-   "discipline": "Pedalades · Enduro No Competi",
-   "kind": "Ocio",
-   "info": "",
-   "url": "https://www.ciclisme.cat/cursa/pedalades/social-rem-ide-enduro"
-  },
-  {
-   "source": "FCC",
-   "date": "2026-12-20",
-   "name": "Viladecans Gravel Ride",
-   "place": "Viladecans",
-   "province": "Barcelona",
-   "country": "España",
-   "modality": "Gravel",
-   "discipline": "Pedalades · Marxes Gravel",
-   "kind": "Ocio",
-   "info": "",
-   "url": "https://www.ciclisme.cat/cursa/pedalades/viladecans-gravel-ride"
-  },
-  {
-   "source": "FCC",
-   "date": "2026-12-20",
-   "name": "XVI Bmxmas",
-   "place": "Terrassa",
-   "province": "Barcelona",
-   "country": "España",
-   "modality": "Otra",
-   "discipline": "BMX · Circuit",
-   "kind": "Competición",
-   "info": "",
-   "url": "https://www.ciclisme.cat/cursa/bmx/xvi-bmxmas"
-  },
-  {
-   "source": "FCC",
-   "date": "2026-12-20",
-   "name": "XVI BMXMAS - New Commers",
-   "place": "Terrassa",
-   "province": "Barcelona",
-   "country": "España",
-   "modality": "Otra",
-   "discipline": "BMX · Circuit",
-   "kind": "Ocio",
-   "info": "",
-   "url": "https://www.ciclisme.cat/cursa/bmx/xvi-bmxmas-new-commers"
-  },
   {
    "source": "FCC",
    "date": "2026-12-27",
@@ -346,19 +268,6 @@
   },
   {
    "source": "FAC",
-   "date": "2027-03-06",
-   "name": "V Trofeo Ciudad de Monzon",
-   "place": "Monzon",
-   "province": "Huesca",
-   "country": "España",
-   "modality": "BTT",
-   "discipline": "BTT Pump Track",
-   "kind": "Competición",
-   "info": "COPA DE ESPAÑA BTT PUMP TRACK · BIOFRUTAL SPORT C.D. · Alevin, Alevin Fem., Cade...",
-   "url": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
-  },
-  {
-   "source": "FAC",
    "date": "2027-03-13",
    "name": "III Gravel Desert",
    "place": "Grañen",
@@ -368,6 +277,19 @@
    "discipline": "Gravel",
    "kind": "Competición",
    "info": "ESPACIO 108 C.D. · CICLOTURISTA, CICLOTURIST...",
+   "url": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
+  },
+  {
+   "source": "FAC",
+   "date": "2027-03-13",
+   "name": "V Trofeo Ciudad de Monzon",
+   "place": "Monzon",
+   "province": "Huesca",
+   "country": "España",
+   "modality": "BTT",
+   "discipline": "BTT Pump Track",
+   "kind": "Competición",
+   "info": "COPA DE ESPAÑA BTT PUMP TRACK · BIOFRUTAL SPORT C.D. · Alevin, Alevin Fem., Cade...",
    "url": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
   },
   {
@@ -641,7 +563,7 @@
    "discipline": "Ciclismo para todos Ciclodep",
    "kind": "Competición",
    "info": "REINO DE LOS MALLOS CICLISTAS · TODAS CATEGORIAS A PARTIR...",
-   "url": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
+   "url": "https://aragonciclismo.com/index.php/smartweb/inscripciones/prueba/36840-CABRALOKA-MTB-ALL-MOUNTAIN-RACE"
   },
   {
    "source": "FAC",
@@ -801,6 +723,19 @@
   },
   {
    "source": "FAC",
+   "date": "2027-06-06",
+   "name": "Trofeo San Lamberto",
+   "place": "Utebo",
+   "province": "Zaragoza",
+   "country": "España",
+   "modality": "Carretera",
+   "discipline": "Carretera",
+   "kind": "Competición",
+   "info": "UTEBO C.C. · ALEVIN, ALEVIN FEM, CADET...",
+   "url": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
+  },
+  {
+   "source": "FAC",
    "date": "2027-06-12",
    "name": "Berrea Bike Race",
    "place": "Orihuela del Tremedal",
@@ -953,6 +888,32 @@
    "discipline": "Ciclismo para todos",
    "kind": "Competición",
    "info": "MAESTRAZGO COMARCA DEL · A partir de 15 años",
+   "url": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
+  },
+  {
+   "source": "FAC",
+   "date": "2027-10-03",
+   "name": "IV Criterium Utebo Memorial Eva Lopez",
+   "place": "Utebo",
+   "province": "Zaragoza",
+   "country": "España",
+   "modality": "Carretera",
+   "discipline": "Carretera",
+   "kind": "Competición",
+   "info": "UTEBO C.C. · CADETE FEM, ELITE FEM, JU...",
+   "url": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
+  },
+  {
+   "source": "FAC",
+   "date": "2027-10-03",
+   "name": "XII Criterium Utebo Skoda Zaratecno",
+   "place": "Utebo",
+   "province": "Zaragoza",
+   "country": "España",
+   "modality": "Carretera",
+   "discipline": "Carretera",
+   "kind": "Competición",
+   "info": "UTEBO C.C. · CADETE, ELITE, JUNIOR, MA...",
    "url": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
   },
   {
