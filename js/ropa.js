@@ -234,7 +234,7 @@ export function buildClosing(year, rows, clo, prev = null) {
     const saldo = round2((r.amount || 0) - (r.penalty || 0)), contrato = CONTRACT_FEE[contract] || 0;
     const eq = clothes.filter((x) => x.line === 'equipo'), club = clothes.filter((x) => x.line !== 'equipo');
     const ropa = round2(eq.reduce((t, x) => t + x.extras, 0)), ropaClub = round2(club.reduce((t, x) => t + x.amount, 0));
-    const pagado = round2(eq.filter((x) => x.paid).reduce((t, x) => t + x.extras, 0) + (eq.some((x) => x.paid) ? contrato : 0) + club.filter((x) => x.paid).reduce((t, x) => t + x.amount, 0));
+    const pagado = round2(eq.filter((x) => x.paid).reduce((t, x) => t + x.extras, 0) + (eq.some((x) => x.paid && x.fee) ? contrato : 0) + club.filter((x) => x.paid).reduce((t, x) => t + x.amount, 0));
     // alta de ese año (ya renovado, sin cierre del año anterior): su pedido de equipo de la campaña del año, con la aportación de alta.
     // Si ya lo pagó al firmar no entra en el total; si no, se suma.
     let alta = null;
@@ -247,4 +247,49 @@ export function buildClosing(year, rows, clo, prev = null) {
     out[rn.id] = { carreras: r.count || 0, saldo, contrato, ropa, club: ropaClub, pagado, ...(alta ? { alta } : {}), total: round2(contrato + ropa + ropaClub + altaDue - saldo) };
   }
   return out;
+}
+
+/** Total del cierre menos pagos registrados. Un saldo negativo se devuelve al corredor.
+ * Las hojas antiguas sin total solo informan del bono, no de la deuda. */
+export function closingBalance(entry) {
+  if (entry?.total == null || entry.total === '' || !Number.isFinite(Number(entry.total))) return null;
+  return round2(Number(entry.total) - Number(entry.pagado || 0));
+}
+
+export function closingTotals(entries) {
+  let cobrar = 0, devolver = 0, incompletos = 0;
+  for (const entry of Object.values(entries)) {
+    const net = closingBalance(entry);
+    if (net === null) incompletos++;
+    else if (net > 0) cobrar += net;
+    else devolver -= net;
+  }
+  return { cobrar: round2(cobrar), devolver: round2(devolver), incompletos };
+}
+
+/** Condiciones vistas por el corredor, para cotejarlas bajo bloqueo al guardar o anular. */
+export function clothingQuote(catalog, line, lines) {
+  const campaign = catalog.lines.find((l) => l.line === line)?.campaign;
+  const prices = Object.fromEntries(lines.map(({ item }) => {
+    const it = catalog.items.find((i) => i.id === item && i.line === line);
+    return [item, it ? Number(it.price) : null];
+  }));
+  return { campaign, contract: catalog.contract || null, prices };
+}
+
+/** Tras un cambio de catálogo, conservar las tallas que aún se puedan pedir. */
+export function refreshClothingDraft(items, draft) {
+  const d = draftFromOrder(items, null);
+  for (const it of items) {
+    if (!it.active) { delete d.inc[it.id]; continue; }
+    if (d.inc[it.id]) d.inc[it.id] = d.inc[it.id].map((_, k) => {
+      const size = draft.inc[it.id]?.[k];
+      return size === '' || it.sizes.includes(size) ? size : null;
+    });
+    if (it.max_extra) for (const e of draft.ext.filter((x) => x.item === it.id)) {
+      d.ext.push({ ...e, size: it.sizes.includes(e.size) ? e.size : '' });
+    }
+  }
+  d.note = draft.note;
+  return d;
 }

@@ -8,7 +8,7 @@ const runners = [
   { id: 'c', name: 'Cris', contract: 'renovacion_sin_licencia' },
   { id: 'd', name: 'Dani', contract: 'renovacion' },
 ];
-const race = (id, date, ids) => ({ id, date, results: ids.map((runner_id) => ({ runner_id })) });
+const race = (id, date, ids) => ({ id, date, results: ids.map((runner_id) => ({ runner_id, position: 5 })) });
 const races = Array.from({ length: 10 }, (_, i) => race('r' + i, `2026-0${(i % 9) + 1}-10`, ['a', 'b']));
 
 test('sin cierre: se calcula con las reglas (10 carreras de renovación → penalización 100)', () => {

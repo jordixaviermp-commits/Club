@@ -69,6 +69,8 @@ export function parsePrice(v) {
   const n = Number(t);
   return n >= 0 && n <= 10000 ? n : null;
 }
+/** Una inscripción con precio desconocido aún puede requerir pago. */
+export const freeRace = (g) => parsePrice(g?.price) === 0;
 export const elevText = (m) => `${Number(m).toLocaleString('de-DE')} m`;
 /** Datos que le faltan a una carrera: provincia, km y (si la modalidad lo pide) formato; con `extra`, también desnivel y precio. */
 export function missingFields(x, { extra = false } = {}) {
@@ -596,7 +598,7 @@ export function socialAudit(year, races, registrations, posts, today, log = null
   // inscripciones ya disputadas que aún no han pasado a resultados
   const past = registrations.filter((g) => inYear(g) && !g.suspended && people(g) && last(g) < today).map((g) => ({ reg: g, days: dayDiff(today, last(g)), people: people(g) }));
   const waiting = past.filter((x) => x.days < 3);
-  const noResults = past.filter((x) => x.days >= 3 && x.days <= HORIZON && !(x.reg.entries || []).some((e) => e.self_position));
+  const noResults = past.filter((x) => x.days >= 3 && x.days <= HORIZON && !(x.reg.entries || []).some(hasReport));
 
   // avisos previos
   const avisoPending = registrations.filter((g) => !g.suspended && people(g) && g.date >= today && dayDiff(g.date, today) <= 14 && !posted.has(postKeyOf(g)) && !log?.byKey.has(postKeyOf(g)))
@@ -609,6 +611,12 @@ export function socialAudit(year, races, registrations, posts, today, log = null
 
   // marcas que ya no corresponden a ninguna carrera (se cambió el nombre o la fecha, o se borró)
   const valid = new Set([...races.flatMap((r) => [postKeyOf(r), resKeyOf(r)]), ...registrations.map(postKeyOf)]);
+  // El panel marca también las historias de etapa. Conservarlas al pasar a resultados,
+  // incluso si la ficha antigua solo incluye la lista de nombres.
+  for (const g of [...races, ...registrations]) {
+    const n = Math.max(g.stage_info?.length || 0, g.stages?.length || 0);
+    for (let i = 2; i <= n; i++) valid.add(stageKeyOf(g, i));
+  }
   const cutoff = Date.parse(today + 'T12:00:00Z') - 120 * 86400000;
   const orphans = posts.filter((x) => !valid.has(x.key) && (!x.posted_at || Date.parse(x.posted_at) >= cutoff));
 
@@ -923,10 +931,13 @@ export function cleanStages(stages, start, end) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < start || date > end) throw new Error('datos_no_validos');
     const km = Number(String(e?.km ?? '').replace(',', '.')), ele = Number(String(e?.elevation ?? '').replace(/[.\s]/g, ''));
     const out = { name: String(e?.name || '').trim().slice(0, 60) || `Etapa ${i + 1}`, date };
+    if (/^[0-9a-f-]{36}$/i.test(e?.sid || '')) out.sid = e.sid;
     if (Number.isFinite(km) && km > 0 && km <= 1000 && String(e?.km ?? '').trim() !== '') out.km = Math.round(km * 10) / 10;
     if (Number.isInteger(ele) && ele > 0 && ele <= 10000) out.elevation = ele;
     return { out, i };
   });
+  const ids = list.map((x) => x.out.sid).filter(Boolean);
+  if (new Set(ids).size !== ids.length) throw new Error('datos_no_validos');
   return list.sort((a, b) => (a.out.date < b.out.date ? -1 : a.out.date > b.out.date ? 1 : a.i - b.i)).map((x) => x.out);   // siempre por orden de día
 }
 /** Totales de las etapas: solo hay total de km (o de desnivel) si TODAS las etapas lo tienen. */
@@ -1086,18 +1097,32 @@ export function closedStatus(st, entry) {
     tier: amount ? { races: count, amount } : null, next: null, missingToNext: 0, missingToMinimum: 0, closed: true };
 }
 
+/** Una plaza vacía no acredita participación. El abandono sí, incluso antes de pasar a resultados. */
+export const hasResult = (r) => !!r?.dnf || Number(r?.position) > 0;
+export const hasReport = (e) => !!e?.self_dnf || Number(e?.self_position) > 0;
+export const circuitKey = (name) => normalize(String(name || '')).replace(/[^a-z0-9]/g, '');
+export function uniqueCircuits(rows) {
+  const keys = new Set();
+  return rows.filter((c) => {
+    const key = [c.year, c.runner_id, circuitKey(c.circuit)].join('|');
+    if (keys.has(key)) return false;
+    keys.add(key);
+    return true;
+  });
+}
+
 /** Bonos de toda la plantilla en un año, a partir de las carreras (con resultados) y las inscripciones. */
 export function yearBonuses(year, races, registrations, runners, cfg, circuitPodiums = []) {
   const per = Number(cfg.circuitExtra ?? DEFAULT_BONUS.circuitExtra) || 0;
   const circuits = new Map();
-  for (const c of circuitPodiums) if (c.year === year && c.status === 'confirmado') circuits.set(c.runner_id, [...(circuits.get(c.runner_id) || []), c]);
+  for (const c of uniqueCircuits(circuitPodiums.filter((c) => c.year === year && c.status === 'confirmado'))) circuits.set(c.runner_id, [...(circuits.get(c.runner_id) || []), c]);
   const done = new Map(), planned = new Map(), susp = new Map();
   for (const r of races) if (yearOf(r.date) === year) for (const x of r.results || []) {
-    if (x.runner_id) done.set(x.runner_id, (done.get(x.runner_id) || 0) + bonusRacesOf(r));
+    if (x.runner_id && hasResult(x)) done.set(x.runner_id, (done.get(x.runner_id) || 0) + bonusRacesOf(r));
   }
   // inscripción ya disputada con el puesto puesto por el corredor: cuenta como hecha (aunque no esté en resultados)
   for (const g of registrations) if (yearOf(g.date) === year) for (const e of g.entries || []) {
-    const m = g.suspended ? susp : e.self_position ? done : planned;
+    const m = g.suspended ? susp : hasReport(e) ? done : planned;
     m.set(e.runner_id, (m.get(e.runner_id) || 0) + bonusRacesOf(g));
   }
   const nuevos = new Set(cfg.nuevos || []); // lista antigua: solo si el corredor no tiene contrato indicado
@@ -1418,15 +1443,16 @@ export function socialBoard(races, registrations, posted, today, log = null, { b
           else if (chron?.published?.has(pk)) pieces.push({ k: 'res', st: 'ok', text: 'Resultados ✓ (van en la crónica publicada)', key: rk });   // la crónica ya lleva los resultados: publicarla los da por publicados
           else if (lastDays <= 7) pieces.push({ k: 'res', st: 'pend', text: lastDays <= 0 ? 'Resultados: por publicar (hoy)' : `Resultados: por publicar (terminó hace ${lastDays} ${lastDays === 1 ? 'día' : 'días'})`, key: rk, days: lastDays });
           else if (lastDays <= 45) pieces.push({ k: 'res', st: 'late', text: `Resultados: sin publicar hace ${lastDays} días`, key: rk, days: lastDays });
-        } else if (lastDays < 3 || (g.entries || []).some((e) => e.self_position)) pieces.push({ k: 'res', st: 'curso', text: 'Resultados: esperando los puestos de los corredores' });
+        } else if (g.entries?.length && g.entries.every(hasReport)) pieces.push({ k: 'res', st: 'curso', text: 'Todos han comunicado su resultado. Pendiente de traspaso' });
+        else if (lastDays < 3 || (g.entries || []).some(hasReport)) pieces.push({ k: 'res', st: 'curso', text: 'Faltan resultados por confirmar' });
         else pieces.push({ k: 'res', st: 'pend', text: 'Resultados: nadie ha puesto su puesto, no hay nada que publicar', days: lastDays });
       }
       // la dirección puede abrir la pieza de resultados y poner o corregir los puestos de cada corredor
       const resPiece = pieces.find((x) => x.k === 'res');
       if (resPiece) {
         const rows = kind === 'race'
-          ? (g.results || []).filter((x) => x.runner_id).map((x) => ({ id: x.runner_id, name: x.runner_name || chron?.nameOf?.(x.runner_id) || '?', category: x.category || '', position: x.position ?? null, general: x.general_position ?? null, podium: x.podium_type || null, time: x.time_seconds || null }))
-          : (g.entries || []).filter((x) => x.runner_id).map((x) => ({ id: x.runner_id, name: x.runner_name || chron?.nameOf?.(x.runner_id) || '?', category: x.category || '', position: x.self_position ?? null, general: x.self_general_position ?? null, podium: x.self_podium_type || null, time: x.self_time_seconds || null }));
+          ? (g.results || []).filter((x) => x.runner_id).map((x) => ({ id: x.runner_id, name: x.runner_name || chron?.nameOf?.(x.runner_id) || '?', category: x.category || '', dnf: !!x.dnf, position: x.position ?? null, general: x.general_position ?? null, podium: x.podium_type || null, time: x.time_seconds || null }))
+          : (g.entries || []).filter((x) => x.runner_id).map((x) => ({ id: x.runner_id, name: x.runner_name || chron?.nameOf?.(x.runner_id) || '?', category: x.category || '', dnf: !!x.self_dnf, position: x.self_position ?? null, general: x.self_general_position ?? null, podium: x.self_podium_type || null, time: x.self_time_seconds || null }));
         if (rows.length) resPiece.people = rows.sort((p, q) => p.name.localeCompare(q.name, 'es'));
         resPiece.rid = g.id; resPiece.rkind = kind;
       }
@@ -1548,10 +1574,10 @@ export function directorBoard({ races = [], registrations = [], runners = [] }, 
   const live = new Set(runners.map((r) => r.id));
   const pendingResults = registrations
     .filter((g) => !g.suspended && last(g) < today && last(g) >= isoPlus(today, -back))
-    .map((g) => ({ reg: g, days: daysBetween(last(g), today), missing: (g.entries || []).filter((e) => !e.self_position && live.has(e.runner_id)).map((e) => e.runner_id),
+    .map((g) => ({ reg: g, days: daysBetween(last(g), today), missing: (g.entries || []).filter((e) => !hasReport(e) && live.has(e.runner_id)).map((e) => e.runner_id),
       total: (g.entries || []).length }))
     .filter((x) => x.missing.length)
-    .sort((a, b) => a.days - b.days || a.reg.name.localeCompare(b.reg.name, 'es'));
+    .sort((a, b) => b.days - a.days || a.reg.name.localeCompare(b.reg.name, 'es'));
   const upcoming = registrations
     .filter((g) => !g.suspended && g.date >= today && g.date <= isoPlus(today, ahead) && (g.entries || []).length)
     .map((g) => ({ reg: g, days: daysBetween(today, g.date), ids: (g.entries || []).map((e) => e.runner_id) }))
@@ -1656,7 +1682,7 @@ const shiftDay = (iso, n) => new Date(Date.parse(String(iso).slice(0, 10) + 'T12
 export function nextYearWatch(w) {
   const old = String(w.notes || '').startsWith(WATCH_TBC) ? String(w.notes).split('\n').slice(1).join('\n') : String(w.notes || '');
   const head = `${WATCH_TBC}: es la del año pasado + 52 semanas, hasta que salga la oficial.`;
-  return { name: w.name, date: shiftDay(w.date, 364), end_date: w.end_date ? shiftDay(w.end_date, 364) : '', place: w.place || '', province: w.province || '', country: w.country || '',
+  return { name: w.name, circuit: w.circuit || '', date: shiftDay(w.date, 364), end_date: w.end_date ? shiftDay(w.end_date, 364) : '', place: w.place || '', province: w.province || '', country: w.country || '',
     modality: w.modality, subtype: w.subtype || '', km: w.km ?? '', elevation: w.elevation ?? '', price: w.price ?? '', url: w.url || '', deadline: '',
     notes: (old ? `${head}\n${old}` : head).slice(0, 500) };
 }
@@ -1767,18 +1793,24 @@ export function alDia(d, chronDone, today, year = null, { payDays = 7, graceDays
   const me = d.me?.id, diff = (a, b) => Math.round((Date.parse(String(a).slice(0, 10) + 'T12:00:00Z') - Date.parse(String(b).slice(0, 10) + 'T12:00:00Z')) / 864e5);
   const mineReg = (d.registrations || []).filter((g) => (g.entries || []).some((e) => e.runner_id === me));
   const out = [];
-  for (const g of mineReg.filter((x) => x.date < today && !x.suspended && !x.my_result)) out.push({ type: 'result', id: g.id, kind: 'reg', name: g.name, date: g.date, age: diff(today, g.end_date || g.date), light: postLight(diff(today, g.end_date || g.date)) });
-  for (const r of (d.my_results || []).filter((x) => !x.position && !x.dnf)) out.push({ type: 'result', id: r.race_id, kind: 'race', name: r.name, date: r.date, age: diff(today, r.end_date || r.date), light: postLight(diff(today, r.end_date || r.date)) });
+  for (const g of mineReg.filter((x) => (x.end_date || x.date) < today && !x.suspended && !x.my_result)) out.push({ type: 'result', id: g.id, kind: 'reg', name: g.name, date: g.date, age: diff(today, g.end_date || g.date), light: postLight(diff(today, g.end_date || g.date)) });
+  for (const r of (d.my_results || []).filter((x) => (x.end_date || x.date) < today && !x.position && !x.dnf)) out.push({ type: 'result', id: r.race_id, kind: 'race', name: r.name, date: r.date, age: diff(today, r.end_date || r.date), light: postLight(diff(today, r.end_date || r.date)) });
   const status = chronDone instanceof Set ? chronicleStatus(d, chronDone, today, year) : { pending: [] };
   for (const x of status.pending) out.push({ type: 'cron', id: x.id, kind: x.kind, name: x.name, date: x.date, age: diff(today, x.end_date || x.date), light: postLight(diff(today, x.end_date || x.date)) });
+  // El corte de resultados por la tarde no adelanta el calendario del cobro.
+  const calendarDay = d.today || today;
   for (const g of mineReg.filter((x) => x.date >= today && !x.suspended)) {
-    const e = g.entries.find((y) => y.runner_id === me), n = diff(g.date, today);
-    if (e && !e.paid && n <= payDays) out.push({ type: 'pay', id: g.id, kind: 'reg', name: g.name, date: g.date, in: n, light: preLight(n, { paid: false }) });
+    const e = g.entries.find((y) => y.runner_id === me), n = diff(g.date, calendarDay);
+    if (e && !e.paid && !freeRace(g) && n <= payDays) out.push({ type: 'pay', id: g.id, kind: 'reg', name: g.name, date: g.date, in: n, light: preLight(n, { paid: false }) });
   }
-  const counts = { result: out.filter((x) => x.type === 'result').length, cron: out.filter((x) => x.type === 'cron').length, pay: out.filter((x) => x.type === 'pay').length };
-  // lo siguiente: primero lo que ya se ha pasado (la más antigua primero), luego los pagos más cercanos
+  // Mantener separadas las tareas de cada temporada, sin ocultar un pago de enero
+  // que vence esta semana al consultar el año en curso en diciembre.
+  const due = out.filter((x) => year == null || yearOf(x.date) === year ||
+    (x.type === 'pay' && year === yearOf(calendarDay) && yearOf(x.date) === year + 1));
+  const counts = { result: due.filter((x) => x.type === 'result').length, cron: due.filter((x) => x.type === 'cron').length, pay: due.filter((x) => x.type === 'pay').length };
+  // Dentro de la misma urgencia se priorizan resultados, crónicas y pagos, en ese orden.
   const rank = { result: 0, cron: 1, pay: 2 };
-  const next = [...out].sort((a, b) => rank[a.type] - rank[b.type] || (a.type === 'pay' ? a.in - b.in : b.age - a.age))[0] || null;
+  const next = [...due].sort((a, b) => lightRank(a.light) - lightRank(b.light) || rank[a.type] - rank[b.type] || (a.type === 'pay' ? a.in - b.in : b.age - a.age))[0] || null;
   // racha
   const all = chronicleStatus(d, chronDone instanceof Set ? chronDone : new Set(), today, null);
   const items = [...all.pending, ...all.done].map((x) => {
@@ -1786,7 +1818,7 @@ export function alDia(d, chronDone, today, year = null, { payDays = 7, graceDays
     return { date: x.end_date || x.date, complete: hasResult && !!chronDone?.has?.(x.key) };
   }).sort((a, b) => b.date.localeCompare(a.date));
   const streak = streakCount(items, today, graceDays);
-  return { counts, total: counts.result + counts.cron + counts.pay, items: out, next, streak };
+  return { counts, total: counts.result + counts.cron + counts.pay, items: due, next, streak };
 }
 
 /** Racha: de la carrera más reciente hacia atrás, cuántas seguidas están completas. `items`: [{ date (último día), complete }]. Las de los últimos `graceDays` días sin terminar no la rompen. */
