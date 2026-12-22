@@ -1,5 +1,5 @@
 {
- "updated_at": "2026-12-21T12:06:11.945Z",
+ "updated_at": "2026-12-22T11:53:07.661Z",
  "sources": {
   "FCC": "https://www.ciclisme.cat/calendari/tot",
   "FAC": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
@@ -172,7 +172,7 @@
    "modality": "BTT",
    "discipline": "BTT",
    "kind": "Competición",
-   "info": "EAMTB C.D. · ALEVIN, ALEVIN FEM, CADET...",
+   "info": "COPA ARAGONESA XCO // CTO. ARAGÓN XCO · EAMTB C.D. · ALEVIN, ALEVIN FEM, CADET...",
    "url": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
   },
   {
@@ -238,7 +238,7 @@
    "discipline": "BTT Rally",
    "kind": "Competición",
    "info": "BOMBEROS ZARAGOZA A.C.D. · Elite, Elite fem., Sub-23...",
-   "url": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
+   "url": "https://aragonciclismo.com/index.php/smartweb/inscripciones/prueba/34933-GRAN-PREMIO-ZARAGOZA-XCC---SHORT-TRACK"
   },
   {
    "source": "FAC",
@@ -250,8 +250,8 @@
    "modality": "BTT",
    "discipline": "BTT Rally",
    "kind": "Competición",
-   "info": "COPA DE ESPAÑA BTT XCO · BOMBEROS ZARAGOZA A.C.D. · Cadete, Cadete fem., Elit...",
-   "url": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
+   "info": "COPA ARAGONESA XCO // COPA DE ESPAÑA BTT XCO · BOMBEROS ZARAGOZA A.C.D. · Cadete, Cadete fem., Elit...",
+   "url": "https://aragonciclismo.com/index.php/smartweb/inscripciones/prueba/34932-GRAN-PREMIO-ZARAGOZA-XCO"
   },
   {
    "source": "FAC",
@@ -341,7 +341,7 @@
    "modality": "Carretera",
    "discipline": "Carretera",
    "kind": "Competición",
-   "info": "FERNANDO BARCELO TEAM C.D. · Elite, Sub-23",
+   "info": "(SUSPENDIDA) · FERNANDO BARCELO TEAM C.D. · Elite, Sub-23",
    "url": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
   },
   {
@@ -367,7 +367,7 @@
    "modality": "Carretera",
    "discipline": "Carretera",
    "kind": "Competición",
-   "info": "FERNANDO BARCELO TEAM C.D. · Elite, Sub-23",
+   "info": "(SUSPENDIDA) · FERNANDO BARCELO TEAM C.D. · Elite, Sub-23",
    "url": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
   },
   {
@@ -523,7 +523,7 @@
    "modality": "BTT",
    "discipline": "BTT Rally",
    "kind": "Competición",
-   "info": "TURIASO C.C. · Cadete, Cadete fem., Elit...",
+   "info": "COPA ARAGONESA XCO · TURIASO C.C. · Cadete, Cadete fem., Elit...",
    "url": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
   },
   {
@@ -927,6 +927,19 @@
    "discipline": "Gravel",
    "kind": "Competición",
    "info": "VELO CLUB ARAGONA · Cicloturistas, Elite, Eli...",
+   "url": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
+  },
+  {
+   "source": "FAC",
+   "date": "2027-12-12",
+   "name": "X CX Utebo",
+   "place": "Utebo",
+   "province": "Zaragoza",
+   "country": "España",
+   "modality": "Ciclocross",
+   "discipline": "CicloCross",
+   "kind": "Competición",
+   "info": "UTEBO C.C. · Cadete, Cadete fem., Elit...",
    "url": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
   },
   {
