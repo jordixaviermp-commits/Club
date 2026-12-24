@@ -4282,6 +4282,7 @@ a.rc-pub.l.no.tappable { color: var(--warn, #b45309); border-color: color-mix(in
 .race-brief dt .ico { width: 1.05rem; height: 1.05rem; flex: none; }
 .race-brief dd { margin: 0; font-weight: 600; }
 .race-brief a.btn { width: 100%; min-height: 44px; white-space: normal; }
+.race-brief a.btn .ico { width: 18px; height: 18px; flex: none; }
 .finish-choice { display: flex; flex-wrap: wrap; gap: .45rem; }
 .finish-choice label, .finish-choice button.btn { display: flex; align-items: center; justify-content: center; gap: .35rem; flex: 1 1 auto; font-size: var(--fs-3); cursor: pointer; margin: 0; padding: .5rem; border-radius: var(--r-sm); border: 1px solid var(--line); min-height: 44px; }
 .finish-choice label:has(input:checked) { background: var(--accent-2); color: var(--accent); border-color: var(--accent); }
