@@ -1,5 +1,5 @@
 {
- "updated_at": "2026-12-24T11:47:19.655Z",
+ "updated_at": "2026-12-25T11:41:10.766Z",
  "sources": {
   "FCC": "https://www.ciclisme.cat/calendari/tot",
   "FAC": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
@@ -464,19 +464,6 @@
   {
    "source": "FCC",
    "date": "2027-02-27",
-   "name": "Copa de España BMX Terrassa Dia 1",
-   "place": "Terrassa",
-   "province": "Barcelona",
-   "country": "España",
-   "modality": "Otra",
-   "discipline": "BMX · Circuit",
-   "kind": "Competición",
-   "info": "",
-   "url": "https://www.ciclisme.cat/cursa/bmx/copa-de-espana-bmx-terrassa-dia-1"
-  },
-  {
-   "source": "FCC",
-   "date": "2027-02-27",
    "name": "EC Mataró Skoda Mogadealer Lliga Catalana Hivern",
    "place": "Mataro",
    "province": "Barcelona",
@@ -525,19 +512,6 @@
    "kind": "Competición",
    "info": "BOMBEROS ZARAGOZA A.C.D. · INFANTIL, INFANTIL FEM",
    "url": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
-  },
-  {
-   "source": "FCC",
-   "date": "2027-02-28",
-   "name": "Copa de España BMX Terrassa Dia 2",
-   "place": "Terrassa",
-   "province": "Barcelona",
-   "country": "España",
-   "modality": "Otra",
-   "discipline": "BMX · Circuit",
-   "kind": "Competición",
-   "info": "",
-   "url": "https://www.ciclisme.cat/cursa/bmx/copa-de-espana-bmx-terrassa-dia-2"
   },
   {
    "source": "FCC",
