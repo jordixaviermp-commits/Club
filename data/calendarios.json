@@ -1,24 +1,11 @@
 {
- "updated_at": "2026-12-27T11:19:01.668Z",
+ "updated_at": "2026-12-28T13:30:29.269Z",
  "sources": {
   "FCC": "https://www.ciclisme.cat/calendari/tot",
   "FAC": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
  },
  "errors": [],
  "races": [
-  {
-   "source": "FCC",
-   "date": "2026-12-27",
-   "name": "Marxa 2 Hores de Resistència de BTT La Granada",
-   "place": "La Granada",
-   "province": "Barcelona",
-   "country": "España",
-   "modality": "Otra",
-   "discipline": "Pedalades · Marxes BTT",
-   "kind": "Ocio",
-   "info": "",
-   "url": "https://www.ciclisme.cat/cursa/pedalades/marxa-2-hores-de-resistencia-de-btt-la-granada"
-  },
   {
    "source": "FCC",
    "date": "2026-12-29",
@@ -516,6 +503,19 @@
   {
    "source": "FCC",
    "date": "2027-02-28",
+   "name": "DH - 4Riders Bikepark",
+   "place": "Avià",
+   "province": "Barcelona",
+   "country": "España",
+   "modality": "Otra",
+   "discipline": "DHi · DH",
+   "kind": "Competición",
+   "info": "Copa Catalana DH",
+   "url": "https://www.ciclisme.cat/cursa/dhi/dh-4riders-bikepark"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-02-28",
    "name": "Mini Dh Vilajuiga",
    "place": "Vilajuiga",
    "province": "Girona",
@@ -840,6 +840,19 @@
   },
   {
    "source": "FCC",
+   "date": "2027-03-14",
+   "name": "XXXIII Gran Premio Maxxis -Sant Andreu de la Barca",
+   "place": "Sant Andreu de la Barca",
+   "province": "Barcelona",
+   "country": "España",
+   "modality": "Otra",
+   "discipline": "DHi · DH",
+   "kind": "Competición",
+   "info": "Copa Catalana DH",
+   "url": "https://www.ciclisme.cat/cursa/dhi/xxxiii-gran-premio-maxxis-sant-andreu-de-la-barca"
+  },
+  {
+   "source": "FCC",
    "date": "2027-03-20",
    "name": "2a Marxa Cicloturista Terra de Bandolers",
    "place": "Alcover",
@@ -1149,19 +1162,6 @@
    "kind": "Competición",
    "info": "Copa Catalunya BTT",
    "url": "https://www.ciclisme.cat/cursa/btt/copa-catalunya-btt-infantil-altafulla-1"
-  },
-  {
-   "source": "FCC",
-   "date": "2027-04-04",
-   "name": "Cursa Promoció Infantils 100 anys Club Ciclista Mollet",
-   "place": "Mollet",
-   "province": "Barcelona",
-   "country": "España",
-   "modality": "Carretera",
-   "discipline": "Carretera · Promoció",
-   "kind": "Competición",
-   "info": "Copa Catalunya Carretera",
-   "url": "https://www.ciclisme.cat/cursa/carretera/cursa-promocio-infantils-100-anys-club-ciclista-mollet"
   },
   {
    "source": "FAC",
@@ -1855,6 +1855,19 @@
   {
    "source": "FCC",
    "date": "2027-05-02",
+   "name": "Bucardo Enduro Bike-Maçanet de Cabrenys",
+   "place": "Maçanet de Cabrenys",
+   "province": "Girona",
+   "country": "España",
+   "modality": "Otra",
+   "discipline": "Enduro · Endur",
+   "kind": "Competición",
+   "info": "",
+   "url": "https://www.ciclisme.cat/cursa/enduro/bucardo-enduro-bike-macanet-de-cabrenys"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-05-02",
    "name": "Copa Catalunya Infantil Sant Gregori",
    "place": "Sant Gregori",
    "province": "Girona",
@@ -2232,19 +2245,6 @@
   {
    "source": "FCC",
    "date": "2027-05-16",
-   "name": "Bucardo Enduro Bike-Maçanet de Cabrenys",
-   "place": "Maçanet de Cabrenys",
-   "province": "Girona",
-   "country": "España",
-   "modality": "Otra",
-   "discipline": "Enduro · Endur",
-   "kind": "Competición",
-   "info": "",
-   "url": "https://www.ciclisme.cat/cursa/enduro/bucardo-enduro-bike-macanet-de-cabrenys"
-  },
-  {
-   "source": "FCC",
-   "date": "2027-05-16",
    "name": "Copa Catalunya - 7è OPEN INFANTIL BTT VILA DE JUNEDA",
    "place": "Juneda",
    "province": "Lleida",
@@ -2254,6 +2254,19 @@
    "kind": "Competición",
    "info": "Copa Catalunya BTT",
    "url": "https://www.ciclisme.cat/cursa/btt/copa-catalunya-7e-open-infantil-btt-vila-de-juneda"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-05-16",
+   "name": "DH - Vielha",
+   "place": "Vielha",
+   "province": "Lleida",
+   "country": "España",
+   "modality": "Otra",
+   "discipline": "DHi · DH",
+   "kind": "Competición",
+   "info": "Copa Catalana DH",
+   "url": "https://www.ciclisme.cat/cursa/dhi/dh-vielha"
   },
   {
    "source": "FAC",
@@ -2596,6 +2609,19 @@
   {
    "source": "FCC",
    "date": "2027-06-06",
+   "name": "Bucardo Enduro Bike 1306",
+   "place": "Castello d'Empuries",
+   "province": "Girona",
+   "country": "España",
+   "modality": "Otra",
+   "discipline": "Enduro · Endur",
+   "kind": "Competición",
+   "info": "",
+   "url": "https://www.ciclisme.cat/cursa/enduro/bucardo-enduro-bike-1306"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-06-06",
    "name": "Kromvojoj",
    "place": "Viladrau",
    "province": "Girona",
@@ -2735,19 +2761,6 @@
    "kind": "Competición",
    "info": "",
    "url": "https://www.ciclisme.cat/cursa/carretera/46-cursa-ciclista-del-llobregat-navas-sant-boi"
-  },
-  {
-   "source": "FCC",
-   "date": "2027-06-13",
-   "name": "Bucardo Enduro Bike 1306",
-   "place": "Castello d'Empuries",
-   "province": "Girona",
-   "country": "España",
-   "modality": "Otra",
-   "discipline": "Enduro · Endur",
-   "kind": "Competición",
-   "info": "",
-   "url": "https://www.ciclisme.cat/cursa/enduro/bucardo-enduro-bike-1306"
   },
   {
    "source": "FCC",
@@ -2917,6 +2930,19 @@
    "kind": "Competición",
    "info": "",
    "url": "https://www.ciclisme.cat/cursa/btt/copa-espana-xco-la-vansa-bike-race"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-06-20",
+   "name": "DH Pal-Arinsal_Grandvalira Resorts",
+   "place": "Vallnord",
+   "province": "",
+   "country": "Andorra",
+   "modality": "Otra",
+   "discipline": "DHi · DH",
+   "kind": "Competición",
+   "info": "Copa Catalana DH",
+   "url": "https://www.ciclisme.cat/cursa/dhi/dh-pal-arinsalgrandvalira-resorts"
   },
   {
    "source": "FCC",
@@ -3375,6 +3401,19 @@
   },
   {
    "source": "FCC",
+   "date": "2027-07-31",
+   "name": "DH Mordorride",
+   "place": "Les Angles",
+   "province": "",
+   "country": "Francia",
+   "modality": "Otra",
+   "discipline": "DHi · DH",
+   "kind": "Competición",
+   "info": "Copa Catalana DH",
+   "url": "https://www.ciclisme.cat/cursa/dhi/dh-mordorride"
+  },
+  {
+   "source": "FCC",
    "date": "2027-08-01",
    "name": "4ª Challange Volta Osona Femenina",
    "place": "Barcelona",
@@ -3467,6 +3506,19 @@
   {
    "source": "FCC",
    "date": "2027-08-13",
+   "name": "Uec Mountain Bike European Continental Championships - DHI",
+   "place": "La Molina",
+   "province": "Girona",
+   "country": "España",
+   "modality": "Otra",
+   "discipline": "DHi · DH",
+   "kind": "Competición",
+   "info": "",
+   "url": "https://www.ciclisme.cat/cursa/dhi/uec-mountain-bike-european-continental-championships-dhi"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-08-13",
    "name": "Uec MTB XCO Masters European Championships la Molina",
    "place": "La Molina",
    "province": "Girona",
@@ -3502,6 +3554,32 @@
    "kind": "Competición",
    "info": "Copa Catalana Cadet",
    "url": "https://www.ciclisme.cat/cursa/carretera/62e-gran-premi-festa-major-malgrat-de-mar-cadet"
+  },
+  {
+   "source": "FAC",
+   "date": "2027-08-15",
+   "name": "III Gran Premio de San Lorenzo",
+   "place": "Huesca",
+   "province": "Huesca",
+   "country": "España",
+   "modality": "Carretera",
+   "discipline": "Carretera",
+   "kind": "Competición",
+   "info": "OSCENSE C.C. · Cadete fem., Elite fem., ...",
+   "url": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
+  },
+  {
+   "source": "FAC",
+   "date": "2027-08-15",
+   "name": "LXXIV Gran Premio San Lorenzo de Ciclismo",
+   "place": "Huesca",
+   "province": "Huesca",
+   "country": "España",
+   "modality": "Carretera",
+   "discipline": "Carretera",
+   "kind": "Competición",
+   "info": "OSCENSE C.C. · Elite, Sub-23",
+   "url": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
   },
   {
    "source": "FCC",
