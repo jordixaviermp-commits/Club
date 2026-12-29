@@ -1,5 +1,5 @@
 {
- "updated_at": "2026-12-28T13:30:29.269Z",
+ "updated_at": "2026-12-29T12:53:10.011Z",
  "sources": {
   "FCC": "https://www.ciclisme.cat/calendari/tot",
   "FAC": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
@@ -503,6 +503,19 @@
   {
    "source": "FCC",
    "date": "2027-02-28",
+   "name": "28a COPA OSONA TRIAL - Sant Julià de Vilatorta",
+   "place": "Sant Julià de Vilatorta",
+   "province": "Barcelona",
+   "country": "España",
+   "modality": "Otra",
+   "discipline": "Trial · Competició",
+   "kind": "Competición",
+   "info": "Copa Osona Trial",
+   "url": "https://www.ciclisme.cat/cursa/trial/28a-copa-osona-trial-sant-julia-de-vilatorta"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-02-28",
    "name": "DH - 4Riders Bikepark",
    "place": "Avià",
    "province": "Barcelona",
@@ -659,6 +672,32 @@
   {
    "source": "FCC",
    "date": "2027-03-07",
+   "name": "Kids Cup Barcelona CUABARRADA",
+   "place": "Canyelles",
+   "province": "Barcelona",
+   "country": "España",
+   "modality": "BTT",
+   "discipline": "BTT · Promoció",
+   "kind": "Competición",
+   "info": "Open Barcelona BTT",
+   "url": "https://www.ciclisme.cat/cursa/btt/kids-cup-barcelona-cuabarrada"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-03-07",
+   "name": "Open Barcelona CUABARRADA",
+   "place": "Canyelles",
+   "province": "Barcelona",
+   "country": "España",
+   "modality": "BTT",
+   "discipline": "BTT · Raid XCO",
+   "kind": "Competición",
+   "info": "Open Barcelona BTT",
+   "url": "https://www.ciclisme.cat/cursa/btt/open-barcelona-cuabarrada"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-03-07",
    "name": "XI Cursa Ciclista dEsparreguera - Fèmines",
    "place": "Esparreguera",
    "province": "Barcelona",
@@ -746,6 +785,19 @@
    "kind": "Competición",
    "info": "COPA DE ESPAÑA BTT PUMP TRACK · BIOFRUTAL SPORT C.D. · Alevin, Alevin Fem., Cade...",
    "url": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-03-14",
+   "name": "28a COPA OSONA TRIAL - LEsquirol",
+   "place": "L'Esquirol",
+   "province": "Barcelona",
+   "country": "España",
+   "modality": "Otra",
+   "discipline": "Trial · Competició",
+   "kind": "Competición",
+   "info": "Copa Osona Trial",
+   "url": "https://www.ciclisme.cat/cursa/trial/28a-copa-osona-trial-lesquirol"
   },
   {
    "source": "FCC",
@@ -1140,6 +1192,19 @@
   {
    "source": "FCC",
    "date": "2027-04-04",
+   "name": "28a COPA OSONA TRIAL - Taradell",
+   "place": "Taradell",
+   "province": "Barcelona",
+   "country": "España",
+   "modality": "Otra",
+   "discipline": "Trial · Competició",
+   "kind": "Competición",
+   "info": "Copa Osona Trial",
+   "url": "https://www.ciclisme.cat/cursa/trial/28a-copa-osona-trial-taradell"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-04-04",
    "name": "Copa Catalana Internacional BTT Biking Point Corró D Amunt 2027",
    "place": "Corro D'Amunt",
    "province": "Barcelona",
@@ -1491,6 +1556,19 @@
   {
    "source": "FCC",
    "date": "2027-04-18",
+   "name": "Copa Catalana Trial Sav",
+   "place": "Sant Antoni de Vilamajor",
+   "province": "Barcelona",
+   "country": "España",
+   "modality": "Otra",
+   "discipline": "Trial · Competició",
+   "kind": "Competición",
+   "info": "Copa Catalana Trial",
+   "url": "https://www.ciclisme.cat/cursa/trial/copa-catalana-trial-sav"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-04-18",
    "name": "III Gran Premi Mrt Malgrat de Mar",
    "place": "Malgrat De Mar",
    "province": "",
@@ -1660,19 +1738,6 @@
   {
    "source": "FCC",
    "date": "2027-04-25",
-   "name": "Kids Cup Barcelona CUABARRADA",
-   "place": "Canyelles",
-   "province": "Barcelona",
-   "country": "España",
-   "modality": "BTT",
-   "discipline": "BTT · Promoció",
-   "kind": "Competición",
-   "info": "Open Barcelona BTT",
-   "url": "https://www.ciclisme.cat/cursa/btt/kids-cup-barcelona-cuabarrada"
-  },
-  {
-   "source": "FCC",
-   "date": "2027-04-25",
    "name": "Maxxis Ultramarato St.Margarida Montbui",
    "place": "Santa margarida montbui",
    "province": "Barcelona",
@@ -1682,19 +1747,6 @@
    "kind": "Competición",
    "info": "",
    "url": "https://www.ciclisme.cat/cursa/btt/maxxis-ultramarato-stmargarida-montbui"
-  },
-  {
-   "source": "FCC",
-   "date": "2027-04-25",
-   "name": "Open Barcelona CUABARRADA",
-   "place": "Canyelles",
-   "province": "Barcelona",
-   "country": "España",
-   "modality": "BTT",
-   "discipline": "BTT · Raid XCO",
-   "kind": "Competición",
-   "info": "Open Barcelona BTT",
-   "url": "https://www.ciclisme.cat/cursa/btt/open-barcelona-cuabarrada"
   },
   {
    "source": "FCC",
@@ -1840,6 +1892,19 @@
    "url": "https://www.ciclisme.cat/cursa/cicloturisme/xiv-classica-dels-murs"
   },
   {
+   "source": "FCC",
+   "date": "2027-05-02",
+   "name": "28a COPA OSONA TRIAL - Folgueroles",
+   "place": "Folgueroles",
+   "province": "Barcelona",
+   "country": "España",
+   "modality": "Otra",
+   "discipline": "Trial · Competició",
+   "kind": "Competición",
+   "info": "Copa Osona Trial",
+   "url": "https://www.ciclisme.cat/cursa/trial/28a-copa-osona-trial-folgueroles"
+  },
+  {
    "source": "FAC",
    "date": "2027-05-02",
    "name": "Ariza Bike Race",
@@ -1944,6 +2009,19 @@
    "url": "https://www.ciclisme.cat/cursa/btt/xxi-open-maxxis-el-catllar-copa-catalana-marato"
   },
   {
+   "source": "FCC",
+   "date": "2027-05-07",
+   "name": "COPA DEL MÓN DE TRIAL G.P. CAMBRILS d1",
+   "place": "Cambrils",
+   "province": "Tarragona",
+   "country": "España",
+   "modality": "Otra",
+   "discipline": "Trial · Competició",
+   "kind": "Competición",
+   "info": "",
+   "url": "https://www.ciclisme.cat/cursa/trial/copa-del-mon-de-trial-gp-cambrils-d1"
+  },
+  {
    "source": "FAC",
    "date": "2027-05-08",
    "name": "Cabraloka MTB All Mountain Race",
@@ -1955,6 +2033,19 @@
    "kind": "Competición",
    "info": "REINO DE LOS MALLOS CICLISTAS · TODAS CATEGORIAS A PARTIR...",
    "url": "https://aragonciclismo.com/index.php/smartweb/inscripciones/prueba/36840-CABRALOKA-MTB-ALL-MOUNTAIN-RACE"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-05-08",
+   "name": "COPA DEL MÓN DE TRIAL G.P. CAMBRILS d2",
+   "place": "Cambrils",
+   "province": "Tarragona",
+   "country": "España",
+   "modality": "Otra",
+   "discipline": "Trial · Competició",
+   "kind": "Competición",
+   "info": "",
+   "url": "https://www.ciclisme.cat/cursa/trial/copa-del-mon-de-trial-gp-cambrils-d2"
   },
   {
    "source": "FCC",
@@ -2098,6 +2189,19 @@
    "kind": "Competición",
    "info": "Grans Clàssiques Elit S23 - 11è Trofeu Joan Casadevall",
    "url": "https://www.ciclisme.cat/cursa/carretera/76e-gran-premi-odena"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-05-09",
+   "name": "COPA DEL MÓN DE TRIAL G.P. CAMBRILS d3",
+   "place": "Cambrils",
+   "province": "Tarragona",
+   "country": "España",
+   "modality": "Otra",
+   "discipline": "Trial · Competició",
+   "kind": "Competición",
+   "info": "",
+   "url": "https://www.ciclisme.cat/cursa/trial/copa-del-mon-de-trial-gp-cambrils-d3"
   },
   {
    "source": "FCC",
@@ -2544,6 +2648,19 @@
   {
    "source": "FCC",
    "date": "2027-06-05",
+   "name": "Copa España de Trial G.p. Cambrils",
+   "place": "Cambrils",
+   "province": "Tarragona",
+   "country": "España",
+   "modality": "Otra",
+   "discipline": "Trial · Competició",
+   "kind": "Competición",
+   "info": "",
+   "url": "https://www.ciclisme.cat/cursa/trial/copa-espana-de-trial-gp-cambrils"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-06-05",
    "name": "Diada Contrarrellotgista - Vilanova i la Geltrú",
    "place": "Vilanova i la Geltrú",
    "province": "Barcelona",
@@ -2618,6 +2735,19 @@
    "kind": "Competición",
    "info": "",
    "url": "https://www.ciclisme.cat/cursa/enduro/bucardo-enduro-bike-1306"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-06-06",
+   "name": "Copa Catalana Trial Cambrils",
+   "place": "Cambrils",
+   "province": "Tarragona",
+   "country": "España",
+   "modality": "Otra",
+   "discipline": "Trial · Competició",
+   "kind": "Competición",
+   "info": "Copa Catalana Trial",
+   "url": "https://www.ciclisme.cat/cursa/trial/copa-catalana-trial-cambrils-0"
   },
   {
    "source": "FCC",
@@ -2921,6 +3051,19 @@
   {
    "source": "FCC",
    "date": "2027-06-20",
+   "name": "28a COPA OSONA TRIAL - Gran Premi Ciutat de Vic",
+   "place": "Vic",
+   "province": "Barcelona",
+   "country": "España",
+   "modality": "Otra",
+   "discipline": "Trial · Competició",
+   "kind": "Competición",
+   "info": "Copa Osona Trial",
+   "url": "https://www.ciclisme.cat/cursa/trial/28a-copa-osona-trial-gran-premi-ciutat-de-vic"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-06-20",
    "name": "Copa España XCO la Vansa Bike Race",
    "place": "Vansa",
    "province": "Lleida",
@@ -3073,6 +3216,19 @@
    "kind": "Ocio",
    "info": "",
    "url": "https://www.ciclisme.cat/cursa/cicloturisme/alpinum-cerdanya-cycle-ride"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-07-03",
+   "name": "Copa Catalana Trial Ripoll",
+   "place": "Ripoll",
+   "province": "Girona",
+   "country": "España",
+   "modality": "Otra",
+   "discipline": "Trial · Competició",
+   "kind": "Competición",
+   "info": "Copa Catalana Trial",
+   "url": "https://www.ciclisme.cat/cursa/trial/copa-catalana-trial-ripoll-3"
   },
   {
    "source": "FCC",
@@ -3818,6 +3974,19 @@
   {
    "source": "FCC",
    "date": "2027-09-19",
+   "name": "Trial Sea Otter Peu a Baix Girona",
+   "place": "Girona",
+   "province": "",
+   "country": "España",
+   "modality": "Otra",
+   "discipline": "Trial · Competició",
+   "kind": "Competición",
+   "info": "Copa Girona Trial",
+   "url": "https://www.ciclisme.cat/cursa/trial/trial-sea-otter-peu-baix-girona"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-09-19",
    "name": "TROFEU ISAAC GÁLVEZ - Cadet",
    "place": "Vilanova i la Geltrú",
    "province": "Barcelona",
@@ -4180,6 +4349,19 @@
    "url": "https://www.ciclisme.cat/cursa/enduro/bucardo-enduro-bike-1010"
   },
   {
+   "source": "FCC",
+   "date": "2027-10-17",
+   "name": "Copa Tarragona Trial Botarell",
+   "place": "Botarell",
+   "province": "Tarragona",
+   "country": "España",
+   "modality": "Otra",
+   "discipline": "Trial · Competició",
+   "kind": "Competición",
+   "info": "Copa Tarragona Trial",
+   "url": "https://www.ciclisme.cat/cursa/trial/copa-tarragona-trial-botarell-2"
+  },
+  {
    "source": "FAC",
    "date": "2027-10-23",
    "name": "The Dustline",
@@ -4204,6 +4386,19 @@
    "kind": "Competición",
    "info": "",
    "url": "https://www.ciclisme.cat/cursa/btt/world-cup-eliminator-barcelona-2027"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-10-24",
+   "name": "Trial de Girona Fires de Sant Narcís",
+   "place": "Girona",
+   "province": "Girona",
+   "country": "España",
+   "modality": "Otra",
+   "discipline": "Trial · Competició",
+   "kind": "Competición",
+   "info": "Copa Girona Trial",
+   "url": "https://www.ciclisme.cat/cursa/trial/trial-de-girona-fires-de-sant-narcis-0"
   },
   {
    "source": "FCC",
@@ -4272,6 +4467,19 @@
   },
   {
    "source": "FCC",
+   "date": "2027-11-14",
+   "name": "Copa Tarragona Trial Perafort",
+   "place": "Perafort",
+   "province": "Tarragona",
+   "country": "España",
+   "modality": "Otra",
+   "discipline": "Trial · Competició",
+   "kind": "Competición",
+   "info": "Copa Tarragona Trial",
+   "url": "https://www.ciclisme.cat/cursa/trial/copa-tarragona-trial-perafort-2"
+  },
+  {
+   "source": "FCC",
    "date": "2027-11-20",
    "name": "Bmx Santi Moreno Race Weekend-Sant Andreu de la Barca",
    "place": "Sant Andreu de la Barca",
@@ -4321,6 +4529,19 @@
    "kind": "Competición",
    "info": "",
    "url": "https://www.ciclisme.cat/cursa/btt/xv-open-maxxis-sant-vicenc-dels-horts-1"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-12-12",
+   "name": "Copa Tarragona Trial Cambrils",
+   "place": "Cambrils",
+   "province": "Tarragona",
+   "country": "España",
+   "modality": "Otra",
+   "discipline": "Trial · Competició",
+   "kind": "Competición",
+   "info": "Copa Tarragona Trial",
+   "url": "https://www.ciclisme.cat/cursa/trial/copa-tarragona-trial-cambrils-4"
   },
   {
    "source": "FAC",
