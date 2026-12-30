@@ -1,8 +1,12 @@
 """Pruebas de scripts/instagram_captura.py con una API de Instagram simulada (sin red ni claves)."""
+import io
+import json
 import sys
 import unittest
-from datetime import datetime
+from contextlib import redirect_stdout
+from datetime import date, datetime, timedelta
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts'))
 import instagram_captura as ic  # noqa: E402
@@ -168,8 +172,65 @@ class Rows(unittest.TestCase):
         self.assertEqual(b - a, 25 * 3600)
 
 
-if __name__ == '__main__':
-    unittest.main()
+class Recovery(unittest.TestCase):
+    def test_selects_only_recent_missing_or_incomplete_dates(self):
+        today = date(2026, 12, 30)
+        report = {'instagram': {'huecos': ['2026-12-29', '2026-12-26', '2026-12-01', '2027-01-01'],
+                                'dias_incompletos': ['2026-12-26', '2026-12-24']}}
+        with mock.patch.object(ic, 'supabase_conf', return_value=('https://example.invalid', 'test')), \
+                mock.patch.object(ic.urllib.request, 'urlopen', return_value=io.BytesIO(json.dumps(report).encode())) as op:
+            dates = ic.recent_gaps(today)
+        self.assertEqual(dates, [date(2026, 12, 26), date(2026, 12, 24)])
+        self.assertEqual(op.call_args[0][0].full_url, 'https://example.invalid/rest/v1/rpc/health_report')
+        api = FakeApi()
+        rows, _ = ic.build_days(api, 4, today, self.fail, dates)
+        self.assertEqual([r['key'] for r in rows], [f'2026-12-{n}' for n in (30, 29, 28, 27, 26, 24)])
+        self.assertEqual(api.calls[-1][1]['since'], ic.day_range(date(2026, 12, 24))[0])
+
+    def test_limit_and_year_change(self):
+        today = date(2027, 1, 2)
+        report = {'instagram': {'huecos': [(today - timedelta(days=i)).isoformat() for i in range(1, 25)],
+                                'dias_incompletos': []}}
+        with mock.patch.object(ic, 'supabase_conf', return_value=('https://example.invalid', 'test')), \
+                mock.patch.object(ic.urllib.request, 'urlopen', return_value=io.BytesIO(json.dumps(report).encode())):
+            self.assertEqual(ic.recent_gaps(today), [today - timedelta(days=i) for i in range(4, 11)])
+
+    def capture(self, args=(), gap_error=None, token_bad=False, short_save=False):
+        output = io.StringIO()
+        with mock.patch.object(ic, 'datetime', wraps=datetime) as clock, \
+                mock.patch.object(ic, 'recent_gaps', side_effect=gap_error, return_value=[date(2026, 12, 26)]) as gaps, \
+                mock.patch.object(ic, 'make_api', return_value=FakeApi(token_bad=token_bad)), \
+                mock.patch.object(ic, 'save', side_effect=lambda rows: len(rows) - int(short_save)) as save, \
+                redirect_stdout(output):
+            clock.now.return_value = datetime(2026, 12, 30, 23, 37, tzinfo=ic.MADRID)
+            code = ic.main(args)
+        rows = save.call_args[0][0] if save.called else []
+        return code, output.getvalue(), gaps.called, [r['key'] for r in rows if r['kind'] == 'day']
+
+    def test_default_recovers_26_without_rewriting_25(self):
+        code, output, checked, dates = self.capture()
+        self.assertEqual(code, 0)
+        self.assertTrue(checked)
+        self.assertEqual(dates, [f'2026-12-{n}' for n in (30, 29, 28, 27, 26)])
+        self.assertIn('recuperados: 2026-12-26', output)
+
+    def test_dry_run_and_explicit_range_do_not_read_private_report(self):
+        self.assertEqual(self.capture(['--dry-run'])[2:], (False, []))
+        self.assertEqual(self.capture(['--days', '1'])[2:], (False, ['2026-12-30']))
+
+    def test_report_failure_preserves_routine_capture(self):
+        code, output, _, dates = self.capture(gap_error=TimeoutError('sensitive'))
+        self.assertEqual((code, len(dates)), (3, 4))
+        self.assertNotIn('sensitive', output)
+
+    def test_invalid_token_does_not_save(self):
+        code, _, _, dates = self.capture(token_bad=True)
+        self.assertEqual((code, dates), (2, []))
+
+    def test_short_save_is_not_reported_as_success(self):
+        code, output, _, _ = self.capture(short_save=True)
+        self.assertEqual(code, 1)
+        self.assertNotIn('recuperados', output)
 
 
 class Defaults(unittest.TestCase):
@@ -185,3 +246,7 @@ class Defaults(unittest.TestCase):
                 if v is not None:
                     os.environ[k] = v
             importlib.reload(ic).IG_ID = 'me'
+
+
+if __name__ == '__main__':
+    unittest.main()

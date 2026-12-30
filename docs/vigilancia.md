@@ -9,8 +9,8 @@ Se ejecuta a las 10:47 para ir **después** de la historia de Instagram de las 1
 ## Qué mira
 
 Lo primero son las **tres tareas automáticas**: estadísticas de Instagram, crónicas e historias. Un día de estadísticas que falte
-descuadra el resumen de fin de año. La captura de cada noche repasa los últimos 4 días, así que un hueco más antiguo **no se rellena solo**:
-hay que pedir a Claude `instagram_captura.py --days N` (ver `docs/instagram-captura.md`).
+descuadra el resumen de fin de año. La captura nocturna repasa los últimos cuatro días y vuelve a pedir hasta siete días pendientes de los últimos 28.
+Si el hueco sigue abierto, comprobar la ejecución y los permisos de Meta. Para una recuperación manual, usar `instagram_captura.py --days N` incluyendo hoy en el cómputo (ver `docs/instagram-captura.md`).
 
 
 | Qué | De dónde | Gravedad |

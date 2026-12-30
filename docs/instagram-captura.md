@@ -44,7 +44,7 @@ cuenta de Instagram (`17841403987707094`). No llevan claves: el proxy del entorn
 (credencial guardada con el formulario seguro) y la de Supabase (`x-ig-token`).
 
 ```
-python3 -I scripts/instagram_captura.py                  # normal: últimos 4 días + publicaciones de 30 días + historias vivas + audiencia
+python3 -I scripts/instagram_captura.py                  # últimos 4 días + huecos recientes + publicaciones de 30 días + historias vivas + audiencia
 python3 -I scripts/instagram_captura.py --dry-run --out /tmp/ig.json --days 7   # prueba: no guarda nada
 python3 -I scripts/instagram_publicar.py https://…/historia.jpg                 # publica una historia
 python3 -I scripts/instagram_publicar.py https://…/historia.jpg --solo-preparar # prueba: Meta valida la imagen, NO publica
@@ -80,25 +80,36 @@ una configuración de **token de usuario**: el acceso se hereda del perfil de Fa
 | `audience` | `follower_demographics`, periodo «este mes» (30 días), top 45 por desglose |
 | Histórico | las cifras diarias se pueden pedir hacia atrás con `--days`; las historias siguen siendo solo 24 h |
 
-Al repetir un periodo, la base **pisa** los campos con los valores nuevos.
+Al repetir una fecha, `ig_save` actualiza los campos recibidos y conserva los que Meta haya omitido.
 
-### Renovar el token (cada ~2 meses)
+### Recuperación de días pendientes
 
-El token caduca a los ~2 meses (el depurador también muestra «acceso a datos: 3 meses»). También deja de valer si «Mi Ar» cambia la contraseña de
-Facebook o pierde su rol en la Página. Síntoma: la captura termina con código 2 y el semáforo de la app pasa a rojo; la historia del día no sale.
+La captura normal consulta los últimos cuatro días, incluido hoy, en horario de Madrid.
+También comprueba en `health_report()` qué días faltan o están incompletos. Pide a Meta hasta siete fechas adicionales por ejecución
+dentro de los últimos 28 días, empezando por las más recientes. Solo incorpora los valores que devuelve Meta.
+Las cifras de cuenta y audiencia se guardan en la fecha real de consulta. No se asignan las cifras de hoy a fechas anteriores.
+Si falla el informe, la captura conserva la ventana habitual y avisa. Con `--days N` se usa el intervalo explícito.
+Una prueba con `--dry-run` no consulta el informe ni escribe en la base.
 
-En el ordenador, con el perfil **Mi Ar** (unos 10 minutos):
-1. `developers.facebook.com/tools/explorer` → *Meta App*: **CC Monzón** → *Usuario o página*: **Token de usuario** → pestaña *Configurations*: **Token usuario club**
-   → marcar los cinco permisos si los pide → **Generate Access Token** → aceptar las ventanas «Continuar como Mi Ar».
-2. Icono **«i»** junto al token → *Abrir en la herramienta de token de acceso* → al final, **Ampliar token de acceso** (pide la contraseña de Mi Ar).
-3. Pulsar **Depurar** junto a las líneas verdes: debe poner *Tipo: Usuario* y *Caduca: ~2 meses*. Si pone 1 hora, no está ampliado.
-4. En una ventana de incógnito: `https://graph.facebook.com/v27.0/me/accounts?fields=name,access_token&access_token=TOKEN_AMPLIADO`
-   y copiar el `access_token` de «Hinaco - Club Ciclista Monzón» (token de **Página**).
-5. Pedir a Claude «guarda el token de Instagram»: abre el **formulario seguro** para el host `graph.facebook.com` (Bearer). **Nunca pegar tokens en el chat.**
+### Comprobar la vigencia del acceso
 
-Después de guardarlo, **actualiza la fecha de última renovación** en la tarea programada «Vigilancia semanal: token de Instagram» (campo `ÚLTIMA RENOVACIÓN DEL TOKEN` de su texto; pídeselo a Claude con `update_trigger`).
-Esa tarea corre los lunes a las 10:07 (Madrid), comprueba que el token responde y avisa al móvil a partir de los 45 días desde la última renovación (o al instante si falla). Hay además un recordatorio puntual el 31/1/2027.
-Conviene mirar también la caducidad del token de **Página** (pegarlo en el depurador): si pone «Nunca caduca», la tarea semanal sobra salvo por el cambio de contraseña o de rol de «Mi Ar».
+Los [60 días de Meta](https://developers.facebook.com/docs/facebook-login/guides/access-tokens/get-long-lived/) corresponden
+al identificador de usuario ampliado. El identificador de Página obtenido a partir de él puede no tener fecha de caducidad.
+La retirada de permisos o un cambio de rol pueden invalidar el acceso. El aviso por antigüedad de 45 días es preventivo.
+Antes de sustituir la credencial, comprobar en el [depurador de Meta](https://developers.facebook.com/tools/debug/accesstoken/)
+el tipo **Página**, el estado válido, la aplicación, la caducidad y, por separado, la fecha de acceso a los datos.
+Mantener la comprobación de funcionamiento aunque la caducidad figure como «Nunca».
+
+Si hace falta volver a autorizar el acceso, usar el perfil administrador que ya tiene acceso a la página.
+
+1. En el [explorador de Graph](https://developers.facebook.com/tools/explorer/) elegir **CC Monzón**, **Token de usuario** y la configuración **Token usuario club**. Confirmar los permisos indicados arriba.
+2. En la información del token de usuario, abrir la herramienta de identificadores y pulsar **Ampliar token de acceso**.
+3. En el explorador, usar el identificador de usuario ampliado en su campo específico y hacer una consulta GET a `me/accounts?fields=name,instagram_business_account,access_token`. No incluir credenciales en la URL del navegador.
+4. Elegir la Página del club y comprobar que el identificador de Instagram coincide con el de la cuenta del club. Comprobar la credencial de Página en el depurador. No pegarla en chats, archivos ni registros.
+5. Validar la lectura de estadísticas y los permisos de publicación antes de sustituir la credencial de Página en el formulario seguro del entorno para `graph.facebook.com` (Bearer). Verificar después con `instagram_captura.py --dry-run` y una captura normal.
+
+La tarea «Vigilancia semanal: token de Instagram» y los recordatorios se administran fuera de este repositorio.
+Solo ajustar las alertas por antigüedad una vez verificada la vigencia de la credencial realmente guardada.
 
 ### Texto de las tareas programadas
 
@@ -109,14 +120,14 @@ Estadísticas (diaria):
 Eres quien guarda las estadísticas de Instagram del Club Ciclista Monzón en la base de datos privada del club. Responde en castellano. No inventes ningún dato. No escribas ni muestres ninguna clave.
 1. mkdir -p /tmp/ig/scripts /tmp/ig/js && B=https://raw.githubusercontent.com/jordixaviermp-commits/Club/main && curl -fsSL "$B/scripts/instagram_captura.py" -o /tmp/ig/scripts/instagram_captura.py && curl -fsSL "$B/js/config.js" -o /tmp/ig/js/config.js
 2. python3 -I /tmp/ig/scripts/instagram_captura.py   (el HTTPS pasa por un proxy que añade solo las cabeceras secretas: NO las añadas tú ni las busques)
-3. Código 0: termina con «ESTADÍSTICAS GUARDADAS: ok». 3: guardó, pero repite los avisos. 2: «ERROR: token de Instagram caducado, hay que renovarlo (docs/instagram-captura.md)» y para. Otro: repite el error; si es de red o 5xx, espera 60 s y reintenta UNA vez.
+3. Código 0: termina con «ESTADÍSTICAS GUARDADAS: ok». 3: guardó, pero repite los avisos. 2: «ERROR: revisar validez de la credencial de Página y acceso a los datos (docs/instagram-captura.md)» y para. Otro: repite el error; si es de red o 5xx, espera 60 s y reintenta UNA vez.
 4. Resumen final con las líneas que imprime el script. No hagas nada más.
 ```
 
 Historias: en el paso de publicar, en lugar de la acción `create_story` de Windsor:
 ```
 python3 -I /tmp/ig/scripts/instagram_publicar.py <URL pública de la imagen>
-→ guarda el "media_id" de la línea JSON. Salida 2 = token caducado (avisar y no reintentar); 1 = espera 60 s y reintenta UNA vez.
+→ guarda el "media_id" de la línea JSON. Salida 2 = revisar credencial y permisos (avisar y no reintentar); 1 = espera 60 s y reintenta UNA vez.
 ```
 
 Crónicas (cada 2 horas de 9 a 23): publica las que la dirección aprueba con «📤 Aprobar y publicar» (en la base, status «lista») (ver `scripts/instagram_cronicas.py` y
@@ -192,4 +203,4 @@ Lo que no se pueda obtener por la API solo puede apuntarse a mano mirando Insigh
 
 - Solo da los últimos **30 días**: lo anterior a la primera captura (15/10/2026) no se puede recuperar con la prueba.
 - La captura debe ejecutarse **al menos una vez a la semana** (mejor a diario) para no perder días ni historias.
-- Alternativa sin Windsor: la API directa de Instagram, descrita arriba (gratis, más histórico; hay que renovar el token cada 60 días).
+- Alternativa sin Windsor: la API directa de Instagram, descrita arriba (ver «Comprobar la vigencia del acceso»).

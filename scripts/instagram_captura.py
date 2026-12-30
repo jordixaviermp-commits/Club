@@ -15,7 +15,7 @@ SIN CLAVES EN EL CÓDIGO
     es la de js/config.js.
 
 USO
-  python3 -I scripts/instagram_captura.py                 # captura normal (últimos 4 días + publicaciones de 30 días)
+  python3 -I scripts/instagram_captura.py                 # últimos 4 días + huecos recientes + publicaciones de 30 días
   python3 -I scripts/instagram_captura.py --dry-run       # no guarda; escribe las filas en --out
   python3 -I scripts/instagram_captura.py --days 30       # primera pasada / rellenar huecos
 
@@ -31,7 +31,8 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
+from http.client import HTTPException
 from pathlib import Path
 
 try:
@@ -44,6 +45,7 @@ HOST = os.environ.get('IG_HOST', 'https://graph.facebook.com')
 VERSION = os.environ.get('IG_API_VERSION', 'v27.0')
 # Con un token de Página, «me» es la Página: hay que usar el id de la cuenta de Instagram.
 IG_ID = os.environ.get('IG_ID', '17841403987707094')  # @hinacoclubciclistamonzon
+NORMAL_DAYS = 4
 DAY_METRICS = ['views', 'reach', 'accounts_engaged', 'total_interactions', 'likes', 'comments',
                'shares', 'saves', 'reposts', 'replies', 'profile_links_taps']
 DAY_KEYS = {'views': 'views', 'reach': 'reach', 'accounts_engaged': 'engaged', 'total_interactions': 'interactions',
@@ -171,10 +173,11 @@ def build_account(api, today):
              'following': r.get('follows_count'), 'media': r.get('media_count')})}]
 
 
-def build_days(api, days, today_d, warn):
+def build_days(api, days, today_d, warn, extra_days=()):
     rows, ok = [], 0
-    for i in range(days):
-        d = today_d - timedelta(days=i)
+    dates = {today_d - timedelta(days=i) for i in range(days)}
+    dates.update(extra_days)
+    for d in sorted(dates, reverse=True):
         since, until = day_range(d)
         p = {'period': 'day', 'metric_type': 'total_value', 'since': since, 'until': until}
         data = {}
@@ -199,7 +202,7 @@ def build_days(api, days, today_d, warn):
             rows.append({'kind': 'day', 'key': d.isoformat(), 'data': clean(data)})
     # seguidores nuevos por día: serie temporal (necesita 100+ seguidores)
     try:
-        a, _ = day_range(today_d - timedelta(days=days - 1))
+        a, _ = day_range(min(dates))
         _, b = day_range(today_d)
         r = by_name(api(f'{IG_ID}/insights', {'metric': 'follower_count', 'period': 'day', 'metric_type': 'time_series',
                                                'since': a, 'until': b}))
@@ -282,12 +285,12 @@ def build_audience(api, today, warn):
     return [{'kind': 'audience', 'key': today, 'data': clean(data)}] if clean(data) else []
 
 
-def build_rows(api, days=4, media_days=30, now=None, warn=print):
+def build_rows(api, days=NORMAL_DAYS, media_days=30, now=None, warn=print, extra_days=()):
     now = now or datetime.now(MADRID)
     today_d = now.astimezone(MADRID).date()
     today = today_d.isoformat()
     rows = build_account(api, today)
-    drows, _ = build_days(api, days, today_d, warn)
+    drows, _ = build_days(api, days, today_d, warn, extra_days)
     rows += drows + build_media(api, media_days, now, warn)
     for fn, args in ((build_stories, (api, warn)), (build_audience, (api, today, warn))):
         try:
@@ -312,6 +315,22 @@ def supabase_conf():
     return url.rstrip('/'), key
 
 
+def recent_gaps(today):
+    """Del informe privado sólo usamos fechas. Nunca registrar su contenido."""
+    url, key = supabase_conf()
+    req = urllib.request.Request(f'{url}/rest/v1/rpc/health_report', data=b'{}', method='POST',
+                                 headers={'apikey': key, 'Authorization': f'Bearer {key}', 'Content-Type': 'application/json'})
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        report = json.load(resp)['instagram']
+    missing, partial = report['huecos'], report['dias_incompletos']
+    if not isinstance(missing, list) or not isinstance(partial, list):
+        raise ValueError('informe de Instagram incompleto')
+    dates = {date.fromisoformat(k) for k in missing + partial}
+    # La ventana habitual ya incluye hoy y los tres días anteriores.
+    # Limitar las consultas extra y la serie de seguidores a menos de un mes.
+    return sorted((d for d in dates if NORMAL_DAYS <= (today - d).days < 28), reverse=True)[:7]
+
+
 def save(rows):
     url, key = supabase_conf()
     saved = 0
@@ -329,15 +348,25 @@ def save(rows):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('--days', type=int, default=4, help='días de cifras diarias hacia atrás (4 por el retraso de hasta 48 h de Meta)')
+    ap.add_argument('--days', type=int, help='días incluyendo hoy. Por defecto, 4 y los huecos recientes al guardar')
     ap.add_argument('--media-days', type=int, default=30, help='antigüedad máxima de las publicaciones a refrescar')
     ap.add_argument('--dry-run', action='store_true', help='no guarda en Supabase')
     ap.add_argument('--out', help='escribe las filas en este fichero JSON')
     a = ap.parse_args(argv)
+    if a.days is not None and a.days < 1:
+        ap.error('--days debe ser positivo')
     avisos = []
     warn = lambda m: avisos.append(str(m))
+    now = datetime.now(MADRID)
+    extra = []
+    if a.days is None and not a.dry_run:
+        try:
+            extra = recent_gaps(now.date())
+        except (OSError, HTTPException, ValueError, KeyError, TypeError):
+            warn('No se pudo consultar la lista de huecos. Se mantiene la captura habitual de 4 días.')
     try:
-        rows = build_rows(make_api(os.environ.get('IG_TOKEN')), a.days, a.media_days, warn=warn)
+        rows = build_rows(make_api(os.environ.get('IG_TOKEN')), a.days or NORMAL_DAYS, a.media_days,
+                          now=now, warn=warn, extra_days=extra)
     except ApiError as e:
         print(('ERROR: el token de Instagram ha caducado o no es válido (renovarlo, ver docs/instagram-captura.md)'
                if e.token_bad else f'ERROR: {e}'))
@@ -352,6 +381,16 @@ def main(argv=None):
         except ApiError as e:
             print(f'ERROR: {e}'); return 1
         print(f'filas guardadas: {saved}')
+        if saved != len(rows):
+            print('ERROR: Supabase no confirmó todas las filas. Revisar la captura antes de darla por completa.')
+            return 1
+        if extra:
+            complete = {r['key'] for r in rows if r['kind'] == 'day' and {'views', 'reach'} <= r['data'].keys()}
+            for d in extra:
+                if d.isoformat() in complete:
+                    print(f'Datos diarios recuperados: {d}')
+                else:
+                    warn(f'{d}: Meta aún no devolvió visualizaciones y alcance completos')
     count = {k: sum(1 for r in rows if r['kind'] == k) for k in ('day', 'media', 'story', 'account', 'audience')}
     acc = next((r['data'].get('followers') for r in rows if r['kind'] == 'account'), None)
     print('día {day} · publicación {media} · historia {story} · cuenta {account} · audiencia {audience}'.format(**count))
