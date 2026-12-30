@@ -1,24 +1,11 @@
 {
- "updated_at": "2026-12-29T12:53:10.011Z",
+ "updated_at": "2026-12-30T12:04:04.258Z",
  "sources": {
   "FCC": "https://www.ciclisme.cat/calendari/tot",
   "FAC": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
  },
  "errors": [],
  "races": [
-  {
-   "source": "FCC",
-   "date": "2026-12-29",
-   "name": "Lliga Catalana de Pista - Barcelona",
-   "place": "Barcelona",
-   "province": "Barcelona",
-   "country": "España",
-   "modality": "Pista",
-   "discipline": "Pista · Pistard",
-   "kind": "Competición",
-   "info": "LLIGA PISTA 2026 - 2027",
-   "url": "https://www.ciclisme.cat/cursa/pista/lliga-catalana-de-pista-barcelona-2"
-  },
   {
    "source": "FCC",
    "date": "2026-12-31",
@@ -373,6 +360,19 @@
   {
    "source": "FCC",
    "date": "2027-02-20",
+   "name": "Mini Dh Vilajuiga",
+   "place": "Vilajuiga",
+   "province": "Girona",
+   "country": "España",
+   "modality": "Otra",
+   "discipline": "DHi · MiniDH",
+   "kind": "Competición",
+   "info": "Copa Catalana MiniDH",
+   "url": "https://www.ciclisme.cat/cursa/dhi/mini-dh-vilajuiga-2"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-02-20",
    "name": "Shimano Super Cup Massi Banyoles 2027",
    "place": "Banyoles",
    "province": "Girona",
@@ -525,19 +525,6 @@
    "kind": "Competición",
    "info": "Copa Catalana DH",
    "url": "https://www.ciclisme.cat/cursa/dhi/dh-4riders-bikepark"
-  },
-  {
-   "source": "FCC",
-   "date": "2027-02-28",
-   "name": "Mini Dh Vilajuiga",
-   "place": "Vilajuiga",
-   "province": "Girona",
-   "country": "España",
-   "modality": "Otra",
-   "discipline": "DHi · MiniDH",
-   "kind": "Competición",
-   "info": "Copa Catalana MiniDH",
-   "url": "https://www.ciclisme.cat/cursa/dhi/mini-dh-vilajuiga-2"
   },
   {
    "source": "FCC",
@@ -932,6 +919,19 @@
   {
    "source": "FCC",
    "date": "2027-03-20",
+   "name": "Kids Cup BTT Cambrils",
+   "place": "Ca",
+   "province": "Tarragona",
+   "country": "España",
+   "modality": "BTT",
+   "discipline": "BTT · Promoció",
+   "kind": "Competición",
+   "info": "",
+   "url": "https://www.ciclisme.cat/cursa/btt/kids-cup-btt-cambrils"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-03-20",
    "name": "Mini DH Kids Cup Forallac",
    "place": "Vulpellac",
    "province": "Girona",
@@ -1097,19 +1097,6 @@
    "kind": "Competición",
    "info": "",
    "url": "https://www.ciclisme.cat/cursa/carretera/e6-volta-ciclista-catalunya-0"
-  },
-  {
-   "source": "FCC",
-   "date": "2027-03-27",
-   "name": "Kids Cup BTT Cambrils",
-   "place": "Ca",
-   "province": "Tarragona",
-   "country": "España",
-   "modality": "BTT",
-   "discipline": "BTT · Promoció",
-   "kind": "Competición",
-   "info": "",
-   "url": "https://www.ciclisme.cat/cursa/btt/kids-cup-btt-cambrils"
   },
   {
    "source": "FCC",
@@ -2856,6 +2843,19 @@
   {
    "source": "FCC",
    "date": "2027-06-12",
+   "name": "Copa Catalana Carretera Infantil G.P. Perafort",
+   "place": "Perafort",
+   "province": "Tarragona",
+   "country": "España",
+   "modality": "Carretera",
+   "discipline": "Carretera · Promoció",
+   "kind": "Competición",
+   "info": "Copa Catalunya Carretera",
+   "url": "https://www.ciclisme.cat/cursa/carretera/copa-catalana-carretera-infantil-gp-perafort"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-06-12",
    "name": "Gran Fondo Pirineus",
    "place": "Camprodon",
    "province": "",
@@ -4581,6 +4581,58 @@
    "kind": "Competición",
    "info": "",
    "url": "https://www.ciclisme.cat/cursa/bmx/bmxmas-xvii"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-12-30",
+   "name": "Ruta DIAGONALS IBÈRIQUES",
+   "place": "Barcelona",
+   "province": "",
+   "country": "España",
+   "modality": "Carretera",
+   "discipline": "Brevet · Ruta Permanent",
+   "kind": "Ocio",
+   "info": "",
+   "url": "https://www.ciclisme.cat/cursa/brevet/ruta-diagonals-iberiques-0"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-12-30",
+   "name": "Ruta Permanent Monestirs",
+   "place": "Altres",
+   "province": "",
+   "country": "España",
+   "modality": "Carretera",
+   "discipline": "Brevet · Ruta Permanent",
+   "kind": "Ocio",
+   "info": "",
+   "url": "https://www.ciclisme.cat/cursa/brevet/ruta-permanent-monestirs"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-12-30",
+   "name": "Ruta Permanent Nit de LLuna Plena",
+   "place": "Altres",
+   "province": "",
+   "country": "España",
+   "modality": "Carretera",
+   "discipline": "Brevet · Ruta Permanent",
+   "kind": "Ocio",
+   "info": "",
+   "url": "https://www.ciclisme.cat/cursa/brevet/ruta-permanent-nit-de-lluna-plena"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-12-30",
+   "name": "Ruta permanent Prepirineu",
+   "place": "Manresa",
+   "province": "Barcelona",
+   "country": "España",
+   "modality": "Carretera",
+   "discipline": "Brevet · Ruta Permanent",
+   "kind": "Ocio",
+   "info": "",
+   "url": "https://www.ciclisme.cat/cursa/brevet/ruta-permanent-prepirineu"
   }
  ]
 }
