@@ -1,5 +1,5 @@
 {
- "updated_at": "2026-12-30T12:04:04.258Z",
+ "updated_at": "2026-12-31T12:33:27.107Z",
  "sources": {
   "FCC": "https://www.ciclisme.cat/calendari/tot",
   "FAC": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
@@ -225,7 +225,7 @@
    "discipline": "BTT",
    "kind": "Competición",
    "info": "COPA ARAGONESA XCO // CTO. ARAGÓN XCO · EAMTB C.D. · ALEVIN, ALEVIN FEM, CADET...",
-   "url": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
+   "url": "https://aragonciclismo.com/index.php/smartweb/inscripciones/prueba/36962-II-XCO-SANTUARIO-DEL-PUEYO"
   },
   {
    "source": "FCC",
@@ -408,6 +408,19 @@
    "kind": "Competición",
    "info": "",
    "url": "https://www.ciclisme.cat/cursa/carretera/9a-cursa-terra-de-garnatxes"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-02-21",
+   "name": "Copa Catalana BMX",
+   "place": "Barcelona",
+   "province": "Barcelona",
+   "country": "España",
+   "modality": "Otra",
+   "discipline": "BMX · Circuit",
+   "kind": "Competición",
+   "info": "",
+   "url": "https://www.ciclisme.cat/cursa/bmx/copa-catalana-bmx"
   },
   {
    "source": "FCC",
@@ -744,7 +757,7 @@
    "modality": "BTT",
    "discipline": "BTT · Promoció",
    "kind": "Competición",
-   "info": "",
+   "info": "Kids Cup Tarragona",
    "url": "https://www.ciclisme.cat/cursa/btt/kids-cup-btt-montbrio-del-camp-0"
   },
   {
@@ -926,7 +939,7 @@
    "modality": "BTT",
    "discipline": "BTT · Promoció",
    "kind": "Competición",
-   "info": "",
+   "info": "Kids Cup Tarragona",
    "url": "https://www.ciclisme.cat/cursa/btt/kids-cup-btt-cambrils"
   },
   {
@@ -4193,6 +4206,19 @@
    "url": "https://www.ciclisme.cat/cursa/btt/iv-open-maxxis-platja-d-aro"
   },
   {
+   "source": "FCC",
+   "date": "2027-09-26",
+   "name": "Trofeu de la Mercè",
+   "place": "Barcelona",
+   "province": "",
+   "country": "España",
+   "modality": "Otra",
+   "discipline": "BMX · Circuit",
+   "kind": "Competición",
+   "info": "",
+   "url": "https://www.ciclisme.cat/cursa/bmx/trofeu-de-la-merce"
+  },
+  {
    "source": "FAC",
    "date": "2027-09-26",
    "name": "XXXIX Cicloturista Maestrazgo",
@@ -4347,6 +4373,19 @@
    "kind": "Competición",
    "info": "",
    "url": "https://www.ciclisme.cat/cursa/enduro/bucardo-enduro-bike-1010"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-10-10",
+   "name": "La 3 Ermites",
+   "place": "Balaguer",
+   "province": "Lleida",
+   "country": "España",
+   "modality": "Otra",
+   "discipline": "Pedalades · Marxes BTT",
+   "kind": "Ocio",
+   "info": "",
+   "url": "https://www.ciclisme.cat/cursa/pedalades/la-3-ermites"
   },
   {
    "source": "FCC",
@@ -4633,6 +4672,19 @@
    "kind": "Ocio",
    "info": "",
    "url": "https://www.ciclisme.cat/cursa/brevet/ruta-permanent-prepirineu"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-12-31",
+   "name": "Ruta Permanent Lepertel",
+   "place": "Sant",
+   "province": "Barcelona",
+   "country": "España",
+   "modality": "Carretera",
+   "discipline": "Brevet · Ruta Permanent",
+   "kind": "Ocio",
+   "info": "",
+   "url": "https://www.ciclisme.cat/cursa/brevet/ruta-permanent-lepertel"
   }
  ]
 }
