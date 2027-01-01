@@ -1,102 +1,11 @@
 {
- "updated_at": "2026-12-31T12:33:27.107Z",
+ "updated_at": "2027-01-01T13:00:19.298Z",
  "sources": {
   "FCC": "https://www.ciclisme.cat/calendari/tot",
   "FAC": "https://aragonciclismo.com/es/smartweb/seccion/seccion/aragon/CALENDARIO_GLOBAL"
  },
  "errors": [],
  "races": [
-  {
-   "source": "FCC",
-   "date": "2026-12-31",
-   "name": "Ruta Diagonal Internacional Velocio-Jussa",
-   "place": "Pèrnes-la-Fontaine",
-   "province": "",
-   "country": "Francia",
-   "modality": "Carretera",
-   "discipline": "Brevet · Ruta Permanent",
-   "kind": "Ocio",
-   "info": "",
-   "url": "https://www.ciclisme.cat/cursa/brevet/ruta-diagonal-internacional-velocio-jussa"
-  },
-  {
-   "source": "FCC",
-   "date": "2026-12-31",
-   "name": "Ruta Diagonals Ibêriques",
-   "place": "Hortoneda",
-   "province": "Lleida",
-   "country": "España",
-   "modality": "Carretera",
-   "discipline": "Brevet · Ruta Permanent",
-   "kind": "Ocio",
-   "info": "",
-   "url": "https://www.ciclisme.cat/cursa/brevet/ruta-diagonals-iberiques"
-  },
-  {
-   "source": "FCC",
-   "date": "2026-12-31",
-   "name": "Ruta Lepertel",
-   "place": "San Cugat del Vallès",
-   "province": "Barcelona",
-   "country": "España",
-   "modality": "Carretera",
-   "discipline": "Brevet · Ruta Permanent",
-   "kind": "Ocio",
-   "info": "",
-   "url": "https://www.ciclisme.cat/cursa/brevet/ruta-lepertel-3"
-  },
-  {
-   "source": "FCC",
-   "date": "2026-12-31",
-   "name": "Ruta Monestirs",
-   "place": "Ripoll",
-   "province": "Girona",
-   "country": "España",
-   "modality": "Carretera",
-   "discipline": "Brevet · Ruta Permanent",
-   "kind": "Ocio",
-   "info": "",
-   "url": "https://www.ciclisme.cat/cursa/brevet/ruta-monestirs-2"
-  },
-  {
-   "source": "FCC",
-   "date": "2026-12-31",
-   "name": "Ruta Nit de Lluna Plena",
-   "place": "Hortoneda",
-   "province": "Lleida",
-   "country": "España",
-   "modality": "Carretera",
-   "discipline": "Brevet · Ruta Permanent",
-   "kind": "Ocio",
-   "info": "",
-   "url": "https://www.ciclisme.cat/cursa/brevet/ruta-nit-de-lluna-plena"
-  },
-  {
-   "source": "FCC",
-   "date": "2026-12-31",
-   "name": "Ruta Prepirineu",
-   "place": "Hortoneda",
-   "province": "Lleida",
-   "country": "España",
-   "modality": "Carretera",
-   "discipline": "Brevet · Ruta Permanent",
-   "kind": "Ocio",
-   "info": "",
-   "url": "https://www.ciclisme.cat/cursa/brevet/ruta-prepirineu-3"
-  },
-  {
-   "source": "FCC",
-   "date": "2026-12-31",
-   "name": "Ruta Volta Ciclorandonneur a Catalunya",
-   "place": "Hortoneda",
-   "province": "Lleida",
-   "country": "España",
-   "modality": "Carretera",
-   "discipline": "Brevet · Ruta Permanent",
-   "kind": "Ocio",
-   "info": "",
-   "url": "https://www.ciclisme.cat/cursa/brevet/ruta-volta-ciclorandonneur-catalunya"
-  },
   {
    "source": "FCC",
    "date": "2027-01-16",
@@ -943,19 +852,6 @@
    "url": "https://www.ciclisme.cat/cursa/btt/kids-cup-btt-cambrils"
   },
   {
-   "source": "FCC",
-   "date": "2027-03-20",
-   "name": "Mini DH Kids Cup Forallac",
-   "place": "Vulpellac",
-   "province": "Girona",
-   "country": "España",
-   "modality": "Otra",
-   "discipline": "DHi · MiniDH",
-   "kind": "Competición",
-   "info": "Copa Catalana MiniDH",
-   "url": "https://www.ciclisme.cat/cursa/dhi/mini-dh-kids-cup-forallac-2"
-  },
-  {
    "source": "FAC",
    "date": "2027-03-20",
    "name": "XIV Transvelillense BTT | Fruta del Bajo Cinca",
@@ -1019,6 +915,19 @@
    "kind": "Competición",
    "info": "",
    "url": "https://www.ciclisme.cat/cursa/enduro/enduro-guilleries-0"
+  },
+  {
+   "source": "FCC",
+   "date": "2027-03-21",
+   "name": "Mini DH Kids Cup Forallac",
+   "place": "Vulpellac",
+   "province": "Girona",
+   "country": "España",
+   "modality": "Otra",
+   "discipline": "DHi · MiniDH",
+   "kind": "Competición",
+   "info": "Copa Catalana MiniDH",
+   "url": "https://www.ciclisme.cat/cursa/dhi/mini-dh-kids-cup-forallac-2"
   },
   {
    "source": "FCC",
